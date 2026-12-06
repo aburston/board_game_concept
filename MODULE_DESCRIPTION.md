@@ -47,23 +47,18 @@ touching the parts that do not care.
   through, the sleep that switches its controller off, the energy every
   standing unit gets back at the end of a turn (`REST_GAIN`), and `cost` - what deploying one unit of
   the design spends, compute included.
-- **`preprocess.py`** - the macro language a program's text is written in:
-  a deterministic subset of the C preprocessor (`#define`, `#undef`,
-  conditionals, `#error`, `##`, `#include` of the headers the game holds -
-  never a file). `expand` turns a text into lines that each remember the
-  source line and the macro they came from, so that refusals, listings and
-  traces speak of what the player wrote. Holds `unit.h`, the header that
-  names the machine, as plain text.
-- **`program.py`** - the controller: `Program`, which expands a program
-  through `preprocess`, parses it and refuses one that will not run, and
-  the register machine that runs it.
-  Eight registers, a memory of words, subroutines through a return stack
-  that lasts one run, sensors that read the army's map and the unit's own
-  state, actuators that give the unit's order, speak on the radio or send
-  it to sleep. `TICKS` is the tariff - every instruction's
-  cost, stated once - and `cap` the ticks a point of compute buys a turn.
-  Nothing here reads anything but the snapshot it is handed, so a turn stays
-  a pure function of the board.
+- **`program.py`** - the controller: `Program`, which compiles a program's
+  text - a small Forth - to threaded code and refuses one that will not
+  compile, naming the line; and the stack machine that runs it. A data stack
+  and a return stack that last one run, a memory of 1024 cells that lasts
+  the unit's life, `: name ... ;` definitions, constants and variables as
+  the program's own names, sensors that push what they read of the army's
+  map and the unit's own state, actuators that pop the unit's order, speak
+  on the radio or send it to sleep, and faults that halt the controller
+  where a word cannot do what it says. `TICKS` is the tariff - every word's
+  cost, stated once - `STACK_EFFECTS` what each takes and leaves, and `cap`
+  the ticks a point of compute buys a turn. Nothing here reads anything but
+  the snapshot it is handed, so a turn stays a pure function of the board.
 - **`army_map.py`** - `ArmyMap`, the board as one army knows it, shared by
   its units: the squares friendly units have stood on and the enemies they
   have fought where they fought them, each stamped with the turn. Filled by
@@ -342,8 +337,8 @@ pytest
 - `tests/test_basic.py`, `test_combat_stalemate.py`,
   `test_duplicate_seen_units.py`, `test_turn_events.py` - the engine.
 - `tests/test_program_parser.py`, `test_program_executor.py` - the
-  controller: what parses, what each instruction does and costs, the meter,
-  the cap, sleep and the radio.
+  controller: what compiles and what is refused, what each word does and
+  costs, the faults, the meter, the cap, sleep and the radio.
 - `tests/test_army_map.py` - what an army learns by standing and fighting,
   and nothing else.
 - `tests/test_default_army.py` - the catalogue's programs fit their types'

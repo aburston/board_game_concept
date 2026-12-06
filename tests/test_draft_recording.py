@@ -64,7 +64,7 @@ def test_every_write_production_is_something_the_service_layer_carries_out(usage
 
 def test_a_program_is_carried_out_and_a_file_to_read_is_not():
     assert games.carries_out(SetProgram(type_name='Cross', program='hold'))
-    assert not games.carries_out(parse('set program Cross hunt.asm'))
+    assert not games.carries_out(parse('set program Cross hunt.fs'))
 
 
 def test_reading_a_game_is_not_something_to_carry_out():

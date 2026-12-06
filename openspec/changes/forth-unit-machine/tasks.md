@@ -30,17 +30,17 @@
 ## 5. The match harness
 
 - [x] 5.1 Rewrite the eleven programs in `matches/bots/programs/` as `.fs` files keeping each doctrine (folding the `hunterN` variants into one file with a `constant` if the design's open question is answered that way), update the nine doctrine YAMLs to the new paths, and delete the `.asm` files; verify `tests/test_match_harness.py` passes and `python matches/arena.py --check` or its equivalent accepts every doctrine
-- [ ] 5.2 Play the standard draw with `matches/series.sh` under the new programs, confirm no controller halts in any game, and write the series up in `matches/RESULTS-FORTH-MACHINE.md` in the form of `RESULTS-READABLE-PROGRAMS.md`; verify the write-up names every game's outcome and the logs exist under `matches/logs/`
+- [x] 5.2 Play the standard draw with `matches/series.sh` under the new programs, confirm no controller halts in any game, and write the series up in `matches/RESULTS-FORTH-MACHINE.md` in the form of `RESULTS-READABLE-PROGRAMS.md`; verify the write-up names every game's outcome and the logs exist under `matches/logs/`
 
 ## 6. Documents
 
-- [ ] 6.1 Rewrite `PROGRAMMING_GUIDE.md` for the Forth machine - the machine, source syntax, how a run works, the cap and meter, a word reference with stack effects and ticks, the quick-reference card, determinism, idioms, worked examples including the default programs, testing, pitfalls - with every example in a ```forth block; update `tests/test_programming_guide.py` to parse `forth` blocks, run each through `Program`, and check the quick-reference card against `TICKS`; verify `pytest tests/test_programming_guide.py` passes
-- [ ] 6.2 Rewrite `GAME_RULES.md` R10.2 (the machine and its tariff), R10.4 to R10.9 where they name instructions, and the cost table's R10 rows; update `README.md`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md` to drop the preprocessor and describe the stack machine; verify `grep -n -i -E "preprocess|unit\.h|register" README.md MODULE_DESCRIPTION.md SPEC_COVERAGE.md GAME_RULES.md PROGRAMMING_GUIDE.md` finds only deliberate historical mentions
+- [x] 6.1 Rewrite `PROGRAMMING_GUIDE.md` for the Forth machine - the machine, source syntax, how a run works, the cap and meter, a word reference with stack effects and ticks, the quick-reference card, determinism, idioms, worked examples including the default programs, testing, pitfalls - with every example in a ```forth block; update `tests/test_programming_guide.py` to parse `forth` blocks, run each through `Program`, and check the quick-reference card against `TICKS`; verify `pytest tests/test_programming_guide.py` passes
+- [x] 6.2 Rewrite `GAME_RULES.md` R10.2 (the machine and its tariff), R10.4 to R10.9 where they name instructions, and the cost table's R10 rows; update `README.md`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md` to drop the preprocessor and describe the stack machine; verify `grep -n -i -E "preprocess|unit\.h|register" README.md MODULE_DESCRIPTION.md SPEC_COVERAGE.md GAME_RULES.md PROGRAMMING_GUIDE.md` finds only deliberate historical mentions
 
 ## 7. Integration
 
 - [ ] 7.1 Run the full suite with `pytest -q -p no:cacheprovider` (the CLI suites alone first, then everything) and `python -m board_game_concept.test_suite`; verify every test but the known terminal-only completion test passes
-- [ ] 7.2 Walk the armoury by hand or with Playwright: paste a default program, see each line priced and each definition totalled, break a line and see it marked, open the word-set panel; verify with a screenshot kept out of the repository and the parity test green
+- [x] 7.2 Walk the armoury by hand or with Playwright: paste a default program, see each line priced and each definition totalled, break a line and see it marked, open the word-set panel; verify with a screenshot kept out of the repository and the parity test green
 
 ## Workflow follow-up
 
