@@ -107,13 +107,13 @@ def test_a_program_set_before_a_session_ended_comes_back(tmp_path):
     games.perform(drafting, AddType(name='Runner', symbol='r', attack=1,
                                     health=4, energy=10, compute=2))
     games.perform(drafting, SetProgram(type_name='Runner',
-                                       program='MOVE north'))
+                                       program='north move'))
     abandon(drafting)
 
     reopened = harness.session(1)
     restored = reopened.getPlayers()[1]['types']['Runner']
-    assert restored['program'] == 'MOVE north'
-    assert restored['obj'].program.text == 'MOVE north'
+    assert restored['program'] == 'north move'
+    assert restored['obj'].program.text == 'north move'
 
 
 def test_a_game_with_no_draft_loads_as_it_always_did(tmp_path):

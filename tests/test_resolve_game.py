@@ -13,13 +13,12 @@ from board_game_concept.service import turn as turn_service
 from game_harness import GameHarness
 
 
-HOLD = 'HOLD'
-WALK_SOUTH = 'MOVE south'
-WALK_NORTH = 'MOVE north'
+HOLD = 'hold'
+WALK_SOUTH = 'south move'
+WALK_NORTH = 'north move'
 # a hunter that walks at the enemy flag, which on a two-column board is
 # straight down the column it stands in
-HUNT = ('SELF\nMOV r6, r1\nFLAG enemy\nSUB r1, r6\nJIF pos r1, south\n'
-        'MOVE north\nHALT\nsouth: MOVE south')
+HUNT = 'enemy-flag nip pos nip - 0 > if south move else north move then'
 
 
 def a_game(tmp_path, mine, theirs, my_unit=('X', 'x1', 0, 0),
@@ -32,7 +31,7 @@ def a_game(tmp_path, mine, theirs, my_unit=('X', 'x1', 0, 0),
     return harness
 
 
-HALT_ONLY = 'HALT'
+HALT_ONLY = 'halt'
 
 
 def test_two_armies_that_never_move_stop_where_the_state_repeats(tmp_path):
@@ -81,7 +80,7 @@ def test_a_game_that_never_repeats_stops_at_the_cap(tmp_path, monkeypatch):
     # a counter that never sleeps and never repeats: its memory grows every
     # turn, so no two states are alike
     monkeypatch.setattr(turn_service, 'TURN_CAP', 7)
-    count = 'LOAD r0, 0\nADD r0, 1\nSTORE r0, 0\nHOLD'
+    count = '0 @ 1+ 0 ! hold'
     harness = a_game(tmp_path, (1, 4, 10, 5, count), (1, 4, 10, 2, HOLD))
     server = harness.play()
     outcome = server.getOutcome()
@@ -91,7 +90,7 @@ def test_a_game_that_never_repeats_stops_at_the_cap(tmp_path, monkeypatch):
 
 def test_every_turn_is_recorded(tmp_path, monkeypatch):
     monkeypatch.setattr(turn_service, 'TURN_CAP', 5)
-    count = 'LOAD r0, 0\nADD r0, 1\nSTORE r0, 0\nHOLD'
+    count = '0 @ 1+ 0 ! hold'
     harness = a_game(tmp_path, (1, 4, 10, 5, count), (1, 4, 10, 2, HOLD))
     harness.play()
     repository = harness.repository()
@@ -126,7 +125,7 @@ def test_the_maps_and_the_controllers_survive_a_session(tmp_path,
     game is read back whole: the maps from the record, the controller state
     from the units."""
     monkeypatch.setattr(turn_service, 'TURN_CAP', 3)
-    count = 'LOAD r0, 0\nADD r0, 1\nSTORE r0, 0\nSAY all, 1, 2, 3\nHOLD'
+    count = '0 @ 1+ 0 ! 1 2 3 say all hold'
     harness = a_game(tmp_path, (1, 4, 10, 5, count), (1, 4, 10, 2, HOLD))
     harness.play()
     server = harness.session(0)
@@ -140,13 +139,11 @@ def test_the_maps_and_the_controllers_survive_a_session(tmp_path,
 # --- a quiet game stops
 
 
-SLEEPER = 'SLEEP 100'
+SLEEPER = '100 sleep'
 # a unit that moves on turn 41 and otherwise does nothing
-LATE_MOVER = 'TURN\nSET r1, 41\nJIF eq r0, r1, go\nHALT\ngo: MOVE south'
+LATE_MOVER = 'turn 41 = if south move then'
 # a unit that steps at its neighbour every tenth turn, and rests between
-TENTHS = ('TURN\nMOV r6, r0\nSET r1, 10\n'
-          'loop: SUB r6, 10\nJIF neg r6, no\nJIF zero r6, go\nJMP loop\n'
-          'go: MOVE south\nHALT\nno: HOLD')
+TENTHS = 'turn 10 mod 0= if south move else hold then'
 
 
 def test_two_sleepers_stop_fifty_turns_after_they_were_placed(tmp_path):

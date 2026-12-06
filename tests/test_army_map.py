@@ -9,8 +9,8 @@ from test_think_phase import setup, unit
 
 
 def test_a_square_walked_on_is_known_empty_next_turn():
-    walker = UnitType('W', 'w', 1, 4, 10, 5, 'MOVE south')
-    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'HOLD')
+    walker = UnitType('W', 'w', 1, 4, 10, 5, 'south move')
+    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
     board, players = setup((1, [(walker, [('w1', 0, 0)])]),
                            (2, [(quiet, [('q1', 7, 7)])]))
     board.commit(turn=1)
@@ -22,10 +22,9 @@ def test_a_square_walked_on_is_known_empty_next_turn():
 
 
 def test_an_enemy_met_by_one_unit_is_known_to_all():
-    hunter = UnitType('H', 'h', 1, 10, 10, 5, 'MOVE south')
+    hunter = UnitType('H', 'h', 1, 10, 10, 5, 'south move')
     reader = UnitType('R', 'r', 1, 4, 10, 5,
-                      'SET r6, 0\nSET r7, 2\nMAP r6, r7\nSTORE r0, 0\n'
-                      'STORE r1, 1\nSTORE r2, 2\nSTORE r3, 3')
+                      '0 2 map 1 ! 0 ! 0 2 enemy-at 3 ! 2 !')
     keep = UnitType('K', 'k', 2, 10, 5, 0)
     board, players = setup(
         (1, [(hunter, [('h1', 0, 1)]), (reader, [('r1', 7, 0)])]),
@@ -40,7 +39,7 @@ def test_an_enemy_met_by_one_unit_is_known_to_all():
 
 
 def test_the_map_is_not_a_sensor():
-    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'HOLD')
+    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
     board, players = setup((1, [(quiet, [('q1', 0, 0)])]),
                            (2, [(quiet, [('q2', 0, 1)])]))
     board.commit(turn=1)
@@ -69,7 +68,7 @@ def test_a_friend_standing_on_a_square_clears_an_enemy_once_met_there():
 
 def test_a_turret_feeds_the_map_and_reads_nothing():
     turret = UnitType('T', 't', 3, 6, 6, 0)
-    hunter = UnitType('H', 'h', 1, 10, 10, 5, 'MOVE north')
+    hunter = UnitType('H', 'h', 1, 10, 10, 5, 'north move')
     board, players = setup((1, [(turret, [('t1', 0, 0)])]),
                            (2, [(hunter, [('h1', 0, 1)])]))
     board.commit(turn=1)                 # h1 walks into the turret
@@ -93,7 +92,7 @@ def test_a_fallen_unit_reports_nothing_more():
     from board_game_concept.domain.army_map import ArmyMap
     from test_think_phase import setup, unit
 
-    lance = UnitType('L', 'l', 10, 4, 40, 1, 'MOVE south')
+    lance = UnitType('L', 'l', 10, 4, 40, 1, 'south move')
     keep = UnitType('K', 'k', 10, 10, 50)
     board, players = setup((1, [(lance, [('l1', 0, 1)])]),
                            (2, [(keep, [('k1', 0, 2)])]))
@@ -112,8 +111,8 @@ def test_two_units_that_cannot_strike_still_meet():
     has an attack, but each has met the other and the map says so. Without
     this an army learned nothing from a collision and walked its Scout into
     the same enemy every turn it could afford to."""
-    scout = UnitType('S', 's', 0, 2, 12, 6, 'MOVE south')
-    other = UnitType('T', 't', 0, 2, 12, 6, 'MOVE north')
+    scout = UnitType('S', 's', 0, 2, 12, 6, 'south move')
+    other = UnitType('T', 't', 0, 2, 12, 6, 'north move')
     board, players = setup(
         (1, [(scout, [('s1', 0, 1)])]),
         (2, [(other, [('t1', 0, 2)])]))

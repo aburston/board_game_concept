@@ -216,7 +216,7 @@ def test_a_turn_record_round_trips(tmp_path):
 def test_a_type_with_a_program_round_trips(tmp_path):
     repository = SqliteGameRepository('one', base_path=str(tmp_path))
     repository.ensure()
-    program = 'SELF\nMOVE south ; walk\n'
+    program = 'pos 2drop south move \\ walk\n'
     repository.write_player(1, {'Runner': {
         'name': 'Runner', 'symbol': 'r', 'attack': 2, 'health': 4,
         'energy': 10, 'compute': 5, 'program': program}}, 320)
@@ -245,3 +245,32 @@ def test_a_view_withholds_the_other_seats_controllers(tmp_path):
     assert view['x1']['type_compute'] == 3
     for key in ('type_compute', 'meter', 'asleep', 'memory', 'inbox'):
         assert key not in view['o1']
+
+
+def test_a_units_memory_round_trips_as_the_cells_it_wrote(tmp_path):
+    """As the YAML store: the cells a unit wrote, exactly, and nothing for
+    the cells it did not, which read 0."""
+    from types import SimpleNamespace
+    from test_repository import a_turn_record
+    from board_game_concept.domain.army_map import ArmyMap
+    from board_game_concept.domain.program import Program, Snapshot, run
+    from board_game_concept.storage.serialise import restore_controller
+    repository = SqliteGameRepository('one', base_path=str(tmp_path))
+    repository.ensure()
+    record = a_turn_record(1)['units'][0]
+    record.update({'symbol': 'X', 'attack': 1, 'type_attack': 1,
+                   'type_health': 5, 'type_energy': 10, 'state': 2,
+                   'direction': 0, 'destroyed': False, 'on_board': True,
+                   'flag': True, 'memory': [[0, 4], [1000, -7]]})
+    repository.write_units({'board': {'size_x': 4, 'size_y': 4},
+                            'turn': 1, 'player': None, 'units': [record]})
+    read = repository.read_units()[0]
+    assert read['memory'] == [[0, 4], [1000, -7]]
+    unit = SimpleNamespace()
+    restore_controller(unit, read)
+    snap = Snapshot(1, 4, 4, 1, {'x1': (2, 3)}, {1: (2, 3)}, ArmyMap())
+    me = {'x': 2, 'y': 3, 'health': 5, 'energy': 9, 'flag': True,
+          'number': 0}
+    result = run(Program('1023 @ 1 !'), snap, me, None, unit.memory, [],
+                 3, 9, 0)
+    assert result.halted is None and unit.memory[1] == 0

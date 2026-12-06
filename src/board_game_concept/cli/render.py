@@ -310,6 +310,15 @@ def print_program(view):
     print(f"a straight run costs {view['total']} ticks")
 
 
+def halt_text(trace):
+    """Where a controller halted, as a player reads it: the line and
+    the word, or None for a controller that ran to its end."""
+    if trace.get('halted') is None:
+        return None
+    word = trace.get('halted_word')
+    return f"line {trace['halted']}" + (f" ({word})" if word else '')
+
+
 def order_text(order):
     """What a controller ordered, in the words a player would use."""
     if order is None:
@@ -361,8 +370,7 @@ def print_turn(view):
               'sleep': ('asleep' if trace.get('slept')
                         else trace.get('sleep')),
               'said': len(trace.get('said') or []),
-              'halted': ('line ' + str(trace['halted'])
-                         if trace.get('halted') is not None else None),
+              'halted': halt_text(trace),
               'woken': 'yes' if trace.get('woken') else None}
              for trace in traces],
             headers=('UNIT', 'PLAYER', 'TICKS', 'ENERGY', 'ORDER', 'SLEEP',

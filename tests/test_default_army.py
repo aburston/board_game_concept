@@ -215,7 +215,7 @@ def test_every_default_program_parses():
             assert record['program'] is None, name
             continue
         program = Program(record['program'])
-        assert program.instructions, name
+        assert program.code, name
 
 
 def a_stock_game(tmp_path):
@@ -353,64 +353,13 @@ def test_the_mirror_comes_out_a_mirror(tmp_path):
             assert (unit['health'], unit['energy']) == (other['health'], other['energy']), (turn, name)
 
 
-# --- the programs restated with subroutines give the same orders
-
-OLD_HUNTER = '\n; hunt: walk at the nearest enemy flag, round my own units\nSELF                 ; r0 x, r1 y, r3 energy\nMOV r6, r0\nMOV r7, r1\nSUB r3, {need}       ; a step and a strike\nJIF neg r3, rest\n{target}             ; r0, r1 = where to go, or -1\nJIF neg r0, rest\nSUB r0, r6           ; dx\nSUB r1, r7           ; dy\nMOV r4, r0\nMOV r5, r1\nSIGN r4              ; which way along the row, or 0\nSIGN r5              ; which way down the column, or 0\nABS r0\nABS r1\nJIF lt r0, r1, vfirst\nMOV r2, r6           ; along the row first: what stands where I would step\nADD r2, r4\nMAP r2, r7           ; 2 is one of mine - or my own square, when dx is 0\nSUB r0, 2\nJIF zero r0, vonly\nJIF pos r4, east\nMOVE west\nHALT\neast: MOVE east\nHALT\nvfirst: MOV r2, r7   ; down the column first\nADD r2, r5\nMAP r6, r2\nSUB r0, 2\nJIF zero r0, honly\nJIF pos r5, south\nMOVE north\nHALT\nsouth: MOVE south\nHALT\nvonly: MOV r2, r7    ; the row is blocked: the column, if it is clear\nADD r2, r5\nMAP r6, r2\nSUB r0, 2\nJIF zero r0, stay\nJIF pos r5, south\nMOVE north\nHALT\nhonly: MOV r2, r6    ; the column is blocked: the row, if it is clear\nADD r2, r4\nMAP r2, r7\nSUB r0, 2\nJIF zero r0, stay\nJIF pos r4, east\nMOVE west\nHALT\nstay: SLEEP 1        ; both ways stand one of mine: rest until one moves\nrest: SLEEP 1\n'
-OLD_EXPLORER = '\n; explore: walk at the nearest unknown square, round what is in the way\nSELF                 ; r0 x, r1 y, r3 energy\nMOV r6, r0\nMOV r7, r1\nSUB r3, {need}\nJIF neg r3, rest\nNEAREST unknown      ; r0, r1 = where, r2 = how far, or -1\nJIF neg r0, none\nMOV r4, r0\nMOV r5, r1\nLOAD r3, 1           ; the nearest I have been to one, or 0 at the start\nJIF zero r3, nearer\nJIF lt r2, r3, nearer\nLOAD r3, 2           ; turns without getting nearer\nADD r3, 1\nSTORE r3, 2\nSET r0, 20\nJIF lt r0, r3, none  ; too long: it is behind something I cannot pass\nJMP go\nnearer: STORE r2, 1\nSET r3, 0\nSTORE r3, 2\ngo: SUB r4, r6       ; dx\nSUB r5, r7           ; dy\nSIGN r4\nSIGN r5\nMOV r2, r7           ; first: down the column towards it\nADD r2, r5\nMAP r6, r2           ; r0 = what stands there: 0 unknown, 1 empty\nSET r3, 2\nJIF lt r0, r3, gocol\nMOV r2, r6           ; second: along the row towards it\nADD r2, r4\nMAP r2, r7\nSET r3, 2\nJIF lt r0, r3, gorow\nMOV r2, r6           ; third: a step aside, east\nADD r2, 1\nMAP r2, r7\nSET r3, 2\nJIF lt r0, r3, goeast\nMOV r2, r6           ; fourth: a step aside, west\nSUB r2, 1\nMAP r2, r7\nSET r3, 2\nJIF lt r0, r3, gowest\nJMP rest             ; nowhere to step this turn\ngocol: SET r0, 2\nADD r0, r5\nMOVE r0\nHALT\ngorow: SET r0, 3\nSUB r0, r4\nMOVE r0\nHALT\ngoeast: MOVE east\nHALT\ngowest: MOVE west\nHALT\nnone: SLEEP 100      ; nothing left to find that I can reach\nrest: SLEEP 1\n'
-
-
-def _snapshots():
-    """Boards a hunter and an explorer meet: open, a friend ahead, an enemy
-    ahead, both ways blocked, nothing to go at."""
-    from board_game_concept.domain.army_map import ArmyMap
-    from board_game_concept.domain.program import Snapshot
-    me = {'x': 2, 'y': 2, 'health': 4, 'energy': 10, 'flag': False,
-          'number': 0}
-    flags = {1: (3, 0), 2: (3, 7)}
-    cases = []
-    cases.append(Snapshot(5, 8, 8, 1, {'me': (2, 2)}, flags, ArmyMap()))
-    cases.append(Snapshot(5, 8, 8, 1, {'me': (2, 2), 'a': (2, 3)}, flags,
-                          ArmyMap()))
-    met = ArmyMap(); met.enemies[(2, 3)] = (4, 5, 10)
-    cases.append(Snapshot(5, 8, 8, 1, {'me': (2, 2)}, flags, met))
-    cases.append(Snapshot(5, 8, 8, 1, {'me': (2, 2), 'a': (2, 3),
-                                       'b': (3, 2)}, flags, ArmyMap()))
-    known = ArmyMap()
-    for x in range(8):
-        for y in range(8):
-            known.visited[(x, y)] = 1
-    cases.append(Snapshot(5, 8, 8, 1, {'me': (2, 2)}, flags, known))
-    cases.append(Snapshot(5, 8, 8, 1, {'me': (2, 2)}, {1: (3, 0)},
-                          ArmyMap()))
-    return me, cases
-
-
-def test_the_hunter_with_a_subroutine_gives_the_same_orders():
-    from board_game_concept.domain.program import Program, run
-    old = Program(OLD_HUNTER.format(need=3, target='FLAG enemy'))
-    new = Program(army.types()['Runner']['program'])
-    me, cases = _snapshots()
-    for snap in cases:
-        before = run(old, snap, me, None, {}, [], 5, 10, 0)
-        after = run(new, snap, me, None, {}, [], 5, 10, 0)
-        assert (before.order, before.sleep) == (after.order, after.sleep)
-        assert after.halted is None
-
-
-def test_the_explorer_with_a_subroutine_gives_the_same_orders():
-    from board_game_concept.domain.program import Program, run
-    old = Program(OLD_EXPLORER.format(need=1))
-    new = Program(army.types()['Scout']['program'])
-    me, cases = _snapshots()
-    for snap in cases:
-        memory_old, memory_new = {}, {}
-        for _turn in range(3):
-            before = run(old, snap, me, None, memory_old, [], 6, 12, 0)
-            after = run(new, snap, me, None, memory_new, [], 6, 12, 0)
-            assert (before.order, before.sleep) == (after.order, after.sleep)
-            assert memory_old == memory_new
-            assert after.halted is None
-
+# --- the programs restated give the same orders
+#
+# The `tenfold-ticks-and-subroutines` change held each rewritten program to
+# the orders of the one it replaced, by running both over a handful of
+# boards. Those programs were written for the register machine, which is
+# gone, so the comparison cannot be run; the doctrine tests below are what
+# replaced it, and are what a rewrite has to pass.
 
 # --- the doctrine of each default program
 #
@@ -447,6 +396,13 @@ def think(type_name, square, *, friends=(), enemies=(), visited=(),
                  me['energy'], 0)
     assert result.halted is None, result.halted
     return result, memory
+
+
+def variables(type_name, *names):
+    """The memory cells a catalogue program's named variables live in."""
+    from board_game_concept.domain.program import Program
+    program = Program(army.types()[type_name]['program'])
+    return [program.words[name][1] for name in names]
 
 
 NORTH, EAST, SOUTH, WEST = 1, 2, 3, 4
@@ -539,11 +495,12 @@ class TestTheExplorer:
     def test_getting_nearer_starts_the_count_again(self):
         """Nineteen turns stalled, then a turn that brings it nearer than it
         has been: it steps, and the count starts from nothing."""
-        memory = {1: 3, 2: 19}
+        nearest_yet, stalled = variables('Scout', 'nearest-yet', 'stalled')
+        memory = {nearest_yet: 3, stalled: 19}
         result, memory = think('Scout', (2, 2), visited=self.ROWS_0_TO_2,
                                memory=memory)
         assert result.order == SOUTH
-        assert memory[1] == 1 and memory[2] == 0
+        assert memory[nearest_yet] == 1 and memory[stalled] == 0
 
 
 class TestTheVanguard:
@@ -584,58 +541,56 @@ class TestTheWarden:
 import re
 
 
-def own_lines(text):
-    """A program's own instruction lines: no directives, comments or blanks."""
-    lines = []
-    continuing = False
+def own_words(text):
+    """A program's own words: comments gone, as the machine reads it."""
+    words = []
+    comment = False
     for raw in text.splitlines():
-        line = raw.split(';', 1)[0].rstrip()
-        if continuing or line.lstrip().startswith('#'):
-            continuing = line.endswith('\\')
-            continue
-        if line.strip():
-            lines.append(line.strip())
-    return lines
+        for word in raw.split():
+            if comment:
+                comment = not word.endswith(')')
+                continue
+            if word == '\\':
+                break
+            if word == '(':
+                comment = True
+                continue
+            words.append(word.lower())
+    return words
 
 
 def test_every_default_program_reads_as_words():
-    """Each includes the unit header, names its registers and constants, and
-    names no direction or map answer by number."""
+    """Each is made of named definitions and named memory or constants, says
+    what each decides, and names no direction or map answer by number."""
     for name, record in army.types().items():
         text = record['program']
         if text is None:
             continue
-        assert '#include <unit.h>' in text, name
-        for line in own_lines(text):
-            # no raw register: every one the program keeps a value in has a
-            # name, given by a #define
-            assert not re.search(r'\br[0-7]\b', line), (name, line)
-            # no direction by number
-            assert not re.search(r'\bMOVE\s+\d', line), (name, line)
-            # no map answer or direction as a bare number against what MAP
-            # or SELF answered: SET, SUB and ADD with a literal are left to
-            # counting, as `ADD look_x, 1` is
-            assert not re.search(r'\b(SUB|SET)\s+\w+,\s*[2-4]\b', line), (
-                name, line)
+        words = own_words(text)
+        assert '\\' in text, (name, 'no comment says what it does')
+        if name != 'Keep':
+            # the warden is one word long and needs no definition
+            assert ':' in words, (name, 'no definition')
+            assert 'variable' in words or 'constant' in words, name
+        for before, after in zip(words, words[1:]):
+            # a direction or a map answer is written by name, never as the
+            # number behind it
+            if after in ('move', '=', '<>') and before.isdigit():
+                assert int(before) > 4, (name, before, after)
+        # every word is one the machine or the program itself defines
+        from board_game_concept.domain.program import Program
+        assert Program(text).code
 
 
-def test_a_player_can_copy_a_default_program_onto_their_own_type(tmp_path):
-    """What a catalogue type's program reads back as can be set, as it
-    stands, on a type of the player's own, and thinks as the catalogue's."""
-    from board_game_concept.service import games
-    from board_game_concept.service.commands import AddType, SetProgram
-    from board_game_concept.service.replay import program_view
-    harness = GameHarness(tmp_path)
-    harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
-    session = harness.session(1)
-    shown = program_view(session.getPlayers()[1]['types']['Runner'])
-    games.perform(session, AddType(name='Hound', symbol='h', attack=2,
-                                   health=4, energy=10, compute=5))
-    games.perform(session, SetProgram(type_name='Hound',
-                                      program=shown['program']))
-    mine = session.getPlayers()[1]['types']['Hound']
-    assert mine['program'] == shown['program']
-    assert (program_view(mine)['total'] == shown['total']
-            and shown['total'] > 0)
-    assert Program(mine['program']).instructions == Program(
-        army.types()['Runner']['program']).instructions
+def test_the_catalogue_programs_use_only_what_they_define():
+    """A program carries nothing a player could not type: no word in it is
+    outside the machine's set and its own definitions, which compiling it
+    proves, and each definition is used."""
+    from board_game_concept.domain.program import Program
+    for name, record in army.types().items():
+        if record['program'] is None:
+            continue
+        program = Program(record['program'])
+        used = {item.word.lower() for item in program.code if item.op == 'call'}
+        for defined in program.definitions:
+            assert defined in used, (name, defined, 'is never used')

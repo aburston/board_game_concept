@@ -55,15 +55,15 @@ DEFAULT_SIZE_Y = 8
 #
 # Every type with a controller carries a default program, so that a player
 # who changes nothing fields an army that plays. Each is written to fit its
-# type's per-turn cap of ten ticks a point of compute on every turn, which
-# `tests/test_default_army.py` holds it to
+# type's per-turn cap of a hundred ticks a point of compute on every turn,
+# which `tests/test_default_army.py` holds it to
 
-# Every default program is written with the preprocessor - `#include
-# <unit.h>` for the machine's names, `#define` for its own - so that it reads
-# as a description of what the unit does rather than as register numbers.
-# A program's parameters are `#define`d above it by the function that builds
-# it, as lines the player can read and edit: `#define NEED 3` is the one
-# number that differs between the types that hunt.
+# Every default program is Forth, as `unit-program` defines it: what a unit
+# remembers is a named `variable`, each decision is a short `:` definition
+# whose name says what it decides, and the one number that differs between
+# the types that share a program is a `constant` the function that builds
+# the program writes above it - `3 constant need` - as a line the player can
+# read and edit.
 
 # a controller that goes for the nearest enemy flag by the shorter axis
 # first and round its own units - a square one of its own stands on is never
@@ -71,99 +71,56 @@ DEFAULT_SIZE_Y = 8
 # and sleeps a turn when it cannot afford both the step and the strike it
 # may have to land on arriving. A hunter blocked both ways has run most of
 # the program to find out, and sleeps a turn rather than pay to hold - a rest
-# costs nothing, and the way may be clear next turn. Fifty-odd ticks on its
+# costs nothing, and the way may be clear next turn. Eighty-odd ticks on its
 # longest path, well inside the four compute of the least thoughtful hunter
 HUNTER = """\
-#include <unit.h>
-; hunter: walk at the nearest enemy flag, round my own units, and fight
-; whatever I walk into. I set out only when I can afford a step and the
-; strike that may follow it, so that I arrive able to fight; when I cannot,
-; or when my own units stand both ways round, I rest a turn.
-;
-; NEED is a step's fare plus my attack; TARGET is what I walk at
+\\ hunter: walk at the nearest enemy flag, round my own units, and fight
+\\ whatever I walk into. I set out only when I can afford a step and the
+\\ strike that may follow it, so that I arrive able to fight; when I cannot,
+\\ or when my own units stand both ways round, I rest a turn.
+\\
+\\ need is a step's fare plus my attack; target is what I walk at
 
-#ifndef TARGET
-#define TARGET FLAG enemy
-#endif
+variable way-x      \\ -1 west, 0 level, 1 east: towards the flag
+variable way-y      \\ -1 north, 0 level, 1 south
+variable row-gap    \\ how far along the row the flag is
+variable col-gap    \\ how far down the column
 
-; my registers. The sensors write r0 to r3, so what I keep lives above them
-#define here_x   r6
-#define here_y   r7
-#define way_x    r4          ; -1 west, 0 level, 1 east: towards the flag
-#define way_y    r5          ; -1 north, 0 level, 1 south
-#define row_gap  FOUND_X     ; how far along the row the flag is
-#define col_gap  FOUND_Y     ; how far down the column
-#define look_x   r2          ; the square I am thinking of stepping onto
-#define look_y   r3
-#define can_step r0          ; what the look-ahead answers: 1 to go
-#define heading  r0          ; the direction number of my step
+: rest ( -- ) 1 sleep ;
+: step ( dir -- ) move halt ;
 
-        UNLESS_AFFORD(NEED, rest)
-        MOV here_x, MY_X
-        MOV here_y, MY_Y
-        TARGET
-        IF_NONE(FOUND_X, rest)              ; nothing left to hunt
+\\ is one of my own on the square? a level axis looks at my own square,
+\\ which is mine, so it answers yes and the other axis is tried
+: mine? ( x y -- flag ) map drop friend = ;
+: row-clear? ( -- flag ) pos swap way-x @ + swap mine? 0= ;
+: col-clear? ( -- flag ) pos way-y @ + mine? 0= ;
+: row-step ( -- ) way-x @ 0 > if east else west then step ;
+: col-step ( -- ) way-y @ 0 > if south else north then step ;
 
-        SUB row_gap, here_x
-        SUB col_gap, here_y
-        MOV way_x, row_gap
-        SIGN way_x
-        MOV way_y, col_gap
-        SIGN way_y
-        ABS row_gap
-        ABS col_gap
-        IF_BELOW(row_gap, col_gap, column_first)
+\\ which way, and how far, is the flag from me?
+: aim ( fx fy -- ) pos rot swap - col-gap ! - row-gap !
+    row-gap @ sign way-x !  col-gap @ sign way-y ! ;
 
-row_first:
-        CALL row_is_clear
-        IF_NONZERO(can_step, step_along_row)
-        CALL column_is_clear
-        IF_NONZERO(can_step, step_down_column)
-        REST                                ; my own stand both ways: wait
-column_first:
-        CALL column_is_clear
-        IF_NONZERO(can_step, step_down_column)
-        CALL row_is_clear
-        IF_NONZERO(can_step, step_along_row)
-        REST
-
-step_along_row:
-        ROW_STEP(way_x, heading)
-        STEP(heading)
-step_down_column:
-        COLUMN_STEP(way_y, heading)
-        STEP(heading)
-rest:   REST
-
-; may I step the next square along the row, or down the column? Not onto
-; one of my own - and a way of 0 looks at my own square, so a level axis
-; answers no. Anything else, an enemy included, is something to walk into
-row_is_clear:
-        MOV look_x, here_x
-        ADD look_x, way_x
-        MOV look_y, here_y
-        GOTO(is_it_mine)
-column_is_clear:
-        MOV look_x, here_x
-        MOV look_y, here_y
-        ADD look_y, way_y
-is_it_mine:
-        LOOK_AT(look_x, look_y)
-        IF_SEEN(FRIEND, mine)
-        SET can_step, 1
-        RET
-mine:   SET can_step, 0
-        RET
+energy need < if rest then
+target dup 0< if 2drop rest then        \\ nothing left to hunt
+aim
+row-gap @ abs col-gap @ abs < if        \\ the shorter axis first
+    col-clear? if col-step then
+    row-clear? if row-step then
+else
+    row-clear? if row-step then
+    col-clear? if col-step then
+then
+rest                                    \\ my own stand both ways: wait
 """
 
 
-def hunter(need, target=None):
+def hunter(need, target='enemy-flag'):
     """The hunter for a type whose step and strike cost `need`, walking at
-    `target` - a sensor line - or the nearest enemy flag."""
-    defines = f'#define NEED {need}\n'
-    if target is not None:
-        defines += f'#define TARGET {target}\n'
-    return defines + HUNTER
+    `target` - words that leave a square's x and y, or -1 -1 for none - or
+    the nearest enemy flag."""
+    return (f'{need} constant need\n'
+            f': target ( -- x y ) {target} ;\n' + HUNTER)
 
 
 # the Scout's controller. A Scout strikes nothing, so a step onto an enemy
@@ -177,161 +134,98 @@ def hunter(need, target=None):
 # pass, and it sleeps a hundred turns rather than pace for ever, which is
 # what kept a game alive to the cap. Nothing left to find, it sleeps too
 EXPLORER = """\
-#include <unit.h>
-; explorer: walk at the nearest square my army knows nothing of. I strike
-; nothing, so I step only onto squares my map calls unknown or empty -
-; never onto one of my own, an enemy I know of, or off the board - trying
-; the column towards it, then the row, then a step aside each way. I
-; remember how near I have got: twenty turns without getting nearer means
-; what I am looking for is behind something I cannot pass, and I sleep a
-; hundred turns rather than pace. Nothing left to find, I sleep too.
-;
-; NEED is a step's fare: I have no strike to pay for
+\\ explorer: walk at the nearest square my army knows nothing of. I strike
+\\ nothing, so I step only onto squares my map calls unknown or empty -
+\\ never onto one of my own, an enemy I know of, or off the board - trying
+\\ the column towards it, then the row, then a step aside each way. I
+\\ remember how near I have got: twenty turns without getting nearer means
+\\ what I am looking for is behind something I cannot pass, and I sleep a
+\\ hundred turns rather than pace. Nothing left to find, I sleep too.
+\\
+\\ need is a step's fare: I have no strike to pay for
 
-; my registers. The sensors write r0 to r3, so what I keep lives above them
-#define here_x   r6
-#define here_y   r7
-#define way_x    r4          ; -1 west, 0 level, 1 east: towards the unknown
-#define way_y    r5          ; -1 north, 0 level, 1 south
-#define look_x   r2          ; the square I am thinking of stepping onto
-#define look_y   r3
-#define count    r3          ; a number read from my memory
-#define limit    r0
-#define can_step r0          ; what may_step answers: 1 to go
-#define heading  r0          ; the direction number of my step
+20 constant patience    \\ turns I will go without getting nearer
 
-; my memory, by word: how near I have ever been to an unknown square, and
-; how many turns running I have failed to get nearer
-#define NEAREST_YET   1
-#define TURNS_STALLED 2
-#define PATIENCE      20
+variable nearest-yet    \\ how near I have ever been to an unknown square
+variable stalled        \\ turns running I have failed to get nearer
+variable way-x          \\ -1 west, 0 level, 1 east: towards the unknown
+variable way-y          \\ -1 north, 0 level, 1 south
 
-        UNLESS_AFFORD(NEED, rest)
-        MOV here_x, MY_X
-        MOV here_y, MY_Y
-        NEAREST unknown
-        IF_NONE(FOUND_X, nothing_left)
-        MOV way_x, FOUND_X
-        MOV way_y, FOUND_Y
+: rest ( -- ) 1 sleep ;
+: give-up ( -- ) 100 sleep ;
+: step ( dir -- ) move halt ;
 
-; am I nearer than I have ever been?
-        LOAD count, NEAREST_YET             ; 0 before I have seen one
-        IF_ZERO(count, nearer)
-        IF_BELOW(FOUND_DIST, count, nearer)
-        LOAD count, TURNS_STALLED           ; no: one more turn stalled
-        ADD count, 1
-        STORE count, TURNS_STALLED
-        SET limit, PATIENCE
-        IF_BELOW(limit, count, nothing_left) ; too long: it is out of reach
-        GOTO(choose_a_step)
-nearer: STORE FOUND_DIST, NEAREST_YET
-        SET count, 0
-        STORE count, TURNS_STALLED
+\\ am I nearer than I have ever been? always, before I have seen one
+: nearer? ( d -- flag ) nearest-yet @ dup 0= if 2drop true else < then ;
 
-choose_a_step:
-        SUB way_x, here_x
-        SUB way_y, here_y
-        SIGN way_x
-        SIGN way_y
-        MOV look_x, here_x                  ; first: down the column
-        MOV look_y, here_y
-        ADD look_y, way_y
-        CALL may_step
-        IF_NONZERO(can_step, step_down_column)
-        MOV look_x, here_x                  ; second: along the row
-        ADD look_x, way_x
-        MOV look_y, here_y
-        CALL may_step
-        IF_NONZERO(can_step, step_along_row)
-        MOV look_x, here_x                  ; third: a step aside, east
-        ADD look_x, 1
-        MOV look_y, here_y
-        CALL may_step
-        IF_NONZERO(can_step, step_east)
-        MOV look_x, here_x                  ; fourth: a step aside, west
-        SUB look_x, 1
-        MOV look_y, here_y
-        CALL may_step
-        IF_NONZERO(can_step, step_west)
-        REST                                ; nowhere to step this turn
+\\ may I step onto the square? yes for one my map calls unknown or empty
+: may-step? ( x y -- flag ) map drop dup unknown = swap empty = or ;
 
-step_down_column:
-        COLUMN_STEP(way_y, heading)
-        STEP(heading)
-step_along_row:
-        ROW_STEP(way_x, heading)
-        STEP(heading)
-step_east:
-        STEP(east)
-step_west:
-        STEP(west)
-nothing_left:
-        REST_LONG
-rest:   REST
+\\ which way is the unknown from me?
+: aim ( x y -- ) pos rot swap - sign way-y !  - sign way-x ! ;
 
-; may I step onto (look_x, look_y)? Yes for a square my map calls unknown
-; or empty; no for one of mine, an enemy I know of, or off the board
-may_step:
-        LOOK_AT(look_x, look_y)
-        IF_SEEN(UNKNOWN, yes)
-        IF_SEEN(EMPTY, yes)
-        SET can_step, 0
-        RET
-yes:    SET can_step, 1
-        RET
+: col-step ( -- ) way-y @ 0 > if south else north then step ;
+: row-step ( -- ) way-x @ 0 > if east else west then step ;
+: try-col ( -- ) pos way-y @ + may-step? if col-step then ;
+: try-row ( -- ) pos swap way-x @ + swap may-step? if row-step then ;
+: try-east ( -- ) pos swap 1+ swap may-step? if east step then ;
+: try-west ( -- ) pos swap 1- swap may-step? if west step then ;
+
+energy need < if rest then
+nearest-unknown dup 0< if drop 2drop give-up then    \\ nothing left to find
+dup nearer? if
+    nearest-yet !  0 stalled !
+else
+    drop  stalled @ 1+ dup stalled !
+    patience > if 2drop give-up then    \\ too long: it is out of my reach
+then
+aim
+try-col try-row try-east try-west       \\ the first that may, steps
+rest                                    \\ nowhere to step this turn
 """
 
 
 def explorer(need=1):
-    return f'#define NEED {need}\n' + EXPLORER
+    return f'{need} constant need\n' + EXPLORER
 
 
 # a controller for the front rank: step towards the enemy's edge whenever a
 # step and the strike that may follow are affordable, never onto one of my
-# own, and fight whatever the step meets. Twenty-odd ticks on its longest
+# own, and fight whatever the step meets. Thirty-odd ticks on its longest
 # path, so it fits a Pawn's cap of three hundred many times over
 VANGUARD = """\
-#include <unit.h>
-; vanguard: step towards the enemy's edge of the board whenever I can afford
-; the step and the strike that may follow it, never onto a square one of my
-; own stands on, and fight whatever the step meets. Otherwise I rest a turn.
-;
-; NEED is a step's fare plus my attack
+\\ vanguard: step towards the enemy's edge of the board whenever I can afford
+\\ the step and the strike that may follow it, never onto a square one of my
+\\ own stands on, and fight whatever the step meets. Otherwise I rest a turn.
+\\
+\\ need is a step's fare plus my attack
 
-#define enemy_row r6         ; the row the enemy flag stands on: their edge
-#define ahead     r7         ; -1 or 1: which way down the column they are
-#define front     r2         ; the row of the square in front of me
-#define heading   r0         ; the direction number of my step
+: rest ( -- ) 1 sleep ;
+: step ( dir -- ) move halt ;
 
-        FLAG enemy
-        IF_NONE(FOUND_X, rest)              ; no enemy flag left to go at
-        MOV enemy_row, FOUND_Y
-        UNLESS_AFFORD(NEED, rest)
-        MOV ahead, enemy_row
-        SUB ahead, MY_Y
-        IF_ZERO(ahead, rest)                ; I am at their edge already
-        SIGN ahead
-        MOV front, MY_Y
-        ADD front, ahead
-        LOOK_AT(MY_X, front)
-        IF_SEEN(FRIEND, rest)               ; one of mine: wait for it
-        COLUMN_STEP(ahead, heading)
-        STEP(heading)
-rest:   REST
-"""
+\\ the row of the square in front of me, towards the enemy's edge
+: front ( ahead -- x y ) pos rot + ;
 
-# a controller that holds its square and sleeps as long as it may, waking
-# to strike back when struck, which is combat's doing and not its own
-WARDEN = """\
-#include <unit.h>
-; warden: hold the square and sleep as long as I may. A blow wakes me, and
-; I strike back - which is combat's doing and not mine.
-        REST_LONG
+enemy-flag nip dup 0< if drop rest then     \\ no enemy flag left to go at
+energy need < if drop rest then
+pos nip - dup 0= if drop rest then          \\ I am at their edge already
+sign                                        \\ -1 or 1: which way they are
+dup front map drop friend = if drop rest then   \\ one of mine: wait for it
+0 > if south else north then step
 """
 
 
 def vanguard(need):
-    return f'#define NEED {need}\n' + VANGUARD
+    return f'{need} constant need\n' + VANGUARD
+
+
+# a controller that holds its square and sleeps as long as it may, waking
+# to strike back when struck, which is combat's doing and not its own
+WARDEN = """\
+\\ warden: hold the square and sleep as long as I may. A blow wakes me, and
+\\ I strike back - which is combat's doing and not mine.
+100 sleep
+"""
 
 
 CATALOGUE = (

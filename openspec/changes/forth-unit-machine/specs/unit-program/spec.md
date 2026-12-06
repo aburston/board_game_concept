@@ -307,7 +307,7 @@ closed without being opened SHALL be refused.
 #### Scenario: A counted loop
 
 - **WHEN** a program runs `3 begin 1- dup 0= until drop`
-- **THEN** the loop runs three times and the line costs 13 ticks
+- **THEN** the loop runs three times and the line costs 14 ticks
 
 #### Scenario: An unbalanced structure
 
