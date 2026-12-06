@@ -39,7 +39,7 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run the full suite with `pytest -q -p no:cacheprovider` (the CLI suites alone first, then everything) and `python -m board_game_concept.test_suite`; verify every test but the known terminal-only completion test passes
+- [x] 7.1 Run the full suite with `pytest -q -p no:cacheprovider` (the CLI suites alone first, then everything) and `python -m board_game_concept.test_suite`; verify every test but the known terminal-only completion test passes
 - [x] 7.2 Walk the armoury by hand or with Playwright: paste a default program, see each line priced and each definition totalled, break a line and see it marked, open the word-set panel; verify with a screenshot kept out of the repository and the parity test green
 
 ## Workflow follow-up
