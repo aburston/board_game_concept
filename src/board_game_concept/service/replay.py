@@ -35,7 +35,10 @@ def program_view(record):
     `record` is the type as a player's file holds it. The listing says the
     type's compute, how many ticks an energy buys it, the per-turn cap and
     the total of a straight run - which is how a player sees whether the
-    program fits its type before a turn tells them it did not.
+    program fits its type before a turn tells them it did not. A line that
+    opens a `:` definition also carries the definition's name and the total
+    of its body, which is what a call of it costs the caller's turn beyond
+    the tick of the call.
     """
     compute = _as_int(record.get('compute')) or 0
     text = record.get('program') or ''
@@ -46,9 +49,11 @@ def program_view(record):
             program = Program(text)
         except ProgramError as e:
             raise GameError(f"the stored program is refused at {e}") from e
-        for number, raw, ticks, expanded in program.listing(expanded=True):
+        for number, raw, ticks, definition in program.listing():
             lines.append({'line': number, 'text': raw, 'ticks': ticks,
-                          'expanded': expanded})
+                          'definition': (None if definition is None else
+                                         {'name': definition[0],
+                                          'ticks': definition[1]})})
         total = program.ticks
     return {
         'type': record.get('name'),

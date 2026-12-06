@@ -146,8 +146,8 @@ export const readTurn = (gameno, number, turn, known, seat) => {
 export const readProgram = (gameno, number, typeName) =>
   get(`${seatPath(gameno, number)}/programs/${encodeURIComponent(typeName)}`);
 
-// the instruction set's tariff, and a check of a program against the one
-// parser there is. Rules rather than game state, so neither names a seat
+// the word set's tariff, and a check of a program against the one
+// compiler there is. Rules rather than game state, so neither names a seat
 export const programTariff = () => get('/_/program');
 
 export const checkProgram = (program, compute) =>

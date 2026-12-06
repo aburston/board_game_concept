@@ -293,7 +293,9 @@ def print_program(view):
     The header says what the player needs to judge it by: the type's
     compute, how many ticks of thinking an energy buys it, and the most it
     may think in one turn. A line that is a comment or blank costs nothing
-    and shows no ticks.
+    and shows no ticks. Under the line that opens a `:` definition is the
+    total of the definition's body - what a call of it spends - so a word
+    used many times is priced once, where it is defined.
     """
     print(f"{view['type']}: compute {view['compute']}, "
           f"{view['ticks_per_energy']} ticks per energy, "
@@ -304,8 +306,10 @@ def print_program(view):
     rows = []
     for entry in view['lines']:
         rows.append([entry['line'], entry['ticks'], entry['text']])
-        for expanded in entry.get('expanded') or ():
-            rows.append(['', '', '    = ' + expanded])
+        definition = entry.get('definition')
+        if definition:
+            rows.append(['', '', f"    = {definition['name']} costs "
+                                 f"{definition['ticks']} ticks a call"])
     print(table(('LINE', 'TICKS', 'PROGRAM'), rows, numeric=('LINE', 'TICKS')))
     print(f"a straight run costs {view['total']} ticks")
 

@@ -198,9 +198,10 @@ def json_docs(text):
 TABLE_HEADER = re.compile(r'^[A-Z]+(\s{2,}[A-Z]+)+\s*$')
 TABLE_ROW = re.compile(r'^\s+\d+\s+\S')
 # what the client says back after `set program`: the type's tariff, its
-# listing and the price of a straight run, which are an answer rather than
-# a refusal
+# listing - with a definition's total under the line that opens it - and
+# the price of a straight run, which are an answer rather than a refusal
 LISTING = re.compile(r'^(\S+: compute \d+, \d+ ticks per energy|'
+                     r'\s+= \S+ costs \d+ ticks a call|'
                      r'a straight run costs \d+ ticks)')
 
 

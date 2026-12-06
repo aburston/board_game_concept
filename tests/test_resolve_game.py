@@ -104,7 +104,8 @@ def test_every_turn_is_recorded(tmp_path, monkeypatch):
     assert any(entry['kind'] == 'thought' for entry in third['events'])
     assert set(third['maps']) == {'1', '2'}
     traces = {trace['unit']: trace for trace in third['traces']}
-    assert traces['x1']['ticks'] == 4 and traces['o1']['ticks'] == 1
+    # `0 @ 1+ 0 ! hold` is six words at a tick each; `hold` is one
+    assert traces['x1']['ticks'] == 6 and traces['o1']['ticks'] == 1
     assert third['progress']['turn'] == 3
     last = repository.read_turn(5)
     assert last['progress']['outcome']['reason'] == 'cap'
@@ -131,7 +132,8 @@ def test_the_maps_and_the_controllers_survive_a_session(tmp_path,
     server = harness.session(0)
     x1 = harness.units()['x1']
     assert x1.memory == {0: 2}
-    assert x1.meter == (4 + 5) * 2            # two turns of nine ticks
+    # two turns of fourteen ticks: the count, three literals, say, hold
+    assert x1.meter == (5 + 3 + 5 + 1) * 2
     assert server.getBoard().maps[1].at(0, 0)[0] != 0
     assert server.getBoard().turn == 3
 

@@ -16,10 +16,10 @@ doctrine: 8 x Wall across the frontier row + 4 x Heavy behind + Keep with the fl
 rebuild: true
 types:
   - {name: Wall, symbol: W, attack: 0, health: 10, energy: 0, compute: 0}
-  - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.asm}
-  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.asm}
-  - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hold.asm}
-  - {name: Scout, symbol: o, attack: 0, health: 2, energy: 12, compute: 6, program: programs/hold.asm}
+  - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.fs}
+  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.fs}
+  - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hold.fs}
+  - {name: Scout, symbol: o, attack: 0, health: 2, energy: 12, compute: 6, program: programs/hold.fs}
 units:
   - [Wall, wall1, 0, 3]
   - [Wall, wall2, 1, 3]

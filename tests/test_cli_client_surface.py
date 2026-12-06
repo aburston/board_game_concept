@@ -45,7 +45,7 @@ class ClientTestCase(CliTestCase):
         client.read_until_count(CLIENT_PROMPT, 5, timeout=60)
         return client
 
-    def program_file(self, text, name='program_under_test.asm'):
+    def program_file(self, text, name='program_under_test.fs'):
         """A program written where the client runs, for `set program`."""
         from cli_harness import TEST_DIR
         path = TEST_DIR / name
@@ -301,7 +301,14 @@ class DeployingUnits(ClientTestCase):
 class SettingAProgram(ClientTestCase):
     """`set program <type> <file>` and `show program <type>`."""
 
-    HUNT = 'SELF\nFLAG enemy\nJIF neg r0, rest\nMOVE south\nHALT\nrest: SLEEP 2\n'
+    # walk south at the enemy flag while there is one; otherwise rest
+    HUNT = ('\\ hunt: south while there is a flag to hunt\n'
+            ': rest ( -- ) 2 sleep ;\n'
+            'enemy-flag 0< if\n'
+            '  drop rest\n'
+            'else\n'
+            '  2drop south move\n'
+            'then\n')
 
     def a_thinking_type(self):
         client = self.player_client()
@@ -318,20 +325,22 @@ class SettingAProgram(ClientTestCase):
         assert lines[0] == ('Runner: compute 3, 300 ticks per energy, '
                             'cap 300 ticks a turn')
         assert lines[1].split() == ['LINE', 'TICKS', 'PROGRAM']
-        assert lines[2].split()[:3] == ['1', '1', 'SELF']
-        assert lines[-1] == 'a straight run costs 6 ticks'
+        assert lines[2].split()[:3] == ['1', '-', '\\']
+        # a straight run is every word of the top level, both branches, the
+        # call and its body: 2 + 1 + 1, 1 + 1 + 3, 1, 1 + 1 + 1
+        assert lines[-1] == 'a straight run costs 13 ticks'
 
     def test_a_program_with_a_bad_line(self):
         client = self.a_thinking_type()
         good = self.program_file(self.HUNT)
         client.send_line(f'set program Runner {good}')
         client.read_until_count(CLIENT_PROMPT, 3)
-        bad = self.program_file('SELF\nFLY away\n', name='bad.asm')
+        bad = self.program_file('pos 2drop\nfly away\n', name='bad.fs')
         client.send_line(f'set program Runner {bad}')
         client.read_until('line 2')
         # the type's program is as it was
         shown = self.shown(client, CLIENT_PROMPT, 'show program Runner')
-        assert 'FLAG enemy' in shown and 'FLY' not in shown
+        assert 'enemy-flag' in shown and 'fly' not in shown
 
     def test_a_program_on_a_type_with_no_controller(self):
         client = self.with_a_unit()          # Cross has compute 0
@@ -347,8 +356,8 @@ class SettingAProgram(ClientTestCase):
 
     def test_a_file_that_cannot_be_read(self):
         client = self.a_thinking_type()
-        client.send_line('set program Runner nowhere.asm')
-        client.read_until('cannot read the program file nowhere.asm')
+        client.send_line('set program Runner nowhere.fs')
+        client.read_until('cannot read the program file nowhere.fs')
 
     def test_reading_a_program_back(self):
         client = self.a_thinking_type()
@@ -359,30 +368,33 @@ class SettingAProgram(ClientTestCase):
                            'show program Runner').splitlines()
         assert lines[0] == ('Runner: compute 3, 300 ticks per energy, '
                             'cap 300 ticks a turn')
-        # a jump costs a tick, a HALT nothing, and the label line is its
-        # instruction's
-        by_line = {line.split()[0]: line.split()[1] for line in lines[2:-1]}
-        assert by_line['3'] == '1' and by_line['5'] == '0'
-        assert lines[-1] == 'a straight run costs 6 ticks'
+        # each line is priced by its words: the comment at nothing, the
+        # sensor, the compare and the if at a tick each, a `then` at nothing
+        by_line = {}
+        for line in lines[2:-1]:
+            words = line.split()
+            if words[0].isdigit():
+                by_line[words[0]] = words[1]
+        assert by_line['1'] == '-'                  # no ticks to show
+        assert by_line['3'] == '4'                  # enemy-flag 0< if
+        assert by_line['4'] == '2'                  # drop, and the call
+        assert by_line['7'] == '-'                  # then costs nothing
+        assert lines[-1] == 'a straight run costs 13 ticks'
 
-    def test_a_macro_line_is_priced_by_its_expansion_and_shown(self):
+    def test_a_definition_is_priced_where_it_is_written(self):
         client = self.a_thinking_type()
-        path = self.program_file('#include <unit.h>\nUNLESS_AFFORD(2, rest)\n'
-                                 'STEP(south)\nrest: REST\n', name='m.asm')
+        path = self.program_file(self.HUNT)
         client.send_line(f'set program Runner {path}')
         client.read_until_count(CLIENT_PROMPT, 3)
         lines = self.shown(client, CLIENT_PROMPT,
                            'show program Runner').splitlines()
-        assert lines[2].split()[:2] == ['1', '-']
-        assert lines[3].split()[:3] == ['2', '3', 'UNLESS_AFFORD(2,']
-        # the expansion is printed beneath the line that stands for it
-        assert lines[4].strip() == '= SELF'
-        assert lines[5].strip() == '= SUB r3, 2'
-        assert lines[6].strip() == '= JIF neg r3, rest'
-        assert lines[-1] == 'a straight run costs 5 ticks'
+        # the `:` line carries the words on it, and beneath it the total of
+        # the definition - what every use of its name costs
+        assert lines[3].split()[:4] == ['2', '3', ':', 'rest']
+        assert lines[4].strip() == '= rest costs 3 ticks a call'
         shown = self.shown(client, CLIENT_PROMPT,
                            'show program Runner json')
-        assert '"expanded"' in shown and '"MOVE south"' in shown
+        assert '"definition"' in shown and '"rest"' in shown
 
     def test_a_type_without_a_program(self):
         client = self.a_thinking_type()

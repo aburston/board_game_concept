@@ -15,8 +15,8 @@ name: Fugitive
 doctrine: the flag on a Runner that walks the back row every turn it can + 11 x Lance (a8 h2 e10 c4) that hunt
 rebuild: true
 types:
-  - {name: Lance, symbol: '!', attack: 8, health: 2, energy: 10, compute: 4, program: programs/hunter9.asm}
-  - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/fugitive.asm}
+  - {name: Lance, symbol: '!', attack: 8, health: 2, energy: 10, compute: 4, program: programs/hunter9.fs}
+  - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/fugitive.fs}
 units:
   - [Lance, lance1, 0, 3]
   - [Lance, lance2, 1, 3]

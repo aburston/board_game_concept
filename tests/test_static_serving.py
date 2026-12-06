@@ -347,7 +347,8 @@ def test_the_designer_says_what_compute_buys():
 # --- the program editor
 #
 # A program is written or pasted in the armoury, listed line by line with
-# the ticks each line costs, and sent only once every line is accepted.
+# the ticks each line costs and each definition's total, and sent only once
+# every line is accepted.
 
 
 def test_the_armoury_offers_a_program_editor():
@@ -365,7 +366,7 @@ def test_the_armoury_offers_a_program_editor():
 def test_the_editor_lists_each_line_with_its_ticks_as_it_is_typed():
     armoury = _module('armoury.js')
     editor = _function(armoury, 'renderProgramEditor')
-    assert 'listing(text, tariff)' in editor
+    assert 'analyse(text, tariff)' in editor
     assert "addEventListener('input'" in editor
     assert "class: 'listing'" in editor
     # the total of a straight run, the ticks an energy buys and the cap
@@ -380,19 +381,41 @@ def test_the_editor_draws_the_servers_listing_when_it_is_current():
     armoury = _module('armoury.js')
     editor = _function(armoury, 'renderProgramEditor')
     # the server's check, when it is the current text's, is what is drawn:
-    # it knows what a macro line costs and expands to
+    # its ticks, its definition totals and its straight run
     assert 'check && check.ok === true' in editor
     assert 'check.lines.map(' in editor
-    assert 'line.expanded || []' in editor
-    assert "class: 'expanded'" in editor
+    assert 'check.total' in editor
+    # a definition's total sits beneath the line that opens it
+    assert 'line.definition' in editor
+    assert "class: 'definition'" in editor
+    assert 'line.definition.ticks' in editor and 'line.definition.name' in editor
+    sheet = _stylesheet()
+    assert '.program-editor .listing tr.definition td' in sheet
 
 
-def test_the_editor_shows_the_headers_a_program_may_include():
+def test_the_editor_offers_the_word_set_and_its_tariff():
+    """Every word with its stack effect and its ticks, the constants and the
+    machine's sizes, folded beneath the listing: what a player writes a
+    program from, as the server states it."""
     armoury = _module('armoury.js')
     editor = _function(armoury, 'renderProgramEditor')
-    assert 'tariff.headers' in editor
-    assert "element('details', { class: 'header' }" in editor
-    assert '`#include <${name}>`' in editor
+    assert 'renderWordSet(tariff)' in editor
+    reference = _function(armoury, 'renderWordSet')
+    assert "element('details', { class: 'word-set' }" in reference
+    assert 'The word set and its tariff' in reference
+    assert 'Object.entries(tariff.ticks)' in reference
+    assert 'stack[word]' in reference and 'tariff.stack' in reference
+    assert 'tariff.constants' in reference
+    assert 'tariff.defining' in reference
+    for size in ('tariff.cell_bits', 'tariff.memory_cells',
+                 'tariff.data_depth', 'tariff.return_depth',
+                 'tariff.max_sleep', 'tariff.number', 'tariff.call'):
+        assert size in reference, size
+    # nothing of the retired preprocessor
+    assert 'headers' not in armoury and '#include' not in armoury
+    sheet = _stylesheet()
+    assert '.program-editor details.word-set' in sheet
+    assert '.program-editor .tariff' in sheet
 
 
 def test_a_program_is_not_sent_until_every_line_is_accepted():
@@ -401,7 +424,7 @@ def test_a_program_is_not_sent_until_every_line_is_accepted():
     assert 'const accepted = bad.size === 0' in editor
     assert "{ class: 'primary', disabled: !accepted }" in editor
     assert 'Fix the marked lines first' in editor
-    # the one parser there is has the last word: the text is checked
+    # the one compiler there is has the last word: the text is checked
     # against it, and a line it refuses is marked with its reason
     assert 'api.checkProgram(typed, compute)' in editor
     assert 'programCheck' in editor
@@ -415,99 +438,182 @@ def test_a_type_with_no_compute_is_offered_no_program():
 
 
 def test_the_tariff_is_the_servers(client):
-    """The editor prices a line by the table the server prices it by."""
-    from board_game_concept.domain.program import TICKS, TICKS_PER_COMPUTE
+    """The editor prices a line by the table the server prices it by, and
+    draws its reference from the same answer."""
+    from board_game_concept.domain.program import (
+        CONSTANTS, DEFINING, STACK_EFFECTS, TICKS, TICKS_PER_COMPUTE)
 
     answer = client.get('/_/program').get_json()
     assert answer['ticks'] == TICKS
+    assert answer['stack'] == STACK_EFFECTS
+    assert answer['constants'] == CONSTANTS
+    assert answer['defining'] == list(DEFINING)
     assert answer['ticks_per_compute'] == TICKS_PER_COMPUTE
     app_js, api_js = _module('app.js'), _module('api.js')
     assert "get('/_/program')" in api_js
     assert 'state.tariff = await api.programTariff()' in app_js
 
 
-def _run_listing(text, tariff):
-    """Run the shipped `listing` over a program, against a tariff."""
+def _analyse(text, tariff):
+    """Run the shipped `analyse` over a program, against a tariff."""
     source = _module('program.js').replace('export function', 'function')
     script = (source + '\n'
               + f'const tariff = {json.dumps(tariff)};\n'
-              + f'console.log(JSON.stringify(listing({json.dumps(text)}, '
+              + f'console.log(JSON.stringify(analyse({json.dumps(text)}, '
               + 'tariff)));\n')
     done = subprocess.run([NODE, '-e', script], capture_output=True,
                           text=True, check=True)
     return json.loads(done.stdout)
 
 
+def _agree(client, text, compute, tariff, name=None):
+    """The page's listing and the server's say the same for `text`."""
+    theirs = client.post('/_/program/check', json={
+        'program': text, 'compute': compute}).get_json()
+    assert theirs['ok'] is True, (name, theirs)
+    ours = _analyse(text, tariff)
+    assert [(line['line'], line['ticks'], line['definition'])
+            for line in ours['lines']] == [
+        (line['line'], line['ticks'], line['definition'])
+        for line in theirs['lines']], name
+    assert all(line['error'] is None for line in ours['lines']), name
+    assert ours['total'] == theirs['total'], name
+    return ours
+
+
 @pytest.mark.skipif(NODE is None, reason='node is not installed')
 def test_the_listing_agrees_with_the_server_line_for_line(client):
-    """The page's listing and the server's say the same ticks for the same
-    program, from the tariff the server exports."""
+    """The page's listing and the server's say the same ticks for every
+    line, the same total for every definition and the same straight run,
+    for each of the default programs."""
     from board_game_concept.domain import army
 
     tariff = client.get('/_/program').get_json()
+    priced = 0
     for name, record in army.types().items():
         if not record['program']:
             continue
-        theirs = client.post('/_/program/check', json={
-            'program': record['program'],
-            'compute': record['compute']}).get_json()
-        assert theirs['ok'] is True, name
-        ours = _run_listing(record['program'], tariff)
-        # every line the page prices, it prices as the server does; a line
-        # that uses a macro it leaves to the server, which knows what the
-        # line expands to
-        servers = {line['line']: line['ticks'] for line in theirs['lines']}
-        assert [(line['line'], line['ticks']) for line in ours
-                if line['ticks'] is not None] == [
-            (line['line'], servers[line['line']]) for line in ours
-            if line['ticks'] is not None], name
-        assert all(line['error'] is None for line in ours), name
-    # and a subroutine, priced at a tick each end
-    text = 'CALL step\nHALT\nstep: SELF\nRET\n'
-    theirs = client.post('/_/program/check', json={
-        'program': text, 'compute': 1}).get_json()
-    assert theirs['ok'] is True
-    ours = _run_listing(text, tariff)
-    assert [(line['line'], line['ticks']) for line in ours] == [
-        (1, 1), (2, 0), (3, 1), (4, 1)]
-    assert [(line['line'], line['ticks']) for line in theirs['lines']] == [
-        (1, 1), (2, 0), (3, 1), (4, 1)]
+        ours = _agree(client, record['program'], record['compute'], tariff,
+                      name)
+        priced += sum(1 for line in ours['lines'] if line['definition'])
+    assert priced >= 10, 'the default programs are written in definitions'
+    # a definition is priced where it is written, and a straight run through
+    # a program that uses it twice pays twice
+    ours = _agree(client, ': step north move ;\nstep step\n', 1, tariff)
+    assert [(line['ticks'], line['definition']) for line in ours['lines']] == [
+        (3, {'name': 'step', 'ticks': 3}), (2, None)]
+    assert ours['total'] == 2 + 2 * 3
+    # a defining word costs nothing, and a line of them is priced at nothing
+    ours = _agree(client, 'variable count\n5 constant need\n'
+                  'create cells 4 allot\nneed count !\n', 1, tariff)
+    assert [line['ticks'] for line in ours['lines']] == [None, None, None, 3]
+
+
+# a program nobody would run, holding every word of the set, every control
+# structure, a comment that spans lines and a say, so the page and the
+# server are held to the same price for each word there is
+CORPUS = '''\
+\\ every word of the set, priced by the page and the server alike
+( a comment
+  that runs over more than one line )
+variable count
+5 constant need
+create cells 4 allot
+: twice ( n -- n n ) dup ;
+: stacks ( -- )
+  1 2 swap over rot nip tuck 2dup 2drop 2swap >r r> drop drop drop drop
+  drop drop ;
+: sums ( -- n )
+  1 2 + 3 - 1+ 1- negate abs sign 3 min 4 max 5 * 2 / 3 mod
+  7 and 1 or 2 xor invert ;
+: tests ( -- )
+  1 2 = 1 2 <> 1 2 < 1 2 > 0= 0< drop drop drop drop drop ;
+: memory ( -- )
+  count @ 1+ count ! need cells ! ;
+: senses ( -- )
+  pos health energy flag? me turn extent dist my-flag enemy-flag
+  contact map enemy-at nearest-friend nearest-enemy nearest-unknown ;
+: radio ( -- ) 1 2 3 say all recv flush ;
+: loops ( -- )
+  3 begin 1- dup 0= until drop
+  begin 0 while repeat
+  begin 1 if exit then again ;
+: choices ( -- ) 1 if 2 else 3 then drop ;
+: acts ( -- ) north move hold 1 sleep halt ;
+twice stacks sums tests memory senses radio loops choices acts
+'''
 
 
 @pytest.mark.skipif(NODE is None, reason='node is not installed')
-def test_the_listing_leaves_directives_and_macros_to_the_server(client):
-    """A directive costs nothing; a macro line is unpriced and unmarked
-    locally, and priced by its expansion by the server; a bad macro use is
-    marked from the server's answer."""
+def test_the_listing_agrees_with_the_server_on_every_word(client):
+    from board_game_concept.domain.program import TICKS, _tokens
+
+    used = {word.lower() for word, _line in _tokens(CORPUS)}
+    assert set(TICKS) <= used, set(TICKS) - used
     tariff = client.get('/_/program').get_json()
-    text = ('#include <unit.h>\n#define NEED 3\n#define GO(d) MOVE d \\\n'
-            '    HALT\nUNLESS_AFFORD(NEED, rest)\nGO(south)\nrest: REST\n')
-    ours = _run_listing(text, tariff)
-    assert [line['ticks'] for line in ours] == [None] * 7
-    assert all(line['error'] is None for line in ours)
-    theirs = client.post('/_/program/check',
-                         json={'program': text, 'compute': 3}).get_json()
-    assert theirs['ok'] is True
-    assert [(line['ticks'], line['expanded']) for line in theirs['lines']] == [
-        (None, []), (None, []), (None, []), (None, []),
-        (3, ['SELF', 'SUB r3, 3', 'JIF neg r3, rest']),
-        (1, ['MOVE south', 'HALT']),
-        (1, ['rest: SLEEP 1'])]
-    wrong = client.post('/_/program/check', json={
-        'program': '#include <unit.h>\nIF_NEG(r0)\n', 'compute': 3}).get_json()
-    assert wrong['ok'] is False and wrong['line'] == 2
-    assert 'IF_NEG' in wrong['message']
+    ours = _agree(client, CORPUS, 8, tariff)
+    # the comment costs nothing, whichever lines it runs over
+    assert [line['ticks'] for line in ours['lines'][:3]] == [None] * 3
+    # a say is priced with its name taken, a `then` and a `begin` charge
+    # nothing, and `halt` is a word at no ticks
+    by_text = {line['text'].strip(): line['ticks'] for line in ours['lines']}
+    assert by_text[': radio ( -- ) 1 2 3 say all recv flush ;'] == (
+        3 + 5 + 2 + 1 + 1)
+    assert by_text[': acts ( -- ) north move hold 1 sleep halt ;'] == (
+        1 + 1 + 1 + 1 + 1 + 0 + 1)
 
 
 @pytest.mark.skipif(NODE is None, reason='node is not installed')
-def test_the_listing_marks_a_line_that_is_not_an_instruction(client):
+def test_the_listing_marks_a_line_the_set_refuses(client):
+    """A word the set does not have is marked where it stands and the rest
+    still priced; a definition, structure or comment left open is marked on
+    the line that opened it, as the server refuses it."""
     tariff = client.get('/_/program').get_json()
-    listed = _run_listing('SELF\n; a comment\nFLY away\nloop: MOVE north\n',
-                          tariff)
-    assert [line['ticks'] for line in listed] == [1, None, None, 1]
-    assert listed[2]['error'] == 'FLY is not an instruction'
+    listed = _analyse('pos 2drop\n\\ a comment\nfly away\nsouth move\n',
+                      tariff)['lines']
+    assert [line['ticks'] for line in listed] == [2, None, None, 2]
+    assert listed[2]['error'] == 'fly is not a word'
     assert [line['error'] for line in listed if line['line'] != 3] == [
         None, None, None]
+    # what the server says of the same program
+    wrong = client.post('/_/program/check', json={
+        'program': 'pos 2drop\n\\ a comment\nfly away\nsouth move\n',
+        'compute': 3}).get_json()
+    assert wrong == {'ok': False, 'line': 3, 'message': 'fly is not a word'}
+
+    for text, line, message in (
+            (': step north move\nsouth move\n', 1,
+             ': step is never closed with ;'),
+            ('1 if hold\n', 1, 'if is never closed'),
+            ('begin hold\n', 1, 'begin is never closed'),
+            ('hold then\n', 1, 'then without an if or else to close'),
+            ('hold ;\n', 1, '; without a : to end'),
+            ('1 2 3 say\n', 1,
+             'say needs the name of a unit, or all, after it'),
+            ('( a comment\nthat never ends\n', 1,
+             'a ( comment is never closed with )'),
+            ('variable count\nvariable count\n', 2,
+             'count is already defined'),
+            ('5 constant move\n', 1,
+             'move is a word of the machine and cannot be redefined'),
+            ('4294967296 drop\n', 1,
+             '4294967296 does not fit a cell (-2147483648 to 2147483647)')):
+        listed = _analyse(text, tariff)['lines']
+        marked = [(entry['line'], entry['error']) for entry in listed
+                  if entry['error']]
+        assert marked == [(line, message)], text
+        theirs = client.post('/_/program/check', json={
+            'program': text, 'compute': 3}).get_json()
+        assert (theirs['ok'], theirs['line'], theirs['message']) == (
+            False, line, message), text
+
+
+@pytest.mark.skipif(NODE is None, reason='node is not installed')
+def test_the_listing_prices_nothing_without_a_tariff():
+    listed = _analyse('pos 2drop\nsouth move\n', None)
+    assert [line['ticks'] for line in listed['lines']] == [None, None]
+    assert all(line['error'] is None for line in listed['lines'])
+    assert listed['total'] == 0
 
 
 # --- the replay
@@ -583,12 +689,15 @@ def test_the_trace_panel_shows_what_each_controller_did():
     for column in ("'Ticks'", "'Energy'", "'Order'", "'Said'", "'Sleep'",
                    "'Halted'"):
         assert column in traces, column
-    assert 'at line ${trace.halted}' in traces
+    # a halt names the line and the word it stopped at
+    assert 'haltText(trace)' in traces
+    halt = _function(play, 'haltText')
+    assert 'at line ${trace.halted}' in halt and 'trace.halted_word' in halt
     assert "'woken'" in traces
     # nothing of another seat's thinking
     assert 'Nothing of another seat' in traces
     detail = _function(play, 'renderTraceDetail')
-    assert 'halted at line' in detail
+    assert 'halted ${haltText(trace)}' in detail
     assert 'gave no order' in detail
 
 

@@ -14,7 +14,7 @@ import * as api from './api.js';
 import { state, set, say, go, load, loadSeat, element, button, field,
          link } from './app.js';
 import { renderBoard } from './board.js';
-import { listing } from './program.js';
+import { analyse } from './program.js';
 
 export function renderArmoury() {
   const game = state.game;
@@ -639,10 +639,12 @@ function renderTypes(game) {
  * A type's program, written or pasted, with every line's tick cost beside it.
  *
  * The listing is worked out here as it is typed, from the tariff the server
- * exports, so a line that is not an instruction is marked where it stands
- * before anything is sent. The one parser there is still has the last word:
- * the text is checked against it as well, and a line it refuses is marked
- * with its reason. The program is not sent until every line is accepted.
+ * exports, so a line with a word the set does not have is marked where it
+ * stands before anything is sent. The one compiler there is still has the
+ * last word: the text is checked against it as well, and a line it refuses
+ * is marked with its reason. The program is not sent until every line is
+ * accepted. The word set and its tariff open beneath the listing, for a
+ * player who wants a word's stack effect or its price.
  *
  * What is being edited lives in `state.program`: the type, and the text as
  * it stands. A redraw - a refusal, a reload of the views - finds it there.
@@ -710,11 +712,14 @@ function renderProgramEditor(game) {
   editor.value = text;
   const check = state.programCheck && state.programCheck.text === text
     ? state.programCheck : null;
-  // the server's listing is the one that knows what a macro line expands
-  // to and costs; while it is on its way, the local pass prices what it can
+  // the server's listing has the last word on the ticks and the totals;
+  // while it is on its way, the local pass prices the same words by the
+  // same tariff, so the two agree wherever the program is accepted
+  const analysed = check && check.ok === true ? null : analyse(text, tariff);
   const lines = check && check.ok === true
     ? check.lines.map((line) => ({ ...line, error: null }))
-    : listing(text, tariff);
+    : analysed.lines;
+  const total = check && check.ok === true ? check.total : analysed.total;
   const bad = new Map();
   for (const line of lines) if (line.error) bad.set(line.line, line.error);
   if (check && check.ok === false && !bad.has(check.line)) {
@@ -723,8 +728,8 @@ function renderProgramEditor(game) {
   editor.addEventListener('input', () => {
     state.program = { type: chosen.name, text: editor.value };
     // the listing is redrawn as it is typed, and the server asked a moment
-    // later, so a line the tariff accepts and the parser refuses - a jump
-    // to a label that is not there - is marked too
+    // later, so a line the tariff accepts and the compiler refuses is
+    // marked too
     window.clearTimeout(renderProgramEditor._timer);
     renderProgramEditor._timer = window.setTimeout(async () => {
       const typed = state.program.text;
@@ -747,12 +752,11 @@ function renderProgramEditor(game) {
     }
   });
 
-  const total = lines.reduce((sum, line) => sum + (line.ticks || 0), 0);
   const table = element('table', { class: 'listing' });
   table.append(element('thead', {}, element('tr', {},
     element('th', { class: 'number' }, 'Line'),
     element('th', { class: 'number' }, 'Ticks'),
-    element('th', {}, 'Instruction'))));
+    element('th', {}, 'Words'))));
   const body = element('tbody', {});
   for (const line of lines) {
     const wrong = bad.get(line.line);
@@ -762,21 +766,17 @@ function renderProgramEditor(game) {
               line.ticks === null ? '' : String(line.ticks)),
       element('td', {}, element('code', {}, line.text || ' '),
               wrong ? element('span', { class: 'tag warn' }, wrong) : null)));
-    // what a macro line stands for, beneath it
-    for (const expanded of line.expanded || []) {
-      body.append(element('tr', { class: 'expanded' },
-        element('td', {}), element('td', {}),
-        element('td', {}, element('code', {}, `= ${expanded}`))));
+    // what the definition a line opens costs, as a whole, beneath it: the
+    // price of every use of its name, beyond the tick of the call
+    if (line.definition) {
+      body.append(element('tr', { class: 'definition' },
+        element('td', {}),
+        element('td', { class: 'number' }, String(line.definition.ticks)),
+        element('td', {}, element('code', {}, line.definition.name),
+                ' as a whole, each time it is used')));
     }
   }
   table.append(body);
-  // the header a program may #include, for a player who wants its names
-  const headers = (tariff && tariff.headers) || {};
-  for (const name of Object.keys(headers).sort()) {
-    card.append(element('details', { class: 'header' },
-      element('summary', {}, `#include <${name}>`),
-      element('pre', {}, headers[name])));
-  }
 
   card.append(element('div', { class: 'row' },
     element('div', { class: 'grow' }, editor),
@@ -787,6 +787,8 @@ function renderProgramEditor(game) {
     total > cap
       ? element('span', { class: 'tag warn' }, 'over the cap')
       : null));
+  // the word set, for a player who wants a word's stack effect or price
+  card.append(renderWordSet(tariff));
   const accepted = bad.size === 0 && !(check && check.ok === false);
   card.append(element('p', {},
     button('Set program', async () => {
@@ -811,6 +813,52 @@ function renderProgramEditor(game) {
                 ' Fix the marked lines first: a program is not sent until '
                 + 'every line is accepted.')));
   return card;
+}
+
+/**
+ * The word set and its tariff, folded beneath the editor: every word with
+ * its stack effect and what it costs, the built-in constants, and the
+ * machine's sizes - the whole of what a program may be written from, as the
+ * server states it. Nothing here is typed in by hand: it is the table the
+ * server prices by, so the two cannot disagree.
+ */
+function renderWordSet(tariff) {
+  if (!tariff || !tariff.ticks) return null;
+  const stack = tariff.stack || {};
+  const defining = new Set(tariff.defining || []);
+  const panel = element('details', { class: 'word-set' },
+    element('summary', {}, 'The word set and its tariff'));
+  const table = element('table', { class: 'tariff' });
+  table.append(element('thead', {}, element('tr', {},
+    element('th', {}, 'Word'),
+    element('th', {}, 'Stack effect'),
+    element('th', { class: 'number' }, 'Ticks'))));
+  const body = element('tbody', {});
+  for (const [word, cost] of Object.entries(tariff.ticks)) {
+    body.append(element('tr', {},
+      element('td', {}, element('code', {}, word)),
+      element('td', {}, element('code', {}, stack[word] || '')),
+      element('td', { class: 'number' },
+              defining.has(word) ? '' : String(cost))));
+  }
+  table.append(body);
+  panel.append(table);
+  const constants = Object.entries(tariff.constants || {})
+    .map(([name, value]) => `${name} = ${value}`).join(', ');
+  panel.append(element('p', { class: 'small' },
+    `A number, a constant or a variable's name costs ${tariff.number} tick `
+    + `to push; a word the program defines costs ${tariff.call} for the call `
+    + 'and its body as it runs. ',
+    `${[...defining].join(' ')} act when the program is set and cost `
+    + 'nothing. ',
+    `Constants: ${constants}.`));
+  panel.append(element('p', { class: 'small' },
+    `Cells are ${tariff.cell_bits}-bit and wrap. Memory holds `
+    + `${tariff.memory_cells} cells and keeps them between turns; the data `
+    + `stack holds ${tariff.data_depth} and the return stack `
+    + `${tariff.return_depth}, both empty when a run starts. sleep takes `
+    + `1 to ${tariff.max_sleep} turns.`));
+  return panel;
 }
 
 function renderDeploy(game) {
