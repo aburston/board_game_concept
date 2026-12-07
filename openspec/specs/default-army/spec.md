@@ -271,17 +271,18 @@ they have not spent.
 
 ### Requirement: The Default Programs Read As Words
 
-The catalogue's default programs SHALL be written with the preprocessor that
-`program-preprocessor` defines, so as to read as plainly as the language
-allows: each SHALL include `<unit.h>`, name the registers it keeps values in,
-use the header's names for directions and map answers rather than bare
-numbers, and carry no templating a player could not type themselves.
+The catalogue's default programs SHALL be written in the language
+`unit-program` defines so as to read as plainly as it allows: each SHALL
+name what it keeps in memory with `variable` or `constant`, break its
+thinking into short `:` definitions whose names say what they decide, use
+the built-in names for directions and map answers rather than bare numbers,
+and carry nothing a player could not type themselves.
 
 #### Scenario: A default program reads as words
 
 - **WHEN** a player reads back the program of any catalogue type
-- **THEN** it includes `<unit.h>` and names its registers and constants
-- **AND** no instruction in its own text names a direction or map answer by number
+- **THEN** it is made of named definitions and named memory, with a comment saying what each decides
+- **AND** no word in its text names a direction or map answer by number
 
 #### Scenario: A player copies a default program
 
@@ -291,10 +292,10 @@ numbers, and carry no templating a player could not type themselves.
 ### Requirement: The Rewritten Default Programs Keep Their Doctrine
 
 Each rewritten default program SHALL be written for readability first and MAY
-differ in its instructions, register use and exact choices from the program it
-replaces, but SHALL keep the doctrine the catalogue states for it, SHALL be
-deterministic, SHALL fit its type's tick cap on every turn, and SHALL still
-satisfy every scenario this specification sets for the stock army.
+differ in its words, its use of memory and its exact choices from the program
+it replaces, but SHALL keep the doctrine the catalogue states for it, SHALL
+be deterministic, SHALL fit its type's tick cap on every turn, and SHALL
+still satisfy every scenario this specification sets for the stock army.
 
 #### Scenario: The hunter keeps its doctrine
 
