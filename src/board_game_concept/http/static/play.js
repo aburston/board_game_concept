@@ -435,6 +435,12 @@ export function marksFrom(entries, isMine) {
  * What a controller ordered, in the words a player would use. The engine
  * numbers the headings; a trace carries the number.
  */
+// where a controller halted, as a player reads it: the line and the word
+function haltText(trace) {
+  const word = trace.halted_word ? ` (${trace.halted_word})` : '';
+  return `at line ${trace.halted}${word}`;
+}
+
 export function orderText(order) {
   if (order === null || order === undefined) return 'nothing';
   if (order === 'hold') return 'hold';
@@ -512,7 +518,7 @@ function renderTraces(game, record) {
       trace.sleep ? `${trace.sleep} turn${trace.sleep === 1 ? '' : 's'}` : ''));
     row.append(element('td', { class: 'small' },
       trace.halted !== null && trace.halted !== undefined
-        ? element('span', { class: 'tag warn' }, `at line ${trace.halted}`)
+        ? element('span', { class: 'tag warn' }, haltText(trace))
         : ''));
     body.append(row);
   }
@@ -553,9 +559,9 @@ function renderTraceDetail(trace) {
       + `, and ordered ${orderText(trace.order)}.`);
   }
   if (trace.halted !== null && trace.halted !== undefined) {
-    said.push(`Its controller halted at line ${trace.halted}: out of ticks `
-      + 'for the turn, or out of energy to think with, so it gave no order '
-      + 'and holds.');
+    said.push(`Its controller halted ${haltText(trace)}: out of ticks `
+      + 'for the turn, out of energy to think with, or a stack or memory '
+      + 'fault, so it gave no order and holds.');
   }
   if (trace.sleep) {
     said.push(`It goes to sleep for ${trace.sleep} turn`

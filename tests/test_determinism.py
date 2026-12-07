@@ -168,26 +168,23 @@ def test_the_rules_do_not_order_anything_by_identity():
 PROGRAMS = [
     # a hunter: step towards the nearest enemy flag along the longer axis
     ('hunter',
-     'SELF\nFLAG enemy\nJIF neg r0, done\nSUB r0, r6\nSUB r1, r7\n'
-     'MOV r2, r0\nABS r2\nMOV r3, r1\nABS r3\nJIF lt r2, r3, vertical\n'
-     'SIGN r0\nJIF pos r0, east\nMOVE west\nJMP done\n'
-     'east: MOVE east\nJMP done\n'
-     'vertical: SIGN r1\nJIF pos r1, south\nMOVE north\nJMP done\n'
-     'south: MOVE south\ndone: HALT'),
+     'variable dx variable dy\n'
+     'enemy-flag dup 0< if 2drop halt then\n'
+     'pos rot swap - dy ! - dx !\n'
+     'dx @ abs dy @ abs < if dy @ 0 > if south else north then move\n'
+     'else dx @ 0 > if east else west then move then'),
     # a crier: tells everybody where it stands, and reads what it is told
-    ('crier', 'SELF\nSAY all, r0, r1, r2\nRECV\nSTORE r1, 0\nSTORE r2, 1'),
+    ('crier', 'pos health say all recv drop drop 1 ! 0 !'),
     # a sleeper: looks, then sleeps
-    ('sleeper', 'NEAREST enemy\nSTORE r0, 0\nSTORE r1, 1\nSLEEP 1'),
+    ('sleeper', 'nearest-enemy drop 1 ! 0 ! 1 sleep'),
     # a reader: walks to the nearest unknown square and remembers where
     ('reader',
-     'NEAREST unknown\nJIF neg r0, done\nSTORE r0, 5\nSTORE r1, 6\n'
-     'SELF\nLOAD r2, 5\nSUB r2, r0\nSIGN r2\nJIF pos r2, east\n'
-     'JIF neg r2, west\nLOAD r3, 6\nSUB r3, r1\nSIGN r3\n'
-     'JIF pos r3, south\nMOVE north\nJMP done\n'
-     'east: MOVE east\nJMP done\nwest: MOVE west\nJMP done\n'
-     'south: MOVE south\ndone: HALT'),
+     'nearest-unknown drop dup 0< if 2drop halt then 6 ! 5 !\n'
+     '5 @ pos drop - sign dup 0 > if drop east move halt then\n'
+     '0< if west move halt then\n'
+     '6 @ pos nip - 0 > if south else north then move'),
     # a counter: counts its turns in memory and holds
-    ('counter', 'LOAD r0, 0\nADD r0, 1\nSTORE r0, 0\nHOLD'),
+    ('counter', '0 @ 1+ 0 ! hold'),
 ]
 
 

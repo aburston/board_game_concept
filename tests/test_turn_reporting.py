@@ -98,11 +98,11 @@ def test_a_player_is_told_nothing_about_a_namesake_they_do_not_own(tmp_path):
     harness.create(4, 4, [1, 2])
     # the pawns walk at each other and meet on (1, 2) with too little energy
     # left to strike, so the contest decides nothing; the keeps never move
-    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, 'MOVE south'),
+    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, 'south move'),
                        ('K', 'k', 1, 10, 5)],
                    [('P', 'pawn1', 1, 1), ('K', 'keep1', 3, 0)],
                    flag='keep1')
-    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, 'MOVE north'),
+    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, 'north move'),
                        ('K', 'j', 1, 10, 5)],
                    [('P', 'pawn1', 1, 3), ('K', 'keep1', 0, 3)],
                    flag='keep1')
@@ -127,11 +127,11 @@ def test_the_record_holds_what_each_player_was_told(tmp_path):
 
     harness = GameHarness(tmp_path)
     harness.create(4, 4, [1, 2])
-    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, 'MOVE south'),
+    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, 'south move'),
                        ('K', 'k', 1, 10, 5)],
                    [('P', 'pawn1', 1, 1), ('K', 'keep1', 3, 0)],
                    flag='keep1')
-    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, 'MOVE north'),
+    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, 'north move'),
                        ('K', 'j', 1, 10, 5)],
                    [('P', 'pawn1', 1, 3), ('K', 'keep1', 0, 3)],
                    flag='keep1')
@@ -163,8 +163,8 @@ def test_a_turns_rejections_are_that_turns_alone(tmp_path):
     # a pawn that walks off the top of the board on turn 2 and is refused
     # for it, and a lance that walks south into the keep and kills it on
     # turn 3, taking the game: the keep is destroyed and reported no more
-    harness.deploy(1, [('P', 'p', 1, 4, 10, 1, 'MOVE north'),
-                       ('L', 'l', 10, 4, 40, 1, 'MOVE south'),
+    harness.deploy(1, [('P', 'p', 1, 4, 10, 1, 'north move'),
+                       ('L', 'l', 10, 4, 40, 1, 'south move'),
                        ('K', 'k', 1, 10, 5)],
                    [('P', 'pawn1', 3, 0), ('L', 'lance1', 0, 1),
                     ('K', 'keep1', 2, 0)],

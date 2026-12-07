@@ -39,7 +39,7 @@ class ObserverTestCase(CliTestCase):
         observer.read_until(OBSERVER_PROMPT)
         return observer
 
-    def program_file(self, text, name='program_under_test.asm'):
+    def program_file(self, text, name='program_under_test.fs'):
         from cli_harness import TEST_DIR
         path = TEST_DIR / name
         path.write_text(text)
@@ -72,7 +72,7 @@ class ObserverIsReadOnly(ObserverTestCase):
     def test_no_mutating_commands(self):
         observer = self.watching()
         for command in ('add type Cross X 1 1 10', 'add unit Cross x1 0 0',
-                        'set program Cross hunt.asm', 'commit',
+                        'set program Cross hunt.fs', 'commit',
                         'set board 8 8', 'load player player_1.yaml'):
             before = observer.output.count('invalid command')
             observer.send_line(command)
@@ -284,8 +284,8 @@ class WatchingTheReplay(ObserverTestCase):
         client.read_until(CLIENT_PROMPT)
         client.send_line('add type Runner r 2 4 10 3')
         client.read_until_count(CLIENT_PROMPT, 2)
-        path = self.program_file('SELF\nFLAG enemy\nJIF neg r0, rest\n'
-                                 'MOVE south\nHALT\nrest: SLEEP 2\n')
+        path = self.program_file('enemy-flag 0< if drop 2 sleep '
+                                 'else 2drop south move then\n')
         client.send_line(f'set program Runner {path}')
         client.read_until_count(CLIENT_PROMPT, 3)
         client.send_line('add unit Runner r1 0 0')
@@ -307,7 +307,7 @@ class WatchingTheReplay(ObserverTestCase):
         trace = [line.split() for line in shown.splitlines()
                  if line.split()[:1] == ['r1']][-1]
         assert trace[:2] == ['r1', '1']
-        assert '2' in trace                  # SLEEP 2
+        assert '2' in trace                  # 2 sleep
 
 
 if __name__ == '__main__':

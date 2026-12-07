@@ -1168,10 +1168,10 @@ the board and what the turns do to the end of the record.
 
 The system SHALL let a player write or paste the program of one of their
 types in the armoury during setup, listing each line's tick cost beside it
-and what the type's compute buys. A line the instruction set refuses SHALL
-be marked where it stands, and the program SHALL NOT be sent until every
-line is accepted. Compute SHALL be chosen beside the other three statistics,
-and a type whose compute is 0 SHALL be offered no program.
+and what the type's compute buys. A line the word set refuses SHALL be
+marked where it stands, and the program SHALL NOT be sent until every line
+is accepted. Compute SHALL be chosen beside the other three statistics, and
+a type whose compute is 0 SHALL be offered no program.
 
 #### Scenario: Writing a program
 
@@ -1181,7 +1181,7 @@ and a type whose compute is 0 SHALL be offered no program.
 
 #### Scenario: A bad line
 
-- **WHEN** a line is not an instruction the set accepts
+- **WHEN** a line holds a word the set does not accept, or leaves a definition or structure open
 - **THEN** that line is marked with what is wrong
 - **AND** the program is not sent until it is fixed
 
@@ -1250,9 +1250,9 @@ administrator SHALL be able to choose any seat's knowledge.
 The system SHALL show a seat, for the turn being replayed, what each of its
 own units' controllers did: ticks spent, energy charged, the order given,
 what was said and to whom, any message dropped, whether it slept or was
-woken, and whether it halted and at which instruction. It SHALL show no other
-seat's traces, programs or compute. The observer and the administrator SHALL
-see every seat's.
+woken, and whether it halted, at which word and on which line. It SHALL show
+no other seat's traces, programs or compute. The observer and the
+administrator SHALL see every seat's.
 
 #### Scenario: Reading a trace
 
@@ -1261,8 +1261,8 @@ see every seat's.
 
 #### Scenario: A halt is shown where it happened
 
-- **WHEN** a unit's controller halted at the cap on that turn
-- **THEN** its trace says so and names the instruction
+- **WHEN** a unit's controller halted at the cap or at a fault on that turn
+- **THEN** its trace says so and names the word and its line
 - **AND** the unit is shown holding
 
 #### Scenario: The other seat's thinking is withheld
@@ -1270,27 +1270,25 @@ see every seat's.
 - **WHEN** a seat replays a turn
 - **THEN** nothing of any other seat's controllers is shown
 
-### Requirement: The Armoury Prices Macro Lines By Their Expansion
+### Requirement: The Armoury Prices A Line By Its Words
 
-In the armoury's program listing, a line that uses a macro SHALL be priced by
-the ticks of its expansion and SHALL show what it expands to, a directive SHALL
-cost nothing, and a line the preprocessor refuses SHALL be marked with what is
-wrong, so that the program is not sent until it is fixed. The text of the
-built-in headers SHALL be readable from the armoury.
+In the armoury's program listing, a line SHALL be priced by the ticks of the
+words on it, a use of a defined word counting the tick of its call, and a
+line that opens a `:` definition SHALL also show the total ticks of the
+definition's body. A defining word SHALL cost nothing. The tariff of every
+word SHALL be readable from the program editor.
 
-#### Scenario: Writing a program with macros
+#### Scenario: Pricing a definition
 
-- **WHEN** a player types `#include <unit.h>` and a line using one of its helpers
-- **THEN** the include line shows no cost and the helper line shows the ticks of what it expands to
-- **AND** the player can see what that line expands to
+- **WHEN** a player types `: step north move ;` on one line and `step step` on the next
+- **THEN** the first line shows the body's total of 3 ticks and the second shows 2
 
-#### Scenario: A bad macro use
+#### Scenario: A variable costs nothing to define
 
-- **WHEN** a line uses a macro with the wrong number of arguments
-- **THEN** that line is marked with what is wrong
-- **AND** the program is not sent until it is fixed
+- **WHEN** a player types `variable count`
+- **THEN** the line shows no cost
 
-#### Scenario: Reading the unit header
+#### Scenario: Reading the tariff
 
-- **WHEN** a player asks to see `unit.h` from the program editor
-- **THEN** its full text is shown
+- **WHEN** a player asks to see the word set from the program editor
+- **THEN** every word is listed with its stack effect and its ticks

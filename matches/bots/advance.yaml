@@ -15,9 +15,9 @@
 name: Advance
 doctrine: the stock army; Pawns and Heavies step towards the enemy each turn they can afford to, the back rank holds
 programs:
-  Pawn: programs/advance2.asm
-  Heavy: programs/advance8.asm
-  Scout: programs/hold.asm
-  Runner: programs/hold.asm
-  Line: programs/hold.asm
-  Keep: programs/hold.asm
+  Pawn: programs/advance2.fs
+  Heavy: programs/advance8.fs
+  Scout: programs/hold.fs
+  Runner: programs/hold.fs
+  Line: programs/hold.fs
+  Keep: programs/hold.fs

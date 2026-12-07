@@ -15,9 +15,9 @@ and sleeps - and it is what the game was named for.
 The system SHALL let a unit type with compute above 0 carry a program, set
 during setup and fixed when its owner's setup is committed, and SHALL run it
 for every unit of the type on every turn the unit is on the board, awake and
-not destroyed. A program SHALL be a sequence of instructions from the set
-below, one per line, with optional labels and comments, and MAY be empty. A
-type with compute 0 SHALL carry no program, having no controller to run one.
+not destroyed. A program SHALL be Forth source as the requirements below
+define it - words, definitions and comments - and MAY be empty. A type with
+compute 0 SHALL carry no program, having no controller to run one.
 
 #### Scenario: Setting a program on a type
 
@@ -47,124 +47,21 @@ type with compute 0 SHALL carry no program, having no controller to run one.
 ### Requirement: Units Of One Type Share Code And Nothing Else
 
 Every unit of a type SHALL run the same program, and each unit SHALL have its
-own registers, memory, meter, sleep state and inbox, none of which another
-unit can read or write. A program SHALL be able to tell which unit is running
-it, by the unit's number among the units of its type, so that one program can
+own stacks, memory, meter, sleep state and inbox, none of which another unit
+can read or write. A program SHALL be able to tell which unit is running it,
+by the unit's number among the units of its type, so that one program can
 give different units different roles.
 
 #### Scenario: Two units of one type
 
 - **WHEN** two units of one type run their program in the same turn
-- **THEN** each reads its own registers, memory, meter, sleep state and inbox
+- **THEN** each reads its own stacks, memory, meter, sleep state and inbox
 - **AND** neither can read or write the other's
 
 #### Scenario: A unit knows which it is
 
-- **WHEN** the third unit of a type, in name order, runs `SELF`
+- **WHEN** the third unit of a type, in name order, runs `me`
 - **THEN** it reads 2 as its number, and the first reads 0
-
-### Requirement: A Program Is Checked When It Is Set
-
-A program SHALL be checked when it is set, after it is expanded: an
-instruction that is not in the set, a malformed operand, a jump or call to a
-label that does not exist, or a directive the preprocessor refuses SHALL be
-refused, naming the source line, and the type's program SHALL be unchanged.
-A program SHALL NOT be refused for what it would do.
-
-#### Scenario: A program with an unknown instruction
-
-- **WHEN** a player sets a program containing a line that is not an instruction
-- **THEN** it is refused, naming the line
-- **AND** the type's program is as it was
-
-#### Scenario: An unknown instruction from a macro
-
-- **WHEN** a macro expands to a line that is not an instruction
-- **THEN** it is refused, naming the source line that used the macro and the macro's name
-
-#### Scenario: A bad directive
-
-- **WHEN** a program contains a directive the preprocessor does not accept
-- **THEN** it is refused, naming the line
-- **AND** the type's program is as it was
-
-#### Scenario: A jump to nowhere
-
-- **WHEN** a program jumps to a label it does not define
-- **THEN** it is refused, naming the line
-
-#### Scenario: A call to nowhere
-
-- **WHEN** a program calls a label it does not define
-- **THEN** it is refused, naming the line
-
-#### Scenario: A sleep longer than the longest
-
-- **WHEN** a program runs `SLEEP` with a number above 100, or below 1
-- **THEN** it is refused when it is set, naming the line
-
-#### Scenario: A program that would loop
-
-- **WHEN** a program's only path is a loop with no exit
-- **THEN** it is accepted; the cap stops it when it runs
-
-### Requirement: Every Instruction Has One Published Cost
-
-The system SHALL execute exactly the instructions the scenarios below name,
-each costing the ticks they state, and SHALL charge no instruction by what it
-returns, by the turn, or by the board. Register operands are `r0` to `r7`;
-numeric operands are integers. Nothing in the set SHALL read anything but the
-board as the turn began, the army's map, the flags, and the unit's own
-registers, memory and inbox; nothing SHALL yield a random number or the clock.
-
-#### Scenario: The sensors
-
-- **WHEN** a program runs a sensor
-- **THEN** `SELF` (1 tick) sets r0, r1 to my square, r2 health, r3 energy, r4 to 1 if I carry the flag, r5 to my number among my type's units
-- **AND** `TURN` (1) sets r0 to the turn being resolved; `EXTENT` (1) sets r0, r1 to the board's size
-- **AND** `FLAG mine` (2) and `FLAG enemy` (2) set r0, r1 to my flag's square, or the nearest standing enemy flag's, or -1, -1 if none
-- **AND** `CONTACT` (2) sets r0, r1 to the square of the enemy I myself fought last turn and r2, r3 to its attack and health, or r0 to -1 if none
-
-#### Scenario: The map
-
-- **WHEN** a program reads the map
-- **THEN** `MAP ra, rb` (3 ticks) sets r0 to 0 unknown, 1 known empty, 2 friend, 3 enemy or 4 off the board for square (ra, rb), r1 to the turn it was last known, and for an enemy r2, r3 to its attack and health as designed
-- **AND** `NEAREST friend`, `NEAREST enemy` and `NEAREST unknown` (4) set r0, r1 to the nearest such square to mine and r2 to its distance, or -1, -1, -1 if none
-
-#### Scenario: Arithmetic, memory and flow
-
-- **WHEN** a program computes
-- **THEN** `SET r, n`, `MOV r, r`, `ADD r, r|n`, `SUB r, r|n`, `ABS r`, `SIGN r` and `DIST ra, rb` (which sets r0 to the Manhattan distance from my square to (ra, rb)) cost 1 tick each
-- **AND** `LOAD r, a` and `STORE r, a`, with `a` a number or a register naming a memory word, cost 1 each
-- **AND** `JMP label` and `JIF cond, label`, with `cond` one of `zero r`, `notzero r`, `neg r`, `pos r`, `eq r, r`, `lt r, r`, cost 1 each; `CALL label` and `RET` cost 1 each; `HALT` costs 0
-
-#### Scenario: The actuators
-
-- **WHEN** a program acts
-- **THEN** `MOVE dir` (1 tick), with `dir` `north`, `east`, `south`, `west` or a register holding 1 to 4, sets this turn's order, a later `MOVE` replacing an earlier; `HOLD` (1) sets the order to hold
-- **AND** `SAY to, w, w, w` (5) sends three words, numbers or registers, to the friend named `to` or to `all`
-- **AND** `RECV` (2) sets r0 to 1 and r1, r2, r3 to the next unread message's words, or r0 to 0 if none; `FLUSH` (1) discards every unread message
-- **AND** `SLEEP n` (1), with `n` a number from 1 to 100, ends the run and switches the controller off for `n` turns
-
-#### Scenario: Nearest is settled by position
-
-- **WHEN** two squares are equally near
-- **THEN** every `NEAREST` and `FLAG enemy` answers the one in the row nearer the seat's own edge of the board - row 0 for the player placed nearer it, the last row for the other - then the one with the lower x, so that the two seats of a mirror make mirrored choices
-
-#### Scenario: A sensor's cost does not depend on its answer
-
-- **WHEN** `NEAREST enemy` is run with twelve enemies on the map and again with none
-- **THEN** it costs 4 ticks both times
-
-#### Scenario: The same board gives the same orders
-
-- **WHEN** the same program is run twice against the same snapshot, memory and inbox
-- **THEN** it gives the same order, says the same words, and spends the same ticks
-
-#### Scenario: A loop costs what it runs
-
-- **WHEN** a program jumps backwards ten times before falling through
-- **THEN** the ten jumps and everything inside them are counted in its ticks
 
 ### Requirement: Thinking Is Paid For Through The Meter
 
@@ -199,8 +96,9 @@ A controller SHALL halt for the turn when its program has spent a hundred
 times the type's compute in ticks within that turn, so that thinking never
 costs more than 1 energy in one turn, and SHALL halt when the meter would
 charge energy the unit does not have. A halted controller SHALL leave the
-unit with no order for the turn, whatever `MOVE` it had run, and the halt
-SHALL be recorded in the unit's trace with the instruction it stopped at.
+unit with no order for the turn, whatever `move` it had run, and the halt
+SHALL be recorded in the unit's trace with the word it stopped at and that
+word's source line.
 
 #### Scenario: Thinking within a turn
 
@@ -210,36 +108,36 @@ SHALL be recorded in the unit's trace with the instruction it stopped at.
 #### Scenario: Thinking when the energy is gone
 
 - **WHEN** a unit with 0 energy runs a program whose ticks would fill the meter
-- **THEN** it halts at the instruction that would have filled it
+- **THEN** it halts at the word that would have filled it
 - **AND** it gives no order this turn
 
 #### Scenario: A halted program's order is dropped
 
-- **WHEN** a program runs `MOVE north` and then halts at the cap
+- **WHEN** a program runs `north move` and then halts at the cap
 - **THEN** the unit holds this turn
-- **AND** its trace says it halted and at which instruction
+- **AND** its trace says it halted, at which word and on which line
 
 ### Requirement: Sleep Is How A Unit Rests
 
 The system SHALL switch a unit's controller off for `n` turns, `n` being 1 to
-100, when its program runs `SLEEP n`; no sleep SHALL last longer. A sleeping
-unit SHALL give no order, spend no ticks, and recover energy under the rest
-rule like every unit standing on the board. Being in a fight SHALL wake it:
-the exchange is fought on the ordinary terms, and its controller runs again
-on the next turn, whatever `n` remained. Nothing else SHALL wake a sleeper; a
-message SHALL NOT.
+100, when its program runs `sleep` with `n` on the stack; no sleep SHALL last
+longer. A sleeping unit SHALL give no order, spend no ticks, and recover
+energy under the rest rule like every unit standing on the board. Being in a
+fight SHALL wake it: the exchange is fought on the ordinary terms, and its
+controller runs again on the next turn, whatever `n` remained. Nothing else
+SHALL wake a sleeper; a message SHALL NOT.
 
 #### Scenario: Sleeping and resting
 
-- **WHEN** a unit runs `SLEEP 3` on a turn and is not attacked
+- **WHEN** a unit runs `3 sleep` on a turn and is not attacked
 - **THEN** its controller does not run on the next three turns
 - **AND** it recovers 2 energy on each of them, up to the energy its type was designed with
 
 #### Scenario: The longest sleep
 
-- **WHEN** a unit runs `SLEEP 100` and is never attacked
+- **WHEN** a unit runs `100 sleep` and is never attacked
 - **THEN** its controller runs again on the hundred-and-first turn, so no unit is dormant for free
-- **AND** sleeping again costs it the tick of another `SLEEP`
+- **AND** sleeping again costs it the tick of another `sleep`
 
 #### Scenario: Woken by a blow
 
@@ -316,22 +214,22 @@ standing or fighting on it: nothing is sensed from a distance.
 
 ### Requirement: The Radio Carries Three Words
 
-The system SHALL deliver a message a program sends with `SAY` to the named
+The system SHALL deliver a message a program sends with `say` to the named
 friendly unit, or to every friendly unit with a controller when sent to
 `all`, anywhere on the board, at the start of the next turn's think phase. A
-message SHALL be three integers and nothing else. A message to a unit that is
+message SHALL be three cells and nothing else. A message to a unit that is
 not the sender's, or does not exist, SHALL be dropped and recorded in the
 sender's trace.
 
 #### Scenario: A targeted message
 
-- **WHEN** a unit's program runs `SAY runner1, 7, 3, 5` on turn 4
+- **WHEN** a unit's program runs `7 3 5 say runner1` on turn 4
 - **THEN** on turn 5 the friendly unit `runner1` reads 7, 3, 5 from its inbox
 - **AND** no other unit does
 
 #### Scenario: A broadcast
 
-- **WHEN** a unit's program runs `SAY all, 1, 0, 0`
+- **WHEN** a unit's program runs `1 0 0 say all`
 - **THEN** on the next turn every friendly unit with a controller has that message in its inbox
 - **AND** no enemy unit does
 
@@ -344,14 +242,14 @@ sender's trace.
 ### Requirement: The Inbox Persists And Is Ordered
 
 Each unit's inbox SHALL hold every message delivered to it until it is read
-with `RECV` or discarded with `FLUSH`, without limit and without expiry.
+with `recv` or discarded with `flush`, without limit and without expiry.
 Messages SHALL be delivered in a settled order: by the turn they were sent,
 then by the sender's name, then in the order the sender's program said them.
 
 #### Scenario: The inbox persists
 
 - **WHEN** a unit is sent four messages over four turns and reads none of them
-- **THEN** on the fifth turn `RECV` returns them one at a time, oldest first
+- **THEN** on the fifth turn `recv` returns them one at a time, oldest first
 
 #### Scenario: Messages arrive in a settled order
 
@@ -378,8 +276,8 @@ attack, health and energy, and nothing discloses how it thinks.
 
 #### Scenario: A halt is traced
 
-- **WHEN** a controller halts at the cap
-- **THEN** its owner reads, against that turn, that it halted and at which instruction
+- **WHEN** a controller halts, at the cap or at a fault
+- **THEN** its owner reads, against that turn, that it halted, at which word and on which line of the source
 
 #### Scenario: Another seat's trace is withheld
 
@@ -388,50 +286,458 @@ attack, health and energy, and nothing discloses how it thinks.
 
 ### Requirement: A Program May Call A Subroutine
 
-A program SHALL be able to run the code at a label as a subroutine and come
-back: `CALL label` (1 tick) continues at the label and remembers the line
-after the call; `RET` (1 tick) continues at the most recently remembered
-line. Calls SHALL nest to a depth of sixteen. A `RET` with no call to
-return to SHALL end the run, as `HALT` does. A seventeenth nested `CALL`
-SHALL halt the controller for the turn, as reaching the cap does, with the
-unit left without an order and the halt recorded in its trace at the
-`CALL`. The return stack SHALL belong to one run of the program and SHALL
-be empty when the next run begins.
+`: name ... ;` SHALL define `name` as a subroutine: using `name` (1 tick)
+runs its body and comes back, and `;` and `exit` (1 tick each) return to the
+word after the use. Calls SHALL nest to a depth of sixteen on the return
+stack, which `>r` shares. A seventeenth nested call, or a `>r` that would
+overfill the return stack, SHALL halt the controller as a fault. `exit`
+outside a definition SHALL end the run, as `halt` does. A definition SHALL
+NOT hold another, and SHALL NOT use its own name.
 
 #### Scenario: A call and a return
 
-- **WHEN** a program runs `CALL step`, and the code at `step` ends in `RET`
-- **THEN** the instructions at `step` run and the program continues at the line after the `CALL`
-- **AND** the `CALL` and the `RET` cost 1 tick each, and what runs between them costs what it costs
+- **WHEN** a program defines `: step north move ;` and runs `step`
+- **THEN** the body runs and the program continues at the word after `step`
+- **AND** the use and the `;` cost 1 tick each, and what runs between them costs what it costs
 
 #### Scenario: Calls nest
 
-- **WHEN** a subroutine calls another subroutine
-- **THEN** each `RET` returns to the line after the call that reached it
+- **WHEN** a definition uses another defined word
+- **THEN** each return comes back to the word after the use that reached it
+
+#### Scenario: An early return
+
+- **WHEN** a definition runs `exit` inside an `if ... then`
+- **THEN** the rest of the definition is skipped and the program continues after the use
 
 #### Scenario: A stray return
 
-- **WHEN** a program runs `RET` with no call to return to
-- **THEN** the run ends, as at `HALT`, keeping whatever order it had set
+- **WHEN** a program runs `exit` outside any definition
+- **THEN** the run ends, as at `halt`, keeping whatever order it had set
 
 #### Scenario: Calls too deep
 
-- **WHEN** a program's seventeenth nested `CALL` is reached
-- **THEN** the controller halts at that `CALL`, the unit has no order this turn, and the trace records the halt
+- **WHEN** a program's seventeenth nested call is reached
+- **THEN** the controller halts at that use, the unit has no order this turn, and the trace records the halt
 
 #### Scenario: The stack does not outlive the run
 
-- **WHEN** a program ends a run inside a subroutine, by `HALT` or `SLEEP`
+- **WHEN** a program ends a run inside a definition, by `halt` or `sleep`
 - **THEN** the next run begins with nothing to return to
 
-### Requirement: A Program's Text May Use Macros
+#### Scenario: A definition inside a definition
 
-A program's text MAY hold preprocessor directives and macro uses, as
-`program-preprocessor` defines, alongside instructions, labels and comments.
-The instructions every unit of the type runs SHALL be those of the program's
-expansion.
+- **WHEN** a program opens a `:` before the last one's `;`
+- **THEN** it is refused when it is set, naming the line
 
-#### Scenario: Setting a program written with macros
+### Requirement: A Controller Is A Stack Machine
 
-- **WHEN** a player sets a program that includes `<unit.h>` and uses its names
-- **THEN** every unit of that type runs the program's expansion from the first turn of play
+A unit's controller SHALL be a stack machine with no registers: a data stack
+of 32 cells and a return stack of 16 cells, both empty when a run begins and
+discarded when it ends, and the memory the requirement below defines. A
+sensor SHALL push its answer onto the data stack and an actuator SHALL take
+its arguments from it, so that every value a program handles is on a stack
+or in memory.
+
+#### Scenario: A sensor pushes and an actuator pops
+
+- **WHEN** a program runs `pos drop drop north move`
+- **THEN** `pos` leaves the unit's x and y on the stack, the two `drop`s remove them, and `move` takes `north` from the stack as its direction
+
+#### Scenario: The stacks do not outlive the run
+
+- **WHEN** a run ends with three cells left on the data stack
+- **THEN** the next run of that unit begins with both stacks empty
+
+### Requirement: A Cell Is Thirty-Two Bits
+
+Every value a program handles SHALL be a cell: a 32-bit two's-complement
+integer from -2147483648 to 2147483647. Arithmetic SHALL wrap within that
+range. `/` and `mod` SHALL round toward zero and agree with each other, so
+that `a b / b * a b mod +` is `a`; dividing by zero SHALL give 0 and SHALL
+NOT halt. A number in the source that does not fit a cell SHALL be refused
+when the program is set.
+
+#### Scenario: Arithmetic wraps
+
+- **WHEN** a program runs `2147483647 1+`
+- **THEN** the stack holds -2147483648
+
+#### Scenario: Division rounds toward zero
+
+- **WHEN** a program runs `-7 2 /` and then `-7 2 mod`
+- **THEN** the stack holds -3 and -1
+
+#### Scenario: Division by zero
+
+- **WHEN** a program runs `5 0 /`
+- **THEN** the stack holds 0 and the run continues
+
+#### Scenario: A number too big for a cell
+
+- **WHEN** a program's source contains `4294967296`
+- **THEN** it is refused when it is set, naming the line
+
+### Requirement: Memory Is A Thousand And Twenty-Four Cells
+
+Each unit SHALL have a memory of 1024 cells addressed 0 to 1023, every cell
+0 when the unit is deployed and each keeping its value from turn to turn
+until the program writes it. `@` SHALL replace the address on the stack
+with the cell's value and `!` SHALL store the value beneath the address
+into the cell, each at 1 tick. An address outside the memory SHALL halt the
+controller as a fault.
+
+#### Scenario: Memory persists
+
+- **WHEN** a program runs `7 100 !` on one turn and `100 @` on the next
+- **THEN** the stack holds 7
+
+#### Scenario: Memory starts cleared
+
+- **WHEN** a unit's program reads any cell on the first turn of play
+- **THEN** it reads 0
+
+#### Scenario: An address off the end
+
+- **WHEN** a program runs `1024 @`
+- **THEN** the controller halts at `@`, the unit has no order this turn, and the trace records the halt
+
+### Requirement: Flags Are Minus One And Zero
+
+A comparison SHALL push -1 for true and 0 for false, and every word that
+tests a flag SHALL treat any value other than 0 as true, so that flags
+combine with `and`, `or` and `invert` and a sensor's answer can be tested
+without comparing it.
+
+#### Scenario: A true comparison
+
+- **WHEN** a program runs `3 3 =`
+- **THEN** the stack holds -1
+
+#### Scenario: Anything but zero is true
+
+- **WHEN** a program runs `7 if north move then`
+- **THEN** the unit's order is north
+
+### Requirement: A Fault Halts The Controller
+
+Taking from an empty data stack, pushing onto a full one, overfilling the
+return stack and addressing memory outside 0 to 1023 SHALL each halt the
+controller for the turn at the word that caused it, as reaching the cap
+does: the word is not charged, the unit gives no order, and the halt is
+recorded in the trace with the word and its source line.
+
+#### Scenario: Taking from an empty stack
+
+- **WHEN** a program runs `drop` with nothing on the stack
+- **THEN** the controller halts at `drop` and the unit has no order this turn
+
+#### Scenario: Overflowing the data stack
+
+- **WHEN** a program pushes a thirty-third cell
+- **THEN** the controller halts at the word that pushed it
+
+#### Scenario: A fault drops the order
+
+- **WHEN** a program runs `north move` and then faults
+- **THEN** the unit holds this turn
+- **AND** its trace says it halted, at which word and on which line
+
+### Requirement: A Program Is Forth Source
+
+A program SHALL be text of words separated by whitespace. A word SHALL be a
+number, a word of the set these requirements name, a name the program
+defines, or part of a comment: `\` to the end of its line, or `(` to the
+next `)`. Words SHALL be matched without regard to case; a unit's name after
+`say` SHALL be matched exactly. The words outside any definition SHALL be
+what runs each turn, in order, and a name SHALL be defined before it is used.
+
+#### Scenario: Comments cost nothing
+
+- **WHEN** a program's line reads `pos ( -- x y ) \ where am I`
+- **THEN** the line costs 1 tick and runs `pos`
+
+#### Scenario: Case does not matter
+
+- **WHEN** a program runs `NORTH Move`
+- **THEN** it runs as `north move`
+
+#### Scenario: A word used before it is defined
+
+- **WHEN** a program uses `step` on line 3 and defines `: step ... ;` on line 9
+- **THEN** it is refused, naming line 3
+
+### Requirement: A Program's Form Is Checked When It Is Set
+
+A program SHALL be checked when it is set: a word that is neither in the set
+nor defined before its use, a number that does not fit a cell, a definition
+or comment left open, a control structure left unbalanced, a `say` with no
+name, a name defined twice, or more memory defined than there is SHALL be
+refused, naming the source line, and the type's program SHALL be unchanged.
+A program SHALL NOT be refused for what it would do when it runs.
+
+#### Scenario: A program with an unknown word
+
+- **WHEN** a player sets a program containing a word that is neither in the set nor defined
+- **THEN** it is refused, naming the line
+- **AND** the type's program is as it was
+
+#### Scenario: A definition left open
+
+- **WHEN** a program's `: step` has no `;`
+- **THEN** it is refused, naming the line of the `:`
+
+#### Scenario: A structure left unbalanced
+
+- **WHEN** a program has a `begin` with no `until`, `again` or `repeat`
+- **THEN** it is refused, naming the line of the `begin`
+
+#### Scenario: A program that would loop
+
+- **WHEN** a program's only path is a loop with no exit
+- **THEN** it is accepted; the cap stops it when it runs
+
+#### Scenario: A program that would fault
+
+- **WHEN** a program's first word is `drop`
+- **THEN** it is accepted; the fault halts it when it runs
+
+### Requirement: Every Word Has One Published Cost
+
+The system SHALL execute exactly the words the requirements below name, each
+costing the ticks they state, and SHALL charge no word by what it returns,
+by the turn, or by the board. A number, a constant's name and a variable's
+name SHALL cost 1 tick each. Nothing in the set SHALL read anything but the
+board as the turn began, the army's map, the flags and the unit's own
+stacks, memory and inbox; nothing SHALL yield a random number or the clock.
+
+#### Scenario: A sensor's cost does not depend on its answer
+
+- **WHEN** `nearest-enemy` is run with twelve enemies on the map and again with none
+- **THEN** it costs 4 ticks both times
+
+#### Scenario: The same board gives the same orders
+
+- **WHEN** the same program is run twice against the same snapshot, memory and inbox
+- **THEN** it gives the same order, says the same words, and spends the same ticks
+
+#### Scenario: A loop costs what it runs
+
+- **WHEN** a `begin ... until` loop goes round ten times
+- **THEN** the ten `until`s and everything inside them are counted in the ticks
+
+#### Scenario: A line is priced by its words
+
+- **WHEN** a program's line reads `pos dist 3 <`
+- **THEN** its listed cost is 4 ticks: 1 for each word
+
+### Requirement: The Stack Words
+
+`dup drop swap over rot nip tuck 2dup 2drop 2swap` SHALL rearrange the data
+stack as the words of that name do in Forth, and `>r` and `r>` SHALL move
+the top cell to the return stack and back, each costing 1 tick.
+
+#### Scenario: Rearranging the stack
+
+- **WHEN** a program runs `1 2 3 rot`
+- **THEN** the stack holds 2 3 1, top last, and the line cost 4 ticks
+
+#### Scenario: Keeping a value aside
+
+- **WHEN** a program runs `5 >r 1 2 + r>`
+- **THEN** the stack holds 3 5
+
+### Requirement: The Arithmetic And Logic Words
+
+`+ - 1+ 1- negate abs sign min max` SHALL cost 1 tick each and `* / mod`
+SHALL cost 2. `sign` SHALL leave -1, 0 or 1. `and or xor` SHALL be bitwise
+and `invert` SHALL flip every bit, each at 1 tick.
+
+#### Scenario: Arithmetic
+
+- **WHEN** a program runs `7 3 - abs negate`
+- **THEN** the stack holds -4 and the line cost 5 ticks
+
+#### Scenario: Multiplication costs two
+
+- **WHEN** a program runs `6 7 *`
+- **THEN** the stack holds 42 and the line cost 4 ticks
+
+#### Scenario: Flags combine
+
+- **WHEN** a program runs `true false or invert`
+- **THEN** the stack holds 0
+
+### Requirement: The Comparison Words
+
+`= <> < >` SHALL compare the two top cells and `0= 0<` SHALL test the top
+cell against zero, each replacing what it compares with a flag at 1 tick.
+
+#### Scenario: Comparing
+
+- **WHEN** a program runs `2 5 <` and then `0 0=`
+- **THEN** the stack holds -1 -1
+
+### Requirement: The Defining Words
+
+`n constant name`, `variable name` and `create name n allot`, with `n` a
+number, SHALL be compile-time and cost no ticks. `constant` SHALL make
+`name` push `n`; `variable` SHALL give `name` the lowest memory cell no
+definition has taken and `create ... allot` the lowest `n` such cells, so
+that `name` pushes the address. Defining a name twice, redefining a built-in
+word, or defining more cells than the memory holds SHALL be refused.
+
+#### Scenario: A variable
+
+- **WHEN** a program's first definition is `variable count` and it runs `count @ 1+ count !`
+- **THEN** cell 0 is one more than it was, and the line cost 5 ticks
+
+#### Scenario: A constant
+
+- **WHEN** a program defines `20 constant patience` and runs `patience`
+- **THEN** the stack holds 20 and the use cost 1 tick
+
+#### Scenario: An array
+
+- **WHEN** a program defines `variable a` then `create seen 8 allot` and runs `seen 3 +`
+- **THEN** the stack holds 4, the address of the fourth cell of `seen`
+
+#### Scenario: Too much memory
+
+- **WHEN** a program's variables and arrays come to more than 1024 cells
+- **THEN** it is refused when it is set, naming the line that passed the bound
+
+### Requirement: The Built-In Constants
+
+`north east south west` SHALL be 1 to 4, `unknown empty friend enemy
+off-board` 0 to 4, and `true false` -1 and 0, each costing 1 tick as a
+number does.
+
+#### Scenario: A direction by name
+
+- **WHEN** a program runs `east move`
+- **THEN** the unit's order is east and the line cost 2 ticks
+
+### Requirement: The Control Words
+
+`if ... then`, `if ... else ... then`, `begin ... until`, `begin ... again`
+and `begin ... while ... repeat` SHALL branch as in Forth, `if`, `until` and
+`while` taking a flag. `if else until again while repeat` SHALL cost 1 tick
+each time they are passed; `then` and `begin` SHALL cost nothing. `halt`
+SHALL end the run at no cost, keeping the order. A structure left open or
+closed without being opened SHALL be refused.
+
+#### Scenario: A conditional
+
+- **WHEN** a program runs `energy 3 < if 1 sleep else north move then`
+- **THEN** a unit with 2 energy sleeps a turn and a unit with 5 moves north
+
+#### Scenario: A counted loop
+
+- **WHEN** a program runs `3 begin 1- dup 0= until drop`
+- **THEN** the loop runs three times and the line costs 14 ticks
+
+#### Scenario: An unbalanced structure
+
+- **WHEN** a program has an `if` with no `then`
+- **THEN** it is refused when it is set, naming the line of the `if`
+
+#### Scenario: A program that would loop
+
+- **WHEN** a program's only path is `begin again`
+- **THEN** it is accepted; the cap stops it when it runs
+
+### Requirement: The Sensors
+
+`pos ( -- x y )`, `health`, `energy`, `flag?` (-1 if I carry the flag),
+`me` (my number among my type's units), `turn`, `extent ( -- w h )` and
+`dist ( x y -- n )`, the Manhattan distance from my square, SHALL cost 1
+tick. `my-flag` and `enemy-flag ( -- x y )`, giving -1 -1 if there is none,
+and `contact ( -- x y attack health )`, giving -1 -1 -1 -1 if I fought
+nothing last turn, SHALL cost 2.
+
+#### Scenario: Reading myself
+
+- **WHEN** the third unit of a type, in name order, runs `me`
+- **THEN** the stack holds 2, and the first unit's holds 0
+
+#### Scenario: The flags
+
+- **WHEN** a program runs `enemy-flag` with two standing enemy flags
+- **THEN** the stack holds the square of the nearer, and the line cost 2 ticks
+
+#### Scenario: Last turn's fight
+
+- **WHEN** a unit that fought an enemy last turn runs `contact`
+- **THEN** the stack holds that enemy's square, its attack and its health
+
+### Requirement: The Map Words
+
+`map ( x y -- kind turn )` SHALL give a square's kind - 0 unknown, 1 known
+empty, 2 friend, 3 enemy, 4 off the board - and the turn it was last known,
+at 3 ticks. `enemy-at ( x y -- attack health )` SHALL give the design of the
+enemy remembered on a square, or -1 -1, at 3. `nearest-friend`,
+`nearest-enemy` and `nearest-unknown ( -- x y d )` SHALL give the nearest
+such square to mine and its distance, or -1 -1 -1 if none, at 4.
+
+#### Scenario: Reading a square
+
+- **WHEN** a program runs `3 4 map` for a square an enemy was met on at turn 9
+- **THEN** the stack holds `enemy` and 9
+
+#### Scenario: Nearest is settled by position
+
+- **WHEN** two squares are equally near
+- **THEN** every `nearest-` word and `enemy-flag` answers the one in the row nearer the seat's own edge of the board - row 0 for the player placed nearer it, the last row for the other - then the one with the lower x, so that the two seats of a mirror make mirrored choices
+
+#### Scenario: Nothing to find
+
+- **WHEN** a program runs `nearest-unknown` with every square known
+- **THEN** the stack holds -1 -1 -1
+
+### Requirement: The Radio Words
+
+`say name ( w1 w2 w3 -- )` SHALL send the three cells to the friend whose
+name follows `say` in the source, or to every friendly controller when that
+name is `all`, at 5 ticks; a `say` with no name after it SHALL be refused
+when the program is set. `recv ( -- w1 w2 w3 flag )` SHALL give the oldest
+unread message and -1, or four zeros if there is none, at 2 ticks; `flush`
+SHALL discard every unread message at 1.
+
+#### Scenario: Saying
+
+- **WHEN** a program runs `7 3 5 say runner1`
+- **THEN** `runner1` is sent 7, 3, 5 and the line cost 8 ticks
+
+#### Scenario: Receiving nothing
+
+- **WHEN** a program runs `recv` with an empty inbox
+- **THEN** the stack holds 0 0 0 0
+
+#### Scenario: Say without a name
+
+- **WHEN** a program's last word is `say`
+- **THEN** it is refused when it is set, naming the line
+
+### Requirement: The Actuators
+
+`move ( dir -- )` SHALL set this turn's order to the direction 1 to 4 taken
+from the stack, a later `move` replacing an earlier, and SHALL set no order
+for any other value; `hold` SHALL set the order to hold; each costs 1 tick.
+`sleep ( n -- )` SHALL end the run and switch the controller off for `n`
+turns at 1 tick, an `n` below 1 counting as 1 and above 100 as 100.
+
+#### Scenario: Moving
+
+- **WHEN** a program runs `south move north move`
+- **THEN** the unit's order is north
+
+#### Scenario: A direction that is not one
+
+- **WHEN** a program runs `9 move`
+- **THEN** the unit's order is unchanged and the run continues
+
+#### Scenario: A sleep beyond the longest
+
+- **WHEN** a program runs `500 sleep`
+- **THEN** the unit sleeps 100 turns

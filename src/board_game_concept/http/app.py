@@ -141,27 +141,34 @@ def create_app(base_path=None, backend=None, account_store=None):
 
     @app.get('/_/program')
     def program_tariff():
-        """The instruction set's tariff, for an editor that lists a program's
-        ticks as it is typed. Rules rather than game state, so no credential:
-        the same table `domain/program.py` prices every program by."""
-        from ..domain.program import (MAX_SLEEP, TICKS, TICKS_PER_COMPUTE,
-                                      CONDITIONS, DIRECTIONS, HEADERS)
+        """The word set's tariff, for an editor that lists a program's ticks
+        as it is typed. Rules rather than game state, so no credential: the
+        same table `domain/program.py` prices every program by, with each
+        word's stack effect for the reference a player reads beside it."""
+        from ..domain.program import (
+            CALL_TICKS, CELL_BITS, CONSTANTS, DATA_DEPTH, DEFINING,
+            MAX_SLEEP, MEMORY_CELLS, NUMBER_TICKS, RETURN_DEPTH,
+            STACK_EFFECTS, TICKS, TICKS_PER_COMPUTE)
         return jsonify({
             'ticks': TICKS,
+            'stack': STACK_EFFECTS,
+            'constants': CONSTANTS,
+            'defining': list(DEFINING),
+            'number': NUMBER_TICKS,
+            'call': CALL_TICKS,
             'ticks_per_compute': TICKS_PER_COMPUTE,
             'max_sleep': MAX_SLEEP,
-            'conditions': CONDITIONS,
-            'directions': sorted(DIRECTIONS),
-            # the headers a program may #include, by name: what the armoury
-            # shows a player who asks what <unit.h> gives them
-            'headers': HEADERS,
+            'cell_bits': CELL_BITS,
+            'memory_cells': MEMORY_CELLS,
+            'data_depth': DATA_DEPTH,
+            'return_depth': RETURN_DEPTH,
         })
 
     @app.post('/_/program/check')
     def program_check():
         """Check a program without setting it: the listing, or the line the
-        instruction set refuses it at. What the armoury marks a bad line
-        with, from the one parser there is."""
+        word set refuses it at. What the armoury marks a bad line with, from
+        the one compiler there is."""
         from ..domain.program import Program, ProgramError, cap
         body = request.get_json(silent=True) or {}
         text = body.get('program') or ''
@@ -174,9 +181,11 @@ def create_app(base_path=None, backend=None, account_store=None):
         return jsonify({
             'ok': True,
             'lines': [{'line': number, 'text': raw, 'ticks': ticks,
-                       'expanded': expanded}
-                      for number, raw, ticks, expanded
-                      in program.listing(expanded=True)],
+                       'definition': (None if definition is None else
+                                      {'name': definition[0],
+                                       'ticks': definition[1]})}
+                      for number, raw, ticks, definition
+                      in program.listing()],
             'total': program.ticks,
             'cap': cap(compute),
         })

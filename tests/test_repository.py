@@ -327,7 +327,7 @@ def test_a_turn_record_is_replaced_not_added_to(tmp_path):
 def test_a_type_with_a_program_round_trips(tmp_path):
     repository = YamlGameRepository('one', base_path=str(tmp_path))
     repository.ensure()
-    program = 'SELF\nMOVE south ; walk\n'
+    program = 'pos 2drop south move \\ walk\n'
     repository.write_player(1, {'Runner': {
         'name': 'Runner', 'symbol': 'r', 'attack': 2, 'health': 4,
         'energy': 10, 'compute': 5, 'program': program}}, 320)
@@ -351,3 +351,34 @@ def test_a_units_controller_state_round_trips(tmp_path):
     assert read['meter'] == 7
     assert read['memory'] == [[0, 4]]
     assert read['inbox'] == [[1, 2, 3]]
+
+
+def test_a_units_memory_round_trips_as_the_cells_it_wrote(tmp_path):
+    """Memory is 1024 cells held sparsely: a unit that wrote cells 0 and
+    1000 is saved and reloaded with exactly those two pairs, and a cell it
+    never wrote reads 0 when its program fetches it."""
+    from types import SimpleNamespace
+    from board_game_concept.domain.army_map import ArmyMap
+    from board_game_concept.domain.program import Program, Snapshot, run
+    from board_game_concept.storage.serialise import restore_controller
+    repository = YamlGameRepository('one', base_path=str(tmp_path))
+    repository.ensure()
+    record = a_turn_record(1)['units'][0]
+    record.update({'symbol': 'X', 'attack': 1, 'type_attack': 1,
+                   'type_health': 5, 'type_energy': 10, 'state': 2,
+                   'direction': 0, 'destroyed': False, 'on_board': True,
+                   'flag': True, 'memory': [[0, 4], [1000, -7]]})
+    repository.write_units({'board': {'size_x': 4, 'size_y': 4},
+                            'turn': 1, 'player': None, 'units': [record]})
+    read = repository.read_units()[0]
+    assert read['memory'] == [[0, 4], [1000, -7]]
+    unit = SimpleNamespace()
+    restore_controller(unit, read)
+    assert unit.memory == {0: 4, 1000: -7}
+    snap = Snapshot(1, 4, 4, 1, {'x1': (2, 3)}, {1: (2, 3)}, ArmyMap())
+    me = {'x': 2, 'y': 3, 'health': 5, 'energy': 9, 'flag': True,
+          'number': 0}
+    result = run(Program('1023 @ 1 !  1000 @ 2 !'), snap, me, None,
+                 unit.memory, [], 3, 9, 0)
+    assert result.halted is None
+    assert unit.memory == {0: 4, 1: 0, 2: -7, 1000: -7}

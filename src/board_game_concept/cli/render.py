@@ -293,7 +293,9 @@ def print_program(view):
     The header says what the player needs to judge it by: the type's
     compute, how many ticks of thinking an energy buys it, and the most it
     may think in one turn. A line that is a comment or blank costs nothing
-    and shows no ticks.
+    and shows no ticks. Under the line that opens a `:` definition is the
+    total of the definition's body - what a call of it spends - so a word
+    used many times is priced once, where it is defined.
     """
     print(f"{view['type']}: compute {view['compute']}, "
           f"{view['ticks_per_energy']} ticks per energy, "
@@ -304,10 +306,21 @@ def print_program(view):
     rows = []
     for entry in view['lines']:
         rows.append([entry['line'], entry['ticks'], entry['text']])
-        for expanded in entry.get('expanded') or ():
-            rows.append(['', '', '    = ' + expanded])
+        definition = entry.get('definition')
+        if definition:
+            rows.append(['', '', f"    = {definition['name']} costs "
+                                 f"{definition['ticks']} ticks a call"])
     print(table(('LINE', 'TICKS', 'PROGRAM'), rows, numeric=('LINE', 'TICKS')))
     print(f"a straight run costs {view['total']} ticks")
+
+
+def halt_text(trace):
+    """Where a controller halted, as a player reads it: the line and
+    the word, or None for a controller that ran to its end."""
+    if trace.get('halted') is None:
+        return None
+    word = trace.get('halted_word')
+    return f"line {trace['halted']}" + (f" ({word})" if word else '')
 
 
 def order_text(order):
@@ -361,8 +374,7 @@ def print_turn(view):
               'sleep': ('asleep' if trace.get('slept')
                         else trace.get('sleep')),
               'said': len(trace.get('said') or []),
-              'halted': ('line ' + str(trace['halted'])
-                         if trace.get('halted') is not None else None),
+              'halted': halt_text(trace),
               'woken': 'yes' if trace.get('woken') else None}
              for trace in traces],
             headers=('UNIT', 'PLAYER', 'TICKS', 'ENERGY', 'ORDER', 'SLEEP',

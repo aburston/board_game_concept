@@ -373,7 +373,7 @@ def test_one_account_plays_a_game_to_an_outcome(app):
     assert held[1].perform({'kind': 'add_type', 'name': 'T1', 'symbol': 'X',
                             'attack': 5, 'health': 5, 'energy': 20,
                             'compute': 1,
-                            'program': 'MOVE south'}).status_code == 204
+                            'program': 'south move'}).status_code == 204
     assert held[1].perform({'kind': 'add_unit', 'type_name': 'T1',
                             'name': 'u1', 'x': 0, 'y': 0}).status_code == 204
     assert held[1].perform({'kind': 'set_flag',

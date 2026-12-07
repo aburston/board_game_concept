@@ -9,7 +9,10 @@
 # and games 251-270, the eighth series: the whole draw again under the
 # default that plays, the Scout's explorer, the contact rule and the tie-break;
 # and games 281-285, the five pairings with a stock seat once more, under the
-# default programs rewritten with the preprocessor (`add-program-preprocessor`).
+# default programs rewritten with the preprocessor (`add-program-preprocessor`);
+# and games 301-320, the ninth series: the whole draw once more with every
+# program - the catalogue's and the doctrines' - rewritten for the Forth
+# stack machine (`forth-unit-machine`).
 #
 # Each game is one `arena.py` invocation and writes its own log, so the series
 # can be resumed: a game whose log already ends in an outcome line is skipped.
@@ -80,6 +83,26 @@ DRAW="
 283 advance    flag_hunt
 284 flag_hunt  lancers
 285 flag_hunt  heavies
+301 garrison   garrison
+302 advance    garrison
+303 flag_hunt  garrison
+304 screen     garrison
+305 flag_hunt  lancers
+306 flag_hunt  heavies
+307 flag_hunt  runners
+308 flag_hunt  bulwark
+309 flag_hunt  executioner
+310 flag_hunt  fugitive
+311 lancers    heavies
+312 lancers    runners
+313 lancers    bulwark
+314 heavies    runners
+315 heavies    bulwark
+316 runners    bulwark
+317 executioner lancers
+318 fugitive   executioner
+319 flag_hunt  flag_hunt
+320 advance    advance
 "
 
 played() {

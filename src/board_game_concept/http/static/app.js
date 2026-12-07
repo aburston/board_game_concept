@@ -41,7 +41,7 @@ export const state = {
   // it stands. `text: null` is a stored program not yet read into the editor
   program: null,
   programCheck: null,  // the server's last word on that text
-  tariff: null,        // the instruction set's tariff, read once
+  tariff: null,        // the word set's tariff, read once
   // where the replay is: the turn being shown, whether it is playing and at
   // what speed, whether the board is drawn as an army knew it and whose,
   // the turns the record holds, and the unit whose trace is open

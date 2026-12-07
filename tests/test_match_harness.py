@@ -182,9 +182,12 @@ class TestTheViewADoctrineIsGiven:
             'bgcclient> Lance: compute 3, 300 ticks per energy, cap 300 ticks '
             'a turn\n'
             'LINE  TICKS  PROGRAM\n'
-            '   1      1  SELF\n'
-            '   2      0  HALT\n'
-            'a straight run costs 1 ticks\n'
+            '   1      -  \\ rest when spent\n'
+            '   2      3  : rest ( -- ) 1 sleep ;\n'
+            '                 = rest costs 3 ticks a call\n'
+            '   3      4  energy 2 < if rest then\n'
+            '   4      0  halt\n'
+            'a straight run costs 8 ticks\n'
             'bgcclient> error adding unit: that square is occupied\n'
             'bgcclient> ')
         assert said == ['error adding unit: that square is occupied']
@@ -336,7 +339,16 @@ class TestADoctrineIsAFunctionOfItsFile:
         can consult chance, the clock or the other seat."""
         for path in BOTS.rglob('*'):
             if path.is_file():
-                assert path.suffix in ('.yaml', '.asm'), path
+                assert path.suffix in ('.yaml', '.fs'), path
+
+    @pytest.mark.parametrize('need', (3, 8, 9, 11))
+    def test_the_hunters_are_the_games_own(self, need):
+        """A doctrine that hunts runs the catalogue's hunter, with `need`
+        the fare plus the attack of the type that runs it, so the series
+        plays the program the game ships rather than a copy that drifts."""
+        from board_game_concept.domain.army import hunter
+        text = read_program_file(BOTS / 'programs' / f'hunter{need}.fs')
+        assert text.endswith(hunter(need))
 
 
 # --------------------------------------------- the programs run in the game
@@ -477,7 +489,7 @@ class TestThroughTheRealRoles:
         assert 'board 8x8, p1: 320 points, rows 0-3, p2: 320 points, ' \
                'rows 4-7' in log
         assert log.count('is handed 16 units') == 2
-        assert log.count('set program Keep hold.asm') == 2
+        assert log.count('set program Keep hold.fs') == 2
         assert re.search(r'^  -- turn 1\n    p1: places its army', log, re.M)
         assert 'in play 14 v 14  (walls: 2 v 2)' in log
         assert match.status == {1: 'active', 2: 'active'}

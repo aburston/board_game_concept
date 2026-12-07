@@ -19,7 +19,7 @@ from game_harness import GameHarness
 from test_think_phase import setup, unit
 
 PAWN = UnitType('P', 'p', 1, 2, 10)          # a fare of one a square
-QUIET = UnitType('Q', 'q', 1, 4, 10, 5, 'HOLD')
+QUIET = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
 
 
 def rested(events, name):
@@ -124,7 +124,7 @@ def test_a_unit_too_spent_to_strike_back_recovers_two():
 
 def test_a_unit_whose_meter_charged_recovers_two():
     thinker = UnitType('T', 't', 1, 4, 10, 1,
-                       '\n'.join(['SELF'] * 100))            # 100 ticks
+                       '\n'.join(['turn drop'] * 50))          # 100 ticks
     board, players, me = a_pair(mine=thinker)
     me.energy = 5
     board.commit(turn=1)
@@ -132,7 +132,7 @@ def test_a_unit_whose_meter_charged_recovers_two():
 
 
 def test_a_unit_that_thought_a_little_recovers_two():
-    thinker = UnitType('T', 't', 1, 4, 10, 5, 'SELF\nHOLD')
+    thinker = UnitType('T', 't', 1, 4, 10, 5, 'me drop hold')
     board, players, me = a_pair(mine=thinker)
     me.energy = 5
     board.commit(turn=1)
@@ -140,7 +140,7 @@ def test_a_unit_that_thought_a_little_recovers_two():
 
 
 def test_a_sleeping_unit_recovers_two():
-    sleeper = UnitType('S', 's', 1, 4, 10, 5, 'SLEEP 3')
+    sleeper = UnitType('S', 's', 1, 4, 10, 5, '3 sleep')
     board, players, me = a_pair(mine=sleeper)
     me.energy = 2
     board.commit(turn=1)                     # thinks and sleeps

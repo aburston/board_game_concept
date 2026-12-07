@@ -510,6 +510,7 @@ class Board:
             'dropped': list(dropped),
             'sleep': None if result is None else result.sleep,
             'halted': None if result is None else result.halted,
+            'halted_word': None if result is None else result.halted_word,
         }
         self.traces.append(trace)
         unit.trace = trace

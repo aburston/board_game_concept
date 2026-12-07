@@ -263,8 +263,8 @@ class TestServerClientIntegration(unittest.TestCase):
         server.send_line('commit')
         server.read_until('wait for player commit')
 
-        south = self.program_file('south.asm', 'MOVE south\n')
-        north = self.program_file('north.asm', 'MOVE north\n')
+        south = self.program_file('south.fs', 'south move\n')
+        north = self.program_file('north.fs', 'north move\n')
 
         # attack 5 with energy 1: enough energy to move once, never enough to
         # attack, so neither unit can win the square
@@ -493,8 +493,8 @@ class TestServerClientIntegration(unittest.TestCase):
         server.send_line('commit')
         server.read_until('wait for player commit')
 
-        south = self.program_file('south.asm', 'MOVE south\n')
-        north = self.program_file('north.asm', 'MOVE north\n')
+        south = self.program_file('south.fs', 'south move\n')
+        north = self.program_file('north.fs', 'north move\n')
 
         # attack 1 against health 3 and 10: several rounds of attrition before
         # the cross wins the square. Their controllers walk them into the
@@ -722,7 +722,7 @@ class TestWorkSurvivesASession(unittest.TestCase):
 
     def test_a_client_killed_mid_setup_gets_its_program_back(self):
         self.established_game(players=(1,))
-        hunt = self.program_file('hunt.asm', 'MOVE north\nHALT\n')
+        hunt = self.program_file('hunt.fs', 'north move\nhalt\n')
 
         doomed = self.start_client('test-01', 1)
         self.wait_for(doomed, 'bgcclient> ', 1)
@@ -734,13 +734,13 @@ class TestWorkSurvivesASession(unittest.TestCase):
         self.wait_for(revived, 'bgcclient> ', 1)
 
         listed = self.shown(revived, 'bgcclient> ', 'show program Runner')
-        self.assertIn('MOVE north', listed)
+        self.assertIn('north move', listed)
         self.assertIn('compute 2', listed)
 
     def test_a_restored_program_can_be_changed_before_committing(self):
         self.established_game(players=(1,))
-        first = self.program_file('first.asm', 'MOVE north\n')
-        second = self.program_file('second.asm', 'MOVE south\n')
+        first = self.program_file('first.fs', 'north move\n')
+        second = self.program_file('second.fs', 'south move\n')
 
         doomed = self.start_client('test-01', 1)
         self.wait_for(doomed, 'bgcclient> ', 1)

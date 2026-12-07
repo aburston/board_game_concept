@@ -268,43 +268,49 @@ def test_a_program_is_written_listed_and_read_back(app):
     ada = _player(app, 'ada')
     ada.claim_seat(GAME, 1)
 
-    # the tariff the editor prices each line by, and checks a mnemonic
+    # the tariff the editor prices each line by, and checks a word
     # against, is the server's own
     tariff = ada.program_tariff().get_json()
-    assert tariff['ticks']['MOVE'] == 1 and tariff['ticks']['SAY'] == 5
+    assert tariff['ticks']['move'] == 1 and tariff['ticks']['say'] == 5
+    assert tariff['stack']['move'] == '( dir -- )'
+    assert tariff['constants']['south'] == 3
     assert tariff['ticks_per_compute'] == 100
 
     # a line the set refuses is named before anything is sent...
-    refused = ada.check_program('SELF\nFLY away\n', 3).get_json()
+    refused = ada.check_program('pos 2drop\nfly away\n', 3).get_json()
     assert refused == {'ok': False, 'line': 2,
-                       'message': 'FLY is not an instruction'}
-    # ...and an accepted program is listed with its ticks and cap
-    listed = ada.check_program('SELF\nMOVE south\n', 3).get_json()
+                       'message': 'fly is not a word'}
+    # ...and an accepted program is listed with its ticks, its definitions
+    # and its cap
+    listed = ada.check_program(': step ( -- ) south move ;\nstep\n',
+                               3).get_json()
     assert listed['ok'] is True and listed['cap'] == 300
-    assert [(line['line'], line['ticks']) for line in listed['lines']] == [
-        (1, 1), (2, 1)]
+    assert [(line['line'], line['ticks'], line['definition'])
+            for line in listed['lines']] == [
+        (1, 3, {'name': 'step', 'ticks': 3}), (2, 1, None)]
+    assert listed['total'] == 4
 
     assert ada.perform(GAME, 1, {
         'kind': 'add_type', 'name': 'Runner', 'symbol': 'r',
         'attack': 1, 'health': 4, 'energy': 10, 'compute': 3}).status_code == 204
     assert ada.perform(GAME, 1, {
         'kind': 'set_program', 'type_name': 'Runner',
-        'program': 'SELF\nMOVE south\n'}).status_code == 204
+        'program': 'pos 2drop\nsouth move\n'}).status_code == 204
     types = ada.read_view(GAME, 1, 'types').get_json()['types']
     runner = [entry for entry in types if entry['name'] == 'Runner'][0]
     assert runner['compute'] == 3 and runner['program'] is True
     assert runner['cost'] == 1 + 4 + 10 + 3
 
     back = ada.read_program(GAME, 1, 'Runner').get_json()['program']
-    assert back['program'] == 'SELF\nMOVE south\n'
-    assert back['total'] == 2 and back['cap'] == 300
+    assert back['program'] == 'pos 2drop\nsouth move\n'
+    assert back['total'] == 4 and back['cap'] == 300
 
     # a type with no compute has no controller to program
     assert ada.perform(GAME, 1, {
         'kind': 'add_type', 'name': 'Wall', 'symbol': 'W',
         'attack': 0, 'health': 10, 'energy': 0, 'compute': 0}).status_code == 204
     refused = ada.perform(GAME, 1, {'kind': 'set_program', 'type_name': 'Wall',
-                                    'program': 'HOLD'})
+                                    'program': 'hold'})
     assert refused.status_code == 400
     assert 'no controller' in refused.get_json()['error']
 
@@ -444,7 +450,7 @@ def test_what_a_turn_refused_is_read_from_the_record(app):
     bob.claim_seat(GAME, 2)
     # ada's controller walks north off the top of the board every turn and
     # is refused for it; bob's stands still
-    _deploy(ada, GAME, 1, 'X', (0, 0), compute=1, program='MOVE north')
+    _deploy(ada, GAME, 1, 'X', (0, 0), compute=1, program='north move')
     _deploy(bob, GAME, 2, 'O', (1, 1))
     ada.commit(GAME, 1)
     bob.commit(GAME, 2)
@@ -472,7 +478,7 @@ def test_what_a_turn_did_is_read_from_the_record(app):
     ada, bob = _player(app, 'ada'), _player(app, 'bob')
     ada.claim_seat(GAME, 1)
     bob.claim_seat(GAME, 2)
-    _deploy(ada, GAME, 1, 'X', (0, 0), compute=1, program='MOVE south')
+    _deploy(ada, GAME, 1, 'X', (0, 0), compute=1, program='south move')
     _deploy(bob, GAME, 2, 'O', (0, 1))
     ada.commit(GAME, 1)
     bob.commit(GAME, 2)
@@ -632,7 +638,7 @@ def test_a_fallen_flag_is_on_no_square(app):
     ada.claim_seat(GAME, 1)
     bob.claim_seat(GAME, 2)
     _deploy(ada, GAME, 1, 'X', (0, 0), health=8, energy=20, compute=1,
-            program='MOVE south')
+            program='south move')
     _deploy(bob, GAME, 2, 'O', (0, 1), health=1, energy=3)
     ada.commit(GAME, 1)
     bob.commit(GAME, 2)
@@ -915,8 +921,7 @@ def test_a_type_met_is_remembered_after_contact_is_lost(app):
     # fight to the death would end the game and there would be no turn
     # afterwards in which contact could be lost
     _deploy(ada, GAME, 1, 'X', (0, 1), energy=3, compute=1,
-            program='SELF\nSET r1, 3\nJIF lt r3, r1, rest\nMOVE south\n'
-                    'HALT\nrest: HOLD')
+            program='energy 3 < if hold else south move then')
     _deploy(bob, GAME, 2, 'O', (0, 2), energy=3)
     ada.commit(GAME, 1)
     bob.commit(GAME, 2)
@@ -1485,7 +1490,7 @@ def test_the_board_as_an_army_knew_it(app):
     ada, bob = _player(app, 'ada'), _player(app, 'bob')
     ada.claim_seat(GAME, 1)
     bob.claim_seat(GAME, 2)
-    _deploy(ada, GAME, 1, 'X', (0, 0), compute=1, program='MOVE south')
+    _deploy(ada, GAME, 1, 'X', (0, 0), compute=1, program='south move')
     _deploy(bob, GAME, 2, 'O', (3, 3))
     ada.commit(GAME, 1)
     bob.commit(GAME, 2)

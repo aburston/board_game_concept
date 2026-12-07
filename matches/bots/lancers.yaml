@@ -16,8 +16,8 @@ name: Lancers
 doctrine: 11 x Lance (a8 h2 e10 c4) + Keep with the flag; every Lance hunts
 rebuild: true
 types:
-  - {name: Lance, symbol: '!', attack: 8, health: 2, energy: 10, compute: 4, program: programs/hunter9.asm}
-  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.asm}
+  - {name: Lance, symbol: '!', attack: 8, health: 2, energy: 10, compute: 4, program: programs/hunter9.fs}
+  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.fs}
 units:   # type, name, column, depth from my own edge
   - [Lance, lance1, 0, 3]
   - [Lance, lance2, 1, 3]
