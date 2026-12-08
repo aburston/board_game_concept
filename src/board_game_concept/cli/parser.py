@@ -118,8 +118,9 @@ class Parser:
         subject = self.tokens.take()
         if subject not in SHOW_SUBJECTS:
             raise ParseError('invalid show command', self.tokens.position)
-        if subject == 'program':
-            # `show program <type> [json]`: a type's program with its ticks
+        if subject in ('program', 'machine'):
+            # `show program <type> [json]`: a type's program with its ticks;
+            # `show machine <type> [json]`: the machine code it compiled to
             if self.tokens.remaining() not in (1, 2):
                 raise ParseError('must provide the name of a type',
                                  self.tokens.position)

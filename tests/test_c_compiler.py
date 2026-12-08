@@ -7,6 +7,7 @@ these hold the compiler and the machine alone; the service that compiles a
 type's program when it is set is `test_think_phase.py`'s business.
 """
 
+import json
 import shutil
 import subprocess
 
@@ -14,10 +15,12 @@ import pytest
 
 from board_game_concept.domain import preprocessor
 from board_game_concept.domain.army_map import ArmyMap
-from board_game_concept.domain.compiler import compile
+from board_game_concept.domain import army
+from board_game_concept.domain.compiler import (
+    BUILTINS, compile, cost_table, example_program)
 from board_game_concept.domain.program import (
-    CALL_DEPTH, DATA_DEPTH, MEMORY_CELLS, TICKS, ProgramError, Snapshot,
-    cap, run)
+    CALL_DEPTH, DATA_DEPTH, MAX_SLEEP, MEMORY_CELLS, TICKS, TICKS_PER_COMPUTE,
+    ProgramError, Snapshot, cap, run)
 
 H = '#include <unit.h>\n'
 
@@ -1241,3 +1244,80 @@ class TestACCompilerAgrees:
         ok, stderr = cc_accepts(H + 'int main(void) {\n    hold()\n'
                                 '    return 0;\n}\n', tmp_path)
         assert not ok and 'expected' in stderr
+
+    @pytest.mark.parametrize('name', sorted(
+        name for name, record in army.types().items() if record['program']))
+    def test_every_default_program(self, name, tmp_path):
+        source = army.types()[name]['program']
+        compile(source)
+        ok, stderr = cc_accepts(source, tmp_path, name.lower())
+        assert ok, stderr
+
+    @pytest.mark.parametrize('row', [
+        pytest.param(row, id=row.get('what') or row.get('name'))
+        for row in cost_table()['operations'] + cost_table()['builtins']])
+    def test_every_example_of_the_cost_table(self, row, tmp_path):
+        where = 'function' if row.get('what') == 'return from a function' \
+            else 'main'
+        source, _at = example_program(row['example'], where)
+        ok, stderr = cc_accepts(source, tmp_path, 'example')
+        assert ok, stderr
+
+
+class TestTheCostTable:
+    """What a player reads beside the editor is what the compiler charges:
+    each row is priced by compiling the line it shows."""
+
+    def test_each_row_is_what_its_example_line_compiles_to(self):
+        table = cost_table()
+        rows = table['operations'] + table['builtins']
+        assert len(rows) > 40
+        for row in rows:
+            where = 'function' \
+                if row.get('what') == 'return from a function' else 'main'
+            source, at = example_program(row['example'], where)
+            compiled = compile(source)
+            number, raw, ticks, _opened = compiled.lines[at - 1]
+            assert (number, raw) == (at, row['example'])
+            assert (ticks or 0) == row['line_ticks'], row
+            assert isinstance(row['ticks'], int) and row['ticks'] >= 0
+            assert row['note']
+
+    def test_the_operations_say_what_the_spec_prices(self):
+        by_what = {row['what']: row for row in cost_table()['operations']}
+        assert by_what['a number, or a name from #define or const']['ticks'] == 1
+        assert by_what['reading a variable']['ticks'] == 2
+        assert by_what['assigning to a variable']['ticks'] == 2
+        assert by_what['+ -']['ticks'] == 1
+        assert by_what['* / %']['ticks'] == 2
+        assert by_what['== != < > in a test']['ticks'] == 1
+        assert by_what['if']['ticks'] == 1
+        assert by_what['calling a function']['ticks'] == 1
+        assert by_what['return in main']['ticks'] == 0
+        # `x = y + 1;` is a read, a number, the sum and a store
+        assert by_what['+ -']['line_ticks'] == 2 + 1 + 1 + 2
+
+    def test_every_builtin_is_in_the_table_with_its_prototype(self):
+        rows = {row['name']: row for row in cost_table()['builtins']}
+        assert set(rows) == set(BUILTINS)
+        for name, row in rows.items():
+            assert TICKS[BUILTINS[name]] == row['ticks']
+            assert row['prototype'] in preprocessor.UNIT_H
+            assert name + '(' in row['prototype']
+        assert rows['say']['prototype'] == \
+            'void say(const char *to, int a, int b, int c)'
+        assert rows['sleep']['prototype'] == '_Noreturn void sleep(int turns)'
+
+    def test_the_limits_are_the_machines(self):
+        table = cost_table()
+        assert table['ticks_per_compute'] == TICKS_PER_COMPUTE
+        assert table['max_sleep'] == MAX_SLEEP
+        assert table['cell_bits'] == 32
+        assert table['memory_cells'] == MEMORY_CELLS
+        assert table['data_depth'] == DATA_DEPTH
+        assert table['call_depth'] == CALL_DEPTH
+
+    def test_the_table_speaks_c_and_not_forth(self):
+        text = json.dumps(cost_table())
+        for word in ('2drop', ' @ ', ' ! ', 'dup', '( --'):
+            assert word not in text, word

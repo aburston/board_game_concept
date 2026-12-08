@@ -214,15 +214,35 @@ def test_a_turn_record_round_trips(tmp_path):
 
 
 def test_a_type_with_a_program_round_trips(tmp_path):
+    """The source, and the machine code it compiled to when it was set -
+    the text and the map from its lines to the source's - come back as
+    they were written."""
+    from board_game_concept.domain.compiler import compile
+    from c_programs import WALK_SOUTH
     repository = SqliteGameRepository('one', base_path=str(tmp_path))
     repository.ensure()
-    program = 'pos 2drop south move \\ walk\n'
+    compiled = compile(WALK_SOUTH)
+    machine = {'text': compiled.machine, 'lines': list(compiled.line_map)}
     repository.write_player(1, {'Runner': {
         'name': 'Runner', 'symbol': 'r', 'attack': 2, 'health': 4,
-        'energy': 10, 'compute': 5, 'program': program}}, 320)
+        'energy': 10, 'compute': 5, 'program': WALK_SOUTH,
+        'machine': machine}}, 320)
     read = repository.read_player(1)['types']['Runner']
     assert read['compute'] == 5
-    assert read['program'] == program
+    assert read['program'] == WALK_SOUTH
+    assert read['machine'] == machine
+    assert read['machine']['lines'] == compiled.line_map
+    assert read['machine']['text'].startswith('\\ ')
+
+
+def test_a_type_without_a_program_has_no_machine_code(tmp_path):
+    repository = SqliteGameRepository('one', base_path=str(tmp_path))
+    repository.ensure()
+    repository.write_player(1, {'Wall': {
+        'name': 'Wall', 'symbol': 'W', 'attack': 0, 'health': 10,
+        'energy': 0, 'compute': 0, 'program': None, 'machine': None}}, 320)
+    read = repository.read_player(1)['types']['Wall']
+    assert read['program'] is None and read['machine'] is None
 
 
 def test_a_view_withholds_the_other_seats_controllers(tmp_path):

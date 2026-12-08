@@ -430,7 +430,8 @@ def _a_programmed_game(base_path, gameno='programmed'):
                        'attack': 1, 'health': 4, 'energy': 10, 'compute': 2})
         web.post(f'/games/{gameno}/players/{number}/commands',
                  json={'kind': 'set_program', 'type_name': 'Runner',
-                       'program': 'pos 2drop\n3 sleep\n'})
+                       'program': '#include <unit.h>\n'
+                                  'int main(void) { pos(); sleep(3); }\n'})
         web.post(f'/games/{gameno}/players/{number}/commands',
                  json={'kind': 'add_unit', 'type_name': 'Runner',
                        'name': f'u{number}', 'x': square[0], 'y': square[1]})
@@ -442,6 +443,13 @@ def _a_programmed_game(base_path, gameno='programmed'):
     return web
 
 
+SOUTH_C = ('#include <unit.h>\n'
+           'int main(void) {\n'
+           '    pos();\n'
+           '    move(SOUTH);\n'
+           '}\n')
+
+
 def test_a_program_is_set_and_read_back_with_its_listing(tmp_path):
     _set_up_in_setup(tmp_path)
     web = _client(tmp_path)
@@ -450,75 +458,106 @@ def test_a_program_is_set_and_read_back_with_its_listing(tmp_path):
                    'attack': 1, 'health': 4, 'energy': 10, 'compute': 3})
     assert web.post('/games/two/players/1/commands',
                     json={'kind': 'set_program', 'type_name': 'Runner',
-                          'program': 'pos 2drop\nsouth move\n'}).status_code == 204
+                          'program': SOUTH_C}).status_code == 204
 
     listing = web.get('/games/two/players/1/programs/Runner').get_json()
+    assert listing['program']['program'] == SOUTH_C
     assert listing['program']['compute'] == 3
     assert listing['program']['cap'] == 300
-    # `pos` and `2drop` cost a tick each; `south` is a literal, `move` a word
+    # the include, main's opening and its closing brace cost nothing; the
+    # sensor is a tick and dropping its answer another; the direction is a
+    # number and the move a word
     assert [(line['line'], line['ticks']) for line in
-            listing['program']['lines']] == [(1, 2), (2, 2)]
+            listing['program']['lines']] == [
+        (1, None), (2, None), (3, 2), (4, 2), (5, None)]
     assert listing['program']['total'] == 4
-    # a line that opens no definition has none to total
-    assert [line['definition'] for line in listing['program']['lines']] == [
-        None, None]
+    # no line opens a function, and none is refused
+    assert all(line['function'] is None and line['error'] is None
+               for line in listing['program']['lines'])
+    # the machine code the units run comes with the source, for whoever
+    # asks: each source line as a comment above the words it became
+    assert ('\\ 4:     move(SOUTH);\n3 move\n'
+            in listing['program']['machine'])
 
 
-def test_a_program_with_a_definition_is_priced_where_it_is_defined(tmp_path):
-    """A `:` line carries its definition's total, and a line that uses the
-    word pays a tick for the call: the straight run prices the top level,
-    the definition is priced once, where it is written."""
+STEP_C = ('#include <unit.h>\n'
+          '/* step one way, resting first when low */\n'
+          'void step(int direction) {\n'
+          '    if (energy() < 2) sleep(1);\n'
+          '    move(direction);\n'
+          '}\n'
+          'int main(void) { step(SOUTH); }\n')
+
+
+def test_a_program_with_a_function_is_priced_where_it_is_defined(tmp_path):
+    """A function's opening line carries its total, and a line that calls
+    it pays a tick for the call: the straight run prices main with its
+    calls followed, the function is priced once, where it is written."""
     _set_up_in_setup(tmp_path)
     web = _client(tmp_path)
     web.post('/games/two/players/1/commands',
              json={'kind': 'add_type', 'name': 'Runner', 'symbol': 'r',
                    'attack': 1, 'health': 4, 'energy': 10, 'compute': 3})
-    text = ('\\ step one way, then rest\n'
-            ': step ( dir -- )\n'
-            '  energy 2 < if drop 1 sleep exit then\n'
-            '  move ;\n'
-            'south step\n')
     assert web.post('/games/two/players/1/commands',
                     json={'kind': 'set_program', 'type_name': 'Runner',
-                          'program': text}).status_code == 204
+                          'program': STEP_C}).status_code == 204
     listing = web.get('/games/two/players/1/programs/Runner').get_json()
     program = listing['program']
-    assert program['program'] == text
-    assert [(line['line'], line['ticks'], line['definition'])
+    assert program['program'] == STEP_C
+    assert [(line['line'], line['ticks'], line['function'])
             for line in program['lines']] == [
         (1, None, None),
-        (2, None, {'name': 'step', 'ticks': 10}),
-        (3, 8, None),                      # energy 2 < if drop 1 sleep exit
-        (4, 2, None),                      # move ;
-        (5, 2, None)]                      # south, and the call
-    # a straight run is the top level with its calls followed: the literal,
-    # the call and the body
-    assert program['total'] == 12
+        (2, None, None),
+        (3, 2, {'name': 'step', 'ticks': 12}),   # taking the argument
+        (4, 6, None),            # the sensor, 2, <, if, 1, sleep
+        (5, 3, None),            # the parameter's read and the move
+        (6, 1, None),            # the return
+        (7, 2, None)]            # the direction and the call
+    # a straight run is main with its calls followed: the direction, the
+    # call and the function's body
+    assert program['total'] == 14
+
+    # the same listing comes from a check, before the program is set
+    checked = web.post('/_/program/check',
+                       json={'program': STEP_C, 'compute': 3}).get_json()
+    assert checked['ok'] is True
+    assert checked['lines'] == program['lines']
+    assert checked['total'] == 14 and checked['cap'] == 300
+    assert checked['machine'] == program['machine']
+    assert '\\ 7: int main(void) { step(SOUTH); }\n3 step\n' in \
+        checked['machine']
 
 
-def test_the_tariff_is_published_for_the_editor(tmp_path):
-    """The one table the server prices by, with what an editor needs to
-    draw a reference beside it: each word's stack effect, the built-in
-    constants, the defining words and the machine's sizes."""
-    from board_game_concept.domain import program as machine
+def test_the_cost_table_is_published_for_the_editor(tmp_path):
+    """The one table the server prices by, in the language's terms: each
+    operation and each function of unit.h with its ticks, a line of C that
+    uses it and what that line costs, the ticks a point of compute buys and
+    the machine's limits. Nothing of the machine's own words."""
+    from board_game_concept.domain import compiler
     web = _client(tmp_path)
-    tariff = web.get('/_/program').get_json()
-    assert tariff['ticks'] == machine.TICKS
-    assert tariff['stack'] == machine.STACK_EFFECTS
-    assert tariff['constants'] == machine.CONSTANTS
-    assert tariff['defining'] == list(machine.DEFINING)
-    assert tariff['ticks']['move'] == 1 and tariff['ticks']['say'] == 5
-    assert tariff['ticks']['*'] == 2 and tariff['ticks']['halt'] == 0
-    assert tariff['stack']['pos'] == '( -- x y )'
-    assert tariff['constants']['north'] == 1
-    assert tariff['number'] == 1 and tariff['call'] == 1
-    assert tariff['ticks_per_compute'] == 100
-    assert tariff['max_sleep'] == 100
-    assert tariff['cell_bits'] == 32
-    assert tariff['memory_cells'] == 1024
-    assert tariff['data_depth'] == 32 and tariff['return_depth'] == 16
-    # nothing of the retired preprocessor
-    assert 'headers' not in tariff
+    table = web.get('/_/program').get_json()
+    assert table == json.loads(json.dumps(compiler.cost_table()))
+    by_what = {row['what']: row for row in table['operations']}
+    assert by_what['* / %']['ticks'] == 2
+    assert by_what['reading a variable']['ticks'] == 2
+    assert by_what['reading a variable']['example'] == 'x = y;'
+    assert by_what['reading a variable']['line_ticks'] == 4
+    by_name = {row['name']: row for row in table['builtins']}
+    assert set(by_name) == set(compiler.BUILTINS)
+    assert by_name['move']['ticks'] == 1 and by_name['say']['ticks'] == 5
+    assert by_name['halt']['ticks'] == 0
+    assert by_name['pos']['prototype'] == 'struct point pos(void)'
+    for row in table['operations'] + table['builtins']:
+        assert set(row) >= {'ticks', 'example', 'line_ticks', 'note'}
+    assert table['ticks_per_compute'] == 100
+    assert table['max_sleep'] == 100
+    assert table['cell_bits'] == 32
+    assert table['memory_cells'] == 1024
+    assert table['data_depth'] == 32 and table['call_depth'] == 16
+    # nothing of the machine: no word set, no stack effects, no Forth
+    assert 'stack' not in table and 'defining' not in table
+    assert '( --' not in json.dumps(table)
+    assert '2drop' not in json.dumps(table)
 
 
 def test_a_bad_program_is_refused_naming_the_line(tmp_path):
@@ -527,19 +566,28 @@ def test_a_bad_program_is_refused_naming_the_line(tmp_path):
     web.post('/games/two/players/1/commands',
              json={'kind': 'add_type', 'name': 'Runner', 'symbol': 'r',
                    'attack': 1, 'health': 4, 'energy': 10, 'compute': 3})
+    bad = '#include <unit.h>\nint main(void) {\n    fly();\n}\n'
     refused = web.post('/games/two/players/1/commands',
                        json={'kind': 'set_program', 'type_name': 'Runner',
-                             'program': 'pos 2drop\nfly away\n'})
+                             'program': bad})
     assert refused.status_code == 400
-    assert 'line 2' in refused.get_json()['error']
-    assert 'fly' in refused.get_json()['error']
+    assert refused.get_json()['error'] == \
+        'the program is refused at line 3: fly is not declared'
+    # the type's program is as it was
+    assert web.get('/games/two/players/1/programs/Runner'
+                   ).get_json()['program']['program'] is None
 
-    # a program checked without being set is refused the same way
+    # a program checked without being set is refused the same way, with
+    # the source lines listed and the message on the line it names
     checked = web.post('/_/program/check',
-                       json={'program': 'pos 2drop\nfly away\n',
-                             'compute': 3}).get_json()
-    assert checked == {'ok': False, 'line': 2,
-                       'message': 'fly is not a word'}
+                       json={'program': bad, 'compute': 3}).get_json()
+    assert checked['ok'] is False
+    assert (checked['line'], checked['message']) == (3, 'fly is not declared')
+    assert [(line['line'], line['ticks'], line['error'])
+            for line in checked['lines']] == [
+        (1, None, None), (2, None, None), (3, None, 'fly is not declared'),
+        (4, None, None)]
+    assert 'machine' not in checked and 'total' not in checked
 
 
 def test_a_seat_reads_its_own_program_and_not_the_other_seats(tmp_path):
@@ -569,8 +617,11 @@ def test_a_seats_request_for_another_seats_trace_gets_nothing(tmp_path):
     web = _a_programmed_game(tmp_path)
     second = web.get('/games/programmed/players/1/turns/2').get_json()['turn']
     assert {trace['unit'] for trace in second['traces']} == {'u1'}
-    # and nothing of any program: not its text, not its listing
-    assert '2drop' not in json.dumps(second) and '3 sleep' not in json.dumps(second)
+    # and nothing of any program: not its text, not its listing, not its
+    # machine code
+    served = json.dumps(second)
+    assert 'pos()' not in served and 'sleep(3)' not in served
+    assert '2drop' not in served and '3 sleep' not in served
     # the observer is given every seat's
     everyone = web.get('/games/programmed/players/1000/turns/2'
                        ).get_json()['turn']

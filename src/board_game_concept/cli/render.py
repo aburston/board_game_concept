@@ -293,9 +293,10 @@ def print_program(view):
     The header says what the player needs to judge it by: the type's
     compute, how many ticks of thinking an energy buys it, and the most it
     may think in one turn. A line that is a comment or blank costs nothing
-    and shows no ticks. Under the line that opens a `:` definition is the
-    total of the definition's body - what a call of it spends - so a word
-    used many times is priced once, where it is defined.
+    and shows no ticks. Under the line that opens a function is the total
+    of the function's body - what a call of it spends - so a function used
+    many times is priced once, where it is defined. The machine code is not
+    here: `show machine` is for whoever asks for it.
     """
     print(f"{view['type']}: compute {view['compute']}, "
           f"{view['ticks_per_energy']} ticks per energy, "
@@ -306,21 +307,32 @@ def print_program(view):
     rows = []
     for entry in view['lines']:
         rows.append([entry['line'], entry['ticks'], entry['text']])
-        definition = entry.get('definition')
-        if definition:
-            rows.append(['', '', f"    = {definition['name']} costs "
-                                 f"{definition['ticks']} ticks a call"])
+        function = entry.get('function')
+        if function:
+            rows.append(['', '', f"    = {function['name']}() costs "
+                                 f"{function['ticks']} ticks a call"])
     print(table(('LINE', 'TICKS', 'PROGRAM'), rows, numeric=('LINE', 'TICKS')))
     print(f"a straight run costs {view['total']} ticks")
 
 
+def print_machine(view):
+    """The machine code a type's program compiled to, as its units run it:
+    each source line as a comment above the words it became."""
+    print(f"{view['type']}: machine code")
+    if not view.get('machine'):
+        print('no program')
+        return
+    print(view['machine'].rstrip('\n'))
+
+
 def halt_text(trace):
-    """Where a controller halted, as a player reads it: the line and
-    the word, or None for a controller that ran to its end."""
+    """Where a controller halted, as a player reads it: the source line, or
+    None for a controller that ran to its end. The machine's own word is in
+    the trace for whoever reads the machine code, and is shown nowhere
+    unasked."""
     if trace.get('halted') is None:
         return None
-    word = trace.get('halted_word')
-    return f"line {trace['halted']}" + (f" ({word})" if word else '')
+    return f"line {trace['halted']}"
 
 
 def order_text(order):

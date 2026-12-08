@@ -271,7 +271,8 @@ class SqliteGameRepository(GameRepository):
         try:
             rows = self._get(
                 'SELECT name, symbol, attack, health, energy, compute, '
-                'program FROM unit_types WHERE player_number=? ORDER BY name',
+                'program, machine FROM unit_types WHERE player_number=? '
+                'ORDER BY name',
                 (int(number),)).fetchall()
         except sqlite3.OperationalError as e:
             # a database written before units had controllers has no such
@@ -302,6 +303,8 @@ class SqliteGameRepository(GameRepository):
                 'attack': r['attack'], 'health': r['health'],
                 'energy': r['energy'], 'compute': r['compute'],
                 'program': r['program'],
+                'machine': (json.loads(r['machine']) if r['machine']
+                            else None),
             }
         budget = None if row is None else row['budget']
         if budget is None:
@@ -324,15 +327,17 @@ class SqliteGameRepository(GameRepository):
             'DELETE FROM unit_types WHERE player_number=?',
             (int(number),))
         for name, type_data in (types or {}).items():
+            machine = type_data.get('machine') or None
             connection.execute(
                 'INSERT INTO unit_types (player_number, name, symbol, '
-                'attack, health, energy, compute, program) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                'attack, health, energy, compute, program, machine) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 (int(number), name, type_data['symbol'],
                  int(type_data['attack']), int(type_data['health']),
                  int(type_data['energy']),
                  int(type_data.get('compute') or 0),
-                 type_data.get('program') or None))
+                 type_data.get('program') or None,
+                 json.dumps(machine) if machine else None))
 
     # --- what a player can see
 

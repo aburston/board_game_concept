@@ -17,7 +17,7 @@ completable words beside this one is the drift this file exists to prevent.
 
 SHOW_SUBJECTS = ('board', 'types', 'units', 'players', 'pending',
                  'events', 'designs', 'flags', 'placement', 'program',
-                 'turn')
+                 'machine', 'turn')
 
 # the one word a `show turn` may end in, asking for the board as the
 # player's own army knew it rather than as it was
@@ -131,7 +131,7 @@ USAGES = (
     Usage('set_program_file', ('set', 'program', Slot('type', TYPE),
                                Slot('file', PATH)),
           'give one of your types the program its units run, read from a '
-          'file, during setup'),
+          'C file, during setup'),
     _show('board', 'show the board as you see it, as a table or as JSON'),
     _show('types', 'show the unit types you know of, as a table or as JSON'),
     _show('units', 'show the units you know of, as a table or as JSON'),
@@ -147,6 +147,11 @@ USAGES = (
                    Optional(SHOW_FORMAT)),
           'list a type\'s program with the ticks each line costs',
           subject='program'),
+    Usage('show', ('show', 'machine', Slot('type', TYPE),
+                   Optional(SHOW_FORMAT)),
+          'print the machine code a type\'s program compiled to, as its '
+          'units run it',
+          subject='machine'),
     Usage('show', ('show', 'turn', Slot('n', NUMBER), Optional(KNOWN),
                    Optional(SHOW_FORMAT)),
           'show a turn of the record: the board after it, what it did, and '

@@ -91,11 +91,11 @@ def _thought(d):
         return (f"{d['unit']} sleeps"
                 + (", and is woken" if d.get('woken') else ""))
     said = f", says {len(d['said'])}" if d.get('said') else ""
+    # the line of the program the controller stopped on; the machine's own
+    # word stays in the trace for whoever reads the machine code
     halted = ""
     if d.get('halted') is not None:
-        word = d.get('halted_word')
-        halted = (f", halts at line {d['halted']}"
-                  + (f" ({word})" if word else ""))
+        halted = f", halts at line {d['halted']}"
     order = d.get('order')
     heading = {1: 'north', 2: 'east', 3: 'south', 4: 'west'}.get(order, order)
     decided = ("holds" if order in (None, 'hold')

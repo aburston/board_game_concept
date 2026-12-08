@@ -435,10 +435,11 @@ export function marksFrom(entries, isMine) {
  * What a controller ordered, in the words a player would use. The engine
  * numbers the headings; a trace carries the number.
  */
-// where a controller halted, as a player reads it: the line and the word
+// where a controller halted, as a player reads it: the line of its program.
+// The machine's own word stays in the trace for whoever reads the machine
+// code, and is shown nowhere unasked
 function haltText(trace) {
-  const word = trace.halted_word ? ` (${trace.halted_word})` : '';
-  return `at line ${trace.halted}${word}`;
+  return `at line ${trace.halted}`;
 }
 
 export function orderText(order) {

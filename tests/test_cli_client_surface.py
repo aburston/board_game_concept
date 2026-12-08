@@ -45,7 +45,7 @@ class ClientTestCase(CliTestCase):
         client.read_until_count(CLIENT_PROMPT, 5, timeout=60)
         return client
 
-    def program_file(self, text, name='program_under_test.fs'):
+    def program_file(self, text, name='program_under_test.c'):
         """A program written where the client runs, for `set program`."""
         from cli_harness import TEST_DIR
         path = TEST_DIR / name
@@ -299,16 +299,17 @@ class DeployingUnits(ClientTestCase):
 
 
 class SettingAProgram(ClientTestCase):
-    """`set program <type> <file>` and `show program <type>`."""
+    """`set program <type> <file>`, `show program <type>` and, on request,
+    `show machine <type>`."""
 
     # walk south at the enemy flag while there is one; otherwise rest
-    HUNT = ('\\ hunt: south while there is a flag to hunt\n'
-            ': rest ( -- ) 2 sleep ;\n'
-            'enemy-flag 0< if\n'
-            '  drop rest\n'
-            'else\n'
-            '  2drop south move\n'
-            'then\n')
+    HUNT = ('#include <unit.h>\n'
+            '/* hunt: south while there is a flag to hunt; otherwise rest */\n'
+            '_Noreturn void rest(void) { sleep(2); }\n'
+            'int main(void) {\n'
+            '    if (enemy_flag().x < 0) rest();\n'
+            '    move(SOUTH);\n'
+            '}\n')
 
     def a_thinking_type(self):
         client = self.player_client()
@@ -325,22 +326,24 @@ class SettingAProgram(ClientTestCase):
         assert lines[0] == ('Runner: compute 3, 300 ticks per energy, '
                             'cap 300 ticks a turn')
         assert lines[1].split() == ['LINE', 'TICKS', 'PROGRAM']
-        assert lines[2].split()[:3] == ['1', '-', '\\']
-        # a straight run is every word of the top level, both branches, the
-        # call and its body: 2 + 1 + 1, 1 + 1 + 3, 1, 1 + 1 + 1
-        assert lines[-1] == 'a straight run costs 13 ticks'
+        assert lines[2].split()[:3] == ['1', '-', '#include']
+        # a straight run is main with its call followed: the sensor, the
+        # field, the number, the comparison, the test and the call (7), the
+        # direction and the move (2), and the body of rest (3)
+        assert lines[-1] == 'a straight run costs 12 ticks'
 
     def test_a_program_with_a_bad_line(self):
         client = self.a_thinking_type()
         good = self.program_file(self.HUNT)
         client.send_line(f'set program Runner {good}')
         client.read_until_count(CLIENT_PROMPT, 3)
-        bad = self.program_file('pos 2drop\nfly away\n', name='bad.fs')
+        bad = self.program_file('#include <unit.h>\nint main(void) {\n'
+                                '    fly();\n}\n', name='bad.c')
         client.send_line(f'set program Runner {bad}')
-        client.read_until('line 2')
+        client.read_until('line 3: fly is not declared')
         # the type's program is as it was
         shown = self.shown(client, CLIENT_PROMPT, 'show program Runner')
-        assert 'enemy-flag' in shown and 'fly' not in shown
+        assert 'enemy_flag' in shown and 'fly' not in shown
 
     def test_a_program_on_a_type_with_no_controller(self):
         client = self.with_a_unit()          # Cross has compute 0
@@ -356,8 +359,8 @@ class SettingAProgram(ClientTestCase):
 
     def test_a_file_that_cannot_be_read(self):
         client = self.a_thinking_type()
-        client.send_line('set program Runner nowhere.fs')
-        client.read_until('cannot read the program file nowhere.fs')
+        client.send_line('set program Runner nowhere.c')
+        client.read_until('cannot read the program file nowhere.c')
 
     def test_reading_a_program_back(self):
         client = self.a_thinking_type()
@@ -368,37 +371,60 @@ class SettingAProgram(ClientTestCase):
                            'show program Runner').splitlines()
         assert lines[0] == ('Runner: compute 3, 300 ticks per energy, '
                             'cap 300 ticks a turn')
-        # each line is priced by its words: the comment at nothing, the
-        # sensor, the compare and the if at a tick each, a `then` at nothing
+        # each line is priced by what it compiles to: the include and the
+        # comment at nothing, the test at 7, the move at 2, a brace at nothing
         by_line = {}
         for line in lines[2:-1]:
             words = line.split()
             if words[0].isdigit():
                 by_line[words[0]] = words[1]
         assert by_line['1'] == '-'                  # no ticks to show
-        assert by_line['3'] == '4'                  # enemy-flag 0< if
-        assert by_line['4'] == '2'                  # drop, and the call
-        assert by_line['7'] == '-'                  # then costs nothing
-        assert lines[-1] == 'a straight run costs 13 ticks'
+        assert by_line['2'] == '-'                  # a comment
+        assert by_line['5'] == '7'                  # the test and the call
+        assert by_line['6'] == '2'                  # the direction, the move
+        assert by_line['7'] == '-'                  # a brace costs nothing
+        assert lines[-1] == 'a straight run costs 12 ticks'
+        # and nothing of the machine is shown unasked
+        for word in ('enemy-flag', ' @ ', 'drop', '0 <'):
+            assert word not in '\n'.join(lines), word
 
-    def test_a_definition_is_priced_where_it_is_written(self):
+    def test_a_function_is_priced_where_it_is_written(self):
         client = self.a_thinking_type()
         path = self.program_file(self.HUNT)
         client.send_line(f'set program Runner {path}')
         client.read_until_count(CLIENT_PROMPT, 3)
         lines = self.shown(client, CLIENT_PROMPT,
                            'show program Runner').splitlines()
-        # the `:` line carries the words on it, and beneath it the total of
-        # the definition - what every use of its name costs
-        assert lines[3].split()[:4] == ['2', '3', ':', 'rest']
-        assert lines[4].strip() == '= rest costs 3 ticks a call'
+        # the line that opens a function carries the ticks on it, and
+        # beneath it the total of the function - what every call costs
+        assert lines[4].split()[:3] == ['3', '3', '_Noreturn']
+        assert lines[5].strip() == '= rest() costs 3 ticks a call'
         shown = self.shown(client, CLIENT_PROMPT,
                            'show program Runner json')
-        assert '"definition"' in shown and '"rest"' in shown
+        assert '"function"' in shown and '"rest"' in shown
+        assert '"machine"' in shown
+
+    def test_the_machine_code_is_shown_on_request(self):
+        client = self.a_thinking_type()
+        path = self.program_file(self.HUNT)
+        client.send_line(f'set program Runner {path}')
+        client.read_until_count(CLIENT_PROMPT, 3)
+        lines = self.shown(client, CLIENT_PROMPT,
+                           'show machine Runner').splitlines()
+        assert lines[0] == 'Runner: machine code'
+        # each source line stands as a comment above the words it became
+        assert '\\ 6:     move(SOUTH);' in lines
+        assert lines[lines.index('\\ 6:     move(SOUTH);') + 1] == '3 move'
+        assert ': rest 2 sleep ;' in lines
+        shown = self.shown(client, CLIENT_PROMPT, 'show machine Runner json')
+        assert '"machine"' in shown and '3 move' in shown
 
     def test_a_type_without_a_program(self):
         client = self.a_thinking_type()
         shown = self.shown(client, CLIENT_PROMPT, 'show program Runner')
+        assert 'no program' in shown
+        shown = self.shown(client, CLIENT_PROMPT, 'show machine Runner')
+        assert shown.splitlines()[0] == 'Runner: machine code'
         assert 'no program' in shown
 
     def test_wrong_argument_count(self):

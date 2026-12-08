@@ -136,6 +136,9 @@ def load_player(data, command):
     for unit_type in types.values():
         unit_type.setdefault('compute', 0)
         unit_type.setdefault('program', None)
+        # a player file carries source, never machine code: it is compiled
+        # when the type is defined from it
+        unit_type.pop('machine', None)
     data.getPlayers()[number] = {
         'obj': player,
         'types': types,
@@ -185,6 +188,9 @@ def define_type(data, command):
         'energy': command.energy,
         'compute': command.compute,
         'program': program,
+        # what the program compiled to, kept with the source so that the
+        # units run, and show, what was set whatever the compiler does later
+        'machine': obj.machine,
         'obj': obj,
     }
 
@@ -220,6 +226,7 @@ def set_program(data, command):
     except Exception as e:
         raise GameError(f"error setting program: {e}") from e
     record['program'] = command.program or None
+    record['machine'] = obj.machine
     record['obj'] = obj
     # the units already deployed from this type run the program as well: a
     # unit is a copy of its type, and the program is the type's

@@ -25,8 +25,10 @@ from collections import namedtuple
 
 from . import preprocessor
 from .preprocessor import char_value, number_value, preprocess
-from .program import (CALL_DEPTH, CELL_MAX, CELL_MIN, CONSTANTS, DATA_DEPTH,
-                      MEMORY_CELLS, Program, ProgramError, TICKS, wrap)
+from .program import (CALL_DEPTH, CALL_TICKS, CELL_BITS, CELL_MAX, CELL_MIN,
+                      CONSTANTS, DATA_DEPTH, MAX_SLEEP, MEMORY_CELLS,
+                      NUMBER_TICKS, Program, ProgramError, TICKS,
+                      TICKS_PER_COMPUTE, wrap)
 
 
 # ----------------------------------------------------------------- types
@@ -2906,3 +2908,225 @@ def compile(source):
     """A program's C compiled to the machine's Forth: a `Compiled`, or a
     `ProgramError` naming the line and what is wrong."""
     return _Compiler(source).compile()
+
+
+# ----------------------------------------------------------- the cost table
+
+# the table a player reads wherever a program is written: each operation of
+# the language and each function of unit.h with its ticks. Every row carries
+# a line of C that uses it, and the table is built by compiling that line, so
+# what it says a line costs is what the compiler charges
+
+_TABLE_PROLOGUE = """#include <unit.h>
+#define NEED 3
+int x, y;
+int seen[8];
+int *q;
+struct point p;
+struct size board;
+struct cell here;
+struct enemy foe;
+struct contact fight;
+struct sighting seen_at;
+struct message word;
+_Noreturn void rest(void) { sleep(1); }
+void step(int direction) { move(direction); }
+"""
+
+# (what, its own ticks, a line that uses it, what the line's cost is made of,
+# where the line goes: main or a function). Its own ticks are the words the
+# compiler emits for it, priced by the machine's tariff
+def _operation_rows():
+    t = TICKS
+    number = NUMBER_TICKS
+    read = number + t['@']
+    write = number + t['!']
+    return [
+        ('a number, or a name from #define or const', number,
+         'x = NEED;', 'the number and the store', 'main'),
+        ('reading a variable', read,
+         'x = y;', 'the address and the fetch, then the store', 'main'),
+        ('assigning to a variable', write,
+         'x = 5;', 'the number, then the address and the store', 'main'),
+        ('+ -', t['+'],
+         'x = y + 1;', 'a read, the number, the sum and the store', 'main'),
+        ('* / %', t['*'],
+         'x = y * 2;', 'a read, the number, the product and the store',
+         'main'),
+        ('& | ^', t['and'],
+         'x = y & 1;', 'a read, the number, the and and the store', 'main'),
+        ('<< by a constant', number + t['*'],
+         'x = y << 1;', 'a multiplication by the power of two', 'main'),
+        ('>> by a constant', 2 * number + t['dup'] + t['0<'] + t['if']
+         + t['-'] + t['/'],
+         'x = y >> 1;', 'a division by the power of two, with a test and a '
+         'correction so that a negative number rounds as C does', 'main'),
+        ('== != < > in a test', t['='],
+         'if (x == y) hold();', 'two reads, the comparison, the test and the '
+         'call', 'main'),
+        ('<= >= in a test', t['>'] + t['0='],
+         'if (x <= y) hold();', 'a comparison and a not', 'main'),
+        ('a comparison kept as a value', t['='] + t['negate'],
+         'x = y < 1;', 'the comparison, then one tick to make it a 0 or a 1',
+         'main'),
+        ('! in a test', t['0='],
+         'if (!x) hold();', 'as a value, 1 more', 'main'),
+        ('- or ~ before a value', t['negate'],
+         'x = -y;', 'a read, the negation and the store', 'main'),
+        ('&& || in a test', t['if'] + t['else'] + number,
+         'if (x > 0 && y > 0) hold();', 'the branch; the right side is only '
+         'paid when it is reached', 'main'),
+        ('? :', t['if'] + t['else'],
+         'x = y > 0 ? 1 : 2;', 'the test, the branch, one of the values and '
+         'the store', 'main'),
+        ('x++ x--', read + t['1+'] + write,
+         'x++;', 'a read, the step and the store', 'main'),
+        ('x += ... and the other compound assignments', read + t['+'] + write,
+         'x += 2;', 'a read, the number, the sum and the store', 'main'),
+        ('if', t['if'],
+         'if (x) hold();', 'a read, the test and the call', 'main'),
+        ('else', t['else'],
+         'if (x) hold(); else rest();', 'the test and both calls; one branch '
+         'runs, the test is paid once', 'main'),
+        ('a loop: every lap', t['while'] + t['repeat'],
+         'while (x > 0) x--;', 'the test, the lap and the step, paid every '
+         'lap', 'main'),
+        ('while (true): every lap', t['again'],
+         'while (true) hold();', 'the hold and the jump back', 'main'),
+        ('break or continue', 2 * number + t['!'],
+         'while (x > 0) if (x-- == 3) break;', 'a mark in a cell the loop '
+         'reads every lap, which makes each lap 6 dearer', 'main'),
+        ('switch: each case tried', read + number + t['='] + t['if'],
+         'switch (x) { case 1: hold(); break; default: rest(); }',
+         'storing the value, then the case and the default', 'main'),
+        ('calling a function', CALL_TICKS,
+         'rest();', "and the function's total, shown on its opening line",
+         'main'),
+        ('taking an argument', write,
+         'step(NORTH);', "the caller pays the direction and the call; the "
+         "function's total pays 2 to take each argument into its cell",
+         'main'),
+        ('return from a function', t['exit'],
+         'if (x < 0) return 1;', 'a read, the comparison, the test, the '
+         'value and the return; the last statement returns for nothing',
+         'function'),
+        ('return in main', t['halt'],
+         'if (x < 0) return 0;', "the turn's thinking ends: nothing to pay",
+         'main'),
+        ('indexing an array by a variable', read + t['+'],
+         'x = seen[y];', 'the index and the addition on top of the read; an '
+         'index that is a constant costs 1 or nothing', 'main'),
+        ('copying a struct', 2 * write,
+         'p = my_flag();', 'the sensor, then a store a field', 'main'),
+        ('&x, the address of a variable', number,
+         'q = &x;', 'an address is a number', 'main'),
+        ('*q, what a pointer points at', t['@'],
+         'x = *q;', 'a read of the pointer and one of its cell, then the '
+         'store', 'main'),
+    ]
+
+
+# every function of unit.h: a line that calls it and what it answers
+_BUILTIN_ROWS = [
+    ('pos', 'p = pos();', 'where I stand'),
+    ('health', 'x = health();', 'my health as the turn began'),
+    ('energy', 'x = energy();', 'my energy as the turn began'),
+    ('has_flag', 'if (has_flag()) hold();', 'whether I carry my flag'),
+    ('me', 'x = me();', "my number among my type's units, from 0"),
+    ('turn', 'x = turn();', 'the turn number'),
+    ('extent', 'board = extent();', "the board's width and height"),
+    ('dist', 'x = dist(3, 4);', 'how many steps from me to a square'),
+    ('my_flag', 'p = my_flag();', 'where my flag stands, or -1 -1'),
+    ('enemy_flag', 'p = enemy_flag();',
+     'where the nearest enemy flag stands, or -1 -1'),
+    ('contact', 'fight = contact();',
+     'the enemy I fought last turn, or -1 in every field'),
+    ('map', 'here = map(3, 4);',
+     'what my army knows of a square, and from which turn'),
+    ('enemy_at', 'foe = enemy_at(3, 4);',
+     'the enemy my army remembers on a square, or -1 -1'),
+    ('nearest_friend', 'seen_at = nearest_friend();',
+     'the nearest square my army knows a friend on, with its distance'),
+    ('nearest_enemy', 'seen_at = nearest_enemy();',
+     'the nearest square my army knows an enemy on, with its distance'),
+    ('nearest_unknown', 'seen_at = nearest_unknown();',
+     'the nearest square my army knows nothing of, with its distance'),
+    ('say', 'say("all", 1, 2, 3);',
+     'three numbers to one of my units by name, or to "all"'),
+    ('recv', 'word = recv();',
+     'the oldest message in my inbox, ok false when there is none'),
+    ('flush', 'flush();', 'empty my inbox'),
+    ('move', 'move(NORTH);', 'my order for the turn: a step'),
+    ('hold', 'hold();', 'my order for the turn: stay'),
+    ('sleep', 'sleep(5);', 'sleep so many turns and end the thinking'),
+    ('halt', 'halt();', "end the turn's thinking; the order stands"),
+    ('abs', 'x = abs(y);', 'the absolute value'),
+    ('sign', 'x = sign(y);', '-1, 0 or 1'),
+    ('min', 'x = min(y, 3);', 'the lesser'),
+    ('max', 'x = max(y, 3);', 'the greater'),
+]
+
+_PROTOTYPE = re.compile(r'^(?:_Noreturn )?[\w ]+?\**(\w+)\((.*)\);$', re.M)
+
+
+def _prototypes():
+    """Each builtin's prototype as unit.h declares it, by name."""
+    found = {}
+    for line in preprocessor.UNIT_H.splitlines():
+        match = _PROTOTYPE.match(line.strip())
+        if match:
+            found[match.group(1)] = line.strip().rstrip(';')
+    return found
+
+
+def example_program(example, where='main'):
+    """The program a cost table row's example line is priced in, and the
+    line the example is: the table's prologue declares what the examples
+    use, and the line goes in main, or in a function for a return."""
+    if where == 'function':
+        source = (_TABLE_PROLOGUE + 'int f(void) {\n' + example
+                  + '\nreturn 0;\n}\nint main(void) {\nx = f();\n}\n')
+    else:
+        source = _TABLE_PROLOGUE + 'int main(void) {\n' + example + '\n}\n'
+    return source, _TABLE_PROLOGUE.count('\n') + 2
+
+
+def _priced(example, where):
+    """What an example line costs: the program around it compiled, the
+    line read off the listing."""
+    source, at = example_program(example, where)
+    compiled = compile(source)
+    _number, raw, ticks, _opened = compiled.lines[at - 1]
+    assert raw == example, (raw, example)
+    return ticks or 0
+
+
+_cost_table = None
+
+
+def cost_table():
+    """What a player reads beside the editor: each operation and each
+    function of unit.h with its ticks, a line of C that uses it and what
+    that line costs in all; the ticks a point of compute buys; and the
+    machine's limits in the language's terms."""
+    global _cost_table
+    if _cost_table is None:
+        prototypes = _prototypes()
+        _cost_table = {
+            'operations': [
+                {'what': what, 'ticks': ticks, 'example': example,
+                 'line_ticks': _priced(example, where), 'note': note}
+                for what, ticks, example, note, where in _operation_rows()],
+            'builtins': [
+                {'name': name, 'prototype': prototypes[name],
+                 'ticks': TICKS[BUILTINS[name]], 'example': example,
+                 'line_ticks': _priced(example, 'main'), 'note': note}
+                for name, example, note in _BUILTIN_ROWS],
+            'ticks_per_compute': TICKS_PER_COMPUTE,
+            'max_sleep': MAX_SLEEP,
+            'cell_bits': CELL_BITS,
+            'memory_cells': MEMORY_CELLS,
+            'data_depth': DATA_DEPTH,
+            'call_depth': CALL_DEPTH,
+        }
+    return _cost_table

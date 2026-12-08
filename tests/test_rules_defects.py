@@ -10,6 +10,7 @@ from board_game_concept import Board, Player, UnitType
 from board_game_concept.service import games
 
 from game_harness import GameHarness
+from c_programs import WALK_WEST
 
 
 def a_board(size_x=6, size_y=3):
@@ -142,7 +143,7 @@ def test_a_player_can_order_their_own_unit_when_a_name_is_shared(tmp_path):
     harness.create(6, 3, [1, 2], budget=Player.MAX_BUDGET)
     # player 2 deploys first, so their `scout` is registered first; it is
     # the one whose controller walks it west, and player 1's stands still
-    harness.deploy(2, [('O', 'O', 1, 5, 50, 1, 'west move')],
+    harness.deploy(2, [('O', 'O', 1, 5, 50, 1, WALK_WEST)],
                    [('O', 'scout', 5, 2)])
     harness.deploy(1, [('X', 'X', 1, 5, 50)], [('X', 'scout', 0, 0)])
     harness.resolve()

@@ -1,6 +1,7 @@
 from .square import Empty
 from .events import Event, owners
 from .player import Player
+from .compiler import compile as compile_program
 from .program import Program
 
 
@@ -33,7 +34,7 @@ class UnitType:
     REST_GAIN = 2
 
     def __init__(self, name, symbol, attack, health, energy, compute=0,
-                 program=None):
+                 program=None, machine=None):
         self.name = name
         self.type_name = name
 
@@ -107,15 +108,31 @@ class UnitType:
         self.type_energy = energy
         self.type_compute = compute
 
-        # the program every unit of this type runs, parsed once and shared by
-        # the copies, which never write to it. Given as text or as a
-        # `Program`; a type with no controller carries none, because a
-        # program on it could never run and a player who set one has
-        # misunderstood what they bought
+        # the program every unit of this type runs, compiled once and shared
+        # by the copies, which never write to it. `program` is the C source;
+        # `machine` is what it compiled to when the type was set - the
+        # machine's text and the map from its lines to the source's - so that
+        # a recorded game runs what was recorded whatever the compiler does
+        # later. Without `machine` the source is compiled here, and what it
+        # compiled to is kept for the record. A type with no controller
+        # carries none, because a program on it could never run and a player
+        # who set one has misunderstood what they bought
+        self.machine = None
         if isinstance(program, str):
-            program = Program(program)
+            if not program.strip():
+                program = None
+            elif machine is not None:
+                self.machine = {'text': machine['text'],
+                                'lines': list(machine['lines'])}
+                program = Program(machine['text'], machine['lines'])
+            else:
+                compiled = compile_program(program)
+                self.machine = {'text': compiled.machine,
+                                'lines': list(compiled.line_map)}
+                program = compiled.program
         if program is not None and len(program) == 0:
             program = None
+            self.machine = None
         assert (program is None or compute > 0), (
             "a type with no compute has no controller and carries no program")
         self.program = program

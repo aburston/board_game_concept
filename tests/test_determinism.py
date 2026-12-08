@@ -17,6 +17,7 @@ import random
 
 from board_game_concept import Board, Player, UnitType
 from board_game_concept.domain import describe
+from c_programs import COUNT, program
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / 'src' / 'board_game_concept'
 
@@ -167,24 +168,44 @@ def test_the_rules_do_not_order_anything_by_identity():
 
 PROGRAMS = [
     # a hunter: step towards the nearest enemy flag along the longer axis
-    ('hunter',
-     'variable dx variable dy\n'
-     'enemy-flag dup 0< if 2drop halt then\n'
-     'pos rot swap - dy ! - dx !\n'
-     'dx @ abs dy @ abs < if dy @ 0 > if south else north then move\n'
-     'else dx @ 0 > if east else west then move then'),
+    ('hunter', program(
+        'struct point flag = enemy_flag();\n'
+        'if (flag.x < 0) halt();\n'
+        'struct point me = pos();\n'
+        'dx = flag.x - me.x;\n'
+        'dy = flag.y - me.y;\n'
+        'if (abs(dx) < abs(dy)) move(dy > 0 ? SOUTH : NORTH);\n'
+        'else move(dx > 0 ? EAST : WEST);',
+        'int dx;\nint dy;')),
     # a crier: tells everybody where it stands, and reads what it is told
-    ('crier', 'pos health say all recv drop drop 1 ! 0 !'),
+    ('crier', program(
+        'struct point me = pos();\n'
+        'say("all", me.x, me.y, health());\n'
+        'struct message heard = recv();\n'
+        'a = heard.a;\n'
+        'b = heard.b;',
+        'int a;\nint b;')),
     # a sleeper: looks, then sleeps
-    ('sleeper', 'nearest-enemy drop 1 ! 0 ! 1 sleep'),
+    ('sleeper', program(
+        'struct sighting seen = nearest_enemy();\n'
+        'x = seen.x;\n'
+        'y = seen.y;\n'
+        'sleep(1);',
+        'int x;\nint y;')),
     # a reader: walks to the nearest unknown square and remembers where
-    ('reader',
-     'nearest-unknown drop dup 0< if 2drop halt then 6 ! 5 !\n'
-     '5 @ pos drop - sign dup 0 > if drop east move halt then\n'
-     '0< if west move halt then\n'
-     '6 @ pos nip - 0 > if south else north then move'),
+    ('reader', program(
+        'struct sighting unknown = nearest_unknown();\n'
+        'if (unknown.d < 0) halt();\n'
+        'x = unknown.x;\n'
+        'y = unknown.y;\n'
+        'struct point me = pos();\n'
+        'int way = sign(x - me.x);\n'
+        'if (way > 0) move(EAST);\n'
+        'else if (way < 0) move(WEST);\n'
+        'else move(y - me.y > 0 ? SOUTH : NORTH);',
+        'int x;\nint y;')),
     # a counter: counts its turns in memory and holds
-    ('counter', '0 @ 1+ 0 ! hold'),
+    ('counter', COUNT),
 ]
 
 
