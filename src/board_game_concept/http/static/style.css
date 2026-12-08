@@ -480,9 +480,11 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .program-editor .listing tr.bad td { background: var(--warn-soft); }
 .program-editor .listing tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .program-editor .listing .tag { margin-left: 0.5rem; }
-.program-editor .listing tr.definition td { color: var(--muted); padding-top: 0; padding-bottom: 0; }
-.program-editor details.word-set { margin-top: 0.75rem; }
-.program-editor details.word-set summary { cursor: pointer; }
-.program-editor .tariff { font-size: 0.86rem; margin-top: 0.5rem; }
-.program-editor .tariff code { font-family: var(--mono); white-space: pre; }
+.program-editor .listing tr.function td { color: var(--muted); padding-top: 0; padding-bottom: 0; }
+.program-editor .listing.stale { opacity: 0.6; }
+.program-editor details.cost-table, .program-editor details.machine-code { margin-top: 0.75rem; }
+.program-editor details.cost-table summary, .program-editor details.machine-code summary { cursor: pointer; }
+.program-editor .costs { font-size: 0.86rem; margin-top: 0.5rem; }
+.program-editor .costs code { font-family: var(--mono); white-space: pre; }
+.program-editor pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; margin: 0.5rem 0 0; }
 button.link { background: none; border: none; color: var(--focus); text-decoration: underline; padding: 0; }

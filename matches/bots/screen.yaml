@@ -11,9 +11,9 @@
 name: Screen
 doctrine: the stock army; the Scouts stand on the frontier row in front of the Keeps, the rest play as Advance
 programs:
-  Scout: programs/screen.fs
-  Pawn: programs/advance2.fs
-  Heavy: programs/advance8.fs
-  Runner: programs/hold.fs
-  Line: programs/hold.fs
-  Keep: programs/hold.fs
+  Scout: programs/screen.c
+  Pawn: programs/advance2.c
+  Heavy: programs/advance8.c
+  Runner: programs/hold.c
+  Line: programs/hold.c
+  Keep: programs/hold.c

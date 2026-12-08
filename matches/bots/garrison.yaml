@@ -10,9 +10,9 @@
 name: Garrison
 doctrine: the stock army as given; every controller halts for nothing, so no unit is ever ordered
 programs:
-  Scout: programs/hold.fs
-  Pawn: programs/hold.fs
-  Runner: programs/hold.fs
-  Line: programs/hold.fs
-  Keep: programs/hold.fs
-  Heavy: programs/hold.fs
+  Scout: programs/hold.c
+  Pawn: programs/hold.c
+  Runner: programs/hold.c
+  Line: programs/hold.c
+  Keep: programs/hold.c
+  Heavy: programs/hold.c
