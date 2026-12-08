@@ -220,7 +220,7 @@ def _tokens(text):
     return tokens
 
 
-def _compile(text):
+def _compile(text, line_map=None):
     """A program's text as the machine runs it.
 
     Returns the code, the address its top level starts at, the names it
@@ -240,6 +240,13 @@ def _compile(text):
     totals = {}          # address of a definition -> its total ticks
     allocated = 0        # memory cells variables have taken
     tokens = _tokens(text)
+    if line_map is not None:
+        # machine code compiled from a source in another language: every
+        # word is attributed to the source line it came from, so that a
+        # listing, a refusal and a halt all name what the player wrote
+        tokens = [(word, line_map[line - 1]
+                   if 0 < line <= len(line_map) and line_map[line - 1]
+                   else line) for word, line in tokens]
     position = 0
     out = main           # where items go now
     control = []         # the open if/begin frames of the scope being compiled
@@ -416,10 +423,16 @@ def _compile(text):
 class Program:
     """A compiled program: what a type carries and every unit of it runs."""
 
-    def __init__(self, text):
+    def __init__(self, text, line_map=None):
+        """`text` is the machine's own language. `line_map`, when given,
+        maps each of its lines (by index, from line 1) to the line of the
+        source it was compiled from, which is then what every item, listing
+        and halt names."""
         self.text = text if text is not None else ''
+        self.line_map = list(line_map) if line_map is not None else None
         (self.code, self.start, self.words, self.definitions,
-         self.allocated, self._totals, self._ticks) = _compile(self.text)
+         self.allocated, self._totals, self._ticks) = _compile(
+             self.text, self.line_map)
 
     def __len__(self):
         return len(self.code)
