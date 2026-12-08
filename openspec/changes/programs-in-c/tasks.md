@@ -34,8 +34,8 @@
 
 ## 6. The match harness
 
-- [ ] 6.1 Rewrite the eleven programs in `matches/bots/programs/` as `.c` files keeping each doctrine, update the nine doctrine YAMLs, delete the `.fs` files, and extend the arena's listing filter to the new listing lines; verify `tests/test_match_harness.py` passes and every doctrine is accepted
-- [ ] 6.2 Play games 321 to 340 as the tenth series with `matches/series.sh`, confirm no controller halts, and write it up in `matches/RESULTS-PROGRAMS-IN-C.md` in the form of the ninth's write-up with the ticks per turn and the chosen ticks per compute point; verify the write-up names every game's outcome and the logs exist under `matches/logs/`
+- [x] 6.1 Rewrite the eleven programs in `matches/bots/programs/` as `.c` files keeping each doctrine, update the nine doctrine YAMLs, delete the `.fs` files, and extend the arena's listing filter to the new listing lines; verify `tests/test_match_harness.py` passes and every doctrine is accepted
+- [x] 6.2 Play games 321 to 340 as the tenth series with `matches/series.sh`, confirm no controller halts, and write it up in `matches/RESULTS-PROGRAMS-IN-C.md` in the form of the ninth's write-up with the ticks per turn and the chosen ticks per compute point; verify the write-up names every game's outcome and the logs exist under `matches/logs/`
 
 ## 7. Documents
 
