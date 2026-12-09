@@ -39,13 +39,13 @@
 
 ## 7. Documents
 
-- [ ] 7.1 Rewrite `PROGRAMMING_GUIDE.md` for C: the language and its limits, `unit.h` as a reference, what each operation and builtin costs and why a variable read costs two, persistence of globals, the preprocessor, worked examples including the default programs, the machine code and how to ask for it, pitfalls; every example in a ```c block; update `tests/test_programming_guide.py` to compile each block with the compiler and with `cc` when available, and to check the cost table against the compiler's pricing; verify it passes
-- [ ] 7.2 Rewrite `GAME_RULES.md` R10 for the language (the cost table, the ticks a point of compute buys, the trace at the source line, the machine code on request, the machine as the appendix players need not read) and the cost table's R10 rows; update `README.md`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md`; verify `grep -n -i -E "forth|word set|\.fs\b" README.md MODULE_DESCRIPTION.md SPEC_COVERAGE.md GAME_RULES.md PROGRAMMING_GUIDE.md` finds only the machine appendix, the machine-code view and deliberate history
+- [x] 7.1 Rewrite `PROGRAMMING_GUIDE.md` for C: the language and its limits, `unit.h` as a reference, what each operation and builtin costs and why a variable read costs two, persistence of globals, the preprocessor, worked examples including the default programs, the machine code and how to ask for it, pitfalls; every example in a ```c block; update `tests/test_programming_guide.py` to compile each block with the compiler and with `cc` when available, and to check the cost table against the compiler's pricing; verify it passes
+- [x] 7.2 Rewrite `GAME_RULES.md` R10 for the language (the cost table, the ticks a point of compute buys, the trace at the source line, the machine code on request, the machine as the appendix players need not read) and the cost table's R10 rows; update `README.md`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md`; verify `grep -n -i -E "forth|word set|\.fs\b" README.md MODULE_DESCRIPTION.md SPEC_COVERAGE.md GAME_RULES.md PROGRAMMING_GUIDE.md` finds only the machine appendix, the machine-code view and deliberate history
 
 ## 8. Integration
 
 - [ ] 8.1 Run the full suite on both backends (`pytest -q -p no:cacheprovider`, then with `BOARD_GAME_BACKEND=sqlite`, never two CLI suites at once) and `python -m board_game_concept.test_suite`; verify every test but the known terminal-only completion test passes
-- [ ] 8.2 Walk the armoury with Playwright: paste a default program, see each line priced and each function totalled, break a line and see the compiler's message, open the cost table and the machine code; verify with a screenshot kept out of the repository
+- [x] 8.2 Walk the armoury with Playwright: paste a default program, see each line priced and each function totalled, break a line and see the compiler's message, open the cost table and the machine code; verify with a screenshot kept out of the repository
 
 ## Workflow follow-up
 

@@ -47,23 +47,43 @@ touching the parts that do not care.
   through, the sleep that switches its controller off, the energy every
   standing unit gets back at the end of a turn (`REST_GAIN`), and `cost` - what deploying one unit of
   the design spends, compute included.
-- **`program.py`** - the controller: `Program`, which compiles a program's
-  text - a small Forth - to threaded code and refuses one that will not
-  compile, naming the line; and the stack machine that runs it. A data stack
+- **`preprocessor.py`** - the C preprocessor a program passes through
+  first: comments removed, lines joined, `#define` and `#undef`, object-like
+  and function-like macros with `##`, `#if` and its family with `defined`,
+  `#error`, `__LINE__`, `#pragma` ignored, and `#include` of the headers the
+  game itself holds (`unit.h`, read from the file beside this module, and
+  `stdbool.h`) and never a file. Every token remembers the source line it
+  came from and the macro that produced it, and the work it does is bounded.
+- **`compiler.py`** - the compiler from a program's C - `int` and `bool`,
+  structs, fixed arrays, pointers to cells, functions that never recurse,
+  C's statements and operators with C's meaning - to the text of the
+  machine's own language, which `program.Program` then compiles as it would
+  any program. It refuses, naming the line in the language's own terms, what
+  C would refuse, what the subset lacks (by name), and what the machine
+  would fault on: an expression deeper than the data stack, calls nested
+  deeper than the return stack, more memory than there is. `compile(source)`
+  returns the source, the machine code, the line map, the `Program`, each
+  line's ticks and each function's total; `cost_table()` is the table of
+  what every operation and builtin costs, built by compiling an example line
+  for each row, which `/_/program` serves and the documents are held to.
+- **`program.py`** - the machine: `Program`, which compiles the machine's
+  own text to threaded code, and the stack machine that runs it. A data stack
   and a return stack that last one run, a memory of 1024 cells that lasts
-  the unit's life, `: name ... ;` definitions, constants and variables as
-  the program's own names, sensors that push what they read of the army's
-  map and the unit's own state, actuators that pop the unit's order, speak
-  on the radio or send it to sleep, and faults that halt the controller
-  where a word cannot do what it says. `TICKS` is the tariff - every word's
-  cost, stated once - `STACK_EFFECTS` what each takes and leaves, and `cap`
-  the ticks a point of compute buys a turn. Nothing here reads anything but
-  the snapshot it is handed, so a turn stays a pure function of the board.
+  the unit's life, definitions, constants and variables, sensors that push
+  what they read of the army's map and the unit's own state, actuators that
+  pop the unit's order, speak on the radio or send it to sleep, and faults
+  that halt the controller where a word cannot do what it says. `TICKS` is
+  the tariff - every word's cost, stated once, from which the compiler's
+  cost table is derived - and `cap` the ticks a point of compute buys a
+  turn. A program is given a line map, so that a listing prices the C a line
+  at a time and a halt is traced to the source line; the machine's own text
+  is what `show machine` shows. Nothing here reads anything but the snapshot
+  it is handed, so a turn stays a pure function of the board.
 - **`army_map.py`** - `ArmyMap`, the board as one army knows it, shared by
   its units: the squares friendly units have stood on and the enemies they
   have fought where they fought them, each stamped with the turn. Filled by
-  standing and fighting and by nothing else; what a program reads with `MAP`
-  and `NEAREST`.
+  standing and fighting and by nothing else; what a program reads with
+  `map()` and `nearest_friend()`, `nearest_enemy()` and `nearest_unknown()`.
 - **`army.py`** - what a new game and a newly registered player start with:
   the default board, the catalogue of eight types each with a program that
   fits its compute - the hunter, the vanguard, the explorer and the warden -
@@ -200,10 +220,12 @@ not know how it is drawn.
   turns, `.../turns/<t>` is one of them as `replay.turn_view` draws it for
   that seat (`?known=1` for the board as the seat's army knew it, `&seat=`
   for a session that sees everything to say whose), and
-  `.../programs/<type>` lists a program. `GET /_/program` is the tariff
-  and `POST /_/program/check` prices a program before it is set; both are
-  what the browser's editor runs on, so it cannot disagree with the
-  server. Writes: `POST /games/<gameno>/players/<n>/commands` takes the
+  `.../programs/<type>` lists a program, with the machine code it compiled
+  to in a `machine` field for whoever asks. `GET /_/program` is the cost
+  table and `POST /_/program/check` compiles a program before it is set,
+  answering each line's ticks, each function's total, the straight run and
+  the machine code, or the refusal with its line; the browser's editor draws
+  nothing but that answer, so it cannot disagree with the server. Writes: `POST /games/<gameno>/players/<n>/commands` takes the
   record `commands.as_record` produces, decodes with `from_record`, holds
   the game for writing, and runs `games.perform`. Commit: `POST
   /games/<gameno>/players/<n>/commit` publishes and, when the barrier is
@@ -336,8 +358,12 @@ pytest
 
 - `tests/test_basic.py`, `test_combat_stalemate.py`,
   `test_duplicate_seen_units.py`, `test_turn_events.py` - the engine.
-- `tests/test_program_parser.py`, `test_program_executor.py` - the
-  controller: what compiles and what is refused, what each word does and
+- `tests/test_preprocessor.py`, `test_c_compiler.py` - the language: every
+  directive and macro, what the compiler accepts and what it refuses naming
+  the line, how each line and function is priced, the cost table, that a C
+  compiler agrees about every accepted program, and the machine code shown.
+- `tests/test_program_parser.py`, `test_program_executor.py` - the machine
+  beneath it: what compiles and what is refused, what each word does and
   costs, the faults, the meter, the cap, sleep and the radio.
 - `tests/test_army_map.py` - what an army learns by standing and fighting,
   and nothing else.
@@ -404,8 +430,9 @@ it.
     `index.html` (one page), `app.js` (one state object, one `render`, and
     the routing), `api.js` (every call the page makes, in one file),
     `board.js` (the SVG board), `lobby.js`, `armoury.js` (designing types
-    and writing their programs), `program.js` (the listing that prices a
-    program line by line, from the tariff the server publishes), `play.js`
+    and writing their programs: the listing the server's check prices line
+    by line, with the cost table and the machine code folded beneath it),
+    `play.js`
     (the replay: stepping and playing through the record, the known board,
     the traces), `style.css`.
 
@@ -416,8 +443,10 @@ and `tests/test_web_flow.py` drives exactly the calls `api.js` makes.
 
 ## Built, at last
 
-The unit programming the concept is named for is built: `domain/program.py`
-is the controller, `domain/army_map.py` what it reads, `service/replay.py`
-how what it did is read back, and the `unit-program` capability under
-`openspec/specs/` what all three are held to. Nothing documented is absent;
+The unit programming the concept is named for is built: `domain/compiler.py`
+turns a program's C into the machine `domain/program.py` runs,
+`domain/army_map.py` is what it reads, `service/replay.py` how what it did is
+read back, and the `unit-program`, `program-language` and
+`program-preprocessor` capabilities under `openspec/specs/` what all of them
+are held to. Nothing documented is absent;
 `SPEC_COVERAGE.md` records where each requirement is held.
