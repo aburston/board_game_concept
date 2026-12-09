@@ -10,19 +10,36 @@ and sleeps - and it is what the game was named for.
 
 ## Requirements
 
+### Requirement: The Machine Runs Compiled Forth
+
+The machine's program SHALL be Forth text of the word set these requirements
+name, produced by the language's compiler from a type's source and stored
+with the type; no player SHALL be asked to write it. The same machine code,
+run against the same snapshot, memory and inbox, SHALL give the same result.
+
+#### Scenario: Machine code is what runs
+
+- **WHEN** a type's units think
+- **THEN** they run the machine code stored with the type, not a fresh compilation of its source
+
+#### Scenario: Forth is not a program
+
+- **WHEN** a player sets `north move` as a program
+- **THEN** it is refused, naming line 1, as C that does not parse
+
 ### Requirement: A Type Carries A Program
 
 The system SHALL let a unit type with compute above 0 carry a program, set
 during setup and fixed when its owner's setup is committed, and SHALL run it
 for every unit of the type on every turn the unit is on the board, awake and
-not destroyed. A program SHALL be Forth source as the requirements below
-define it - words, definitions and comments - and MAY be empty. A type with
-compute 0 SHALL carry no program, having no controller to run one.
+not destroyed. A program SHALL be source in the language `program-language`
+defines, stored with the machine code it compiled to, and MAY be empty. A
+type with compute 0 SHALL carry no program, having no controller to run one.
 
 #### Scenario: Setting a program on a type
 
 - **WHEN** a player sets a program on one of their types during setup
-- **THEN** every unit of that type runs it from the first turn of play
+- **THEN** every unit of that type runs its machine code from the first turn of play
 
 #### Scenario: A type with a controller and no program
 
@@ -65,18 +82,18 @@ give different units different roles.
 
 ### Requirement: Thinking Is Paid For Through The Meter
 
-The system SHALL keep, for each unit with a controller, a tick meter of
-capacity a hundred times the type's compute. Ticks a program spends SHALL be
-added to it; each time it reaches capacity the unit SHALL pay 1 energy and
-the meter SHALL be reduced by its capacity, carrying the remainder across
-turns, so that no tick is free and a small program's cost is spread over
-turns. The energy SHALL be charged in the think phase, before movement. The
-point price of compute is not changed by what a point buys: a type costs the
-sum of its four statistics as before.
+The system SHALL keep, for each unit with a controller, a tick meter whose
+capacity is the ticks a point of compute buys times the type's compute. Ticks
+a program spends SHALL be added to it; each time it reaches capacity the unit
+SHALL pay 1 energy and the meter SHALL be reduced by its capacity, carrying
+the remainder across turns, so that no tick is free. The energy SHALL be
+charged in the think phase, before movement. A type SHALL still cost the sum
+of its four statistics, and the ticks a point buys SHALL be one published
+number for the whole game.
 
 #### Scenario: A small program over several turns
 
-- **WHEN** a unit with compute 2 spends 60 ticks on each of four turns
+- **WHEN** a point buys a hundred ticks and a unit with compute 2 spends 60 ticks on each of four turns
 - **THEN** it pays 1 energy on the fourth turn, when the meter reaches 200
 - **AND** 40 ticks carry into the fifth turn
 
@@ -87,23 +104,23 @@ sum of its four statistics as before.
 
 #### Scenario: Compute buys ticks
 
-- **WHEN** two units run the same 300-tick program every turn, one with compute 3 and one with compute 6
+- **WHEN** a point buys a hundred ticks and two units run the same 300-tick program every turn, one with compute 3 and one with compute 6
 - **THEN** the first pays 1 energy a turn and the second 1 energy every two turns
 
 ### Requirement: A Controller Halts At The Cap
 
-A controller SHALL halt for the turn when its program has spent a hundred
-times the type's compute in ticks within that turn, so that thinking never
-costs more than 1 energy in one turn, and SHALL halt when the meter would
-charge energy the unit does not have. A halted controller SHALL leave the
-unit with no order for the turn, whatever `move` it had run, and the halt
-SHALL be recorded in the unit's trace with the word it stopped at and that
-word's source line.
+A controller SHALL halt for the turn when its program has spent, within that
+turn, the ticks a point of compute buys times the type's compute, so that
+thinking never costs more than 1 energy in one turn, and SHALL halt when the
+meter would charge energy the unit does not have. A halted controller SHALL
+leave the unit with no order for the turn, whatever `move` it had run, and
+the halt SHALL be recorded in the unit's trace with the source line it
+stopped on and the machine word.
 
 #### Scenario: Thinking within a turn
 
-- **WHEN** a unit with compute 5 spends 500 ticks in one turn
-- **THEN** it pays 1 energy and halts at the five-hundredth tick
+- **WHEN** a unit with compute 5 spends five times the ticks a point buys in one turn
+- **THEN** it pays 1 energy and halts at that tick
 
 #### Scenario: Thinking when the energy is gone
 
@@ -113,9 +130,9 @@ word's source line.
 
 #### Scenario: A halted program's order is dropped
 
-- **WHEN** a program runs `north move` and then halts at the cap
+- **WHEN** a program runs `move(NORTH)` and then halts at the cap
 - **THEN** the unit holds this turn
-- **AND** its trace says it halted, at which word and on which line
+- **AND** its trace says it halted and on which source line
 
 ### Requirement: Sleep Is How A Unit Rests
 
@@ -277,7 +294,7 @@ attack, health and energy, and nothing discloses how it thinks.
 #### Scenario: A halt is traced
 
 - **WHEN** a controller halts, at the cap or at a fault
-- **THEN** its owner reads, against that turn, that it halted, at which word and on which line of the source
+- **THEN** its owner reads, against that turn, that it halted and on which line of the source, and the machine word is kept for whoever asks for the machine code
 
 #### Scenario: Another seat's trace is withheld
 
@@ -286,13 +303,13 @@ attack, health and energy, and nothing discloses how it thinks.
 
 ### Requirement: A Program May Call A Subroutine
 
-`: name ... ;` SHALL define `name` as a subroutine: using `name` (1 tick)
-runs its body and comes back, and `;` and `exit` (1 tick each) return to the
-word after the use. Calls SHALL nest to a depth of sixteen on the return
-stack, which `>r` shares. A seventeenth nested call, or a `>r` that would
-overfill the return stack, SHALL halt the controller as a fault. `exit`
-outside a definition SHALL end the run, as `halt` does. A definition SHALL
-NOT hold another, and SHALL NOT use its own name.
+`: name ... ;` SHALL define `name` as a subroutine: `name` (1 tick) runs its
+body; `;` and `exit` (1 tick each) return to the word after the use. Calls
+SHALL nest sixteen deep on the return stack, which `>r` shares; a seventeenth
+call, or a `>r` that would overfill it, SHALL halt the controller as a fault.
+`exit` outside a definition SHALL end the run. A definition SHALL NOT hold
+another or use its own name; the compiler SHALL emit a function as one
+definition and refuse what breaks these rules.
 
 #### Scenario: A call and a return
 
@@ -443,65 +460,6 @@ recorded in the trace with the word and its source line.
 - **THEN** the unit holds this turn
 - **AND** its trace says it halted, at which word and on which line
 
-### Requirement: A Program Is Forth Source
-
-A program SHALL be text of words separated by whitespace. A word SHALL be a
-number, a word of the set these requirements name, a name the program
-defines, or part of a comment: `\` to the end of its line, or `(` to the
-next `)`. Words SHALL be matched without regard to case; a unit's name after
-`say` SHALL be matched exactly. The words outside any definition SHALL be
-what runs each turn, in order, and a name SHALL be defined before it is used.
-
-#### Scenario: Comments cost nothing
-
-- **WHEN** a program's line reads `pos ( -- x y ) \ where am I`
-- **THEN** the line costs 1 tick and runs `pos`
-
-#### Scenario: Case does not matter
-
-- **WHEN** a program runs `NORTH Move`
-- **THEN** it runs as `north move`
-
-#### Scenario: A word used before it is defined
-
-- **WHEN** a program uses `step` on line 3 and defines `: step ... ;` on line 9
-- **THEN** it is refused, naming line 3
-
-### Requirement: A Program's Form Is Checked When It Is Set
-
-A program SHALL be checked when it is set: a word that is neither in the set
-nor defined before its use, a number that does not fit a cell, a definition
-or comment left open, a control structure left unbalanced, a `say` with no
-name, a name defined twice, or more memory defined than there is SHALL be
-refused, naming the source line, and the type's program SHALL be unchanged.
-A program SHALL NOT be refused for what it would do when it runs.
-
-#### Scenario: A program with an unknown word
-
-- **WHEN** a player sets a program containing a word that is neither in the set nor defined
-- **THEN** it is refused, naming the line
-- **AND** the type's program is as it was
-
-#### Scenario: A definition left open
-
-- **WHEN** a program's `: step` has no `;`
-- **THEN** it is refused, naming the line of the `:`
-
-#### Scenario: A structure left unbalanced
-
-- **WHEN** a program has a `begin` with no `until`, `again` or `repeat`
-- **THEN** it is refused, naming the line of the `begin`
-
-#### Scenario: A program that would loop
-
-- **WHEN** a program's only path is a loop with no exit
-- **THEN** it is accepted; the cap stops it when it runs
-
-#### Scenario: A program that would fault
-
-- **WHEN** a program's first word is `drop`
-- **THEN** it is accepted; the fault halts it when it runs
-
 ### Requirement: Every Word Has One Published Cost
 
 The system SHALL execute exactly the words the requirements below name, each
@@ -528,8 +486,8 @@ stacks, memory and inbox; nothing SHALL yield a random number or the clock.
 
 #### Scenario: A line is priced by its words
 
-- **WHEN** a program's line reads `pos dist 3 <`
-- **THEN** its listed cost is 4 ticks: 1 for each word
+- **WHEN** a line of machine code reads `pos dist 3 <`
+- **THEN** its cost is 4 ticks: 1 for each word, and a source line is priced by the words compiled from it
 
 ### Requirement: The Stack Words
 
