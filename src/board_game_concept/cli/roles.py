@@ -61,7 +61,7 @@ SERVER = Role(
         'remove_player', 'load_board', 'load_player'),
     show_subjects=('board', 'types', 'units', 'players', 'pending',
                    'events', 'designs', 'flags', 'placement', 'program',
-                   'turn'))
+                   'machine', 'turn'))
 
 CLIENT = Role(
     'client',
@@ -74,7 +74,7 @@ CLIENT = Role(
     # it; withholding it here made the two clients answer differently
     show_subjects=('board', 'types', 'units', 'players', 'pending',
                    'events', 'designs', 'flags', 'placement', 'program',
-                   'turn'))
+                   'machine', 'turn'))
 
 OBSERVER = Role(
     'observer',
@@ -82,4 +82,4 @@ OBSERVER = Role(
         'help', 'exit', 'reload', 'show'),
     show_subjects=('board', 'types', 'units', 'players', 'pending',
                    'events', 'designs', 'flags', 'placement', 'program',
-                   'turn'))
+                   'machine', 'turn'))

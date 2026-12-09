@@ -16,6 +16,7 @@ from board_game_concept.service import games
 from board_game_concept.service.commands import (AddPlayer, AddType, AddUnit,
                                                  SetBoard, SetFlag, SetProgram)
 from game_harness import GameHarness
+from c_programs import WALK_NORTH
 
 CROSS = ('Cross', 'X', 1, 5, 10)
 RING = ('Ring', 'O', 1, 5, 10)
@@ -107,13 +108,16 @@ def test_a_program_set_before_a_session_ended_comes_back(tmp_path):
     games.perform(drafting, AddType(name='Runner', symbol='r', attack=1,
                                     health=4, energy=10, compute=2))
     games.perform(drafting, SetProgram(type_name='Runner',
-                                       program='north move'))
+                                       program=WALK_NORTH))
     abandon(drafting)
 
     reopened = harness.session(1)
     restored = reopened.getPlayers()[1]['types']['Runner']
-    assert restored['program'] == 'north move'
-    assert restored['obj'].program.text == 'north move'
+    assert restored['program'] == WALK_NORTH
+    # the units run the machine code the program compiled to when it was
+    # set, which the record keeps beside the source
+    assert restored['machine']['text'] == restored['obj'].program.text
+    assert '1 move' in restored['obj'].program.text
 
 
 def test_a_game_with_no_draft_loads_as_it_always_did(tmp_path):

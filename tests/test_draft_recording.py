@@ -16,6 +16,7 @@ from board_game_concept.service.commands import (AddType, AddUnit,
                                                  SetProgram)
 from board_game_concept.service.errors import GameError
 from game_harness import GameHarness
+from c_programs import HOLD
 
 # the productions that are the session itself rather than something done to a
 # game: they end it, explain it, read it, or turn the crank. The account
@@ -63,8 +64,8 @@ def test_every_write_production_is_something_the_service_layer_carries_out(usage
 
 
 def test_a_program_is_carried_out_and_a_file_to_read_is_not():
-    assert games.carries_out(SetProgram(type_name='Cross', program='hold'))
-    assert not games.carries_out(parse('set program Cross hunt.fs'))
+    assert games.carries_out(SetProgram(type_name='Cross', program=HOLD))
+    assert not games.carries_out(parse('set program Cross hunt.c'))
 
 
 def test_reading_a_game_is_not_something_to_carry_out():
@@ -101,7 +102,7 @@ def test_a_draft_is_stamped_with_the_turn_it_was_made_for(tmp_path):
     client = harness.session(1)
     games.perform(client, AddType(name='Cross', symbol='X', attack=1,
                                   health=5, energy=10, compute=2))
-    games.perform(client, SetProgram(type_name='Cross', program='hold'))
+    games.perform(client, SetProgram(type_name='Cross', program=HOLD))
 
     draft = harness.repository().read_draft(1)
     assert draft['turn'] == client.getTurnNumber() == 0

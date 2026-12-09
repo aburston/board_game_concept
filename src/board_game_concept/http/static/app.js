@@ -41,7 +41,7 @@ export const state = {
   // it stands. `text: null` is a stored program not yet read into the editor
   program: null,
   programCheck: null,  // the server's last word on that text
-  tariff: null,        // the word set's tariff, read once
+  costs: null,         // the cost table, read once
   // where the replay is: the turn being shown, whether it is playing and at
   // what speed, whether the board is drawn as an army knew it and whose,
   // the turns the record holds, and the unit whose trace is open
@@ -190,9 +190,9 @@ export async function loadSeat(gameno, number) {
   // than "no such thing". `types` and `players` answer either way, which is
   // what the armoury needs before a board exists.
   const absent = (error) => (error.status === 404 ? null : Promise.reject(error));
-  if (!state.tariff) {
-    // the tariff is rules rather than game state, and does not change
-    state.tariff = await api.programTariff().catch(() => null);
+  if (!state.costs) {
+    // the cost table is rules rather than game state, and does not change
+    state.costs = await api.programCosts().catch(() => null);
   }
   const [seatState, board, units, types, players, pending, seen, flags,
          placement, events, barrier, turns] = await Promise.all([

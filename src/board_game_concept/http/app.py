@@ -140,53 +140,48 @@ def create_app(base_path=None, backend=None, account_store=None):
         return jsonify({'ok': True})
 
     @app.get('/_/program')
-    def program_tariff():
-        """The word set's tariff, for an editor that lists a program's ticks
-        as it is typed. Rules rather than game state, so no credential: the
-        same table `domain/program.py` prices every program by, with each
-        word's stack effect for the reference a player reads beside it."""
-        from ..domain.program import (
-            CALL_TICKS, CELL_BITS, CONSTANTS, DATA_DEPTH, DEFINING,
-            MAX_SLEEP, MEMORY_CELLS, NUMBER_TICKS, RETURN_DEPTH,
-            STACK_EFFECTS, TICKS, TICKS_PER_COMPUTE)
-        return jsonify({
-            'ticks': TICKS,
-            'stack': STACK_EFFECTS,
-            'constants': CONSTANTS,
-            'defining': list(DEFINING),
-            'number': NUMBER_TICKS,
-            'call': CALL_TICKS,
-            'ticks_per_compute': TICKS_PER_COMPUTE,
-            'max_sleep': MAX_SLEEP,
-            'cell_bits': CELL_BITS,
-            'memory_cells': MEMORY_CELLS,
-            'data_depth': DATA_DEPTH,
-            'return_depth': RETURN_DEPTH,
-        })
+    def program_costs():
+        """The cost table: what each operation of the language and each
+        function of unit.h costs, the ticks a point of compute buys and the
+        machine's limits, for the reference a player reads beside the
+        editor. Rules rather than game state, so no credential: the table is
+        built by the one compiler there is, each row priced by compiling the
+        line it shows."""
+        from ..domain.compiler import cost_table
+        return jsonify(cost_table())
 
     @app.post('/_/program/check')
     def program_check():
-        """Check a program without setting it: the listing, or the line the
-        word set refuses it at. What the armoury marks a bad line with, from
-        the one compiler there is."""
-        from ..domain.program import Program, ProgramError, cap
+        """Check a program without setting it: each line with its ticks and
+        each function's total, the straight run and the machine code, or the
+        line the compiler refuses it at with its message. What the armoury
+        prices a program by, from the one compiler there is."""
+        from ..domain.compiler import compile as compile_program
+        from ..domain.program import ProgramError, cap
         body = request.get_json(silent=True) or {}
         text = body.get('program') or ''
         compute = int(body.get('compute') or 0)
         try:
-            program = Program(text)
+            compiled = compile_program(text)
         except ProgramError as error:
-            return jsonify({'ok': False, 'line': error.line,
-                            'message': error.message})
+            return jsonify({
+                'ok': False, 'line': error.line, 'message': error.message,
+                'lines': [{'line': number, 'text': raw, 'ticks': None,
+                           'function': None,
+                           'error': (error.message if number == error.line
+                                     else None)}
+                          for number, raw in enumerate(text.splitlines(), 1)],
+            })
         return jsonify({
             'ok': True,
             'lines': [{'line': number, 'text': raw, 'ticks': ticks,
-                       'definition': (None if definition is None else
-                                      {'name': definition[0],
-                                       'ticks': definition[1]})}
-                      for number, raw, ticks, definition
-                      in program.listing()],
-            'total': program.ticks,
+                       'function': (None if function is None else
+                                    {'name': function[0],
+                                     'ticks': function[1]}),
+                       'error': None}
+                      for number, raw, ticks, function in compiled.lines],
+            'total': compiled.ticks,
+            'machine': compiled.machine,
             'cap': cap(compute),
         })
 

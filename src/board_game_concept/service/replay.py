@@ -15,7 +15,8 @@ else's. The same goes for a program.
 """
 
 from ..domain.events import players_in
-from ..domain.program import Program, ProgramError, TICKS_PER_COMPUTE, cap
+from ..domain.compiler import compile as compile_program
+from ..domain.program import ProgramError, TICKS_PER_COMPUTE, cap
 from ..domain.square import Empty
 from ..http.views import FLAG_SYMBOL, _as_int
 from . import turn_feed
@@ -36,31 +37,38 @@ def program_view(record):
     type's compute, how many ticks an energy buys it, the per-turn cap and
     the total of a straight run - which is how a player sees whether the
     program fits its type before a turn tells them it did not. A line that
-    opens a `:` definition also carries the definition's name and the total
-    of its body, which is what a call of it costs the caller's turn beyond
-    the tick of the call.
+    opens a function also carries the function's name and the total of its
+    body, which is what a call of it costs the caller's turn beyond the tick
+    of the call. `machine` is the machine code the units run: what was
+    stored with the type when it was set, which no later compiler changes,
+    shown only to whoever asks for it.
     """
     compute = _as_int(record.get('compute')) or 0
     text = record.get('program') or ''
     lines = []
     total = 0
+    machine = None
     if text:
         try:
-            program = Program(text)
+            compiled = compile_program(text)
         except ProgramError as e:
             raise GameError(f"the stored program is refused at {e}") from e
-        for number, raw, ticks, definition in program.listing():
+        for number, raw, ticks, function in compiled.lines:
             lines.append({'line': number, 'text': raw, 'ticks': ticks,
-                          'definition': (None if definition is None else
-                                         {'name': definition[0],
-                                          'ticks': definition[1]})})
-        total = program.ticks
+                          'function': (None if function is None else
+                                       {'name': function[0],
+                                        'ticks': function[1]}),
+                          'error': None})
+        total = compiled.ticks
+        stored = record.get('machine')
+        machine = stored['text'] if stored else compiled.machine
     return {
         'type': record.get('name'),
         'compute': compute,
         'program': text or None,
         'lines': lines,
         'total': total,
+        'machine': machine,
         'ticks_per_energy': cap(compute),
         'cap': cap(compute),
         'ticks_per_compute': TICKS_PER_COMPUTE,

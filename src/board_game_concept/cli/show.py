@@ -77,7 +77,9 @@ def perform_show(data, command, replay=None):
     turn shown becomes the one `next` and `prev` step from.
     """
     subject = command.subject
-    if subject == 'program':
+    if subject in ('program', 'machine'):
+        # both read the same view of the type: the listing shows the C with
+        # its ticks, and the machine code is shown only to whoever asks
         try:
             view = data.getProgram(command.name)
         except GameError as error:
@@ -85,9 +87,14 @@ def perform_show(data, command, replay=None):
                 print(line)
             return
         if command.format == 'json':
+            if subject == 'machine':
+                view = {'type': view['type'], 'machine': view.get('machine')}
             print(json.dumps({subject: view}, indent=2))
             return
-        render.print_program(view)
+        if subject == 'machine':
+            render.print_machine(view)
+        else:
+            render.print_program(view)
         return
     if subject == 'turn':
         if replay is None:

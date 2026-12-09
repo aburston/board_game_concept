@@ -38,6 +38,7 @@ USAGE_LINES = [
     'show flags [json]',
     'show placement [json]',
     'show program <type> [json]',
+    'show machine <type> [json]',
     'show turn <n> [known] [json]',
     'next',
     'prev',

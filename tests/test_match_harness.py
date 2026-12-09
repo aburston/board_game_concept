@@ -21,7 +21,8 @@ from board_game_concept.cli import parser
 from board_game_concept.cli.session import read_program_file
 from board_game_concept.domain.army import ARRAY, CATALOGUE, FLAG_UNIT
 from board_game_concept.domain.player import Player
-from board_game_concept.domain.program import Program, cap
+from board_game_concept.domain.compiler import compile
+from board_game_concept.domain.program import cap
 from board_game_concept.domain.unit import UnitType
 from board_game_concept.service import games
 from board_game_concept.service.commands import SetProgram
@@ -182,11 +183,13 @@ class TestTheViewADoctrineIsGiven:
             'bgcclient> Lance: compute 3, 300 ticks per energy, cap 300 ticks '
             'a turn\n'
             'LINE  TICKS  PROGRAM\n'
-            '   1      -  \\ rest when spent\n'
-            '   2      3  : rest ( -- ) 1 sleep ;\n'
-            '                 = rest costs 3 ticks a call\n'
-            '   3      4  energy 2 < if rest then\n'
-            '   4      0  halt\n'
+            '   1      -  #include <unit.h>\n'
+            '   2      -  /* rest when spent */\n'
+            '   3      3  _Noreturn void rest(void) { sleep(1); }\n'
+            '                 = rest() costs 3 ticks a call\n'
+            '   4      -  int main(void) {\n'
+            '   5      5      if (energy() < 2) rest();\n'
+            '   6      -  }\n'
             'a straight run costs 8 ticks\n'
             'bgcclient> error adding unit: that square is occupied\n'
             'bgcclient> ')
@@ -299,11 +302,11 @@ class TestSetup:
             assert len(flags) == 1 and flags[0] in named
 
     @pytest.mark.parametrize('name', DOCTRINES)
-    def test_every_program_parses(self, arena, name):
+    def test_every_program_compiles(self, arena, name):
         commands = doctrine(arena, name).setup(stock_view(1))
         _types, _units, _flags, programs = parsed(commands)
         for path in programs.values():
-            Program(read_program_file(path))
+            compile(read_program_file(path))
 
     def test_deploy_puts_depth_zero_at_the_seat_edge(self, arena):
         south = doctrine(arena, 'lancers').setup(stock_view(2))
@@ -339,7 +342,7 @@ class TestADoctrineIsAFunctionOfItsFile:
         can consult chance, the clock or the other seat."""
         for path in BOTS.rglob('*'):
             if path.is_file():
-                assert path.suffix in ('.yaml', '.fs'), path
+                assert path.suffix in ('.yaml', '.c'), path
 
     @pytest.mark.parametrize('need', (3, 8, 9, 11))
     def test_the_hunters_are_the_games_own(self, need):
@@ -347,7 +350,7 @@ class TestADoctrineIsAFunctionOfItsFile:
         the fare plus the attack of the type that runs it, so the series
         plays the program the game ships rather than a copy that drifts."""
         from board_game_concept.domain.army import hunter
-        text = read_program_file(BOTS / 'programs' / f'hunter{need}.fs')
+        text = read_program_file(BOTS / 'programs' / f'hunter{need}.c')
         assert text.endswith(hunter(need))
 
 
@@ -489,7 +492,7 @@ class TestThroughTheRealRoles:
         assert 'board 8x8, p1: 320 points, rows 0-3, p2: 320 points, ' \
                'rows 4-7' in log
         assert log.count('is handed 16 units') == 2
-        assert log.count('set program Keep hold.fs') == 2
+        assert log.count('set program Keep hold.c') == 2
         assert re.search(r'^  -- turn 1\n    p1: places its army', log, re.M)
         assert 'in play 14 v 14  (walls: 2 v 2)' in log
         assert match.status == {1: 'active', 2: 'active'}

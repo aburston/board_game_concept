@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from conftest import make_admin, make_player, token_for   # noqa: E402
 from game_harness import DEFAULT_BACKEND                  # noqa: E402
+from c_programs import WALK_SOUTH                         # noqa: E402
 from board_game_concept.http.app import create_app        # noqa: E402
 
 # every view a seat may read, which is what "the same view" has to range over
@@ -373,7 +374,7 @@ def test_one_account_plays_a_game_to_an_outcome(app):
     assert held[1].perform({'kind': 'add_type', 'name': 'T1', 'symbol': 'X',
                             'attack': 5, 'health': 5, 'energy': 20,
                             'compute': 1,
-                            'program': 'south move'}).status_code == 204
+                            'program': WALK_SOUTH}).status_code == 204
     assert held[1].perform({'kind': 'add_unit', 'type_name': 'T1',
                             'name': 'u1', 'x': 0, 'y': 0}).status_code == 204
     assert held[1].perform({'kind': 'set_flag',

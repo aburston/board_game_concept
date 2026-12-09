@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS unit_types (
     -- game whose turns were ordered by hand, and is refused on reading
     compute       INTEGER NOT NULL,
     program       TEXT,
+    -- the machine code the program compiled to when it was set, as JSON:
+    -- the machine's text and the map from its lines to the source's. Not
+    -- migrated either: a database without it was written before programs
+    -- were C, and its programs would not compile
+    machine       TEXT,
     PRIMARY KEY (player_number, name)
 );
 

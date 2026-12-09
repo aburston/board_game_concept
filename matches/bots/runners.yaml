@@ -15,8 +15,8 @@ name: Runners
 doctrine: 14 x Runner (a2 h4 e10 c5) + Keep with the flag; every Runner hunts
 rebuild: true
 types:
-  - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.fs}
-  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.fs}
+  - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
+  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
 units:
   - [Runner, runner1, 0, 3]
   - [Runner, runner2, 1, 3]

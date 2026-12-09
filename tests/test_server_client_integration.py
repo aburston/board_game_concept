@@ -10,6 +10,8 @@ import yaml
 from pathlib import Path
 from subprocess import Popen, PIPE
 
+from c_programs import WALK_NORTH, WALK_SOUTH
+
 # many of these tests reach directly for the YAML files - the units file, the
 # rejected file, the seen file - to check what the server wrote. The SQLite
 # backend does not put anything at those paths, so the whole module is pinned
@@ -263,8 +265,8 @@ class TestServerClientIntegration(unittest.TestCase):
         server.send_line('commit')
         server.read_until('wait for player commit')
 
-        south = self.program_file('south.fs', 'south move\n')
-        north = self.program_file('north.fs', 'north move\n')
+        south = self.program_file('south.c', WALK_SOUTH)
+        north = self.program_file('north.c', WALK_NORTH)
 
         # attack 5 with energy 1: enough energy to move once, never enough to
         # attack, so neither unit can win the square
@@ -493,8 +495,8 @@ class TestServerClientIntegration(unittest.TestCase):
         server.send_line('commit')
         server.read_until('wait for player commit')
 
-        south = self.program_file('south.fs', 'south move\n')
-        north = self.program_file('north.fs', 'north move\n')
+        south = self.program_file('south.c', WALK_SOUTH)
+        north = self.program_file('north.c', WALK_NORTH)
 
         # attack 1 against health 3 and 10: several rounds of attrition before
         # the cross wins the square. Their controllers walk them into the
@@ -722,7 +724,7 @@ class TestWorkSurvivesASession(unittest.TestCase):
 
     def test_a_client_killed_mid_setup_gets_its_program_back(self):
         self.established_game(players=(1,))
-        hunt = self.program_file('hunt.fs', 'north move\nhalt\n')
+        hunt = self.program_file('hunt.c', WALK_NORTH)
 
         doomed = self.start_client('test-01', 1)
         self.wait_for(doomed, 'bgcclient> ', 1)
@@ -734,13 +736,13 @@ class TestWorkSurvivesASession(unittest.TestCase):
         self.wait_for(revived, 'bgcclient> ', 1)
 
         listed = self.shown(revived, 'bgcclient> ', 'show program Runner')
-        self.assertIn('north move', listed)
+        self.assertIn('move(NORTH);', listed)
         self.assertIn('compute 2', listed)
 
     def test_a_restored_program_can_be_changed_before_committing(self):
         self.established_game(players=(1,))
-        first = self.program_file('first.fs', 'north move\n')
-        second = self.program_file('second.fs', 'south move\n')
+        first = self.program_file('first.c', WALK_NORTH)
+        second = self.program_file('second.c', WALK_SOUTH)
 
         doomed = self.start_client('test-01', 1)
         self.wait_for(doomed, 'bgcclient> ', 1)

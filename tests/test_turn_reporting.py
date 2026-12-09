@@ -9,6 +9,7 @@ indistinguishable from "the server never got my order".
 from board_game_concept.domain import Player, UnitType
 
 from game_harness import GameHarness
+from c_programs import WALK_NORTH, WALK_SOUTH, program
 
 
 def a_game(tmp_path, stats=(5, 5, 50), enemy=None, size=(4, 3)):
@@ -98,11 +99,11 @@ def test_a_player_is_told_nothing_about_a_namesake_they_do_not_own(tmp_path):
     harness.create(4, 4, [1, 2])
     # the pawns walk at each other and meet on (1, 2) with too little energy
     # left to strike, so the contest decides nothing; the keeps never move
-    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, 'south move'),
+    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, WALK_SOUTH),
                        ('K', 'k', 1, 10, 5)],
                    [('P', 'pawn1', 1, 1), ('K', 'keep1', 3, 0)],
                    flag='keep1')
-    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, 'north move'),
+    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, WALK_NORTH),
                        ('K', 'j', 1, 10, 5)],
                    [('P', 'pawn1', 1, 3), ('K', 'keep1', 0, 3)],
                    flag='keep1')
@@ -127,11 +128,11 @@ def test_the_record_holds_what_each_player_was_told(tmp_path):
 
     harness = GameHarness(tmp_path)
     harness.create(4, 4, [1, 2])
-    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, 'south move'),
+    harness.deploy(1, [('P', 'p', 5, 5, 5, 1, WALK_SOUTH),
                        ('K', 'k', 1, 10, 5)],
                    [('P', 'pawn1', 1, 1), ('K', 'keep1', 3, 0)],
                    flag='keep1')
-    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, 'north move'),
+    harness.deploy(2, [('P', 'q', 5, 5, 5, 1, WALK_NORTH),
                        ('K', 'j', 1, 10, 5)],
                    [('P', 'pawn1', 1, 3), ('K', 'keep1', 0, 3)],
                    flag='keep1')
@@ -163,8 +164,8 @@ def test_a_turns_rejections_are_that_turns_alone(tmp_path):
     # a pawn that walks off the top of the board on turn 2 and is refused
     # for it, and a lance that walks south into the keep and kills it on
     # turn 3, taking the game: the keep is destroyed and reported no more
-    harness.deploy(1, [('P', 'p', 1, 4, 10, 1, 'north move'),
-                       ('L', 'l', 10, 4, 40, 1, 'south move'),
+    harness.deploy(1, [('P', 'p', 1, 4, 10, 1, WALK_NORTH),
+                       ('L', 'l', 10, 4, 40, 1, WALK_SOUTH),
                        ('K', 'k', 1, 10, 5)],
                    [('P', 'pawn1', 3, 0), ('L', 'lance1', 0, 1),
                     ('K', 'keep1', 2, 0)],
@@ -184,3 +185,37 @@ def test_a_turns_rejections_are_that_turns_alone(tmp_path):
     # about it to player 2 on that turn, and there are no later turns
     final = harness.turn_record(server.getTurnNumber())
     assert replay.rejections_in(final, 2) == []
+
+
+# --- a halt is reported at the line of the program
+
+
+def test_a_halt_is_read_back_at_its_source_line(tmp_path, capsys):
+    """A controller that runs out of ticks is traced at the line of C it was
+    on, and that is what the record keeps and what a player is shown: the
+    machine's own word is kept for whoever asks for the machine code, and
+    appears in no report."""
+    from board_game_concept.cli import render
+    from board_game_concept.service import replay
+
+    looper = program('count++;\nwhile (true) count++;', 'int count;')
+    assert looper.splitlines()[6] == '    while (true) count++;'
+    harness = GameHarness(tmp_path)
+    harness.create(4, 4, [1, 2])
+    harness.deploy(1, [('L', 'l', 1, 4, 10, 1, looper)], [('L', 'l1', 0, 0)])
+    harness.deploy(2, [('K', 'k', 1, 10, 5)], [('K', 'k1', 3, 3)])
+    harness.resolve()                    # turn 1 places the units
+    harness.resolve()                    # turn 2: the controllers think
+
+    record = harness.turn_record(2)
+    trace = next(t for t in record['traces'] if t['unit'] == 'l1')
+    assert trace['ticks'] == 100, 'compute 1 buys 100 ticks'
+    assert trace['halted'] == 7
+    view = replay.turn_view(record, 1, False)
+    assert [t['halted'] for t in view['traces']] == [7]
+    assert render.halt_text(trace) == 'line 7'
+    render.print_turn(view)
+    out = capsys.readouterr().out
+    assert 'line 7' in out
+    for word in ('again', '1+', ' @ ', ' ! ', 'count.'):
+        assert word not in out, word

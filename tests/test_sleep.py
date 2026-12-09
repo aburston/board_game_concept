@@ -2,15 +2,13 @@
 
 from board_game_concept.domain import UnitType
 
+from c_programs import HOLD, WALK_NORTH, mark_then, rest, say
 from test_think_phase import setup, unit
 
 
-MARK = '1 0 ! '
-
-
 def test_a_sleeping_controller_does_not_run_and_the_unit_rests():
-    sleeper = UnitType('S', 's', 1, 4, 10, 5, MARK + '3 sleep')
-    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
+    sleeper = UnitType('S', 's', 1, 4, 10, 5, mark_then('sleep(3);'))
+    quiet = UnitType('Q', 'q', 1, 4, 10, 5, HOLD)
     board, players = setup((1, [(sleeper, [('s1', 0, 0)])]),
                            (2, [(quiet, [('q1', 7, 7)])]))
     me = unit(board, players, 1, 's1')
@@ -29,8 +27,8 @@ def test_a_sleeping_controller_does_not_run_and_the_unit_rests():
 
 
 def test_a_sleepers_meter_is_untouched():
-    sleeper = UnitType('S', 's', 1, 4, 10, 5, '3 sleep')
-    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
+    sleeper = UnitType('S', 's', 1, 4, 10, 5, rest(3))
+    quiet = UnitType('Q', 'q', 1, 4, 10, 5, HOLD)
     board, players = setup((1, [(sleeper, [('s1', 0, 0)])]),
                            (2, [(quiet, [('q1', 7, 7)])]))
     me = unit(board, players, 1, 's1')
@@ -43,8 +41,8 @@ def test_a_sleepers_meter_is_untouched():
 
 
 def test_a_blow_wakes_a_sleeper_who_fights_back():
-    sleeper = UnitType('S', 's', 2, 10, 10, 5, MARK + '50 sleep')
-    lance = UnitType('L', 'l', 3, 4, 10, 3, 'north move')
+    sleeper = UnitType('S', 's', 2, 10, 10, 5, mark_then('sleep(50);'))
+    lance = UnitType('L', 'l', 3, 4, 10, 3, WALK_NORTH)
     board, players = setup((1, [(sleeper, [('s1', 0, 0)])]),
                            (2, [(lance, [('l1', 0, 1)])]))
     me = unit(board, players, 1, 's1')
@@ -61,9 +59,9 @@ def test_a_blow_wakes_a_sleeper_who_fights_back():
 
 
 def test_a_message_does_not_wake_a_sleeper():
-    sleeper = UnitType('S', 's', 1, 4, 10, 5, MARK + '5 sleep')
-    crier = UnitType('C', 'c', 1, 4, 10, 5, '1 2 3 say s1')
-    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
+    sleeper = UnitType('S', 's', 1, 4, 10, 5, mark_then('sleep(5);'))
+    crier = UnitType('C', 'c', 1, 4, 10, 5, say('s1', 1, 2, 3, ''))
+    quiet = UnitType('Q', 'q', 1, 4, 10, 5, HOLD)
     board, players = setup((1, [(sleeper, [('s1', 0, 0)]),
                                 (crier, [('c1', 1, 0)])]),
                            (2, [(quiet, [('q1', 7, 7)])]))
@@ -77,8 +75,8 @@ def test_a_message_does_not_wake_a_sleeper():
 
 
 def test_the_longest_sleep():
-    sleeper = UnitType('S', 's', 1, 4, 10, 5, MARK + '100 sleep')
-    quiet = UnitType('Q', 'q', 1, 4, 10, 5, 'hold')
+    sleeper = UnitType('S', 's', 1, 4, 10, 5, mark_then('sleep(100);'))
+    quiet = UnitType('Q', 'q', 1, 4, 10, 5, HOLD)
     board, players = setup((1, [(sleeper, [('s1', 0, 0)])]),
                            (2, [(quiet, [('q1', 7, 7)])]))
     me = unit(board, players, 1, 's1')
@@ -93,8 +91,8 @@ def test_the_longest_sleep():
 
 
 def test_a_struck_sleeper_that_cannot_pay_still_rests():
-    sleeper = UnitType('S', 's', 5, 10, 10, 5, '10 sleep')
-    scout = UnitType('O', 'o', 0, 2, 12, 2, 'north move')
+    sleeper = UnitType('S', 's', 5, 10, 10, 5, rest(10))
+    scout = UnitType('O', 'o', 0, 2, 12, 2, WALK_NORTH)
     board, players = setup((1, [(sleeper, [('s1', 0, 0)])]),
                            (2, [(scout, [('o1', 0, 1)])]))
     me = unit(board, players, 1, 's1')

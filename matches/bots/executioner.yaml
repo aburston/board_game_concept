@@ -15,8 +15,8 @@ name: Executioner
 doctrine: 9 x Exec (a10 h4 e12 c4, our own type) + Keep with the flag; every Exec hunts
 rebuild: true
 types:
-  - {name: Exec, symbol: X, attack: 10, health: 4, energy: 12, compute: 4, program: programs/hunter11.fs}
-  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.fs}
+  - {name: Exec, symbol: X, attack: 10, health: 4, energy: 12, compute: 4, program: programs/hunter11.c}
+  - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
 units:
   - [Exec, exec1, 0, 3]
   - [Exec, exec2, 1, 3]

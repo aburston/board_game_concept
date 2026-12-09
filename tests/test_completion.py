@@ -58,8 +58,8 @@ class TestWordsOfTheLanguage:
 
     def test_show_offers_its_subjects(self):
         assert candidates('show ', roles.SERVER) == [
-            'board', 'designs', 'events', 'flags', 'pending', 'placement',
-            'players', 'program', 'turn', 'types', 'units']
+            'board', 'designs', 'events', 'flags', 'machine', 'pending',
+            'placement', 'players', 'program', 'turn', 'types', 'units']
 
     def test_a_subject_offers_the_json_form(self):
         assert candidates('show units ', roles.CLIENT) == ['json']
@@ -142,6 +142,9 @@ class TestNamesFromTheGame:
         offered = candidates('set program ', roles.CLIENT, source)
         assert 'tank' in offered and 'raider' not in offered
         assert 'tank' in candidates('show program ', roles.CLIENT, source)
+        # the machine code is shown for the same types
+        offered = candidates('show machine ', roles.CLIENT, source)
+        assert 'tank' in offered and 'raider' not in offered
 
     def test_add_unit_offers_the_players_own_types(self, tmp_path):
         offered = candidates('add unit ', roles.CLIENT, names(tmp_path))

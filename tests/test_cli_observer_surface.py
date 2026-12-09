@@ -39,7 +39,7 @@ class ObserverTestCase(CliTestCase):
         observer.read_until(OBSERVER_PROMPT)
         return observer
 
-    def program_file(self, text, name='program_under_test.fs'):
+    def program_file(self, text, name='program_under_test.c'):
         from cli_harness import TEST_DIR
         path = TEST_DIR / name
         path.write_text(text)
@@ -72,7 +72,7 @@ class ObserverIsReadOnly(ObserverTestCase):
     def test_no_mutating_commands(self):
         observer = self.watching()
         for command in ('add type Cross X 1 1 10', 'add unit Cross x1 0 0',
-                        'set program Cross hunt.fs', 'commit',
+                        'set program Cross hunt.c', 'commit',
                         'set board 8 8', 'load player player_1.yaml'):
             before = observer.output.count('invalid command')
             observer.send_line(command)
@@ -284,8 +284,11 @@ class WatchingTheReplay(ObserverTestCase):
         client.read_until(CLIENT_PROMPT)
         client.send_line('add type Runner r 2 4 10 3')
         client.read_until_count(CLIENT_PROMPT, 2)
-        path = self.program_file('enemy-flag 0< if drop 2 sleep '
-                                 'else 2drop south move then\n')
+        path = self.program_file('#include <unit.h>\n'
+                                 'int main(void) {\n'
+                                 '    if (enemy_flag().x < 0) sleep(2);\n'
+                                 '    else move(SOUTH);\n'
+                                 '}\n')
         client.send_line(f'set program Runner {path}')
         client.read_until_count(CLIENT_PROMPT, 3)
         client.send_line('add unit Runner r1 0 0')
@@ -302,6 +305,12 @@ class WatchingTheReplay(ObserverTestCase):
         assert listed[0] == ('Runner: compute 3, 300 ticks per energy, '
                              'cap 300 ticks a turn')
         assert listed[1].split() == ['LINE', 'TICKS', 'PROGRAM']
+        assert 'enemy_flag().x' in '\n'.join(listed)
+        # the observer may ask for the machine code of any type
+        machine = self.shown(observer, OBSERVER_PROMPT,
+                             'show machine Runner').splitlines()
+        assert machine[0] == 'Runner: machine code'
+        assert 'enemy-flag' in '\n'.join(machine)
         # the controller ran on turn 2: no enemy flag, so it slept
         shown = self.shown(observer, OBSERVER_PROMPT, 'show turn 2')
         trace = [line.split() for line in shown.splitlines()

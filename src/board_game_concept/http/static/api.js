@@ -146,9 +146,9 @@ export const readTurn = (gameno, number, turn, known, seat) => {
 export const readProgram = (gameno, number, typeName) =>
   get(`${seatPath(gameno, number)}/programs/${encodeURIComponent(typeName)}`);
 
-// the word set's tariff, and a check of a program against the one
-// compiler there is. Rules rather than game state, so neither names a seat
-export const programTariff = () => get('/_/program');
+// the cost table, and a check of a program against the one compiler there
+// is. Rules rather than game state, so neither names a seat
+export const programCosts = () => get('/_/program');
 
 export const checkProgram = (program, compute) =>
   post('/_/program/check', { program, compute });

@@ -425,18 +425,18 @@ of the record: the board as it was before anybody's army reached it.
 
 ## R4. Movement
 
-**R4.1 One square, four directions.** A controller's `move`, given `north`,
-`east`, `south` or `west` (**R10.2**) - or any cell holding one of those four
+**R4.1 One square, four directions.** A controller's `move()`, given `NORTH`,
+`EAST`, `SOUTH` or `WEST` (**R10.2**) - or any value that is one of those four
 numbers, 1 to 4. No diagonals, no
 multi-square moves, no standing order - a controller that wants to keep
 walking says so again every turn.
 
 | Direction | Effect |
 |---|---|
-| `north` | y − 1 |
-| `south` | y + 1 |
-| `east`  | x + 1 |
-| `west`  | x − 1 |
+| `NORTH` | y − 1 |
+| `SOUTH` | y + 1 |
+| `EAST`  | x + 1 |
+| `WEST`  | x − 1 |
 
 **R4.2 A controller orders its own unit and nothing else, and only while it
 stands on the board.** No program reaches another unit: it can tell one what
@@ -876,7 +876,7 @@ numbers in it to the ones the game actually charges.
 There are three currencies. **Points** are spent once, at deployment, out of
 a budget fixed for the game (**R2.3.1**). **Energy** belongs to the unit and
 is spent a little at a time, by moving, by attacking and by thinking, and by
-nothing else. **Ticks** are what thinking is measured in: every word
+nothing else. **Ticks** are what thinking is measured in: every operation
 costs a stated number, a turn's thinking is capped, and the meter turns ticks
 into energy (**R10.3**).
 
@@ -901,8 +901,8 @@ because it rounds up.
 | — an exchange it cannot afford in full | **nothing** — it strikes nobody rather than striking some | **R5.4** |
 | — an exchange fought by a wall | **nothing** — a wall never attacks | **R2.10** |
 | Being attacked | **nothing in energy**; damage comes off health | **R5.5** |
-| A turn's thinking | **ticks**, one word at a time as the tariff in **R10.2** says; at most `100 × compute` in one turn, and a controller that reaches the cap gives no order | **R10.3** |
-| — the meter | **1 energy for every `100 × compute` ticks** thought, carried across turns, charged the moment the meter fills; a unit with no energy to pay halts at the word that would fill it | **R10.3** |
+| A turn's thinking | **ticks**, one operation at a time as the table in **R10.2** says - a number 1, a variable read 2, a sensor 1 to 4, a call 1 and the function's total; at most `100 × compute` in one turn, and a controller that reaches the cap gives no order | **R10.3** |
+| — the meter | **1 energy for every `100 × compute` ticks** thought, carried across turns, charged the moment the meter fills; a unit with no energy to pay halts at the operation that would fill it | **R10.3** |
 | — a turn asleep | **nothing**: a sleeping controller does not run, and the unit recovers like any other | **R10.6** |
 | The end of every turn, for every unit standing on the board | **gains 2 energy**, whatever it did during the turn, never above the energy its type was designed with | **R3.9** |
 | — a destroyed unit, or a type designed with no energy | **gains nothing** | **R3.9** |
@@ -952,7 +952,7 @@ is no longer the only way to get any back.
 **Thinking is paid for in energy, slowly.** A controller that thinks `t`
 ticks a turn on compute `c` pays one energy every `100c ÷ t` turns, and that
 energy comes out of the same pocket as the moves and the strikes. The
-cheapest thought is no thought: `sleep` for as long as you dare (**R10.6**),
+cheapest thought is no thought: `sleep()` for as long as you dare (**R10.6**),
 and let the blow that wakes you be the signal. The dearest is a program that
 reaches its cap every turn, which costs exactly one energy a turn and gives no
 order for it.
@@ -962,72 +962,95 @@ order for it.
 ## R10. The controller
 
 **R10.1 A type carries a program, and every unit of it runs the program.**
-A program is text in a small Forth, set during setup with
-`set program <type> <file>` (or written in a browser's armoury), fixed by the
-commit, and refused at the moment it is set - naming the line - if it holds a
-word the set does not accept, leaves a definition or a control structure
-open, closes one that was never opened, gives `say` no name, writes a number
-that does not fit a cell, defines a name twice, or asks for more memory than
-the machine holds. A type with compute 0 has no controller and carries no
-program (**R2.4**). The program is private to the player who wrote it
-(**R6.2**). Forth's own defining words are its macro system: `: name ... ;`
-names a sequence of words, `constant` names a number and `variable` a memory
-cell, so that a program reads in words of its own choosing, and every
-refusal, listing and trace names the line the player wrote. See
+A program is C - a small, strict subset of it, against the one header
+`unit.h` the game ships - set during setup with `set program <type> <file>`
+(or written in a browser's armoury), fixed by the commit, and compiled the
+moment it is set. The compiler refuses, naming the line and saying what is
+wrong in the language's own terms, what C itself would refuse (a missing
+semicolon, a name not declared, a name declared twice, a function that may
+reach its end without returning), a construct the subset lacks (`float`,
+`char`, `enum`, `typedef`, `sizeof`, `goto`, a cast, a shift by a variable,
+recursion), and what the machine beneath would fault on (an expression too
+deep for its stack, calls nested more than sixteen deep, an index the compiler
+can see is out of range, more memory than its 1024 cells). A program is never
+refused for what it would do: a loop that never ends is accepted, and the cap
+stops it. Every program the game accepts is accepted without a warning by an
+ordinary C compiler given `unit.h`. A type with compute 0 has no controller
+and carries no program (**R2.4**). The program is private to the player who
+wrote it (**R6.2**). A program's `int main(void)` is what runs each turn; its
+globals are the unit's memory; `#define` names its numbers and functions its
+decisions, so that it reads in words of its own choosing, and every refusal,
+listing and trace names the line the player wrote. See
 `PROGRAMMING_GUIDE.md`.
 
-**R10.2 The machine and its tariff.** A data stack of 32 cells and a return
-stack of 16 entries, both empty at the start of every run; a memory of 1024
-cells, addressed 0 to 1023, that lasts the unit's life; and an inbox of
-messages. Cells are 32-bit two's complement integers and arithmetic wraps;
-division rounds towards zero, and anything divided by zero is 0; a flag is
--1 for true and 0 for false. Sensors push their answers and actuators pop
-their arguments. Every word costs a fixed number of ticks whatever it
-answers, so a program's bill is the same on every board:
+**R10.2 The language and its costs.** A value is an `int` - a 32-bit
+two's complement cell that wraps, divides towards zero, and gives 0 for
+anything divided by zero - or a `bool`, 0 or 1; a struct is its `int` and
+`bool` fields in cells, an array a constant number of cells, a pointer a
+cell's address. A global keeps its value from turn to turn for the unit's
+life, starts at 0 or at the constant it is initialised with, once; a local
+or a parameter has a cell of its own, there being no recursion. `unit.h`
+declares every sensor, map word, radio word and actuator as a function, the
+directions `NORTH EAST SOUTH WEST` (1 to 4), the map's answers `UNKNOWN
+EMPTY FRIEND ENEMY OFF_BOARD` (0 to 4) and `MAX_SLEEP` (100); a sensor that
+answers more than one number returns a struct, and nothing to report is -1
+in every field. The program passes through a C preprocessor first: `#define`
+and `#undef`, object-like and function-like macros with `##`, `#if` `#ifdef`
+`#ifndef` `#elif` `#else` `#endif`, `#error`, `__LINE__`, and `#include` of
+the headers the game holds and no file. Every operation costs a fixed number
+of **ticks** whatever it answers, so a program's bill is the same on every
+board, and a line is priced as the sum of its operations:
 
-| Word | Ticks | What it does |
+| Operation | Ticks | Notes |
 |---|---|---|
-| `dup drop swap over rot nip tuck 2dup 2drop 2swap >r r>` | 1 | the stack: copies, discards and reorderings; `>r` puts a cell on the return stack and `r>` brings it back |
-| `+ - 1+ 1- negate abs sign min max and or xor invert` | 1 | arithmetic and logic |
-| `* / mod` | 2 | multiply, divide, remainder |
-| `= <> < > 0= 0<` | 1 | comparison, leaving a flag |
-| `@ !` | 1 | read a memory cell by its address; write one |
-| `if else until again while repeat exit ;` | 1 | the control structures `if ... else ... then`, `begin ... until`, `begin ... again` and `begin ... while ... repeat`; `exit` leaves the definition it is in, and `;` ends one |
-| `then begin halt : constant variable create allot` | 0 | `then` and `begin` only mark a place; `halt` ends the run with the order so far standing; the defining words act when the program is set |
-| a number, or the name of a constant or a variable | 1 | pushes the number, or the cell's address |
-| the name of a defined word | 1 | the call; the body is charged as it runs |
-| `pos health energy flag? me turn extent` | 1 | my square; my health and my energy; whether I carry the flag; my number among my type's units; the turn; the board's width and height |
-| `dist` | 1 | the distance from my square to the square on the stack |
-| `my-flag enemy-flag` | 2 | where that flag stands, or -1 -1 if fallen or unknown |
-| `contact` | 2 | the enemy I fought last turn: its square, its attack and health; four -1s if none |
-| `map` | 3 | what my army knows of a square - `unknown`, `empty`, `friend`, `enemy` or `off-board`, 0 to 4 - with the turn it was learned |
-| `enemy-at` | 3 | the attack and health of the enemy my army remembers on a square, or -1 -1 |
-| `nearest-friend nearest-enemy nearest-unknown` | 4 | the nearest such square and its distance, or three -1s if none; ties by distance, then the row nearer your own edge of the board, then the lower `x` |
-| `say name` | 5 | three cells to a friendly unit by name, or to every friend with `say all` |
-| `recv` | 2 | the oldest message in my inbox and a true flag, or four zeros if none |
+| a number, a `#define`d name, a `const int`, a direction or a map answer | 1 | |
+| reading a variable, a field or an element | 2 | its address and a fetch; indexing an array by a variable, 3 more |
+| assigning to one | 2 | on top of the value; copying a struct, 2 a field |
+| `+ - & \| ^ ~`, a comparison in a test, `!`, unary `-` | 1 | a comparison kept as a value, 1 more, to make it C's 1 or 0 |
+| `* / %` | 2 | |
+| `<<` by a constant | 3 | `>>` by a constant, 8: a division corrected to round as C does |
+| `if`, `else`, each lap of a loop's test and jump | 1 each | `while (true)`, 1 a lap |
+| `&& \|\|`, `? :` | 3, 2 | the branch; a right side not reached is not paid for |
+| `break`, `continue` | 3 | and 6 more on every lap of the loop they are in |
+| `switch` | 5 a case tried | in order, until one matches |
+| `x++`, `x--`, `x += ...` and the other compound assignments | 5 | a read, the step and the store |
+| calling a function | 1 | plus the function's total, shown on the line that opens it: 2 to take each argument, its statements, 1 to return |
+| `return` from a function | 1 | nothing as its last statement; nothing from `main` |
+| `pos health energy has_flag me turn extent dist` | 1 | my square; my health and energy; whether I carry the flag; my number among my type's units; the turn; the board's width and height; the distance to a square |
+| `my_flag enemy_flag` | 2 | where that flag stands, or -1 -1 if fallen or unknown |
+| `contact` | 2 | the enemy I fought last turn: its square, its attack and health; -1s if none |
+| `map` | 3 | what my army knows of a square, with the turn it was learned |
+| `enemy_at` | 3 | the attack and health of the enemy my army remembers on a square, or -1 -1 |
+| `nearest_friend nearest_enemy nearest_unknown` | 4 | the nearest such square and its distance, or -1s if none; ties by distance, then the row nearer your own edge of the board, then the lower `x` |
+| `say` | 5 | three numbers to a friendly unit by name, or to every friend with `"all"`; the recipient is a name in quotes |
+| `recv` | 2 | the oldest message in my inbox, `ok` true, or `ok` false if none |
 | `flush` | 1 | empty my inbox |
-| `move` | 1 | my order for the turn, a direction off the stack - `north east south west`, 1 to 4; a later `move` replaces an earlier, and a cell that is no direction is ignored |
+| `move` | 1 | my order for the turn, a direction; a later `move` or `hold` replaces an earlier, and a value that is no direction is ignored |
 | `hold` | 1 | no order, said on purpose |
-| `sleep` | 1 | sleep for the number of turns on the stack, 1 to 100, and stop thinking |
+| `sleep` | 1 | sleep for so many turns, 1 to 100, and stop thinking |
+| `halt` | 0 | stop thinking; the order so far stands |
+| `abs sign min max` | 1 | |
 
-Words are case-insensitive and separated by whitespace; `\` begins a comment
-to the end of the line and `( ... )` one that may run over lines. The top
-level - every word outside a definition, in the order written - is what runs
-each turn.
+The compiler itself publishes this table, each row with an example line and
+what that line costs, and prices a program with it line by line and function
+by function wherever a program is written (`GET /_/program`,
+`POST /_/program/check`, `show program`, the armoury); `PROGRAMMING_GUIDE.md`
+section 8 carries the same table and is held to it. A **fault halts the
+controller** where it stands, as the cap does; an accepted program can meet
+one fault only, an index out of range when it runs, because everything else
+the machine could fault on is refused when the program is set. The unit
+gives no order, and the trace names the line.
 
-A **definition** `: name ... ;` is a word of the program's own: its name runs
-the body and comes back to the word after the name. A name must be defined
-before it is used and may not use itself, so no program recurses and every
-definition's cost is a finite sum; a name may be defined once and may not be
-a word of the machine or a number. The return stack the calls use lasts one
-run of the program: a `sleep` or a `halt` inside a definition ends the run,
-and the next begins at the top with nothing to return to. **A fault halts the
-controller** where it stands, as the cap does: taking a cell off an empty
-stack, pushing a thirty-third, a seventeenth entry on the return stack, `r>`
-with nothing of the program's there, `exit` finding a cell where its return
-address should be, or `@` or `!` with an address outside the 1024 cells. The
-word that faulted is not charged, the unit gives no order, and the trace
-names the word and its line.
+Beneath the language is a small stack machine, and the compiler turns a
+program into its words when the program is set; that is the machine code
+the units run, and it is stored with the type, so a later compiler changes
+neither a recorded game nor what is shown for it. It is shown to the type's
+owner and the observer **on request only** - `show machine <type>`, the
+folded panel beneath the armoury's editor, the `machine` field of the API's
+program listing - with each source line as a comment above the words it
+became, and nowhere unasked: no listing, refusal or trace names a machine
+word. The appendix that follows Part 2 says what the machine is, for whoever
+wants to read that code; a player need not.
 
 **R10.3 The meter: how thinking is paid for.** A controller may think at most
 **`100 × compute` ticks in one turn**; one that reaches the cap halts where it
@@ -1039,11 +1062,15 @@ each time it fills**, carrying the remainder into the next turn: a program of
 ticks carried. The first tariff gave ten ticks a point; two series showed no
 controller ever stopped at its cap while every default program was written
 to the last tick of it, so a point buys ten times the thinking now at the
-same price and the same worst case of one energy a turn. A unit whose energy
-is 0 cannot pay, and its controller halts at the word that would fill the
-meter, giving no order. The meter is charged before the turn's moves and
-strikes, so a unit can think itself out of the energy for the move it was
-about to order; the move is then refused (**R4.5**) and reported.
+same price and the same worst case of one energy a turn. The compiled
+programs cost about twice what the same doctrine cost written for the
+machine by hand (`matches/RESULTS-PROGRAMS-IN-C.md`), and still no default
+or doctrine has come within half of its cap on any turn, so the hundred
+stands. A unit whose energy is 0 cannot pay, and its controller halts at the
+operation that would fill the meter, giving no order. The meter is charged
+before the turn's moves and strikes, so a unit can think itself out of the
+energy for the move it was about to order; the move is then refused
+(**R4.5**) and reported.
 
 **R10.4 What a controller sees.** Its own unit, the turn, the board's extent,
 where the flags stand, the enemy it fought last turn, and its army's shared
@@ -1054,11 +1081,11 @@ them runs.
 
 **R10.5 Memory and the inbox persist.** A unit's memory and inbox survive from
 turn to turn for as long as the unit stands; nothing else of the machine
-does - both stacks start empty every turn. Memory is 1024 cells, every one 0
-until written, and nothing is charged for holding it. A destroyed unit's
-memory dies with it.
+does. Memory is 1024 cells - every global, every local, every parameter,
+every element of an array lives in one - every one 0 until written, and
+nothing is charged for holding it. A destroyed unit's memory dies with it.
 
-**R10.6 Sleep.** `n sleep` puts the unit to sleep for `n` turns, 1 to 100:
+**R10.6 Sleep.** `sleep(n)` puts the unit to sleep for `n` turns, 1 to 100:
 its controller does not run and pays nothing, and the unit recovers energy
 (**R3.9**) every turn it sleeps, as every unit does. **A blow wakes it**: a
 unit struck in a contest fights back in that same exchange as any unit does
@@ -1068,31 +1095,33 @@ an enemy walking past. There is no sleep for ever: 100 is the most, and a
 unit that would rather not think pays two ticks every hundred turns to say
 so again.
 
-**R10.7 The radio.** `say` sends three cells to one friendly unit by name, or
-to every friend with `say all`, anywhere on the board; a message to a unit
-that is not a friend is dropped and noted in the sender's trace. Messages
-said this turn are delivered after every controller has run, in a settled
-order - the turn, then the sender's name, then the order said - and are read
-next turn with `recv`, oldest first. A message does not wake a sleeper; it
-waits in the inbox. The map (**R6.9**) is shared without any of this: the
-radio carries what a program chooses to say, and the map carries what the
-army saw.
+**R10.7 The radio.** `say()` sends three numbers to one friendly unit by
+name, or to every friend with `"all"`, anywhere on the board; a message to a
+unit that is not a friend is dropped and noted in the sender's trace.
+Messages said this turn are delivered after every controller has run, in a
+settled order - the turn, then the sender's name, then the order said - and
+are read next turn with `recv()`, oldest first. A message does not wake a
+sleeper; it waits in the inbox. The map (**R6.9**) is shared without any of
+this: the radio carries what a program chooses to say, and the map carries
+what the army saw.
 
 **R10.8 The trace.** Every turn, every controller that ran leaves a trace in
 the record (**R3.10**): the ticks it thought, the energy the meter charged,
 the order it gave, what it said and to whom, any message dropped, whether it
-slept or was woken, and whether it halted, at which word and on which line.
-A trace is its owner's to read and the observer's; nothing of it reaches
-another player (**R6.2**).
+slept or was woken, and whether it halted, at which **source line** - the
+line's text shown with it wherever the program is at hand. The machine word
+it stopped at is in the record for whoever reads the machine code, and is
+shown nowhere else. A trace is its owner's to read and the observer's;
+nothing of it reaches another player (**R6.2**).
 
 **R10.9 Every default program fits its cap, and reads as words.** The
 programs the catalogue ships with (**R2.13**) are written to run within their
 type's cap on every turn of a stock-army game, and `tests/test_default_army.py`
 plays one to hold them to it. Each is written in the language's own terms -
-a named definition for every decision, a named variable for everything it
-remembers, the built-in constants for directions and map answers, and no
+a named function for every decision, a named global for everything it
+remembers, the names `unit.h` gives directions and map answers, and no
 number where a name will do - so that the defaults are the language's first
-lesson rather than a page of stack juggling.
+lesson rather than a page of arithmetic.
 
 ---
 ---
@@ -1184,4 +1213,58 @@ accept that a fight then depends on it rather than on the two units alone.
 | R7.1–R7.6 | `game-outcome` | `service/turn.py`, `cli/*.py` |
 | R8 | `game-server`, `player-client`, `game-observer` | `cli/roles.py`, `cli/grammar.py`, `cli/show.py` |
 | R9 | nothing of its own — it restates the rules above | `tests/test_cost_table.py` |
-| R10 | `unit-program` | `domain/program.py`, `domain/unit.py` (`think`), `domain/board.py` (`_think`), `tests/test_program_*.py`, `tests/test_sleep.py`, `tests/test_think_phase.py` |
+| R10 | `unit-program`, `program-language`, `program-preprocessor` | `domain/compiler.py`, `domain/preprocessor.py`, `domain/program.py`, `domain/unit.py` (`think`), `domain/board.py` (`_think`), `tests/test_c_compiler.py`, `tests/test_preprocessor.py`, `tests/test_program_*.py`, `tests/test_sleep.py`, `tests/test_think_phase.py` |
+
+---
+
+# Appendix — The machine beneath the language
+
+Nothing here is needed to play. A program is written in C (**R10.1**) and
+priced by the table in **R10.2**; this appendix says what the compiler turns
+it into, for whoever asks to see that code with `show machine`, the armoury's
+folded panel or the API, and for whoever reads `domain/program.py`.
+
+The machine is a small Forth. It has a **data stack** of 32 cells and a
+**return stack** of 16 entries, both empty at the start of every run; a
+**memory** of 1024 cells, addressed 0 to 1023, that lasts the unit's life;
+and the inbox. Cells are 32-bit two's complement integers and arithmetic
+wraps; division rounds towards zero, and anything divided by zero is 0; a
+flag is -1 for true and 0 for false, which is why a C comparison kept as a
+value costs one more tick than one in a test. Sensors push their answers and
+actuators pop their arguments. The compiler gives every variable, parameter,
+local and array element a cell of memory - there is no recursion, so none
+ever needs more - and turns a global into a `variable`, a function into a
+`: name ... ;` definition, a number into itself and a builtin into one word.
+Every word costs a fixed number of ticks, which is where the prices in
+**R10.2** come from: a variable read is its name, which pushes the cell's
+address, and `@`; a write is the value, the name and `!`.
+
+| Word | Ticks | What it does |
+|---|---|---|
+| `dup drop swap over rot nip tuck 2dup 2drop 2swap >r r>` | 1 | the stack: copies, discards and reorderings; `>r` puts a cell on the return stack and `r>` brings it back |
+| `+ - 1+ 1- negate abs sign min max and or xor invert` | 1 | arithmetic and logic |
+| `* / mod` | 2 | multiply, divide, remainder |
+| `= <> < > 0= 0<` | 1 | comparison, leaving a flag |
+| `@ !` | 1 | read a memory cell by its address; write one |
+| `if else until again while repeat exit ;` | 1 | the control structures `if ... else ... then`, `begin ... until`, `begin ... again` and `begin ... while ... repeat`; `exit` leaves the definition it is in, and `;` ends one |
+| `then begin halt : constant variable create allot` | 0 | `then` and `begin` only mark a place; `halt` ends the run with the order so far standing; the defining words act when the program is set |
+| a number, or the name of a constant or a variable | 1 | pushes the number, or the cell's address |
+| the name of a defined word | 1 | the call; the body is charged as it runs |
+| `pos health energy flag? me turn extent dist` | 1 | the sensors of the same names in `unit.h` |
+| `my-flag enemy-flag contact` | 2 | |
+| `map enemy-at` | 3 | |
+| `nearest-friend nearest-enemy nearest-unknown` | 4 | |
+| `say name` | 5 | the recipient is a word of the code, which is why C's `say` takes a name in quotes |
+| `recv` | 2 | |
+| `flush move hold sleep` | 1 | |
+
+The machine faults - and halts the controller where it stands, uncharged, as
+the cap does - on taking a cell off an empty stack, pushing a thirty-third, a
+seventeenth entry on the return stack, `r>` with nothing of the program's
+there, `exit` finding a cell where its return address should be, or `@` or
+`!` with an address outside the 1024 cells. The compiler refuses any program
+that could do any of these but the last, which is how a C program's one
+possible fault is an index out of range. `TICKS` in `domain/program.py` is
+the one place these prices are stated; the compiler's table in **R10.2** is
+derived from it by compiling each example line, and `tests/test_c_compiler.py`
+holds the two together.

@@ -8,6 +8,7 @@ import unittest
 
 from cli_harness import (CliTestCase, CLIENT_PROMPT, OBSERVER_PROMPT,
                          SERVER_PROMPT)
+from c_programs import WALK_SOUTH
 
 
 class DecidedGame(CliTestCase):
@@ -34,8 +35,8 @@ class DecidedGame(CliTestCase):
         # 1's type thinks, and its program walks it south into player 2's
         # only unit; player 2's has no controller and stands its ground
         from cli_harness import TEST_DIR
-        program = TEST_DIR / 'south.fs'
-        program.write_text('south move\n')
+        program = TEST_DIR / 'south.c'
+        program.write_text(WALK_SOUTH)
         self.addCleanup(lambda: program.unlink(missing_ok=True))
         for number, type_name, symbol, stats, unit, square in (
                 (1, 'Cross', 'X', '10 10 100 1', 'x1', '0 1'),
@@ -45,7 +46,7 @@ class DecidedGame(CliTestCase):
             client.send_line(f'add type {type_name} {symbol} {stats}')
             client.read_until_count(CLIENT_PROMPT, 2)
             if number == 1:
-                client.send_line(f'set program {type_name} south.fs')
+                client.send_line(f'set program {type_name} south.c')
                 client.read_until_count(CLIENT_PROMPT, 3)
             client.send_line(f'add unit {type_name} {unit} {square}')
             client.send_line(f'set flag {unit}')

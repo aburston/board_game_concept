@@ -10,15 +10,14 @@ import pytest
 
 from board_game_concept.service import turn as turn_service
 
+from c_programs import COUNT, HALT, HOLD, WALK_NORTH, WALK_SOUTH, program, rest
 from game_harness import GameHarness
 
 
-HOLD = 'hold'
-WALK_SOUTH = 'south move'
-WALK_NORTH = 'north move'
 # a hunter that walks at the enemy flag, which on a two-column board is
 # straight down the column it stands in
-HUNT = 'enemy-flag nip pos nip - 0 > if south move else north move then'
+HUNT = program('if (enemy_flag().y - pos().y > 0) move(SOUTH);\n'
+               'else move(NORTH);')
 
 
 def a_game(tmp_path, mine, theirs, my_unit=('X', 'x1', 0, 0),
@@ -31,7 +30,7 @@ def a_game(tmp_path, mine, theirs, my_unit=('X', 'x1', 0, 0),
     return harness
 
 
-HALT_ONLY = 'halt'
+HALT_ONLY = HALT
 
 
 def test_two_armies_that_never_move_stop_where_the_state_repeats(tmp_path):
@@ -80,7 +79,7 @@ def test_a_game_that_never_repeats_stops_at_the_cap(tmp_path, monkeypatch):
     # a counter that never sleeps and never repeats: its memory grows every
     # turn, so no two states are alike
     monkeypatch.setattr(turn_service, 'TURN_CAP', 7)
-    count = '0 @ 1+ 0 ! hold'
+    count = COUNT
     harness = a_game(tmp_path, (1, 4, 10, 5, count), (1, 4, 10, 2, HOLD))
     server = harness.play()
     outcome = server.getOutcome()
@@ -90,7 +89,7 @@ def test_a_game_that_never_repeats_stops_at_the_cap(tmp_path, monkeypatch):
 
 def test_every_turn_is_recorded(tmp_path, monkeypatch):
     monkeypatch.setattr(turn_service, 'TURN_CAP', 5)
-    count = '0 @ 1+ 0 ! hold'
+    count = COUNT
     harness = a_game(tmp_path, (1, 4, 10, 5, count), (1, 4, 10, 2, HOLD))
     harness.play()
     repository = harness.repository()
@@ -104,7 +103,7 @@ def test_every_turn_is_recorded(tmp_path, monkeypatch):
     assert any(entry['kind'] == 'thought' for entry in third['events'])
     assert set(third['maps']) == {'1', '2'}
     traces = {trace['unit']: trace for trace in third['traces']}
-    # `0 @ 1+ 0 ! hold` is six words at a tick each; `hold` is one
+    # `count++; hold();` is six words at a tick each; `hold` is one
     assert traces['x1']['ticks'] == 6 and traces['o1']['ticks'] == 1
     assert third['progress']['turn'] == 3
     last = repository.read_turn(5)
@@ -126,7 +125,7 @@ def test_the_maps_and_the_controllers_survive_a_session(tmp_path,
     game is read back whole: the maps from the record, the controller state
     from the units."""
     monkeypatch.setattr(turn_service, 'TURN_CAP', 3)
-    count = '0 @ 1+ 0 ! 1 2 3 say all hold'
+    count = program('count++;\nsay("all", 1, 2, 3);\nhold();', 'int count;')
     harness = a_game(tmp_path, (1, 4, 10, 5, count), (1, 4, 10, 2, HOLD))
     harness.play()
     server = harness.session(0)
@@ -141,11 +140,11 @@ def test_the_maps_and_the_controllers_survive_a_session(tmp_path,
 # --- a quiet game stops
 
 
-SLEEPER = '100 sleep'
+SLEEPER = rest(100)
 # a unit that moves on turn 41 and otherwise does nothing
-LATE_MOVER = 'turn 41 = if south move then'
+LATE_MOVER = program('if (turn() == 41) move(SOUTH);')
 # a unit that steps at its neighbour every tenth turn, and rests between
-TENTHS = 'turn 10 mod 0= if south move else hold then'
+TENTHS = program('if (turn() % 10 == 0) move(SOUTH);\nelse hold();')
 
 
 def test_two_sleepers_stop_fifty_turns_after_they_were_placed(tmp_path):

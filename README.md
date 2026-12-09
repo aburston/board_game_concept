@@ -157,12 +157,15 @@ you type them. A type with compute has a controller, and the armoury has an
 editor for the program it runs: every line is priced in ticks as it is
 written, from the same tariff the server charges, and the total is held
 against the per-turn cap the type's compute buys, so a program that does not
-fit its type is seen before a turn says so. The server checks the program
-when it is set and names the line it refused. Programs are a small Forth: a
-word set of fifty-odd words, each with one published price in ticks, and
-`: name ... ;` definitions, constants and variables to name things with. The
-default programs are written in it, so they read as a description of what
-the unit does, and the word set and its tariff fold open beneath the editor.
+fit its type is seen before a turn says so. The server compiles the program
+when it is set and names the line it refused. Programs are C - a small,
+strict subset of it, against the one header `unit.h` the game ships, with a
+working preprocessor - compiled by the game into the code of the small stack
+machine a unit runs. Every operation and every function of `unit.h` has one
+published price in ticks, and a line is priced as the sum of its operations.
+The default programs are written in it, so they read as a description of
+what the unit does; the cost table and the machine code a program compiled
+to fold open beneath the editor, for whoever asks.
 
 The record tells you what every turn did. Every unit is drawn with the
 health it has left against the health its type was built with, so a unit a
@@ -631,7 +634,7 @@ Each game writes `matches/logs/game_<n>.log` - each seat's setup, the
 board after every turn, what every turn did, every refusal, the outcome and
 the final units - beside the roles' transcripts and a turn-by-turn history
 in JSON. The series are written up in `matches/RESULTS-*.md`; the current
-one is `matches/RESULTS-FORTH-MACHINE.md`, and the earlier ones say at their
+one is `matches/RESULTS-PROGRAMS-IN-C.md`, and the earlier ones say at their
 head which rules they were played under. `tests/test_match_harness.py`
 checks every doctrine's army and programs against the game's own rules
 without playing a game; `pytest -m slow tests/test_match_harness.py` plays
@@ -663,12 +666,13 @@ PLAYER  NAME   SYMBOL  ATTACK  HEALTH  ENERGY  COMPUTE  PROGRAM  COST
      1  Cross  X            1      10      10        2  yes        23
 ```
 
-A type's program is written in a file and given to the type with
+A type's program is written in a C file and given to the type with
 `set program <type> <file>`, during setup. `show program <type>` lists it
-back with the ticks each line costs, the total of each definition and the
-per-turn cap the type's compute buys; `GAME_RULES.md` R10 is the word set and
-the tariff, and `PROGRAMMING_GUIDE.md` is the guide to writing programs, with
-a reference for every word.
+back with the ticks each line costs, the total of each function and the
+per-turn cap the type's compute buys; `show machine <type>` prints the
+machine code it compiled to, for whoever asks. `GAME_RULES.md` R10 is the
+language and its costs, and `PROGRAMMING_GUIDE.md` is the guide to writing
+programs, with `unit.h` as its reference.
 
 # Completion
 

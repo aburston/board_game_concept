@@ -12,7 +12,9 @@
 # default programs rewritten with the preprocessor (`add-program-preprocessor`);
 # and games 301-320, the ninth series: the whole draw once more with every
 # program - the catalogue's and the doctrines' - rewritten for the Forth
-# stack machine (`forth-unit-machine`).
+# stack machine (`forth-unit-machine`); and games 321-340, the tenth series:
+# the whole draw once more with every program written in C and compiled to
+# the machine (`programs-in-c`).
 #
 # Each game is one `arena.py` invocation and writes its own log, so the series
 # can be resumed: a game whose log already ends in an outcome line is skipped.
@@ -103,6 +105,26 @@ DRAW="
 318 fugitive   executioner
 319 flag_hunt  flag_hunt
 320 advance    advance
+321 garrison   garrison
+322 advance    garrison
+323 flag_hunt  garrison
+324 screen     garrison
+325 flag_hunt  lancers
+326 flag_hunt  heavies
+327 flag_hunt  runners
+328 flag_hunt  bulwark
+329 flag_hunt  executioner
+330 flag_hunt  fugitive
+331 lancers    heavies
+332 lancers    runners
+333 lancers    bulwark
+334 heavies    runners
+335 heavies    bulwark
+336 runners    bulwark
+337 executioner lancers
+338 fugitive   executioner
+339 flag_hunt  flag_hunt
+340 advance    advance
 "
 
 played() {

@@ -10,7 +10,8 @@ once rather than reaching somebody's game.
 import math
 
 from board_game_concept.domain import army, placement
-from board_game_concept.domain.program import TICKS, Program, cap
+from board_game_concept.domain.compiler import compile
+from board_game_concept.domain.program import TICKS, cap
 from board_game_concept.domain.unit import UnitType
 
 from game_harness import GameHarness
@@ -214,8 +215,9 @@ def test_every_default_program_parses():
         if record['compute'] == 0:
             assert record['program'] is None, name
             continue
-        program = Program(record['program'])
-        assert program.code, name
+        compiled = compile(record['program'])
+        assert compiled.program.code, name
+        assert record['obj'].program.text == compiled.machine, name
 
 
 def a_stock_game(tmp_path):
@@ -266,8 +268,8 @@ def test_a_hunter_blocked_both_ways_sleeps_rather_than_holds():
     """A hunter that finds one of its own on both ways round has run most of
     its program to find out; it rests the turn rather than pay to hold."""
     from board_game_concept.domain.army_map import ArmyMap
-    from board_game_concept.domain.program import Program, Snapshot, run
-    program = Program(army.types()['Runner']['program'])
+    from board_game_concept.domain.program import Snapshot, run
+    program = army.types()['Runner']['obj'].program
     # me at (2, 0), the flag at (3, 7): the column is blocked by wall1 at
     # (2, 1) and the row by keep1 at (3, 0), as the old array stood
     snap = Snapshot(2, 8, 8, 1, {'me': (2, 0), 'wall1': (2, 1),
@@ -314,8 +316,8 @@ def test_a_scout_goes_round_an_enemy_it_knows_of_rather_than_into_it():
     across the frontier used to bump for fifty turns until the quiet stop
     took the game. The explorer goes round what its map shows."""
     from board_game_concept.domain.army_map import ArmyMap
-    from board_game_concept.domain.program import Program, Snapshot, run
-    program = Program(army.types()['Scout']['program'])
+    from board_game_concept.domain.program import Snapshot, run
+    program = army.types()['Scout']['obj'].program
     known = ArmyMap()
     # everything round me is known but the row beyond the enemy
     for x in range(8):
@@ -375,9 +377,9 @@ def think(type_name, square, *, friends=(), enemies=(), visited=(),
     """Run a catalogue type's program once for a unit of player 1 standing
     on `square` of an 8 by 8 board, against what its army knows."""
     from board_game_concept.domain.army_map import ArmyMap
-    from board_game_concept.domain.program import Program, Snapshot, run
+    from board_game_concept.domain.program import Snapshot, run
     record = army.types()[type_name]
-    program = Program(record['program'])
+    program = record['obj'].program
     known = ArmyMap()
     for x, y in visited:
         known.visited[(x, y)] = 1
@@ -399,10 +401,10 @@ def think(type_name, square, *, friends=(), enemies=(), visited=(),
 
 
 def variables(type_name, *names):
-    """The memory cells a catalogue program's named variables live in."""
-    from board_game_concept.domain.program import Program
-    program = Program(army.types()[type_name]['program'])
-    return [program.words[name][1] for name in names]
+    """The memory cells a catalogue program's named globals live in, read
+    through the compiler's symbol table."""
+    compiled = compile(army.types()[type_name]['program'])
+    return [compiled.symbols[name] for name in names]
 
 
 NORTH, EAST, SOUTH, WEST = 1, 2, 3, 4
@@ -495,7 +497,7 @@ class TestTheExplorer:
     def test_getting_nearer_starts_the_count_again(self):
         """Nineteen turns stalled, then a turn that brings it nearer than it
         has been: it steps, and the count starts from nothing."""
-        nearest_yet, stalled = variables('Scout', 'nearest-yet', 'stalled')
+        nearest_yet, stalled = variables('Scout', 'nearest_yet', 'stalled')
         memory = {nearest_yet: 3, stalled: 19}
         result, memory = think('Scout', (2, 2), visited=self.ROWS_0_TO_2,
                                memory=memory)
@@ -541,56 +543,86 @@ class TestTheWarden:
 import re
 
 
-def own_words(text):
-    """A program's own words: comments gone, as the machine reads it."""
-    words = []
-    comment = False
-    for raw in text.splitlines():
-        for word in raw.split():
-            if comment:
-                comment = not word.endswith(')')
-                continue
-            if word == '\\':
-                break
-            if word == '(':
-                comment = True
-                continue
-            words.append(word.lower())
-    return words
+def own_lines(text):
+    """A program's own statements: comments and blank lines gone, as the
+    compiler reads it."""
+    bare = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
+    bare = re.sub(r'//[^\n]*', ' ', bare)
+    return [line.strip() for line in bare.splitlines() if line.strip()]
 
 
 def test_every_default_program_reads_as_words():
-    """Each is made of named definitions and named memory or constants, says
-    what each decides, and names no direction or map answer by number."""
+    """Each is made of named functions and named globals, says in a comment
+    what each function decides, and names no direction or map answer by
+    number."""
     for name, record in army.types().items():
         text = record['program']
         if text is None:
             continue
-        words = own_words(text)
-        assert '\\' in text, (name, 'no comment says what it does')
+        assert text.startswith('#include <unit.h>\n'), name
+        assert '/*' in text, (name, 'no comment says what it does')
+        compiled = compile(text)
+        lines = own_lines(text)
         if name != 'Keep':
-            # the warden is one word long and needs no definition
-            assert ':' in words, (name, 'no definition')
-            assert 'variable' in words or 'constant' in words, name
-        for before, after in zip(words, words[1:]):
+            # the warden is one statement long and needs no function or
+            # global of its own
+            assert compiled.functions, (name, 'no function')
+            # what it remembers is a named global; what it is tuned by is a
+            # named number - a vanguard remembers nothing, and its need is
+            # the define the catalogue fills in
+            named_global = any('.' not in key for key in compiled.symbols)
+            named_number = re.search(r'^#define \w+ ', text, re.M) or \
+                re.search(r'^const (int|bool) ', text, re.M)
+            assert named_global or named_number, (name, 'nothing is named')
+            # every function is introduced by a comment saying what it
+            # decides, on the lines above its opening
+            source = text.splitlines()
+            for function, (line, _total) in compiled.functions.items():
+                above = source[line - 2].strip() if line >= 2 else ''
+                assert above.endswith('*/'), (name, function, 'no comment')
+        for line in lines:
             # a direction or a map answer is written by name, never as the
             # number behind it
-            if after in ('move', '=', '<>') and before.isdigit():
-                assert int(before) > 4, (name, before, after)
-        # every word is one the machine or the program itself defines
-        from board_game_concept.domain.program import Program
-        assert Program(text).code
+            assert not re.search(r'\bmove\(\s*-?\d', line), (name, line)
+            assert not re.search(r'kind\s*[!=]=\s*-?\d', line), (name, line)
+            assert not re.search(r'\d\s*[!=]=\s*\w*kind\b', line), (name, line)
+            assert not re.search(r'\bmap\([^)]*\)\.kind\s*[!=]=\s*\d',
+                                 line), (name, line)
 
 
 def test_the_catalogue_programs_use_only_what_they_define():
-    """A program carries nothing a player could not type: no word in it is
-    outside the machine's set and its own definitions, which compiling it
-    proves, and each definition is used."""
-    from board_game_concept.domain.program import Program
+    """A program carries nothing a player could not type: nothing in it is
+    outside the language and `unit.h`, which compiling it proves, and each
+    function it defines is called."""
     for name, record in army.types().items():
         if record['program'] is None:
             continue
-        program = Program(record['program'])
-        used = {item.word.lower() for item in program.code if item.op == 'call'}
-        for defined in program.definitions:
-            assert defined in used, (name, defined, 'is never used')
+        compiled = compile(record['program'])
+        used = {item.word for item in compiled.program.code
+                if item.op == 'call'}
+        for function in compiled.functions:
+            assert function.lower() in used, (name, function, 'is never used')
+
+
+def test_every_default_program_is_accepted_by_a_c_compiler(tmp_path):
+    """The agreement the `program-language` spec asks for: each default is
+    valid C against `unit.h`, warnings and all."""
+    import shutil
+    import subprocess
+    from board_game_concept.domain import preprocessor
+    cc = shutil.which('cc')
+    if cc is None:
+        import pytest
+        pytest.skip('no C compiler installed')
+    include = tmp_path / 'include'
+    include.mkdir()
+    (include / 'unit.h').write_text(preprocessor.UNIT_H, encoding='utf-8')
+    for name, record in army.types().items():
+        if record['program'] is None:
+            continue
+        path = tmp_path / f'{name}.c'
+        path.write_text(record['program'], encoding='utf-8')
+        done = subprocess.run(
+            [cc, '-std=c11', '-fsyntax-only', '-Wall', '-Wextra', '-Werror',
+             '-I', str(include), str(path)], capture_output=True, text=True)
+        assert done.returncode == 0, (name, done.stderr)

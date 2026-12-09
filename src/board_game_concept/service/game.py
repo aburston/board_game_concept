@@ -495,7 +495,12 @@ class Game:
                         int(unit_type['health']),
                         int(unit_type['energy']),
                         int(unit_type.get('compute') or 0),
-                        unit_type.get('program') or None)
+                        unit_type.get('program') or None,
+                        unit_type.get('machine') or None)
+                    if unit_type.get('program'):
+                        # a record from before the machine code was stored
+                        # compiles afresh, and keeps what it compiled to
+                        unit_type['machine'] = unit_type['obj'].machine
                 except (AssertionError, ValueError, TypeError) as e:
                     raise UnreadableGame(
                         f"{self.repository.data_path} holds a type that "
@@ -606,6 +611,7 @@ class Game:
             'energy': energy,
             'compute': 0,
             'program': None,
+            'machine': None,
             'obj': unit_type,
         }
         return unit_type

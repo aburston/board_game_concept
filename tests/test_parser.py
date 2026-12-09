@@ -196,11 +196,11 @@ class TestThereAreNoOrders:
 class TestSetProgram:
 
     def test_a_program_is_read_from_a_file(self):
-        assert parse('set program Runner hunt.fs') == commands.SetProgramFile(
-            type_name='Runner', path='hunt.fs')
+        assert parse('set program Runner hunt.c') == commands.SetProgramFile(
+            type_name='Runner', path='hunt.c')
 
     @pytest.mark.parametrize('line', ['set program', 'set program Runner',
-                                      'set program Runner a.fs b.fs'])
+                                      'set program Runner a.c b.c'])
     def test_with_the_wrong_arguments(self, line):
         assert refused(line) == (
             'must provide a type and the file holding its program')
@@ -213,6 +213,13 @@ class TestTheRecord:
             subject='program', name='Keep')
         assert parse('show program Keep json').format == 'json'
         assert refused('show program') == 'must provide the name of a type'
+
+    def test_the_machine_code_is_shown_by_type_on_request(self):
+        assert parse('show machine Keep') == commands.Show(
+            subject='machine', name='Keep')
+        assert parse('show machine Keep json').format == 'json'
+        assert refused('show machine') == 'must provide the name of a type'
+        assert refused('show machine Keep known') == 'invalid show command'
 
     def test_a_turn_is_shown_by_number(self):
         assert parse('show turn 12') == commands.Show(subject='turn', turn=12)
@@ -238,7 +245,7 @@ class TestRoles:
 
     @pytest.mark.parametrize('line', [
         'add type Cross X 1 1 10', 'add unit Cross x1 0 0',
-        'set flag x1', 'set program Cross hunt.fs', 'commit',
+        'set flag x1', 'set program Cross hunt.c', 'commit',
         'set board 4 4', 'load player p.yaml'])
     def test_the_observer_holds_nothing_that_writes(self, line):
         command = parse(line)
