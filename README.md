@@ -711,12 +711,3 @@ rather than something an installed game needs, so run it as a module:
 python -m board_game_concept.test_suite
 ```
 
-# TODO
-
-  * add and `initgame.py` script to do the initial setup of the game, strip that    out of the server
-  * separate all the DB storage out of the `GameData.py` class and rename,
-    create dedicated objects for data returned from the DB.
-
-  
-Note to check my clone... -R
-
