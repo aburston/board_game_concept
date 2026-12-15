@@ -7,27 +7,26 @@ the only way to learn that is to face a whole sixteen-unit army, a C compiler
 and another person at once. Somebody who has never programmed has no place to
 start, and nobody has a place to try an army before committing it to a game.
 A campaign gives both: a single-player ladder in which a player builds an
-army one type at a time, fighting an opponent the game supplies at each step,
-so that modifying the army is the play and not the preparation for it.
+army one type at a time and programs each type in rules they can read,
+fighting an opponent the game supplies at each step, so that reworking the
+army and its programs is the play and not the preparation for it.
 
 ## What Changes
+
+**The campaign**
 
 - A new mode, the **campaign**, beside the existing multiplayer game. Each
   account has one campaign of its own, played alone.
 - The campaign is a **ladder of steps**. Every step is fought on the default
-  board. A step sets a budget and how many types the army may hold, and names
-  an opponent the campaign has already set up. The first step is one type and
-  a budget for a single unit; the last is the default budget against the
-  whole stock army. After the ladder, the scripted doctrines are offered as
-  open fights for a full army.
+  board. A step sets a budget and how many types the army may hold, names an
+  opponent the campaign has already set up, and unlocks part of the rule
+  vocabulary. The first step is one type and a budget for a single unit; the
+  last is the default budget against the whole stock army. After the ladder,
+  the scripted doctrines are offered as open fights for a full army.
 - The player keeps **one army for the whole campaign**: its types, each with
   its four statistics and its program. Each step lets the army hold one more
-  type, so the army grows as the ladder is climbed. Any type may be changed
-  at any time.
-- In this change a campaign type's program is **chosen, not written**: one of
-  the stock doctrines (hunter, explorer, vanguard, warden) or none. The C it
-  stands for and its machine code can be read on request. Writing a program
-  in the campaign is left to a later change.
+  type, so the army grows as the ladder is climbed. Any type, and any
+  program, may be changed at any time.
 - The campaign **fills in the formation** from the types the player has,
   within the step's budget, and the player may change which units stand
   where before fighting.
@@ -43,40 +42,73 @@ so that modifying the army is the play and not the preparation for it.
   depends on them.
 - A step **shows its opponent before the fight**: the formation and the
   types the player will face.
-- Each step ships with a **reference army** that a test proves wins it, so
-  the ladder cannot become unwinnable as the game changes.
+
+**The rule language**
+
+- A campaign type's program is a **list of rules**, each a condition and an
+  action: *when* something is so, *do* this. Each turn the first rule whose
+  condition holds decides what the unit does, and the last rule may be
+  *otherwise*. Nothing is typed as code: a rule is put together from a fixed
+  vocabulary of conditions and actions.
+- The vocabulary **grows with the ladder**. The first step offers only what
+  its fight needs - a step towards the enemy flag - and each later step adds
+  the conditions and actions its lesson is about: energy and rest, a friend
+  in the way, the unknown, the radio, sleep.
+- The **stock doctrines are offered as rule lists** - hunter, explorer,
+  vanguard, warden - so a player's first program is one they changed rather
+  than one they began on an empty page.
+- A rule list is **turned into C** and compiled by the game's own compiler,
+  so what a campaign unit runs is an ordinary program under the ordinary
+  tariff. A rule list the editor lets a player build always compiles.
+- Each rule **shows what it costs** in ticks, with the program's total
+  against what the type's compute buys, as a C listing does now. A halt is
+  shown at the rule it happened in.
+- The **C a rule list became, and its machine code, can be read on
+  request**. A player cannot edit them in the campaign.
+- Each step ships with a **reference army**, built only from what that step
+  has unlocked, that a test proves wins it, so the ladder cannot become
+  unwinnable as the game changes.
 
 The rules of the game do not change. A campaign limits what a player may
-field at a step - the budget and the number of types - and never how a turn
-is resolved, what a unit may know, or what decides a game. Multiplayer games
-are untouched and take C programs as they do now.
+field at a step - the budget, the number of types and the vocabulary - and
+never how a turn is resolved, what a unit may know, or what decides a game.
+The engine never sees a rule: it runs the C. Multiplayer games are untouched
+and take C programs as they do now.
 
-Not in this change: recording why a controller decided what it did; a
-language easier than C for writing programs; taking a campaign army into a
-multiplayer game; a command-line role for the campaign.
+Not in this change: recording why a controller decided what it did, beyond
+the halt it already records; rules that keep a state or a count between
+turns; routes drawn on the board; editing the generated C; rule programs in
+a multiplayer game; taking a campaign army into a multiplayer game; a
+command-line role for the campaign.
 
 ## Capabilities
 
 ### New Capabilities
 
 - `campaign-ladder`: the steps of the campaign - what a step sets (budget,
-  types allowed, opponent), their order from one unit to the full army, the
-  doctrines offered after it, what a step shows of its opponent beforehand,
-  and that every step is proven winnable.
+  types allowed, opponent, vocabulary unlocked), their order from one unit
+  to the full army, the doctrines offered after it, what a step shows of its
+  opponent beforehand, and that every step is proven winnable with what it
+  has unlocked.
 - `campaign-army`: the army a player keeps through the campaign - adding a
-  type as each step allows, choosing its statistics and its stock doctrine,
-  changing any type at any time, and the formation the campaign fills in
-  from the types held.
+  type as each step allows, choosing its statistics, giving it a rule
+  program, changing any type at any time, and the formation the campaign
+  fills in from the types held.
 - `campaign-progress`: fighting a step and what follows from it - a fight as
   an ordinary game resolved at once, unlocking by a single win, fighting an
   unlocked step again, the record kept of every fight, the scores of a win,
   and a campaign being its account's alone and kept with it.
+- `rule-programs`: the rule language - a program as an ordered list of
+  condition-and-action rules, the vocabulary of conditions and actions, the
+  first rule that holds deciding the turn, the C a rule list becomes, the
+  price shown for each rule, the stock doctrines as rule lists, and the C
+  and machine code readable on request.
 
 ### Modified Capabilities
 
 - `web-interface`: the lobby offers the campaign, and the campaign's ladder,
-  army, briefing and fights are played in the browser, the fight watched in
-  the existing replay.
+  army, rule editor, briefing and fights are played in the browser, the
+  fight watched in the existing replay with a halt shown at its rule.
 - `default-army`: a seat of a campaign fight is given neither the default
   catalogue nor the default deployment; it holds what the campaign set it up
   with.
@@ -87,24 +119,32 @@ multiplayer game; a command-line role for the campaign.
 
 - **Rules**: none. `turn-commit`, `combat-resolution`, `unit-movement`,
   `visibility`, `flag-carrier`, `game-outcome`, `point-budget`,
-  `unit-program` and `program-language` are not modified.
+  `unit-program`, `program-language` and `program-preprocessor` are not
+  modified, and neither the compiler nor `unit.h` changes: the C a rule list
+  becomes carries whatever helper functions its actions need.
+- **Domain**: a new generator that turns a rule list into C, with a map from
+  each rule to the lines it became so that prices and halts can be shown
+  against the rule.
 - **Service layer**: a new campaign service that builds a fight from a step
   and the player's army, resolves it with the existing resolution, and keeps
   progress and records.
-- **Storage**: campaign progress, armies and fight records under both
-  backends (YAML and SQLite), kept per account and apart from the games the
-  registry lists.
-- **HTTP API**: new routes for a campaign, served under the same contract as
-  everything else so that any client may use them; no change to the existing
-  game routes.
+- **Storage**: campaign progress, armies with their rule programs, and fight
+  records under both backends (YAML and SQLite), kept per account and apart
+  from the games the registry lists.
+- **HTTP API**: new routes for a campaign and for checking a rule list,
+  served under the same contract as everything else so that any client may
+  use them; no change to the existing game routes.
 - **Web interface**: a campaign entry in the lobby and new screens for the
-  ladder, the army and the briefing; the armoury's type form and formation
-  board and the replay viewer are reused.
-- **Content**: the ladder's steps and their reference armies as data shipped
-  with the package. The doctrines under `matches/bots` are repository files
-  outside the installed package, so the ones used as opponents have to ship
-  with it.
-- **Tests and documents**: tests that each step's reference army wins it and
-  that a fight resolves exactly as the same two setups do in a multiplayer
-  game; `README.md`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md` gain the
-  campaign.
+  ladder, the army, the rule editor and the briefing; the armoury's type
+  form and formation board, its listing and the replay viewer are reused.
+- **Content**: the ladder's steps, the vocabulary each unlocks, the stock
+  doctrines as rule lists and the reference armies, as data shipped with the
+  package. The doctrines under `matches/bots` are repository files outside
+  the installed package, so the ones used as opponents have to ship with it.
+- **Tests and documents**: tests that every rule list the vocabulary allows
+  compiles under the game's compiler and a system C compiler, that each
+  stock rule list keeps its doctrine, that each step's reference army wins
+  it, and that a fight resolves exactly as the same two setups do in a
+  multiplayer game; `README.md`, `MODULE_DESCRIPTION.md` and
+  `SPEC_COVERAGE.md` gain the campaign, and a guide to the rule language is
+  added.
