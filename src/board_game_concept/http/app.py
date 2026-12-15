@@ -228,11 +228,14 @@ def create_app(base_path=None, backend=None, account_store=None):
     @acts_as_number
     def read_program(gameno, number, type_name):
         """A type's program with its tick listing: a seat's own types, or
-        any type for a session entitled to the whole game."""
+        any type for a session entitled to the whole game, which names
+        whose with `?seat=N` where two seats hold a type of one name."""
         try:
             data = _load_game(gameno, number)
-            record = backend_module._type_record(data, type_name,
-                                                 int(number))
+            seat = request.args.get('seat')
+            record = backend_module._type_record(
+                data, type_name, int(number),
+                seat=int(seat) if seat and seat.isdigit() else None)
             return jsonify({'program': replay.program_view(record)})
         except GameDataError as error:
             return _game_error_response(error)

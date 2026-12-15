@@ -488,3 +488,18 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .program-editor .costs code { font-family: var(--mono); white-space: pre; }
 .program-editor pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; margin: 0.5rem 0 0; }
 button.link { background: none; border: none; color: var(--focus); text-decoration: underline; padding: 0; }
+
+/* a program with a turn's run marked on it. A line that ran carries a sign
+   and a word as well as a tint, and one that did not is greyed and says so,
+   so that neither is told by colour alone */
+.program-run h3 { margin-top: 0.75rem; }
+.marked-listing { max-height: 24rem; overflow: auto; }
+.ran-listing { font-size: 0.86rem; }
+.ran-listing code { font-family: var(--mono); white-space: pre; }
+.ran-listing td.mark { white-space: nowrap; color: var(--muted); }
+.ran-listing tr.ran td { background: var(--mine-soft); }
+.ran-listing tr.ran td.mark { color: var(--mine); font-weight: 600; }
+.ran-listing tr.ran td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
+.ran-listing tr.not-run td { color: var(--muted); }
+.ran-listing tr.halted td { background: var(--warn-soft); color: var(--warn); }
+.ran-listing tr.halted td:first-child { box-shadow: inset 3px 0 0 var(--warn); }

@@ -78,7 +78,27 @@ touching the parts that do not care.
   turn. A program is given a line map, so that a listing prices the C a line
   at a time and a halt is traced to the source line; the machine's own text
   is what `show machine` shows. Nothing here reads anything but the snapshot
-  it is handed, so a turn stays a pure function of the board.
+  it is handed, so a turn stays a pure function of the board. A run also
+  keeps the source line of every word it charges, as `Result.ran`: where the
+  run went, which decides nothing and which `run(..., record=False)` leaves
+  out, the two being held to the same result by `tests/test_lines_run.py`.
+- **`rule_program.py`** - the rule language of the campaign: a type's program
+  as an ordered list of rules, each a condition and an action chosen from
+  `VOCABULARY`, which is data - an entry's identifier, its words, the range
+  of the number it takes, the step of the ladder that unlocks it and the C
+  it becomes. `normalise` checks a list against the entries unlocked and
+  refuses it in a sentence that names the rule; `generate` writes the C,
+  one `if` a rule with the rule's words beside it and only the helper
+  functions the rules use, and answers the lines each rule stands on;
+  `price` reads the compiled program for what each rule's test and action
+  can cost and the most a turn can cost, which it can state as a bound
+  because no generated program holds a loop; `statuses` turns the lines a
+  run went through into what the turn did with each rule - passed over,
+  tried and passed on, acted on, not reached, halted here; `DOCTRINES` are
+  the four stock doctrines written as rule lists. It is a pure function of
+  its input and knows nothing of the campaign: a rule list is compiled by
+  the compiler and run by the machine like any C, with no second
+  interpreter. `RULE_LANGUAGE.md` is its guide for a player.
 - **`army_map.py`** - `ArmyMap`, the board as one army knows it, shared by
   its units: the squares friendly units have stood on and the enemies they
   have fought where they fought them, each stamped with the turn. Filled by
@@ -316,7 +336,16 @@ developer tooling, so it is run as `python -m board_game_concept.test_suite`.
    at once; combat is resolved in every contested square; each army's map
    learns where its units stood and what they fought; and the turn is
    written into the record - the board after it, the events, each army's
-   map and each controller's trace.
+   map and each controller's trace. A trace says what the controller came
+   to - its ticks, its order, what it said, where it halted - and, as `ran`,
+   which lines of its program it went through: a sorted list of line
+   numbers, kept once a unit in the trace and not repeated in the turn's
+   events. They are what a replay marks a listing with. Two stock armies
+   play 74 turns; with the lines kept that game is 2,702,536 bytes on the
+   SQLite backend against 2,686,056 without them, and 2,047,032 against
+   2,009,568 on the YAML backend - under two per cent either way. A game
+   recorded before the lines were kept has traces with no `ran`, and is
+   read as it always was.
 4. Anything a turn will not do - an order a controller gave that its unit
    could not pay for or that would leave the board, a contest that decided
    nothing - is in the record against the unit that gave it, rather than
@@ -362,6 +391,13 @@ pytest
   directive and macro, what the compiler accepts and what it refuses naming
   the line, how each line and function is priced, the cost table, that a C
   compiler agrees about every accepted program, and the machine code shown.
+- `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
+  language: the vocabulary as the published table, every refusal, the C a
+  list becomes and that both compilers take it, what each condition and
+  action does on a board, the price held against measured turns of a whole
+  game, the stock doctrines as rule lists against the scenarios of the
+  programs they are named for, and the guide held to the module row for
+  row.
 - `tests/test_program_parser.py`, `test_program_executor.py` - the machine
   beneath it: what compiles and what is refused, what each word does and
   costs, the faults, the meter, the cap, sleep and the radio.
@@ -434,7 +470,10 @@ it.
     by line, with the cost table and the machine code folded beneath it),
     `play.js`
     (the replay: stepping and playing through the record, the known board,
-    the traces), `style.css`.
+    the traces, and the chosen unit's program with the lines it ran that
+    turn marked; it is handed a reader - an object that lists the turns,
+    reads one and reads a type's listing - and knows nothing else of where
+    a record is kept), `style.css`.
 
 The interface reaches the game only through the contract every other client
 uses. That is the cheapest test that the contract is complete: anything the

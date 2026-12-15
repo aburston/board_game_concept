@@ -213,6 +213,22 @@ inbox every turn it runs.
 - **WHEN** a unit is told `alarm` while asleep
 - **THEN** it is not woken, and `I heard alarm` holds on the turn it next thinks
 
+### Requirement: A Unit Hears The First Eight Messages Waiting
+
+A unit SHALL hear the signals among the first eight messages that were
+waiting when it began to think. A signal that was only among later messages
+SHALL NOT be heard, that turn or after.
+
+#### Scenario: More messages wait than a unit can read
+
+- **WHEN** nine messages are waiting for a unit and only the ninth is `alarm`
+- **THEN** `I heard alarm` does not hold, and the inbox is empty when the unit has thought
+
+#### Scenario: Eight messages are all read
+
+- **WHEN** eight messages are waiting for a unit and only the eighth is `alarm`
+- **THEN** `I heard alarm` holds
+
 ### Requirement: A Rule List Becomes C
 
 A rule list SHALL be turned into C against `unit.h` and compiled by the

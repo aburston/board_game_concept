@@ -635,3 +635,61 @@ def test_the_board_as_an_army_knew_it(tmp_path):
     rows = known['board']['rows']
     assert rows[0][0] == 'X'
     assert rows[3][3] == '?', 'never visited, never met: unknown'
+
+
+# --- which lines a controller ran
+
+RUNNER_LINES = [2]     # `int main(void) { pos(); sleep(3); }` is one line
+
+
+def test_a_seat_reads_which_lines_its_own_units_ran(tmp_path):
+    web = _a_programmed_game(tmp_path)
+    second = web.get('/games/programmed/players/1/turns/2').get_json()['turn']
+    [trace] = second['traces']
+    assert trace['unit'] == 'u1'
+    assert trace['ran'] == RUNNER_LINES
+    # a unit that slept through a turn ran nothing
+    third = web.get('/games/programmed/players/1/turns/3').get_json()['turn']
+    [asleep] = third['traces']
+    assert asleep['slept'] is True and asleep['ran'] == []
+
+
+def test_the_observer_reads_the_lines_and_another_seat_does_not(tmp_path):
+    web = _a_programmed_game(tmp_path)
+    everyone = web.get('/games/programmed/players/1000/turns/2'
+                       ).get_json()['turn']
+    assert {trace['unit']: trace['ran'] for trace in everyone['traces']} == {
+        'u1': RUNNER_LINES, 'u2': RUNNER_LINES}
+    # player 2 is served nothing of u1: not its trace, and so not its lines,
+    # and no event repeats them
+    other = web.get('/games/programmed/players/2/turns/2').get_json()['turn']
+    assert {trace['unit'] for trace in other['traces']} == {'u2'}
+    assert '"ran"' not in json.dumps(other['events'])
+    assert 'u1' not in json.dumps(other['traces'])
+
+
+def test_a_record_kept_before_lines_were_recorded_is_served_as_it_is(
+        tmp_path):
+    """A game resolved before this has traces with no `ran`. It is read as
+    it always was: nothing is added to it and nothing refuses to open."""
+    web = _a_programmed_game(tmp_path)
+    repository = SqliteGameRepository('programmed', base_path=str(tmp_path))
+    with repository.held():
+        for turn in repository.turn_numbers():
+            record = repository.read_turn(turn)
+            for trace in record.get('traces') or []:
+                trace.pop('ran', None)
+            repository.write_turn(turn, record)
+    again = SqliteGameRepository('programmed', base_path=str(tmp_path))
+    assert all('ran' not in trace
+               for trace in again.read_turn(2)['traces'])
+
+    response = web.get('/games/programmed/players/1/turns/2')
+    assert response.status_code == 200
+    [trace] = response.get_json()['turn']['traces']
+    assert trace['unit'] == 'u1' and trace['ticks'] > 0
+    assert 'ran' not in trace
+    observed = web.get('/games/programmed/players/1000/turns/2')
+    assert observed.status_code == 200
+    assert all('ran' not in trace
+               for trace in observed.get_json()['turn']['traces'])

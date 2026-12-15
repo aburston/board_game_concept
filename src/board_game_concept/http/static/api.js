@@ -143,8 +143,11 @@ export const readTurn = (gameno, number, turn, known, seat) => {
              + (query.length ? `?${query.join('&')}` : ''));
 };
 
-export const readProgram = (gameno, number, typeName) =>
-  get(`${seatPath(gameno, number)}/programs/${encodeURIComponent(typeName)}`);
+// `seat` says whose type is meant, for a session that sees every seat's:
+// two seats may each hold a type of one name
+export const readProgram = (gameno, number, typeName, seat) =>
+  get(`${seatPath(gameno, number)}/programs/${encodeURIComponent(typeName)}`
+      + (seat !== null && seat !== undefined ? `?seat=${seat}` : ''));
 
 // the cost table, and a check of a program against the one compiler there
 // is. Rules rather than game state, so neither names a seat

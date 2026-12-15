@@ -1,0 +1,911 @@
+"""Rule programs: a type's controller as an ordered list of rules.
+
+A campaign player programs a type by choosing, not by typing: a program is a
+list of rules, each one condition and one action from a fixed vocabulary.
+Each turn the rules are tried in order. A rule whose condition does not hold
+is passed over; an action that settles the turn - a step, a hold, a sleep -
+ends the thinking; and an action that cannot be carried out, or that never
+settles a turn, passes on to the next rule.
+
+Nothing below this module knows that rules exist. A rule list is turned
+into C against `unit.h`, and from there it is a program like any other: the
+game's own compiler checks it and prices it, the machine runs it, and the
+record says which of its lines ran. This module is where the two meet - the
+vocabulary, the C each entry becomes, what a rule costs, and what a turn's
+run did with each rule, read back off the lines.
+
+Three properties of the C are relied on and tested:
+
+- it is a pure function of the type's statistics and the rule list, so the
+  same rules always become the same text;
+- every rule is two lines of `main` of its own, the line that tests and the
+  line that acts, which is all that pricing and the reading of a run need;
+- it holds no loop, so the most a turn can cost is the longest path through
+  the compiled code and can be worked out rather than guessed.
+"""
+
+from collections import namedtuple
+
+from . import compiler
+from .program import MAX_SLEEP, TICKS_PER_COMPUTE, ProgramError, cap
+
+# how many rules a program may hold
+MAX_RULES = 16
+
+# the last step of the ladder: every entry is unlocked by it or before it
+LAST_STEP = 8
+
+# the signals units may send each other, by name. A signal is sent as the
+# first word of a message to `all`, as a bit, so that what a unit heard in a
+# turn is the bits of every signal among its messages
+SIGNALS = ('alarm', 'advance', 'retreat', 'rally')
+
+# how many waiting messages a unit reads before it empties its inbox. A
+# program holds no loop, so the reads are written out, and this is how many
+# there are: a unit hears the signals among the first eight messages that
+# were waiting, which is every message when no more than eight friends told
+HEARS = 8
+
+# the amounts `my energy is below` takes by name, worked out from the type
+STEP = 'step'
+STEP_AND_STRIKE = 'step_and_strike'
+
+CONDITION = 'condition'
+ACTION = 'action'
+
+# an argument: its kind, and for a number the range it is held to
+Argument = namedtuple('Argument', 'kind low high')
+NUMBER = 'number'
+AMOUNT = 'amount'       # a number, or a named amount worked out from the type
+SIGNAL = 'signal'
+
+# one entry of the vocabulary. `words` is how it reads, with `{}` where its
+# argument goes; `step` is the step of the ladder that unlocks it; `code`
+# is the C it becomes, with `{}` where the argument goes; `needs` names the
+# helper functions that C calls; `settles` says whether the action may end
+# the turn's thinking (every action but telling may)
+Entry = namedtuple('Entry', 'kind id words step argument code needs settles')
+
+
+def _condition(id_, words, step, code, argument=None, needs=()):
+    return Entry(CONDITION, id_, words, step, argument, code, tuple(needs),
+                 False)
+
+
+def _action(id_, words, step, code, argument=None, needs=(), settles=True):
+    return Entry(ACTION, id_, words, step, argument, code, tuple(needs),
+                 settles)
+
+
+VOCABULARY = (
+    # --- step 1: four numbers and one rule
+    _condition('always', 'always', 1, 'true'),
+    _action('forward', 'step forward', 1, 'forward();', needs=['forward']),
+    # --- step 2: energy, and arriving able to fight
+    _condition('energy_below', 'my energy is below {}', 2, 'energy() < {}',
+               Argument(AMOUNT, 1, 100)),
+    _action('hold', 'hold', 2, 'stay();', needs=['stay']),
+    _action('sleep', 'sleep {}', 2, 'sleep({});',
+            Argument(NUMBER, 1, MAX_SLEEP)),
+    # --- step 3: the flag is always known; going round
+    _action('to_enemy_flag', 'step towards the enemy flag', 3,
+            'to_enemy_flag();', needs=['to_enemy_flag']),
+    _condition('no_enemy_flag', 'no enemy flag is left', 3,
+               'enemy_flag().x < 0'),
+    # --- step 4: a flag carrier that stays home
+    _condition('carry_flag', 'I carry the flag', 4, 'has_flag()'),
+    _condition('fought', 'I fought last turn', 4, 'contact().x >= 0'),
+    _action('sleep_long', 'sleep as long as I may', 4, 'sleep(MAX_SLEEP);'),
+    _action('to_my_flag', 'step towards my flag', 4, 'to_my_flag();',
+            needs=['to_my_flag']),
+    # --- step 5: several units and their roles
+    _condition('friend_ahead', 'one of my own is ahead of me', 5,
+               'friend_ahead()', needs=['friend_ahead']),
+    _condition('number_of_type', 'I am number {} of my type', 5,
+               'me() == {} - 1', Argument(NUMBER, 1, 16)),
+    _condition('health_below', 'my health is below {}', 5, 'health() < {}',
+               Argument(NUMBER, 1, 10)),
+    _action('back', 'step back', 5, 'back();', needs=['back']),
+    # --- step 6: the map, and scouting
+    _action('explore', 'explore', 6, 'explore();', needs=['explore']),
+    _condition('nothing_unknown', 'nothing unknown is left', 6,
+               'nearest_unknown().d < 0'),
+    _condition('enemy_within', 'an enemy is known within {} squares', 6,
+               'enemy_within({})', Argument(NUMBER, 1, 18),
+               needs=['enemy_within']),
+    _condition('flag_within', 'the enemy flag is within {} squares', 6,
+               'flag_within({})', Argument(NUMBER, 1, 18),
+               needs=['flag_within']),
+    _action('to_enemy', 'step towards the nearest known enemy', 6,
+            'to_enemy();', needs=['to_enemy']),
+    _action('from_enemy', 'step away from the nearest known enemy', 6,
+            'from_enemy();', needs=['from_enemy']),
+    # --- step 7: the radio
+    _action('tell', 'tell everyone {}', 7, 'say("all", {}, 0, 0);',
+            Argument(SIGNAL, None, None), settles=False),
+    _condition('heard', 'I heard {}', 7, '(heard & {}) != 0',
+               Argument(SIGNAL, None, None), needs=['listen']),
+)
+
+CONDITIONS = {entry.id: entry for entry in VOCABULARY
+              if entry.kind == CONDITION}
+ACTIONS = {entry.id: entry for entry in VOCABULARY if entry.kind == ACTION}
+
+
+# ------------------------------------------------------------- the helpers
+
+# every helper function a rule's C may call: the globals it keeps, the
+# helpers it calls in turn, and its text. A program is given only the ones
+# its rules use, in the order they stand here, which is an order in which
+# everything a helper calls stands above it.
+#
+# Three of them keep memory the player does not see. `facing` remembers
+# which way the enemy's edge is, looked at once from the square the unit was
+# deployed on, which is always in its own half. `explore` remembers how near
+# it has got to the unknown square it is after, with the stock explorer's
+# patience of twenty turns; unlike the stock explorer it starts counting
+# afresh each time it steps onto an unknown square, so that an explorer
+# that is finding things goes on and only one that is shut out gives up.
+# `listen` keeps what the unit heard this turn.
+_Helper = namedtuple('_Helper', 'name globals needs text')
+
+_HELPERS = (
+    _Helper('stay', (), (), """\
+/* hold this square: the order that ends my turn */
+_Noreturn void stay(void) { hold(); halt(); }
+"""),
+    _Helper('facing', ('int ahead;        /* -1 north, 1 south: the way to '
+                       'the enemy\'s edge */',), (), """\
+/* which way is the enemy's edge? I look once, from the square I was
+ * deployed on, which is in my own half, and remember */
+int facing(void) {
+    if (ahead == 0) ahead = pos().y * 2 < extent().h ? 1 : -1;
+    return ahead;
+}
+"""),
+    _Helper('fight_step', (), (), """\
+/* step onto a square and end my turn, unless one of my own stands on it or
+ * it is off the board. An enemy's square is stepped onto: that is a fight */
+void fight_step(int x, int y, int direction) {
+    int kind = map(x, y).kind;
+    if (kind != FRIEND && kind != OFF_BOARD) { move(direction); halt(); }
+}
+"""),
+    _Helper('careful_step', (), (), """\
+/* step onto a square and end my turn, if my army's map calls it unknown or
+ * empty: never onto an enemy I know of, one of my own, or off the board */
+void careful_step(int x, int y, int direction) {
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN || kind == EMPTY) { move(direction); halt(); }
+}
+"""),
+    _Helper('walk_at', (), ('fight_step',), """\
+/* a step towards a square: the direction of the longer gap first, then the
+ * other. On a level axis the square looked at is my own, which is mine, so
+ * that way is not taken */
+void walk_at(int x, int y) {
+    struct point me = pos();
+    int gap_x = x - me.x;
+    int gap_y = y - me.y;
+    if (abs(gap_x) < abs(gap_y)) {
+        fight_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+        fight_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+    } else {
+        fight_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+        fight_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+    }
+}
+"""),
+    _Helper('forward', (), ('facing', 'fight_step'), """\
+/* a step towards the enemy's edge */
+void forward(void) {
+    struct point me = pos();
+    int way = facing();
+    fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
+}
+"""),
+    _Helper('back', (), ('facing', 'fight_step'), """\
+/* a step towards my own edge */
+void back(void) {
+    struct point me = pos();
+    int way = 0 - facing();
+    fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
+}
+"""),
+    _Helper('friend_ahead', (), ('facing',), """\
+/* is one of my own on the next square towards the enemy's edge? */
+bool friend_ahead(void) {
+    struct point me = pos();
+    return map(me.x, me.y + facing()).kind == FRIEND;
+}
+"""),
+    _Helper('to_enemy_flag', (), ('walk_at',), """\
+/* a step towards the nearest enemy flag, if one is left */
+void to_enemy_flag(void) {
+    struct point flag = enemy_flag();
+    if (flag.x >= 0) walk_at(flag.x, flag.y);
+}
+"""),
+    _Helper('to_my_flag', (), ('walk_at',), """\
+/* a step towards my own flag */
+void to_my_flag(void) {
+    struct point flag = my_flag();
+    if (flag.x >= 0) walk_at(flag.x, flag.y);
+}
+"""),
+    _Helper('to_enemy', (), ('walk_at',), """\
+/* a step towards the nearest enemy my army knows of, if it knows of one */
+void to_enemy(void) {
+    struct sighting enemy = nearest_enemy();
+    if (enemy.d >= 0) walk_at(enemy.x, enemy.y);
+}
+"""),
+    _Helper('from_enemy', (), ('careful_step',), """\
+/* a careful step away from the nearest enemy my army knows of: directly
+ * away along the longer gap first, then along the other */
+void from_enemy(void) {
+    struct sighting enemy = nearest_enemy();
+    if (enemy.d < 0) return;
+    struct point me = pos();
+    int gap_x = me.x - enemy.x;
+    int gap_y = me.y - enemy.y;
+    if (abs(gap_x) < abs(gap_y)) {
+        careful_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+        careful_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+    } else {
+        careful_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+        careful_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+    }
+}
+"""),
+    _Helper('enemy_within', (), (), """\
+/* does my army know of an enemy within this many steps of me? */
+bool enemy_within(int steps) {
+    struct sighting enemy = nearest_enemy();
+    return enemy.d >= 0 && enemy.d <= steps;
+}
+"""),
+    _Helper('flag_within', (), (), """\
+/* is an enemy flag within this many steps of me? */
+bool flag_within(int steps) {
+    struct point flag = enemy_flag();
+    return flag.x >= 0 && dist(flag.x, flag.y) <= steps;
+}
+"""),
+    _Helper('explore', (
+        'int nearest_yet;  /* how near I have been to the unknown square I '
+        'am after */',
+        'int stalled;      /* turns running I have failed to get nearer */',
+    ), (), """\
+/* a careful step for an explorer, which ends my turn. Stepping onto a
+ * square my army knows nothing of is what I am for: it will be known next
+ * turn, so I forget how near I had got and start after the next one */
+void scout_step(int x, int y, int direction) {
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN) nearest_yet = 0;
+    if (kind == UNKNOWN || kind == EMPTY) { move(direction); halt(); }
+}
+
+/* a careful step towards the nearest square my army knows nothing of: down
+ * the column towards it, along the row, then a step aside each way. I
+ * remember how near I have got; twenty turns no nearer and it is behind
+ * something I cannot pass, so I sleep as long as I may rather than pace.
+ * Nothing left to find, I sleep too */
+void explore(void) {
+    struct sighting unknown = nearest_unknown();
+    if (unknown.d < 0) sleep(MAX_SLEEP);
+    if (nearest_yet == 0 || unknown.d < nearest_yet) {
+        nearest_yet = unknown.d;
+        stalled = 0;
+    } else {
+        stalled++;
+        if (stalled > 20) sleep(MAX_SLEEP);
+    }
+    struct point me = pos();
+    int way_x = sign(unknown.x - me.x);
+    int way_y = sign(unknown.y - me.y);
+    scout_step(me.x, me.y + way_y, way_y > 0 ? SOUTH : NORTH);
+    scout_step(me.x + way_x, me.y, way_x > 0 ? EAST : WEST);
+    scout_step(me.x + 1, me.y, EAST);
+    scout_step(me.x - 1, me.y, WEST);
+}
+"""),
+    _Helper('listen', ('int heard;        /* the signals among the messages '
+                       'that were waiting */',), (), (
+        """\
+/* read what was waiting for me and empty the inbox, so that a signal is
+ * heard on one turn and not again. No loop: the first %d messages are
+ * read, which is all of them unless more than %d were waiting */
+void listen(void) {
+    struct message said;
+    heard = 0;
+""" % (HEARS, HEARS)
+        + ''.join('    said = recv(); if (!said.ok) return; '
+                  'heard = heard | said.a;\n' for _ in range(HEARS))
+        + """\
+    flush();
+}
+""")),
+)
+
+_HELPER = {helper.name: helper for helper in _HELPERS}
+
+
+# --------------------------------------------------------------- the rules
+
+class RuleError(Exception):
+    """A rule list the vocabulary, or what is unlocked, does not allow.
+
+    `rule` is the number of the rule at fault, from 1, or None where the
+    list as a whole is; `entry` is the vocabulary entry it names, where it
+    names one, so that a caller can say which step unlocks it.
+    """
+
+    def __init__(self, message, rule=None, entry=None):
+        super().__init__(message)
+        self.rule = rule
+        self.entry = entry
+
+
+def unlocked_by(step):
+    """The ids of every entry unlocked once this step may be fought."""
+    return {entry.id for entry in VOCABULARY if entry.step <= int(step)}
+
+
+def entries_for(step):
+    """What one step unlocks, as vocabulary entries, in the table's order."""
+    return [entry for entry in VOCABULARY if entry.step == int(step)]
+
+
+def move_fare(health):
+    """What one step costs a type in energy: a quarter of its health,
+    rounded up, as `UnitType.move_cost` has it."""
+    return (int(health) + 3) // 4
+
+
+def amount(value, design):
+    """A `my energy is below` amount as a number: itself, or a named amount
+    worked out from the type - a step is its move fare, and a step and a
+    strike the fare plus its attack."""
+    if value == STEP:
+        return move_fare(design['health'])
+    if value == STEP_AND_STRIKE:
+        return move_fare(design['health']) + int(design['attack'])
+    return int(value)
+
+
+def _part(rule, side, number):
+    part = rule.get(side) if isinstance(rule, dict) else None
+    if isinstance(part, str):
+        part = {'id': part}
+    if not isinstance(part, dict) or not isinstance(part.get('id'), str):
+        what = 'a condition' if side == 'when' else 'an action'
+        raise RuleError(f"rule {number} needs {what}", rule=number)
+    return part
+
+
+def _checked_value(entry, part, number):
+    """An entry's argument as it was given, held to its kind and range."""
+    argument = entry.argument
+    value = part.get('value')
+    what = entry.words.replace(' {}', '').replace('{}', '').strip()
+    if argument is None:
+        if value is not None:
+            raise RuleError(f"rule {number}: `{what}` takes nothing after it",
+                            rule=number, entry=entry)
+        return None
+    if argument.kind == SIGNAL:
+        if value not in SIGNALS:
+            raise RuleError(
+                f"rule {number}: `{what}` takes a signal - one of "
+                f"{', '.join(SIGNALS)}", rule=number, entry=entry)
+        return value
+    if argument.kind == AMOUNT and value in (STEP, STEP_AND_STRIKE):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise RuleError(
+            f"rule {number}: `{what}` takes a number from {argument.low} to "
+            f"{argument.high}", rule=number, entry=entry)
+    if not argument.low <= value <= argument.high:
+        raise RuleError(
+            f"rule {number}: `{what}` takes a number from {argument.low} to "
+            f"{argument.high}, not {value}", rule=number, entry=entry)
+    return value
+
+
+def normalise(rules, unlocked=None):
+    """A rule list checked and in its one stored form.
+
+    `rules` is a list of `{'when': {'id', 'value'}, 'do': {'id', 'value'}}`;
+    an entry that takes no argument may be given as its bare id. `unlocked`
+    is the ids the campaign has unlocked, or None to allow the whole
+    vocabulary. Refused, as a `RuleError` naming the rule: more than
+    sixteen rules, an id the vocabulary does not hold, an entry that is not
+    unlocked, and an argument of the wrong kind or out of its range.
+    """
+    if rules is None:
+        rules = []
+    if not isinstance(rules, (list, tuple)):
+        raise RuleError("a program is a list of rules")
+    if len(rules) > MAX_RULES:
+        raise RuleError(f"a program holds {_spelled(MAX_RULES)} rules at "
+                        f"most; this one has {len(rules)}")
+    checked = []
+    for number, rule in enumerate(rules, 1):
+        sides = {}
+        for side, table in (('when', CONDITIONS), ('do', ACTIONS)):
+            part = _part(rule, side, number)
+            entry = table.get(part['id'])
+            if entry is None:
+                what = 'condition' if side == 'when' else 'action'
+                raise RuleError(f"rule {number}: there is no {what} called "
+                                f"{part['id']}", rule=number)
+            if unlocked is not None and entry.id not in unlocked:
+                raise RuleError(
+                    f"rule {number}: `{_bare(entry)}` is not unlocked yet; "
+                    f"step {entry.step} unlocks it", rule=number, entry=entry)
+            value = _checked_value(entry, part, number)
+            sides[side] = ({'id': entry.id} if value is None
+                           else {'id': entry.id, 'value': value})
+        checked.append(sides)
+    return checked
+
+
+def _spelled(number):
+    return {16: 'sixteen'}.get(number, str(number))
+
+
+def _bare(entry):
+    """An entry's words with its argument left out, for naming it."""
+    return entry.words.replace(' {}', '').replace('{}', '').strip()
+
+
+# ----------------------------------------------------------- reading a rule
+
+def _shown(entry, value):
+    """An argument as the sentence says it."""
+    if entry.argument is None:
+        return None
+    if value == STEP:
+        return 'a step'
+    if value == STEP_AND_STRIKE:
+        return 'a step and a strike'
+    if entry.id == 'sleep':
+        return f"{value} turn{'' if value == 1 else 's'}"
+    return str(value)
+
+
+def words(part):
+    """One side of a rule in words: `my energy is below a step`."""
+    entry = CONDITIONS.get(part['id']) or ACTIONS[part['id']]
+    shown = _shown(entry, part.get('value'))
+    return entry.words if shown is None else entry.words.format(shown)
+
+
+def sentence(rule):
+    """A rule as a sentence: `when my energy is below 3, hold`."""
+    when, do = words(rule['when']), words(rule['do'])
+    if rule['when']['id'] == 'always':
+        return f"always, {do}"
+    return f"when {when}, {do}"
+
+
+# ---------------------------------------------------------- becoming C
+
+def _code(entry, value, design):
+    """The C one side of a rule becomes."""
+    if entry.argument is None:
+        return entry.code
+    if entry.argument.kind == SIGNAL:
+        return entry.code.format(1 << SIGNALS.index(value))
+    if entry.argument.kind == AMOUNT:
+        return entry.code.format(amount(value, design))
+    return entry.code.format(value)
+
+
+def _needed(rules):
+    """The helpers a rule list uses, with everything they call, in the
+    order the helpers are written."""
+    wanted = set()
+
+    def want(name):
+        if name in wanted:
+            return
+        wanted.add(name)
+        for inner in _HELPER[name].needs:
+            want(inner)
+
+    for rule in rules:
+        for side, table in (('when', CONDITIONS), ('do', ACTIONS)):
+            for name in table[rule[side]['id']].needs:
+                want(name)
+    return [helper for helper in _HELPERS if helper.name in wanted]
+
+
+# the column the comment beside a rule's line starts at
+_COMMENT_AT = 44
+
+
+def _line(code, comment):
+    padded = code.ljust(_COMMENT_AT - 1)
+    return f"{padded} /* {comment} */"
+
+
+Generated = namedtuple('Generated', 'source lines end before')
+
+
+def generate(design, rules):
+    """The C a rule list becomes for a type, and where each rule stands.
+
+    `design` is the type's statistics - `attack` and `health` are what the
+    named amounts are worked out from - and `rules` a list as `normalise`
+    leaves it. Returns the source, a list with one `{'test', 'act'}` pair
+    of line numbers a rule, the line of the `halt()` that ends `main`,
+    which a run reaches only when no rule settled the turn, and the line of
+    what `main` does before its first rule - listening, for a program that
+    asks what it heard - or None.
+
+    The same design and rules always give the same text.
+    """
+    rules = normalise(rules)
+    helpers = _needed(rules)
+    listens = any(helper.name == 'listen' for helper in helpers)
+    out = ['#include <unit.h>', '']
+    out.append('/* A rule program. Each turn the rules are tried in order: a '
+               'rule whose')
+    out.append(' * condition does not hold is passed over, and the first '
+               'action that')
+    out.append(' * settles the turn - a step, a hold, a sleep - ends the '
+               'thinking. */')
+    out.append('')
+    globals_ = [line for helper in helpers for line in helper.globals]
+    if globals_:
+        out.extend(globals_)
+        out.append('')
+    for helper in helpers:
+        out.extend(helper.text.rstrip('\n').split('\n'))
+        out.append('')
+    out.append('int main(void) {')
+    before = None
+    if listens:
+        out.append(_line('    listen();', 'what was I told?'))
+        before = len(out)
+    lines = []
+    for number, rule in enumerate(rules, 1):
+        when = CONDITIONS[rule['when']['id']]
+        do = ACTIONS[rule['do']['id']]
+        condition = _code(when, rule['when'].get('value'), design)
+        action = _code(do, rule['do'].get('value'), design)
+        said = words(rule['when'])
+        out.append(_line(
+            f"    if ({condition}) {{",
+            f"{number}: {said}" if when.id == 'always'
+            else f"{number}: when {said}"))
+        test = len(out)
+        out.append(_line(f"        {action}",
+                         f"{' ' * (len(str(number)) + 2)}{words(rule['do'])}"))
+        lines.append({'test': test, 'act': len(out)})
+        out.append('    }')
+    out.append(_line('    halt();', 'no rule settled the turn: no order'))
+    end = len(out)
+    out.append('}')
+    return Generated('\n'.join(out) + '\n', lines, end, before)
+
+
+# ------------------------------------------------------------- pricing
+
+class _Paths:
+    """The dearest way through a compiled program that holds no loop.
+
+    For any address, two numbers: the most a run from there can cost if it
+    ends the turn's thinking (at `halt`, at `sleep`, or by running off the
+    end) and the most it can cost if it comes back to whoever called (at
+    `exit`). Either may be None, for a path that does not exist. A branch
+    takes the dearer side; a call costs the dearer of the callee ending
+    the run, and the callee returning and the rest going on.
+
+    Every branch of such a program goes forward and no function calls
+    itself, so one backward sweep of each function settles it.
+    """
+
+    def __init__(self, program):
+        self.code = program.code
+        self.end = len(self.code)
+        self.start = program.start
+        self._functions = {}      # entry address -> (ends, returns)
+        self._main = None
+        # where a branch lands: a word that is landed on may be reached by
+        # more than the word before it
+        self._landed = {item.arg for item in self.code
+                        if item.op in ('branch', '0branch')}
+
+    def _never_taken(self, at):
+        """Whether the conditional branch at this address can never be
+        taken: it tests a number the word before it has just pushed, and
+        that number is not 0. `always` is written `if (true)`, and the side
+        of it that skips the action is not a way through the program."""
+        if at == 0 or at in self._landed:
+            return False
+        before = self.code[at - 1]
+        return before.op == 'lit' and before.arg != 0
+
+    @staticmethod
+    def _more(a, b):
+        if a is None:
+            return b
+        if b is None:
+            return a
+        return max(a, b)
+
+    @staticmethod
+    def _plus(cost, value):
+        return None if value is None else cost + value
+
+    def _extent(self, entry):
+        """The address after a function's last word: past the first `exit`
+        no forward branch reaches beyond."""
+        reach = entry
+        at = entry
+        while at < self.end:
+            item = self.code[at]
+            if item.op in ('branch', '0branch'):
+                if item.arg <= at:
+                    raise ValueError("a program with a loop has no dearest "
+                                     "path")
+                reach = max(reach, item.arg)
+            if item.op == 'exit' and at >= reach:
+                return at + 1
+            at += 1
+        return self.end
+
+    def _sweep(self, entry, stop, top):
+        """`(ends, returns)` for every address of one function, by a sweep
+        from its last word to its first."""
+        table = {stop: (0, None) if top else (None, 0)}
+        for at in range(stop - 1, entry - 1, -1):
+            item = self.code[at]
+            cost = item.cost
+            after = table[at + 1]
+            if item.op in ('halt', 'sleep'):
+                table[at] = (cost, None)
+            elif item.op == 'exit':
+                # at the top there is nobody to return to: the run is over
+                table[at] = (cost, None) if top else (None, cost)
+            elif item.op == 'branch':
+                there = table[item.arg]
+                table[at] = (self._plus(cost, there[0]),
+                             self._plus(cost, there[1]))
+            elif item.op == '0branch' and self._never_taken(at):
+                table[at] = (self._plus(cost, after[0]),
+                             self._plus(cost, after[1]))
+            elif item.op == '0branch':
+                there = table[item.arg]
+                table[at] = (
+                    self._plus(cost, self._more(after[0], there[0])),
+                    self._plus(cost, self._more(after[1], there[1])))
+            elif item.op == 'call':
+                ends, returns = self.function(item.arg)
+                table[at] = (
+                    self._plus(cost, self._more(
+                        ends, None if returns is None
+                        else self._plus(returns, after[0]))),
+                    None if returns is None
+                    else self._plus(cost, self._plus(returns, after[1])))
+            else:
+                table[at] = (self._plus(cost, after[0]),
+                             self._plus(cost, after[1]))
+        return table
+
+    def function(self, entry):
+        """`(ends, returns)` from a function's first word."""
+        if entry not in self._functions:
+            table = self._sweep(entry, self._extent(entry), top=False)
+            self._functions[entry] = table[entry]
+        return self._functions[entry]
+
+    def main(self):
+        """The table for the top level: every address from where a run
+        starts to the end of the code."""
+        if self._main is None:
+            self._main = self._sweep(self.start, self.end, top=True)
+        return self._main
+
+    def most(self):
+        """The most one run of the program can cost."""
+        if not self.code:
+            return 0
+        ends, _returns = self.main()[self.start]
+        return ends or 0
+
+    def line(self, number):
+        """The most the words of one top-level line can cost with what they
+        call: each word, and for a call the dearest way through the callee
+        whether it comes back or ends the run."""
+        total = 0
+        for at in range(self.start, self.end):
+            item = self.code[at]
+            if item.line != number:
+                continue
+            total += item.cost
+            if item.op == 'call':
+                ends, returns = self.function(item.arg)
+                total += self._more(ends, returns) or 0
+        return total
+
+
+def compute_for(ticks):
+    """The least compute whose cap carries this many ticks, or None where
+    no compute a type may have carries them."""
+    needed = max(1, -(-int(ticks) // TICKS_PER_COMPUTE))
+    return needed if needed <= 10 else None
+
+
+def price(design, rules):
+    """What a rule program costs the type that carries it.
+
+    For each rule its sentence, the ticks its test costs and the most its
+    action can cost; and for the program the most a turn can cost, the cap
+    the type's compute buys, whether the one fits the other, and the
+    compute that would carry it where it does not. `before` is the most the
+    program can spend before its first rule, which is listening for a
+    program that asks what it heard and nothing for any other. Every number is the
+    game's own compiler's: the program is compiled and the compiled words
+    are added up along the dearest path.
+    """
+    rules = normalise(rules)
+    generated = generate(design, rules)
+    compiled = compiler.compile(generated.source)
+    paths = _Paths(compiled.program)
+    most = paths.most()
+    limit = cap(int(design.get('compute') or 0))
+    return {
+        'rules': [{'sentence': sentence(rule),
+                   'test': paths.line(lines['test']),
+                   'act': paths.line(lines['act'])}
+                  for rule, lines in zip(rules, generated.lines)],
+        'before': (0 if generated.before is None
+                   else paths.line(generated.before)),
+        'most': most,
+        'cap': limit,
+        'fits': most <= limit,
+        'compute_needed': compute_for(most),
+    }
+
+
+def most_a_turn_can_cost(source):
+    """The dearest run of a compiled C program that holds no loop."""
+    return _Paths(compiler.compile(source).program).most()
+
+
+# ------------------------------------------------------ the stock doctrines
+
+def _rule(when, do, when_value=None, do_value=None):
+    rule = {'when': {'id': when}, 'do': {'id': do}}
+    if when_value is not None:
+        rule['when']['value'] = when_value
+    if do_value is not None:
+        rule['do']['value'] = do_value
+    return rule
+
+
+# the four doctrines the default army's programs are, as rule lists a
+# player may give a type and then change. They keep each doctrine; they need
+# not match the stock programs tick for tick
+DOCTRINES = (
+    ('hunter', 'walks at the enemy flag, round its own, and fights what it '
+               'meets; rests when it cannot afford a step and a strike', (
+        _rule('energy_below', 'sleep', STEP_AND_STRIKE, 1),
+        _rule('always', 'to_enemy_flag'),
+        _rule('always', 'sleep', do_value=1),
+    )),
+    ('explorer', 'walks at the nearest unknown square and fights nothing; '
+                 'sleeps when there is nothing left to find', (
+        _rule('energy_below', 'sleep', STEP, 1),
+        _rule('always', 'explore'),
+        _rule('always', 'sleep', do_value=1),
+    )),
+    ('vanguard', 'steps towards the enemy\'s edge when it can afford a step '
+                 'and a strike, never onto one of its own', (
+        _rule('energy_below', 'sleep', STEP_AND_STRIKE, 1),
+        _rule('friend_ahead', 'sleep', do_value=1),
+        _rule('always', 'forward'),
+        _rule('always', 'sleep', do_value=1),
+    )),
+    ('warden', 'holds its square, asleep, and strikes back when woken', (
+        _rule('always', 'sleep_long'),
+    )),
+)
+
+
+def doctrine(name):
+    """A stock doctrine's rule list, as a fresh copy to be changed."""
+    for known, _says, rules in DOCTRINES:
+        if known == name:
+            return normalise(rules)
+    raise KeyError(name)
+
+
+def doctrines(unlocked=None):
+    """The doctrines on offer: every one whose every entry is unlocked,
+    each with its name, what it does and its rules."""
+    offered = []
+    for name, says, rules in DOCTRINES:
+        used = {rule[side]['id'] for rule in rules for side in ('when', 'do')}
+        if unlocked is None or used <= set(unlocked):
+            offered.append({'name': name, 'says': says,
+                            'rules': normalise(rules)})
+    return offered
+
+
+# ------------------------------------------------- what a turn did with it
+
+NOT_REACHED = 'not reached'
+PASSED_OVER = 'passed over'
+PASSED_ON = 'tried and passed on'
+ACTED_ON = 'acted on'
+HALTED_HERE = 'halted here'
+
+
+def statuses(lines, end, ran, halted=None):
+    """What one run did with each rule, read off the lines it ran.
+
+    `lines` and `end` are a program's rule-to-line map and the line of its
+    closing `halt()`, as `generate` gave them; `ran` is the trace's own list
+    of the source lines the run went through and `halted` the line it
+    halted at, or None. One word a rule:
+
+    - *not reached*: an earlier rule settled the turn, or the run halted
+      before it;
+    - *passed over*: its condition did not hold;
+    - *tried and passed on*: its condition held and its action ran, but did
+      not settle the turn - a step with no square to take, or telling - and
+      the run went on;
+    - *acted on*: its action ran and nothing after it did;
+    - *halted here*: the controller stopped while this rule was being
+      tried, and the unit gave no order.
+
+    A run that halted before any rule was reached - while listening, say -
+    names no rule.
+    """
+    ran = set(ran or ())
+    reached = [rule['test'] in ran or rule['act'] in ran for rule in lines]
+    halted_in = None
+    if halted is not None:
+        for index, rule in enumerate(lines):
+            if halted in (rule['test'], rule['act']):
+                halted_in = index
+        if halted_in is None and halted != end:
+            # halted inside something a rule called: the rule being tried
+            # is the last one the run reached
+            for index, was in enumerate(reached):
+                if was:
+                    halted_in = index
+    out = []
+    for index, rule in enumerate(lines):
+        went_on = (end in ran or any(reached[index + 1:])
+                   or (halted_in is not None and halted_in > index)
+                   or (halted is not None and halted == end))
+        if index == halted_in:
+            out.append(HALTED_HERE)
+        elif rule['act'] in ran:
+            out.append(PASSED_ON if went_on else ACTED_ON)
+        elif rule['test'] in ran:
+            out.append(PASSED_OVER)
+        else:
+            out.append(NOT_REACHED)
+    return out
+
+
+def checked_source(design, rules, unlocked=None):
+    """A rule list as the C a type's units will run, refused as a
+    `RuleError` for what the vocabulary forbids. That the C compiles is the
+    generator's promise and not the player's problem; if it ever did not,
+    that is an error here and is raised as one."""
+    rules = normalise(rules, unlocked)
+    generated = generate(design, rules)
+    try:
+        compiler.compile(generated.source)
+    except ProgramError as error:       # pragma: no cover - a generator bug
+        raise AssertionError(
+            f"a rule program did not compile: {error}") from error
+    return generated

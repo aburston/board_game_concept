@@ -16,12 +16,44 @@
 // observer and the administrator are given every seat's. Nothing here
 // decides what to conceal, and the board of what an army knew is drawn from
 // the map the server kept for it, never worked out here.
+//
+// The viewer does not know where a record is kept. It is handed a reader - a
+// small object that lists the turns, reads one, and reads a type's listing -
+// and asks it for everything. A game's seat is read through the seat routes;
+// a campaign fight is read through the campaign's, by a reader of its own.
 
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
 
 const WAIT_BUDGET = 25;
+
+/**
+ * The reader of a game's record as one of its seats is served it.
+ *
+ * A reader is all the replay knows of where a record is kept:
+ * `listTurns()` answers `{turns}`, `readTurn(turn, known, seat)` answers
+ * `{turn}` and `readListing(typeName, player)` answers `{program}`, each as
+ * the seat routes do.
+ */
+export function seatReader(game) {
+  const watching = game.number === 1000 || game.number === 0;
+  return {
+    listTurns: () => api.listTurns(game.gameno, game.number),
+    readTurn: (turn, known, seat) =>
+      api.readTurn(game.gameno, game.number, turn, known, seat),
+    // a seat reads its own types and needs say no more; a session that sees
+    // every seat's says whose it means
+    readListing: (typeName, player) =>
+      api.readProgram(game.gameno, game.number, typeName,
+                      watching ? player : null),
+  };
+}
+
+// the replay on the screen: the game it is of, the reader it is read
+// through and the route it was drawn on. The keyboard and the play timer
+// outlive a render, and ask here what they are driving
+let watched = null;
 
 // the speeds a replay plays at, in turns a second
 const SPEEDS = [0.5, 1, 2, 4];
@@ -46,10 +78,29 @@ export function renderPlay() {
       state.watching = true;
       watch(game).finally(() => { state.watching = false; });
     }
+    watched = null;
     wrap.append(renderWaiting(game));
     if (game.board) wrap.append(renderSetupBoard(game));
     return wrap;
   }
+
+  wrap.append(renderReplay(game, seatReader(game)));
+  return wrap;
+}
+
+/**
+ * The replay of a resolved game, read through `reader`.
+ *
+ * `game` says what is being watched and by whom: its `number` is the seat
+ * the viewer holds (or the observer's, or the administrator's), its
+ * `outcome` how it ended and its `board` the size of the field. The turns
+ * the record holds are `state.replay.turns`, which whoever opens the replay
+ * fills from `reader.listTurns()`.
+ */
+export function renderReplay(game, reader) {
+  const wrap = element('div', { class: 'replay' });
+  const watching = game.number === 1000 || game.number === 0;
+  watched = { game, reader, route: state.route.name };
 
   // a resolved game opens at its final turn, with the result
   const replay = state.replay;
@@ -106,9 +157,9 @@ export async function showTurn(game, turn) {
   if (!turns.length) return;
   const wanted = Math.min(Math.max(turn, turns[0]), turns[turns.length - 1]);
   const seat = replay.seat || null;
+  const reader = (watched && watched.reader) || seatReader(game);
   try {
-    const answer = await api.readTurn(game.gameno, game.number, wanted,
-                                      replay.known, seat);
+    const answer = await reader.readTurn(wanted, replay.known, seat);
     const record = answer.turn;
     record.known = Boolean(replay.known);
     record.seat = seat;
@@ -147,7 +198,7 @@ export function play(game) {
   set({ replay: { ...replay, playing: true } });
   const tick = async () => {
     const now = state.replay;
-    if (!now.playing || state.route.name !== 'play') return;
+    if (!now.playing || !watched || state.route.name !== watched.route) return;
     const turnsNow = now.turns || [];
     const end = turnsNow[turnsNow.length - 1];
     if (now.turn >= end) {
@@ -528,7 +579,10 @@ function renderTraces(game, record) {
   if (chosen) {
     const trace = traces.find(
       (each) => `${each.player}/${each.unit}` === chosen);
-    if (trace) card.append(renderTraceDetail(trace));
+    if (trace) {
+      card.append(renderTraceDetail(trace));
+      card.append(renderProgramRun(record, trace));
+    }
   }
   return card;
 }
@@ -576,6 +630,121 @@ function renderTraceDetail(trace) {
   }
   box.append(element('p', { class: 'small' }, said.join(' ')));
   return box;
+}
+
+// --- the program a controller ran, with what ran marked
+
+/**
+ * Which listing a trace's unit runs: the type of the unit, by its owner.
+ * Two seats may hold a type of one name, so the owner is part of the key.
+ */
+function listingKey(record, trace) {
+  const unit = (record.units || []).find(
+    (each) => each.player === trace.player && each.name === trace.unit);
+  return unit && unit.type ? { player: trace.player, type: unit.type,
+                               key: `${trace.player}/${unit.type}` }
+                           : null;
+}
+
+/**
+ * The chosen unit's program, with the lines its controller ran this turn
+ * marked.
+ *
+ * The listing is read once a type and kept beside the replay: a program
+ * does not change while a game is being watched. Which lines ran is the
+ * trace's own `ran`, kept by the machine as it ran them; nothing here works
+ * out where a run went.
+ */
+function renderProgramRun(record, trace) {
+  const box = element('div', { class: 'program-run' });
+  const which = listingKey(record, trace);
+  if (!which) return box;
+  const listings = state.replay.listings || {};
+  const held = listings[which.key];
+  if (held === undefined) {
+    const reader = watched && watched.reader;
+    if (reader) {
+      // marked as on its way at once, so that a render while it is being
+      // read does not ask for it again
+      state.replay.listings = { ...listings, [which.key]: null };
+      reader.readListing(which.type, which.player).then(
+        (answer) => answer.program,
+        () => false,
+      ).then((program) => {
+        set({ replay: { ...state.replay,
+                        listings: { ...(state.replay.listings || {}),
+                                    [which.key]: program } } });
+      });
+    }
+    box.append(element('p', { class: 'small muted' }, 'Reading its program'));
+    return box;
+  }
+  if (held === null) {
+    box.append(element('p', { class: 'small muted' }, 'Reading its program'));
+    return box;
+  }
+  if (held === false || !(held.lines || []).length) return box;
+  box.append(element('h3', {}, `${which.type}'s program on turn ${record.turn}`));
+  box.append(renderMarkedListing(held, trace));
+  return box;
+}
+
+/**
+ * How one line of a listing stood on a turn: `ran`, `not run`, `halted`
+ * where the controller stopped, or nothing for a line that holds no code or
+ * a trace that kept no lines.
+ */
+export function lineMark(line, trace) {
+  if (!Array.isArray(trace.ran)) return '';
+  if (trace.halted !== null && trace.halted !== undefined
+      && Number(trace.halted) === Number(line.line)) return 'halted';
+  if (trace.ran.includes(line.line)) return 'ran';
+  return line.ticks === null || line.ticks === undefined ? '' : 'not run';
+}
+
+const MARKS = {
+  ran: { sign: '▶', words: 'ran' },
+  'not run': { sign: '·', words: 'not run' },
+  halted: { sign: '✖', words: 'halted here' },
+};
+
+/**
+ * A listing with a turn's run marked on it: a sign and a word against every
+ * line of code, so that what ran is told by more than a colour.
+ */
+export function renderMarkedListing(listing, trace) {
+  const wrap = element('div', { class: 'marked-listing' });
+  if (trace.slept) {
+    wrap.append(element('p', { class: 'small muted' },
+      'It was asleep this turn, so none of its program ran.'));
+  } else if (!Array.isArray(trace.ran)) {
+    wrap.append(element('p', { class: 'small muted' },
+      'This game was recorded before the lines a controller ran were kept, '
+      + 'so the program is shown unmarked.'));
+  } else {
+    wrap.append(element('p', { class: 'small muted' },
+      '▶ marks a line that ran this turn and · one that did not.'));
+  }
+  const table = element('table', { class: 'listing ran-listing' });
+  table.append(element('thead', {}, element('tr', {},
+    element('th', {}, 'Ran'),
+    element('th', { class: 'number' }, 'Line'),
+    element('th', {}, 'Program'))));
+  const body = element('tbody', {});
+  for (const line of listing.lines || []) {
+    const mark = trace.slept ? '' : lineMark(line, trace);
+    const shown = MARKS[mark];
+    body.append(element('tr', { class: mark ? mark.replace(' ', '-') : 'plain' },
+      element('td', { class: 'mark' }, shown
+        ? [element('span', { 'aria-hidden': 'true' }, shown.sign),
+           element('span', { class: 'mark-words' }, ` ${shown.words}`)]
+        : ''),
+      element('td', { class: 'number' }, String(line.line)),
+      element('td', {}, element('code', {}, line.text))));
+  }
+  table.append(body);
+  wrap.append(table);
+  return wrap;
 }
 
 // --- the forces as the record holds them at this turn
@@ -884,8 +1053,10 @@ function renderKeys(watching) {
 }
 
 export function handleKey(event) {
-  const game = state.game;
-  if (!game || state.route.name !== 'play' || !game.outcome) return;
+  // the replay on the screen, whichever screen drew it
+  if (!watched || state.route.name !== watched.route) return;
+  const game = watched.game;
+  if (!game || !game.outcome) return;
   if (event.target && ['INPUT', 'SELECT', 'TEXTAREA']
       .includes(event.target.tagName)) return;
   const replay = state.replay;

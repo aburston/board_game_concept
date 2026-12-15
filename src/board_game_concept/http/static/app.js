@@ -45,8 +45,9 @@ export const state = {
   // where the replay is: the turn being shown, whether it is playing and at
   // what speed, whether the board is drawn as an army knew it and whose,
   // the turns the record holds, and the unit whose trace is open
+  // the listings are the programs read for it so far, by owner and type
   replay: { turn: null, playing: false, speed: 1, known: false, seat: null,
-            turns: [], record: null, trace: null },
+            turns: [], record: null, trace: null, listings: {} },
   unitName: '',
   deployType: '',      // the type being deployed, kept across placements
   boardSize: { x: '', y: '' },   // a size typed and not yet sent
@@ -232,7 +233,12 @@ export async function loadSeat(gameno, number) {
   state.previous = previous;
   state.events = (events && events.events) || [];
   state.barrier = barrier || null;
-  state.replay = { ...state.replay, turns: (turns && turns.turns) || [] };
+  // a replay is of one game as one seat: opening another starts it again,
+  // so that a turn or a listing read from the last is never shown as this
+  // one's. The speed is the viewer's and is kept
+  state.replay = previous
+    ? { ...state.replay, turns: (turns && turns.turns) || [] }
+    : freshReplay((turns && turns.turns) || [], state.replay.speed);
   state.game = {
     gameno,
     number,
@@ -246,6 +252,13 @@ export async function loadSeat(gameno, number) {
     flags: (flags && flags.flags) || [],
     placement: (placement && placement.placement) || null,
   };
+}
+
+/** A replay nobody has moved yet, over these turns. */
+export function freshReplay(turns, speed) {
+  return { turn: null, playing: false, speed: speed || 1, known: false,
+           seat: null, turns: turns || [], record: null, trace: null,
+           listings: {} };
 }
 
 // --- rendering

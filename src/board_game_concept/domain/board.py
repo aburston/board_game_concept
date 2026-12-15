@@ -511,6 +511,9 @@ class Board:
             'sleep': None if result is None else result.sleep,
             'halted': None if result is None else result.halted,
             'halted_word': None if result is None else result.halted_word,
+            # the source lines the run went through, in order of line and
+            # not of running: a list, so that it is stored as plain numbers
+            'ran': [] if result is None else sorted(result.ran),
         }
         self.traces.append(trace)
         unit.trace = trace
@@ -526,10 +529,12 @@ class Board:
                     unit.trace['woken'] = True
                 events.append(Event('woken', unit=unit.name,
                                     players=owners(unit)))
+        # the event says what a controller came to; where its run went is
+        # the trace's alone, so that it is stored once a unit and not twice
         for trace in self.traces:
             events.append(Event('thought', players=str(trace['player']),
                                 **{k: v for k, v in trace.items()
-                                   if k != 'player'}))
+                                   if k not in ('player', 'ran')}))
 
     def _playerNumbers(self):
         """Every player number the board holds a unit for."""

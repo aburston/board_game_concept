@@ -185,22 +185,38 @@ The vocabulary, with the step that unlocks each entry:
 | action | tell everyone *signal* | 7 |
 | condition | I heard *signal* | 7 |
 
-Forward is towards the enemy's edge. A step never goes onto a square one of
+Forward is towards the enemy's edge, which a unit works out once, from the
+square it was deployed on - always in its own half - and remembers; a unit
+that has crossed the middle of the board must not turn round. A step never goes onto a square one of
 the unit's own stands on or off the board. *Explore* and *step away* are
 careful: they take only squares the army's map calls unknown or empty. A
 step towards a square tries the axis with the longer gap first and then the
 other, as the stock hunter does.
 
-Two entries keep memory the player does not see. *Explore* remembers how
-near it has got and sleeps as long as it may after twenty turns no nearer,
-which is the stock explorer's patience; the proposal excludes rules that
-count, and this is the count living inside an action instead. *I heard*
-holds when the signal was among the messages waiting when the unit began to
-think this turn; the inbox is emptied at the start of each run of a program
-that uses it.
+Three things keep memory the player does not see. The way forward is one,
+as above. *Explore* remembers how near it has got and sleeps as long as it
+may after twenty turns no nearer, which is the stock explorer's patience;
+the proposal excludes rules that count, and this is the count living inside
+an action instead. Unlike the stock explorer it starts its count afresh each
+time it steps onto an unknown square, so that an explorer that is finding
+things goes on and only one that is shut out gives up: measured against the
+stock rule, which gave up some twenty turns after first standing beside an
+unknown square it could not take. *I heard* holds when the signal was among
+the messages waiting when the unit began to think this turn; the inbox is
+emptied at the start of each run of a program that uses it.
 
-Signals are a small fixed set of named words, sent as the first word of a
-message to `all`.
+Listening has a limit. Generated code holds no loop (decision 7), so a
+program cannot read an inbox of any length: it reads the first eight
+messages that were waiting, by eight reads written out, and throws the rest
+away. Eight costs 182 ticks at most, paid once a turn by a program that
+asks what it heard and by no other; sixteen would cost most of a compute-4
+type's cap before its first rule. A signal among the ninth and later
+messages waiting is not heard. That takes many tellers in one turn or a
+long sleep under a busy radio, and the guide says so.
+
+Signals are four named words - alarm, advance, retreat, rally - sent as one
+bit each in the first word of a message to `all`, so that hearing is one
+`or` a message and one `and` a rule.
 
 ### 7. A rule list is generated into C
 
@@ -383,4 +399,3 @@ the documents that name their paths move with them.
 - The budgets and opponents in the starting ladder are first guesses. They
   are settled by finding a reference army for each step, and can change
   without changing any requirement.
-- The names and number of the signals.
