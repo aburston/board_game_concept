@@ -8,8 +8,9 @@ and another person at once. Somebody who has never programmed has no place to
 start, and nobody has a place to try an army before committing it to a game.
 A campaign gives both: a single-player ladder in which a player builds an
 army one type at a time and programs each type in rules they can read,
-fighting an opponent the game supplies at each step, so that reworking the
-army and its programs is the play and not the preparation for it.
+fighting an opponent the game supplies at each step and then watching which
+rule each unit acted on, turn by turn, so that reworking the army and its
+programs is the play and not the preparation for it.
 
 ## What Changes
 
@@ -69,17 +70,29 @@ army and its programs is the play and not the preparation for it.
   has unlocked, that a test proves wins it, so the ladder cannot become
   unwinnable as the game changes.
 
+**Seeing why**
+
+- The machine **records which lines of a program ran** on each run, with the
+  trace it already keeps. Recording changes nothing about what a run does,
+  what it costs or what it orders.
+- The replay shows, for a unit on the turn being shown, **its program with
+  what ran marked**. In a campaign fight that is each rule as passed over,
+  acted on or not reached; in a multiplayer game it is the C listing with
+  the lines that ran.
+- It is shown to **whoever may read the unit's trace now** - its owner, the
+  observer and the administrator - and to nobody else.
+
 The rules of the game do not change. A campaign limits what a player may
 field at a step - the budget, the number of types and the vocabulary - and
 never how a turn is resolved, what a unit may know, or what decides a game.
-The engine never sees a rule: it runs the C. Multiplayer games are untouched
-and take C programs as they do now.
+The engine never sees a rule: it runs the C. What is recorded about a turn
+grows; how the turn is resolved does not. Multiplayer games take C programs
+as they do now, and gain only the marked listing in their replay.
 
-Not in this change: recording why a controller decided what it did, beyond
-the halt it already records; rules that keep a state or a count between
-turns; routes drawn on the board; editing the generated C; rule programs in
-a multiplayer game; taking a campaign army into a multiplayer game; a
-command-line role for the campaign.
+Not in this change: rules that keep a state or a count between turns; routes
+drawn on the board; editing the generated C; rule programs in a multiplayer
+game; taking a campaign army into a multiplayer game; a command-line role
+for the campaign, and showing what ran at a command line.
 
 ## Capabilities
 
@@ -101,14 +114,19 @@ command-line role for the campaign.
 - `rule-programs`: the rule language - a program as an ordered list of
   condition-and-action rules, the vocabulary of conditions and actions, the
   first rule that holds deciding the turn, the C a rule list becomes, the
-  price shown for each rule, the stock doctrines as rule lists, and the C
-  and machine code readable on request.
+  price shown for each rule, which rules a run passed over and which it
+  acted on, the stock doctrines as rule lists, and the C and machine code
+  readable on request.
 
 ### Modified Capabilities
 
+- `unit-program`: a controller's trace also records which lines of its
+  source ran on the turn, kept for the same readers as the rest of the
+  trace, and recording them changes nothing a run does.
 - `web-interface`: the lobby offers the campaign, and the campaign's ladder,
-  army, rule editor, briefing and fights are played in the browser, the
-  fight watched in the existing replay with a halt shown at its rule.
+  army, rule editor, briefing and fights are played in the browser. The
+  replay shows a unit's program with what ran on the turn marked - rules in
+  a campaign fight, C lines in a multiplayer game - and a halt at its rule.
 - `default-army`: a seat of a campaign fight is given neither the default
   catalogue nor the default deployment; it holds what the campaign set it up
   with.
@@ -117,14 +135,21 @@ command-line role for the campaign.
 
 ## Impact
 
-- **Rules**: none. `turn-commit`, `combat-resolution`, `unit-movement`,
-  `visibility`, `flag-carrier`, `game-outcome`, `point-budget`,
-  `unit-program`, `program-language` and `program-preprocessor` are not
-  modified, and neither the compiler nor `unit.h` changes: the C a rule list
-  becomes carries whatever helper functions its actions need.
+- **Rules**: none in how a game is resolved. `turn-commit`,
+  `combat-resolution`, `unit-movement`, `visibility`, `flag-carrier`,
+  `game-outcome`, `point-budget`, `program-language` and
+  `program-preprocessor` are not modified, and neither the compiler nor
+  `unit.h` changes: the C a rule list becomes carries whatever helper
+  functions its actions need. `unit-program` changes only in what a trace
+  records.
 - **Domain**: a new generator that turns a rule list into C, with a map from
-  each rule to the lines it became so that prices and halts can be shown
-  against the rule.
+  each rule to the lines it became so that prices, halts and what ran can be
+  shown against the rule. The unit machine notes the source lines it runs,
+  for every game, without altering a run.
+- **The record**: every unit's trace grows by the lines it ran on every
+  turn, in every game. How that is kept small - or worked out again from the
+  record when asked for, which determinism allows - is a design decision,
+  as is what a replay shows for a game recorded before this change.
 - **Service layer**: a new campaign service that builds a fight from a step
   and the player's army, resolves it with the existing resolution, and keeps
   progress and records.
@@ -144,7 +169,8 @@ command-line role for the campaign.
 - **Tests and documents**: tests that every rule list the vocabulary allows
   compiles under the game's compiler and a system C compiler, that each
   stock rule list keeps its doctrine, that each step's reference army wins
-  it, and that a fight resolves exactly as the same two setups do in a
-  multiplayer game; `README.md`, `MODULE_DESCRIPTION.md` and
+  it, that a fight resolves exactly as the same two setups do in a
+  multiplayer game, and that a game resolves to the same outcome, orders and
+  ticks with the lines recorded as without; `README.md`, `MODULE_DESCRIPTION.md` and
   `SPEC_COVERAGE.md` gain the campaign, and a guide to the rule language is
   added.
