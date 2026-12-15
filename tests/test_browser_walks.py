@@ -23,10 +23,16 @@ from werkzeug.serving import make_server
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from conftest import PLAYER_PASSWORD, authorise                 # noqa: E402
+from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
+                      authorise, make_observer, make_player)
 from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
 from board_game_concept.domain import army                      # noqa: E402
+from board_game_concept import campaign as content              # noqa: E402
 from board_game_concept.http.app import create_app              # noqa: E402
+from board_game_concept.service import campaign as campaigns    # noqa: E402
+from board_game_concept.service import registry                 # noqa: E402
+from board_game_concept.storage.campaign_store import (         # noqa: E402
+    make_campaign_store)
 
 WALKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'browser')
 
@@ -97,3 +103,87 @@ def test_the_replay_marks_what_a_program_ran(served):
     run_walk('replay_marks', base=base, username='walker',
              password=PLAYER_PASSWORD, seat=2, unit='runner1',
              enemy='1/runner1')
+
+
+# --- the campaign
+
+
+RUNNER = {'name': 'Runner', 'symbol': 'r', 'attack': 2, 'health': 4,
+          'energy': 10, 'compute': 1}
+FORWARD = {'when': {'id': 'always'}, 'do': {'id': 'forward'}}
+
+
+def a_campaign(app, base_path, username):
+    """The campaign of a registered account, reached round the outside so
+    that a walk can begin from wherever it is about."""
+    account = make_player(app, username)
+    return campaigns.Campaign(
+        make_campaign_store(DEFAULT_BACKEND, str(base_path)),
+        account.account_id)
+
+
+def having_won(campaign, *steps):
+    """Win these steps with their reference armies."""
+    for step in steps:
+        campaigns.with_reference(campaign, str(step))
+        assert campaign.fight(str(step))['result'] == campaigns.WON
+    return campaign
+
+
+def test_the_campaign_is_offered_shown_and_briefed(served):
+    app, base, base_path = served
+    registry.create('lobby1', backend=DEFAULT_BACKEND,
+                    base_path=str(base_path))
+    make_player(app, 'newcomer')
+    make_observer(app)
+    having_won(a_campaign(app, base_path, 'veteran'), 1, 2)
+    step = content.read_step(1)
+    first = campaigns.ladder()[0]
+    setup = campaigns.doctrine_setup(first.opponent, first.base,
+                                     campaigns.OPPONENT_SEAT)
+    words = {entry.id: campaigns.rule_program.label(entry)
+             for entry in campaigns.rule_program.VOCABULARY}
+    run_walk('campaign_ladder', base=base, username='newcomer',
+             veteran='veteran', password=PLAYER_PASSWORD,
+             observerPassword=OBSERVER_PASSWORD, gameno='lobby1',
+             steps=len(campaigns.ladder()),
+             veteranOpen=len(campaigns.ladder()) > 2,
+             step={'name': step['name'], 'lesson': step['lesson'],
+                   'budget': step['budget'],
+                   'unlocks': [words[entry] for entry in step['unlocks']],
+                   'types': setup['types'], 'units': setup['units']})
+
+
+def test_the_army_is_designed_and_its_rules_built_by_choosing(served):
+    app, base, base_path = served
+    having_won(a_campaign(app, base_path, 'designer'), 1, 2)
+    run_walk('campaign_army', base=base, username='designer',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_formation_is_changed_by_dragging_and_by_choosing(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'arranger').add_type(RUNNER, [FORWARD])
+    run_walk('campaign_formation', base=base, username='arranger',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_step_is_fought_and_its_fight_watched(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'fighter').add_type(RUNNER, [FORWARD])
+    # two rules that cost more than the compute carries: the unit behind
+    # cannot step, tries its second rule and is stopped in it
+    halter = a_campaign(app, base_path, 'halter')
+    halter.add_type({'name': 'Mite', 'symbol': 'm', 'attack': 1, 'health': 1,
+                     'energy': 6, 'compute': 1}, [FORWARD, FORWARD])
+    halter.arrange('1', [{'type': 'Mite', 'x': 3, 'y': 7},
+                         {'type': 'Mite', 'x': 3, 'y': 6}], 'mite1')
+    run_walk('campaign_fight', base=base, username='fighter',
+             halter='halter', password=PLAYER_PASSWORD)
+
+
+def test_a_whole_step_is_played_from_the_keyboard_alone(served):
+    app, base, base_path = served
+    having_won(a_campaign(app, base_path, 'typist'), 1)
+    run_walk('campaign_keyboard', base=base, username='typist',
+             password=PLAYER_PASSWORD)

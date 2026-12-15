@@ -375,6 +375,50 @@ TLS, as below.
 
 # The campaign
 
+The campaign is the game for one person, against the game itself. It is
+reached from the lobby: every account that may hold a seat is offered it
+there, beside the games, with the step it has reached; the observer, which
+is shared, has none. Its address is `#/campaign`, so it can be come back to
+directly.
+
+You build one army a type at a time and fight your way up a ladder of steps
+with it. Each step is a fight on the full 8×8 board against an opponent you
+can read before you meet it:
+
+* **the briefing** says what the step teaches, the points you may spend, how
+  many types you may use, and what it unlocks for your rules; it draws the
+  opponent's units where they will stand, with its flag, and lists each
+  opposing type's attack, health and energy beside your own. How an
+  opponent thinks is never shown, as it is not shown of any opponent.
+* **the army** is where a type is designed - its four numbers, with the cost
+  moving as you choose them - and where its program is built: a list of
+  rules, each a condition and an action chosen from what you have unlocked,
+  read as a sentence such as "when my energy is below a step and a strike,
+  sleep 1 turn". Every rule shows what it costs in ticks, and the program
+  shows the most a turn can cost against what the type's compute buys,
+  saying so when it could halt. The C the rules become, and the machine code
+  that C compiles to, are folded beneath them for whoever wants to read
+  them. Nothing is typed as code. `RULE_LANGUAGE.md` lists every condition
+  and action, what it costs and which step unlocks it.
+* **the formation** is filled in for you from your army, against the step's
+  budget, and you can change it: drag a unit, or choose it and then a
+  square, place more, take units back and choose who carries the flag -
+  all of it from the keyboard as well.
+* **the fight** is played to its end at once, by your rules and the
+  opponent's programs, as any game is; you are told how it ended and what it
+  opened, and it opens in the replay, where choosing one of your units shows
+  each of its rules saying what that turn did with it: not reached, passed
+  over, tried and passed on, acted on, or halted here.
+
+One win opens the next step for good, gives your army room for one more
+type and unlocks more to build rules from; a loss locks nothing. Every step
+you have opened can be fought again, with whatever you have changed since,
+and the fight that first won it and the latest fight are kept to be watched.
+Each win is scored in points spent, turns taken and ticks of thinking, and
+the best of each is kept. Once the last step is won the army may hold as
+many types as you like, and the other armies the game ships are offered as
+open fights at the full budget.
+
 ## The campaign over HTTP
 
 The campaign is served under `/campaign`, to the account a request's token

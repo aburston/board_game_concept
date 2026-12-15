@@ -42,4 +42,36 @@ function walk(steps) {
   });
 }
 
-module.exports = { walk, check, signIn };
+/** Wait until the replay says it is showing this turn. */
+function turnShown(page, number) {
+  return page.locator('.turn-label strong',
+                      { hasText: new RegExp(`^Turn ${number}$`) }).waitFor();
+}
+
+/** The text of a locator on one line, for comparing and for saying. */
+async function said(locator) {
+  return (await locator.innerText()).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Move the keyboard to `locator` with Tab and nothing else, as somebody
+ * with no pointer does, and fail if it cannot be reached that way.
+ */
+async function tabTo(page, locator, what) {
+  await locator.first().waitFor();
+  for (let pressed = 0; pressed < 400; pressed += 1) {
+    const there = await locator.first().evaluate(
+      (node) => node === document.activeElement).catch(() => false);
+    if (there) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new WalkFailed(`the keyboard cannot reach ${what || 'a control'}`);
+}
+
+/** Whether the keyboard is on the control that names itself `focus`. */
+function focused(page) {
+  return page.evaluate(() => (document.activeElement
+    && document.activeElement.dataset.focus) || null);
+}
+
+module.exports = { walk, check, signIn, turnShown, said, tabTo, focused };
