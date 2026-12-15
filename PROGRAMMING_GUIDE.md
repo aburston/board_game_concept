@@ -160,7 +160,7 @@ program cannot be set until it is fixed. Beneath the listing, folded, are the
 table of what each operation and function costs and the machine code the
 program compiled to.
 
-**Match doctrines (`matches/bots/*.yaml`):** a type's `program:` key names a
+**Match doctrines (`src/board_game_concept/campaign/doctrines/*.yaml`, or a file of your own):** a type's `program:` key names a
 file, relative to the YAML file:
 
 ```yaml
@@ -1580,7 +1580,7 @@ the machine beneath it.
 
 ### Play it
 
-- **One game:** `python matches/arena.py --game 900 --p1 my_doctrine.yaml --p2 matches/bots/flag_hunt.yaml`.
+- **One game:** `python matches/arena.py --game 900 --p1 my_doctrine.yaml --p2 flag_hunt` - a shipped doctrine by name, or a path to a doctrine file.
   The log in `matches/logs/game_900.log` has the board after every turn and
   every controller trace.
 - **Single-handed:** take both seats as the administrator (see the README's

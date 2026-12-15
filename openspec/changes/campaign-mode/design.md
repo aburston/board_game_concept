@@ -330,6 +330,33 @@ The starting ladder, to be tuned against the reference-army tests:
 Step 8's opponent is the Flag Hunt doctrine; the other nine are the open
 fights after the ladder, at the default budget with no limit on types.
 
+The ladder as shipped, after tuning against the reference armies. Budgets
+and type limits are as planned; the opponents are as follows, with what each
+costs against the budget and what the reference army that wins it spends:
+
+| Step | Opponent as shipped | Opponent | Reference |
+|---|---|---|---|
+| 1 | a Post (health 6, energy 1) straight ahead | 7 | 17: one Runner, forward |
+| 2 | a Keep with attack 2, asleep until struck | 25 | 42: rest before the fight |
+| 3 | a Keep in the corner behind three Walls | 54 | 67: Lances that step towards the flag |
+| 4 | three Runners hunting the flag; a Keep at home | 87 | 100: a Bastion that sleeps with the flag |
+| 5 | four Pawns that advance, three hunting Lines, a Keep | 139 | 160: Lances given roles by their number |
+| 6 | a Keep walking its edge with the flag, two Heavies on guard, three hunting Lines | 167 | 165: Lances that fight an enemy within two squares first |
+| 7 | four Runners down the flanks, two Lines up the middle, a Keep between two Heavies on guard | 226 | 249: a Bastion that tells the alarm when struck, Lances that go home on it |
+| 8 | Flag Hunt: the stock army and its programs | 308 | 313: as step 7, nine Lances |
+
+The step 1 Post has energy 1 rather than none, and the step 2 Keep attack 2
+rather than the stock 1, so that a unit that walks without resting loses
+step 2. Steps 5, 6 and 7 use the hunter program at the Line's own fare
+(`hunter5.c`) and the guard and fugitive programs the doctrines already had.
+
+Steps 2 and 3 are lost by the army that won the step before, unchanged, so
+each asks for its rule. Steps 4, 6, 7 and 8 are won by it: the stock army
+fixed as step 8's opponent falls to any army good enough for step 7 with the
+55 points step 8 adds, and steps 4, 6 and 7 are not yet tuned to the earlier
+reference armies. Whether a later step should demand its lesson is for
+play-testing, not a rule the ladder tests hold.
+
 ### 11. The served contract
 
 A new route module under `/campaign`, authenticated by account and never by

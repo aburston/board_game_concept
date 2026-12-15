@@ -1,0 +1,67 @@
+# Step five: a line of units, and one program for each type.
+#
+# Four Pawns that advance, three Lines that hunt the enemy flag, and a Keep
+# carrying their own. An army of five Lances that all run the same rules
+# walks into its own: two of them make for the same square beside the Keep
+# and fight each other there. What the step asks is a program that gives
+# units of one type different work - the number a unit has among its type
+# is enough to send some of them another way.
+step: 5
+name: The Line
+lesson: >-
+  Several units of one type run one program, and walk into each other's
+  way. A rule can ask whether one of my own is ahead of me, which number of
+  my type I am, or how much health I have left, and a unit can step back -
+  so one program can give units of one type different work, and keep a
+  wounded unit out of the next blow.
+budget: 160
+types: 5
+unlocks: [friend_ahead, number_of_type, health_below, back]
+opponent:
+  name: The Line
+  doctrine: four Pawns that advance, three Lines that hunt the enemy flag, and a Keep carrying their own
+  rebuild: true
+  types:
+    - {name: Pawn, symbol: p, attack: 1, health: 4, energy: 2, compute: 3, program: programs/advance2.c}
+    - {name: Line, symbol: L, attack: 3, health: 6, energy: 12, compute: 4, program: programs/hunter5.c}
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Pawn, pawn1, 1, 1]
+    - [Pawn, pawn2, 2, 1]
+    - [Pawn, pawn3, 5, 1]
+    - [Pawn, pawn4, 6, 1]
+    - [Line, line1, 3, 1]
+    - [Line, line2, 4, 1]
+    - [Line, line3, 2, 0]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+reference:
+  types:
+    - name: Bastion
+      symbol: B
+      attack: 4
+      health: 10
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: carry_flag}, do: {id: sleep_long}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 4
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: number_of_type, value: 4}, do: {id: forward}}
+        - {when: {id: number_of_type, value: 5}, do: {id: forward}}
+        - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+    - [Lance, lance4, 5, 1]
+    - [Lance, lance5, 1, 1]
+  flag: bastion1

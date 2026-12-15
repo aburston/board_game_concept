@@ -61,10 +61,10 @@ one after the other and never at once.
 ## 6. The rest of the ladder
 
 - [x] 6.1 Move the ten doctrine files and their programs from `matches/bots` into the package as package data and read them from there in `matches/arena.py`; verify the arena runs a match between two doctrines as it did, and a test builds each doctrine through the arena's command writer and through the campaign's loader and compares the types, units and flag that result
-- [ ] 6.2 Write steps four to eight with their opponents and the vocabulary each unlocks, step eight's opponent being the Flag Hunt doctrine; verify the campaign serves eight steps and each step's briefing names what it unlocks
-- [ ] 6.3 Find a reference army for each of steps four to eight using only rules unlocked by that step, changing a step's budget or opponent where none can be found and recording the change in the design's ladder table; verify the reference-army test wins all eight steps on both backends
-- [ ] 6.4 Offer the other nine doctrines as open fights once step eight is won, at the default budget with no limit on types, kept and scored as a step is; verify a test fights one before step eight is won and is refused, and after and is answered
-- [ ] 6.5 Add `campaign-ladder` to `SPEC_COVERAGE.md` and the paths the doctrines moved to wherever `README.md`, `MODULE_DESCRIPTION.md` and the files under `matches/` name the old ones; verify a search of the repository finds no remaining mention of `matches/bots` outside the archived changes
+- [x] 6.2 Write steps four to eight with their opponents and the vocabulary each unlocks, step eight's opponent being the Flag Hunt doctrine; verify the campaign serves eight steps and each step's briefing names what it unlocks
+- [x] 6.3 Find a reference army for each of steps four to eight using only rules unlocked by that step, changing a step's budget or opponent where none can be found and recording the change in the design's ladder table; verify the reference-army test wins all eight steps on both backends
+- [x] 6.4 Offer the other nine doctrines as open fights once step eight is won, at the default budget with no limit on types, kept and scored as a step is; verify a test fights one before step eight is won and is refused, and after and is answered
+- [x] 6.5 Add `campaign-ladder` to `SPEC_COVERAGE.md` and the paths the doctrines moved to wherever `README.md`, `MODULE_DESCRIPTION.md` and the files under `matches/` name the old ones; verify a search of the repository finds no remaining mention of `matches/bots` outside the archived changes (and outside this change's own artifacts, which describe the move, and the five result files written with the Python bots deleted before it, whose commands name the files of their time)
 
 ## 7. Integration
 

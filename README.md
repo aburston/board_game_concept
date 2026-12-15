@@ -381,9 +381,11 @@ there, beside the games, with the step it has reached; the observer, which
 is shared, has none. Its address is `#/campaign`, so it can be come back to
 directly.
 
-You build one army a type at a time and fight your way up a ladder of steps
-with it. Each step is a fight on the full 8×8 board against an opponent you
-can read before you meet it:
+You build one army a type at a time and fight your way up a ladder of eight
+steps with it, from a single unit walking at a flag post to the whole stock
+army at the full 320 points; once the eighth is won, the other shipped
+doctrines are offered as fights of their own. Each step is a fight on the
+full 8×8 board against an opponent you can read before you meet it:
 
 * **the briefing** says what the step teaches, the points you may spend, how
   many types you may use, and what it unlocks for your rules; it draws the
@@ -704,7 +706,7 @@ looks exactly like passing. `pip install -e` points them at `src/`.
 `bgcserver` that registers the seats and commits, one `bgcclient` per seat
 that sets its army up and commits, and the record read back through the
 same client once the game has resolved. A doctrine is a file under
-`matches/bots/`: the types it fields with their four statistics, the
+`src/board_game_concept/campaign/doctrines/` (the campaign fights the same files): the types it fields with their four statistics, the
 program each type's units run, where its units stand and which carries the
 flag - or nothing but programs, for a doctrine that keeps the stock army
 and only tells it how to think. Once both seats have committed there is
@@ -714,8 +716,8 @@ game's own defaults: nothing names a board size or a budget, so it is the
 8 x 8 board, 320 points a seat, and the stock army each seat opens with.
 
 ```
-python matches/arena.py --game 221 --p1 matches/bots/flag_hunt.yaml \
-                        --p2 matches/bots/lancers.yaml   # one game
+python matches/arena.py --game 221 --p1 flag_hunt --p2 lancers   # one game; a shipped
+                        # doctrine by name, or a path to a file
 matches/series.sh                                        # games 221-240
 PARALLEL=4 matches/series.sh 225 226                     # some, at once
 ```

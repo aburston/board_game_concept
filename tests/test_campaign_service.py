@@ -1032,6 +1032,31 @@ def test_a_step_allows_one_more_type_and_no_smaller_a_budget(number):
         assert step.budget >= steps[number - 2].budget
 
 
+def test_the_ladder_ends_at_the_stock_army_on_the_default_budget():
+    """Eight steps, the last at the default budget against the sixteen units
+    of the default deployment with the programs the catalogue gives them,
+    and every entry of the vocabulary unlocked by one of them."""
+    steps = service.ladder()
+    assert len(steps) == 8
+    last = steps[-1]
+    assert last.budget == Player.DEFAULT_BUDGET == 320
+    assert last.unlocks == ()
+    setup = service.doctrine_setup(last.opponent, last.base, 1)
+    assert sorted((unit['name'], unit['type'], unit['x'], unit['y'])
+                  for unit in setup['units']) == sorted(
+        (name, kind, x, depth) for depth, x, kind, name in army.ARRAY)
+    assert setup['flag'] == 'keep1'
+    stock = {design['name']: design for design in setup['types']}
+    for name, symbol, attack, health, energy, compute, program in (
+            army.CATALOGUE):
+        assert (stock[name]['symbol'], stock[name]['attack'],
+                stock[name]['health'], stock[name]['energy'],
+                stock[name]['compute'], stock[name]['program']) == (
+            symbol, attack, health, energy, compute, program)
+    assert {entry.id for entry in rule_program.VOCABULARY} == {
+        entry for step in steps for entry in step.unlocks}
+
+
 @pytest.mark.parametrize('number', content.step_numbers())
 def test_a_step_unlocks_what_the_vocabulary_says_it_does(number):
     step = service.ladder()[number - 1]
@@ -1082,6 +1107,39 @@ def test_every_reference_army_wins_its_step(tmp_path, backend):
     assert campaign.overview()['finished'] is True
 
 
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_a_doctrine_is_fought_once_the_last_step_is_won(tmp_path, backend):
+    """The doctrines other than the last step's opponent are offered once
+    the last step is won, at the default budget with no limit on types, and
+    a fight with one is kept and scored as a step's is."""
+    campaign = a_campaign(tmp_path, backend)
+    having_won(campaign, *range(1, service.last_step()))
+    service.with_reference(campaign, str(service.last_step()))
+    key = f'{service.DOCTRINE}garrison'
+    assert campaign.overview()['doctrines'] == []
+    with pytest.raises(GameError, match='offered once step 8 is won'):
+        campaign.fight(key)
+    with pytest.raises(GameError, match='offered once step 8 is won'):
+        campaign.formation(key)
+
+    having_won(campaign, service.last_step())
+    offered = campaign.overview()['doctrines']
+    assert sorted(doctrine['key'] for doctrine in offered) == sorted(
+        f'{service.DOCTRINE}{name}' for name in content.doctrine_names()
+        if name != service.LAST_OPPONENT)
+    assert {doctrine['budget'] for doctrine in offered} == {320}
+    assert {doctrine['types'] for doctrine in offered} == {None}
+    assert campaign.overview()['room'] is None
+    formation = campaign.formation(key)
+    assert formation['budget'] == 320
+    result = campaign.fight(key)
+    assert result['outcome']['decided'] in (True, False)
+    tally = next(doctrine for doctrine in campaign.overview()['doctrines']
+                 if doctrine['key'] == key)
+    assert tally['fought'] == 1
+    assert campaign.kept_fight(key, service.LATEST)['turns']
+
+
 def test_the_two_backends_fight_a_step_the_same_way(tmp_path):
     scores = []
     for backend in BACKENDS:
@@ -1093,13 +1151,16 @@ def test_the_two_backends_fight_a_step_the_same_way(tmp_path):
     assert scores[0] == scores[1]
 
 
-def test_a_step_that_falls_to_the_army_of_the_step_before_teaches_nothing(
+def test_the_opening_steps_each_ask_for_a_rule_the_step_before_did_not(
         tmp_path):
-    """Each step after the first, fought with the formation the campaign
-    proposes from the army that won the step before, unchanged, is not
-    won."""
+    """Steps two and three, fought with the formation the campaign proposes
+    from the army that won the step before, unchanged, are not won: a unit
+    that walks every turn arrives spent, and one that only walks forward
+    never meets a flag in the corner. Later steps are not held to this -
+    the last is the stock army, which an army good enough for step seven
+    beats with the points step eight adds (see the design's ladder)."""
     campaign = a_campaign(tmp_path)
-    for step in service.ladder():
+    for step in service.ladder()[:3]:
         if step.number > 1:
             assert campaign.fight(step.key)['result'] != service.WON, (
                 step.number)
