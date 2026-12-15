@@ -396,7 +396,12 @@ and no build step.
   campaign with the first three steps; then the browser; then the rest of
   the ladder.
 - **A full fight takes seconds on the YAML backend** → the browser says a
-  fight is being fought while it waits. Early steps are small and quick.
+  fight is being fought while it waits, and then how it ended while its
+  replay is read. Early steps are small and quick. Measured: step 8 with its
+  reference army (26 units, won in 15 turns) takes 0.12-0.13 s on SQLite
+  and 1.1-1.2 s on YAML, three fights each, in process on a 4-core container;
+  a browser walk fights it and finds the notice on the screen at every look
+  until the replay is shown.
 - **Step 8 may be hard to win, since stock against stock is undecided** →
   that is the intent: the last step is won by out-designing the stock army.
   Its reference army proves it can be done with the rule vocabulary; if no

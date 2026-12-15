@@ -187,3 +187,32 @@ def test_a_whole_step_is_played_from_the_keyboard_alone(served):
     having_won(a_campaign(app, base_path, 'typist'), 1)
     run_walk('campaign_keyboard', base=base, username='typist',
              password=PLAYER_PASSWORD)
+
+
+def test_the_campaign_is_played_from_registering_to_step_three(served):
+    """A new player, through the interface alone, wins the first three
+    steps with their reference armies, changes a type, fights step one
+    again and watches the fight that first won it; the games listed are
+    the games there were."""
+    app, base, base_path = served
+    registry.create('lobby1', backend=DEFAULT_BACKEND,
+                    base_path=str(base_path))
+    listed = registry.games(backend=DEFAULT_BACKEND, base_path=str(base_path))
+    run_walk('campaign_end_to_end', base=base, username='voyager',
+             password=PLAYER_PASSWORD)
+    assert registry.games(backend=DEFAULT_BACKEND,
+                          base_path=str(base_path)) == listed
+
+
+def test_the_longest_fight_is_said_to_be_fought_until_it_is_answered(served):
+    """Step eight with its reference army, on the backend the suite runs:
+    the notice that the fight is being fought is on the screen for all of
+    it."""
+    app, base, base_path = served
+    campaign = a_campaign(app, base_path, 'finisher')
+    document = campaign.read()
+    document['won'] = list(range(1, campaigns.last_step()))
+    campaign.store.write(campaign.account_id, document)
+    campaigns.with_reference(campaign, str(campaigns.last_step()))
+    run_walk('campaign_long_fight', base=base, username='finisher',
+             password=PLAYER_PASSWORD)

@@ -68,11 +68,11 @@ one after the other and never at once.
 
 ## 7. Integration
 
-- [ ] 7.1 Run the whole suite on the SQLite backend and then on the YAML backend, one after the other; verify both pass with no test skipped that passed before the change
-- [ ] 7.2 Build the wheel, install it into a clean environment and run the packaged suite; verify the campaign's steps, the doctrines and `unit.h` are found from the installed package and step one can be fought from it
-- [ ] 7.3 Walk the campaign end to end in a browser against a served deployment with Playwright: register, win steps one to three with their reference armies entered through the interface, change a type and return to step one, and watch a kept fight; verify the walk passes and the lobby's game list is unchanged by it
-- [ ] 7.4 Time a fight of step eight on each backend and write the two figures into the design's risk about slow fights; verify the browser's "being fought" notice is shown for the whole of the slower one
-- [ ] 7.5 Run `openspec validate campaign-mode` and compare every requirement of the eight deltas with `SPEC_COVERAGE.md`; verify the change is valid and no requirement is without a row
+- [x] 7.1 Run the whole suite on the SQLite backend and then on the YAML backend, one after the other; verify both pass with no test skipped that passed before the change
+- [x] 7.2 Build the wheel, install it into a clean environment and run the packaged suite; verify the campaign's steps, the doctrines and `unit.h` are found from the installed package and step one can be fought from it
+- [x] 7.3 Walk the campaign end to end in a browser against a served deployment with Playwright: register, win steps one to three with their reference armies entered through the interface, change a type and return to step one, and watch a kept fight; verify the walk passes and the lobby's game list is unchanged by it
+- [x] 7.4 Time a fight of step eight on each backend and write the two figures into the design's risk about slow fights; verify the browser's "being fought" notice is shown for the whole of the slower one
+- [x] 7.5 Run `openspec validate campaign-mode` and compare every requirement of the eight deltas with `SPEC_COVERAGE.md`; verify the change is valid and no requirement is without a row
 
 ## Workflow follow-up
 

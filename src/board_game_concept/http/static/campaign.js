@@ -941,8 +941,17 @@ function renderFight(route) {
   const wrap = element('div', { class: 'campaign fight-screen' });
   if (!brief || brief.key !== route.key || !fought
       || fought.key !== route.key || fought.fight !== route.which) {
-    wrap.append(element('p', { class: state.busy ? 'waiting' : 'muted' },
-      state.busy ? 'Loading' : 'No such fight is kept.'));
+    // the fight just fought, while its replay is read: how it ended is
+    // known already, and said, so that nothing is left on the screen
+    // between the fight being fought and the replay
+    const just = state.busy && route.which === 'latest' && held.result
+      && held.result.key === route.key;
+    wrap.append(just
+      ? element('p', { class: `waiting fight-ended ${held.result.result}`,
+                       role: 'status' },
+                `${resultText(held.result)} Opening the replay.`)
+      : element('p', { class: state.busy ? 'waiting' : 'muted' },
+                state.busy ? 'Loading' : 'No such fight is kept.'));
     wrap.append(element('p', {},
       link('← the step', stepHash(route.key)), ' · ',
       link('the ladder', '#/campaign')));
