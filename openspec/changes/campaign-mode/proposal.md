@@ -37,22 +37,24 @@ programs is the play and not the preparation for it.
 - A step is **unlocked by winning its fight once**, and stays unlocked.
   Changing the army afterwards never locks a step again. Any unlocked step
   may be fought again whenever the player likes.
-- **Every fight is kept** and replays as it was fought, whatever has been
-  changed since. Each win records the points spent, the turns taken and the
-  ticks thought, and the campaign shows the player's best of each. Nothing
-  depends on them.
+- **Fights are kept to be watched again.** For each step the campaign keeps
+  the fight that unlocked it and the latest one, each replaying as it was
+  fought whatever has been changed since. Each win records the points spent,
+  the turns taken and the ticks thought, and the campaign shows the player's
+  best of each. Nothing depends on them.
 - A step **shows its opponent before the fight**: the formation and the
   types the player will face.
 
 **The rule language**
 
 - A campaign type's program is a **list of rules**, each a condition and an
-  action: *when* something is so, *do* this. Each turn the first rule whose
-  condition holds decides what the unit does, and the last rule may be
-  *otherwise*. Nothing is typed as code: a rule is put together from a fixed
+  action: *when* something is so, *do* this. Each turn the rules are tried in
+  order and the first that settles the turn decides it; a rule whose action
+  cannot be carried out, such as a step with nowhere to go, passes to the
+  next. Nothing is typed as code: a rule is put together from a fixed
   vocabulary of conditions and actions.
 - The vocabulary **grows with the ladder**. The first step offers only what
-  its fight needs - a step towards the enemy flag - and each later step adds
+  its fight needs - a step forward - and each later step adds
   the conditions and actions its lesson is about: energy and rest, a friend
   in the way, the unknown, the radio, sleep.
 - The **stock doctrines are offered as rule lists** - hunter, explorer,
@@ -76,23 +78,25 @@ programs is the play and not the preparation for it.
   trace it already keeps. Recording changes nothing about what a run does,
   what it costs or what it orders.
 - The replay shows, for a unit on the turn being shown, **its program with
-  what ran marked**. In a campaign fight that is each rule as passed over,
-  acted on or not reached; in a multiplayer game it is the C listing with
-  the lines that ran.
+  what ran marked**. In a campaign fight that is each rule as not reached,
+  passed over, tried and passed on, or acted on; in a multiplayer game it is
+  the C listing with the lines that ran.
 - It is shown to **whoever may read the unit's trace now** - its owner, the
   observer and the administrator - and to nobody else.
 
 The rules of the game do not change. A campaign limits what a player may
-field at a step - the budget, the number of types and the vocabulary - and
-never how a turn is resolved, what a unit may know, or what decides a game.
+field at a step - the budget and the number of types - and which rules they
+have unlocked so far, and never how a turn is resolved, what a unit may
+know, or what decides a game.
 The engine never sees a rule: it runs the C. What is recorded about a turn
 grows; how the turn is resolved does not. Multiplayer games take C programs
 as they do now, and gain only the marked listing in their replay.
 
 Not in this change: rules that keep a state or a count between turns; routes
-drawn on the board; editing the generated C; rule programs in a multiplayer
-game; taking a campaign army into a multiplayer game; a command-line role
-for the campaign, and showing what ran at a command line.
+drawn on the board; starting a campaign over; editing the generated C; rule
+programs in a multiplayer game; taking a campaign army into a multiplayer
+game; a command-line role for the campaign, and showing what ran at a
+command line.
 
 ## Capabilities
 
@@ -109,7 +113,8 @@ for the campaign, and showing what ran at a command line.
   fills in from the types held.
 - `campaign-progress`: fighting a step and what follows from it - a fight as
   an ordinary game resolved at once, unlocking by a single win, fighting an
-  unlocked step again, the record kept of every fight, the scores of a win,
+  unlocked step again, the fights kept to be watched again, the scores of a
+  win,
   and a campaign being its account's alone and kept with it.
 - `rule-programs`: the rule language - a program as an ordered list of
   condition-and-action rules, the vocabulary of conditions and actions, the
@@ -152,7 +157,8 @@ for the campaign, and showing what ran at a command line.
   as is what a replay shows for a game recorded before this change.
 - **Service layer**: a new campaign service that builds a fight from a step
   and the player's army, resolves it with the existing resolution, and keeps
-  progress and records.
+  progress and records. Registering a player and seeding an army learn to
+  give a campaign fight's seats nothing.
 - **Storage**: campaign progress, armies with their rule programs, and fight
   records under both backends (YAML and SQLite), kept per account and apart
   from the games the registry lists.
@@ -165,12 +171,13 @@ for the campaign, and showing what ran at a command line.
 - **Content**: the ladder's steps, the vocabulary each unlocks, the stock
   doctrines as rule lists and the reference armies, as data shipped with the
   package. The doctrines under `matches/bots` are repository files outside
-  the installed package, so the ones used as opponents have to ship with it.
+  the installed package; they move into it, and `matches/arena.py` reads
+  them from there.
 - **Tests and documents**: tests that every rule list the vocabulary allows
   compiles under the game's compiler and a system C compiler, that each
   stock rule list keeps its doctrine, that each step's reference army wins
   it, that a fight resolves exactly as the same two setups do in a
   multiplayer game, and that a game resolves to the same outcome, orders and
-  ticks with the lines recorded as without; `README.md`, `MODULE_DESCRIPTION.md` and
-  `SPEC_COVERAGE.md` gain the campaign, and a guide to the rule language is
-  added.
+  ticks with the lines recorded as without; `README.md`,
+  `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md` gain the campaign, and a
+  guide to the rule language is added.

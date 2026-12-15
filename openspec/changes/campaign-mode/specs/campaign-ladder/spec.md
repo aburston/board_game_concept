@@ -1,0 +1,153 @@
+# campaign-ladder Delta
+
+## Purpose
+
+The steps a campaign is climbed by: what each step sets and whom it sets the
+player against, the order they come in from a single unit to a full army,
+what a step tells the player before it is fought, and the proof that every
+step can be won.
+
+## ADDED Requirements
+
+### Requirement: The Campaign Is A Ladder Of Steps On The Default Board
+
+A campaign SHALL be eight steps in a fixed order, the same for every
+account, each fought on a board of the default size. A step SHALL have a
+number, a name and a statement of what it teaches.
+
+#### Scenario: Reading the ladder
+
+- **WHEN** an account reads its campaign
+- **THEN** it reads eight steps in order, each with its number, name and what it teaches
+
+#### Scenario: Every step is on the default board
+
+- **WHEN** any step is fought
+- **THEN** the board is the size a newly created game is given
+
+### Requirement: A Step Sets A Budget And A Number Of Types
+
+Each step SHALL set the point budget the player fights it with and how many
+types the player's formation for it may use. The first step SHALL allow one
+type and each step one more than the step before, so that the last allows
+eight. No step's budget SHALL be lower than the step before's, and the last
+step's SHALL be the default budget of a game.
+
+#### Scenario: The first step
+
+- **WHEN** an account reads the first step
+- **THEN** it allows one type
+
+#### Scenario: The last step
+
+- **WHEN** an account reads the last step
+- **THEN** it allows eight types and its budget is the default budget of a game
+
+#### Scenario: The army grows with the ladder
+
+- **WHEN** the steps are read in order
+- **THEN** each allows one more type than the one before and no smaller a budget
+
+### Requirement: A Step Names Its Opponent
+
+Each step SHALL name one opponent: a whole setup of types with their
+programs, units on their squares and a flag carrier, fixed and the same for
+every account and every fight. An opponent SHALL cost no more than its
+step's budget. The last step's opponent SHALL be the stock army with the
+programs the catalogue gives it.
+
+#### Scenario: The same opponent every time
+
+- **WHEN** a step is fought twice
+- **THEN** the opponent's types, programs, units and flag are the same both times
+
+#### Scenario: A fight is never outspent
+
+- **WHEN** any step's opponent is priced
+- **THEN** it costs no more than the budget the step gives the player
+
+#### Scenario: The last opponent
+
+- **WHEN** the last step is fought
+- **THEN** the player faces the sixteen units of the default deployment running their default programs
+
+### Requirement: A Step Unlocks Vocabulary
+
+Each step SHALL name the conditions and actions of `rule-programs` it
+unlocks, and an entry no step names SHALL NOT exist. The first step SHALL
+unlock only what its own fight needs. What a step unlocks SHALL be unlocked
+when the step may first be fought, and SHALL stay unlocked.
+
+#### Scenario: The first step's vocabulary
+
+- **WHEN** an account begins its campaign
+- **THEN** the condition `always` and the action `step forward` are unlocked and nothing else is
+
+#### Scenario: Reaching a step unlocks its vocabulary
+
+- **WHEN** an account wins the first step
+- **THEN** what the second step unlocks may be used, before the second step is fought
+
+#### Scenario: By the last step everything is unlocked
+
+- **WHEN** an account may fight the last step
+- **THEN** every condition and action of the vocabulary is unlocked
+
+### Requirement: A Step Is Briefed Before It Is Fought
+
+For a step it may fight an account SHALL be able to read, before fighting:
+the step's budget, the types it allows, what it unlocks, where each of the
+opponent's units stands and which carries the flag, and each opposing type's
+symbol, attack, health and energy. It SHALL NOT be shown an opposing type's
+compute or program. A step it may not yet fight SHALL be shown by number and
+name alone.
+
+#### Scenario: Reading a briefing
+
+- **WHEN** an account reads the briefing of a step it may fight
+- **THEN** it reads the budget, the types allowed, the vocabulary unlocked, the opponent's formation and each opposing type's attack, health and energy
+
+#### Scenario: How the opponent thinks is withheld
+
+- **WHEN** an account reads a briefing
+- **THEN** no opposing type's compute or program is in it
+
+#### Scenario: A step not yet reached
+
+- **WHEN** an account reads a step it may not yet fight
+- **THEN** it reads the step's number and name and nothing of its opponent
+
+### Requirement: Every Step Is Proven Winnable
+
+Each step SHALL ship with a reference army: types with rule programs and a
+formation, held to the step's budget and number of types and using only
+vocabulary unlocked by that step and the steps before it. The reference
+army SHALL win its step, and the system's own tests SHALL prove it.
+
+#### Scenario: A reference army wins its step
+
+- **WHEN** a step is fought with its reference army
+- **THEN** the fight is decided in the reference army's favour
+
+#### Scenario: A reference army uses only what is unlocked
+
+- **WHEN** a step's reference army is read
+- **THEN** every condition and action it uses is unlocked by that step or an earlier one, and its formation is within the step's budget and types
+
+### Requirement: The Doctrines Are Offered After The Ladder
+
+Once the last step has been won, the scripted doctrines other than the stock
+army SHALL each be offered as an open fight at the default budget, with no
+limit on the number of types. Every one SHALL be offered at once; winning
+one SHALL unlock nothing, and none SHALL be offered before the last step is
+won.
+
+#### Scenario: After the last step
+
+- **WHEN** an account has won the last step
+- **THEN** each doctrine is offered to be fought, in any order
+
+#### Scenario: Before the last step
+
+- **WHEN** an account has not won the last step
+- **THEN** no doctrine may be fought
