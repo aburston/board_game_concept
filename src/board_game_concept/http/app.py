@@ -25,6 +25,7 @@ from ..storage.lock import GameIsBusy
 from ..storage.account_store import make_account_store
 from .. import Game
 from . import auth as auth_module
+from . import campaign_routes as campaign_module
 from . import registry as registry_module
 from . import sessions as sessions_module
 from . import seats as seats_module
@@ -403,6 +404,7 @@ def create_app(base_path=None, backend=None, account_store=None):
     sessions_module.register_routes(app)
     seats_module.register_routes(app)
     registry_module.register_routes(app)
+    campaign_module.register_routes(app)
     _register_error_handlers(app)
 
     return app
@@ -411,7 +413,8 @@ def create_app(base_path=None, backend=None, account_store=None):
 # the prefixes that belong to the contract rather than to the page. A request
 # under one of these that matches no route is a mistake by a client, and gets
 # an answer a client can read; anything else is somebody's address bar
-API_PREFIXES = ('/_/', '/games', '/accounts', '/sessions', '/tokens', '/static')
+API_PREFIXES = ('/_/', '/games', '/accounts', '/sessions', '/tokens',
+                '/static', '/campaign')
 
 
 def _wants_the_page(asked):

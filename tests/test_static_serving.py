@@ -23,7 +23,7 @@ STATIC = os.path.join(
     'src', 'board_game_concept', 'http', 'static')
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
-           'play.js']
+           'play.js', 'campaign.js', 'rules.js']
 
 NODE = shutil.which('node')
 
@@ -909,9 +909,13 @@ def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
     # the keyboard and the play timer drive whichever replay is on the
     # screen, on whichever route drew it
     keys = _function(play, 'handleKey')
-    assert 'state.route.name !== watched.route' in keys
+    assert 'where() !== watched.route' in keys
     timer = _function(play, 'play')
-    assert 'state.route.name !== watched.route' in timer
+    assert 'where() !== watched.route' in timer
+    # a screen is its route and, where a route has several, which of them:
+    # a replay drawn on one campaign screen is not driven from another
+    assert "`${state.route.name}/${state.route.view || ''}`" in \
+        _function(play, 'where')
     assert "'play'" not in timer and "'play'" not in keys
 
 

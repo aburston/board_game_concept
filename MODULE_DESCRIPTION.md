@@ -23,6 +23,7 @@ src/board_game_concept/
     storage/    where a game is kept
     http/       the HTTP tier: `views.py` and the Flask app
     cli/        the three interactive roles
+    campaign/   the campaign's content: the ladder's steps and the doctrines
 ```
 
 Each package depends only on the ones below it. Nothing in `domain` knows that
@@ -173,6 +174,30 @@ not know how it is drawn.
   it, which is what lets a board draw where a fight was.
 - **`registry.py`** - which games exist and what state each is in - setting
   up, decided, undecided - derived by reading the games tree.
+- **`campaign.py`** - the campaign: one account's army of rule-programmed
+  types, a formation of it for each step of the ladder, and what has been
+  won. `Campaign` reads and changes the account's document through a
+  `CampaignStore`, holding it for the whole of each change. The army is held
+  to what any type is held to by building the type, as `define_type` does,
+  and to what the campaign sets: one more type for each step won, and only
+  the vocabulary unlocked. A step not yet arranged is given a proposed
+  formation - the step before's, then the newest type on the free squares of
+  the default array's two ranks while the budget pays. `fight` refuses a
+  step not open and a formation over its step's budget or types or with no
+  flag carrier; otherwise it makes a two-seat game on the default board,
+  marked as a campaign fight, fields the opponent in seat 1 and the
+  formation in seat 2 with the calls a player's commands make, commits both
+  and resolves it with `resolveWhenReady` - there is no second resolver, and
+  a test commits the same two setups to a multiplayer game and compares
+  every turn. It then scores a win by points, turns and ticks, opens the
+  next step on a first win, and keeps two fights whole for a step - the
+  first win and the latest - each with the rule lists it was fought with
+  and the lines each rule stood on, deleting any other. `doctrine_setup`
+  reads a doctrine as plain data for a seat, beginning from the catalogue
+  and the default array where the doctrine is written as changes to the
+  stock army, and `field` fields it; `kept_turn` serves a turn of a kept
+  fight as `replay.turn_view` shows a resolved game to the seat that played
+  it, with the five rule statuses on each of the player's traces.
 - **`identity.py`** - who a session is: the administrator, a player, or the
   observer, and what each is entitled to. The reserved numbers live here rather
   than in the domain because the engine resolves turns for players and has
@@ -212,6 +237,14 @@ not know how it is drawn.
 - **`serialise.py`** - the plain-data documents storage takes: `units_document`
   for the units file shape, `serialise_draft` and `restore_draft` for the
   commands a session has not committed yet.
+- **`campaign_store.py`** - `CampaignStore`, where campaigns are kept: one
+  document for each account, read and written whole, as `campaign.yaml` or
+  `campaign.sqlite3` inside `<base>/campaigns/<account>/`, replaced by a
+  rename or in a transaction. `held(account)` is an advisory lock on that
+  directory, taken around a read and the write that follows from it. The
+  fights a campaign keeps are ordinary games in an ordinary repository
+  under `<base>/campaigns/<account>/games/`, which the registry, listing
+  `<base>/games`, never sees.
 - **`lock.py`** - holding a game while it is read or written on the YAML
   backend. An advisory lock on a file in the game's root: a caller holding
   it for writing excludes every other holder, and readers may hold it
@@ -379,6 +412,25 @@ that made it and is discarded when that session commits, its work having become
 the published setup. Committing is recorded against a player, and is spent when
 the game is resolved.
 
+A game may carry one mark, `campaign`, set when a fight of a campaign is
+made: `is_campaign()` and `mark_campaign()` on the repository. A marked
+game's seats are given no catalogue by `add_player` and no default array by
+`Game.load()`; nothing else about it differs. The YAML backend keeps it in
+`data/marks.yaml`; the SQLite backend in a `marks` table it makes when a
+game is first marked and not in `schema.sql`, because a table added there is
+one every older database lacks until it is next written.
+
+### campaign - what the campaign is made of
+
+Content and no rules: `steps/<n>.yaml`, one file a step, and
+`doctrines/*.yaml` with the programs their types run under
+`doctrines/programs/`, all of it package data. A doctrine is what a seat
+fields - types, units by column and depth from the seat's own edge, the flag
+carrier - and a step adds its lesson, budget, number of types, the
+vocabulary it unlocks, its opponent and a reference army that wins it.
+`matches/arena.py` plays one doctrine against another and names a shipped
+one by its file's name.
+
 ## Testing
 
 ```
@@ -391,6 +443,14 @@ pytest
   directive and macro, what the compiler accepts and what it refuses naming
   the line, how each line and function is priced, the cost table, that a C
   compiler agrees about every accepted program, and the machine code shown.
+- `tests/test_campaign_store.py`, `test_campaign_service.py` - the campaign
+  beneath HTTP: the store on both backends, the mark a fight's game carries,
+  the army and every refusal it gives beside the one a multiplayer seat
+  gives, formations and their proposal, a hand-written step loaded, fights
+  refused and fought, a fight compared turn for turn with a multiplayer
+  game of the same setups, what a win opens and scores, the two fights kept
+  for a step, a kept turn as a seat is shown one, and every shipped step
+  won by its reference army on each backend.
 - `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
   language: the vocabulary as the published table, every refusal, the C a
   list becomes and that both compilers take it, what each condition and
@@ -462,6 +522,31 @@ it.
     cannot drift out of step with what is on disk. Also making a game.
   * `http/registry.py` - `GET /games` and `POST /games`, the two things a
     lobby needs that the per-game API could not answer.
+  * `http/campaign_routes.py` - the campaign served under `/campaign`, for the
+    account the token proves and never by a game number; nothing is decided
+    there, each route asks `service/campaign.py`. The campaign:
+    `GET /campaign`. The army: `GET /campaign/army`, `POST /campaign/army`,
+    `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`; a type's C
+    and machine code, each only on its own route,
+    `GET /campaign/army/<name>/c` and `GET /campaign/army/<name>/machine`;
+    what may be chosen, `GET /campaign/vocabulary`; and a rule list priced
+    before it is kept, `POST /campaign/rules/check`. A step: its briefing,
+    `GET /campaign/steps/<key>`; its formation,
+    `GET /campaign/steps/<key>/formation`,
+    `PUT /campaign/steps/<key>/formation`,
+    `DELETE /campaign/steps/<key>/formation`,
+    `POST /campaign/steps/<key>/formation/units`,
+    `PUT /campaign/steps/<key>/formation/units/<unit>`,
+    `DELETE /campaign/steps/<key>/formation/units/<unit>` and
+    `PUT /campaign/steps/<key>/formation/flag`; and fighting it,
+    `POST /campaign/steps/<key>/fight`, answered when the fight is over. A
+    kept fight, in the shape a game's record has so one replay viewer reads
+    both: `GET /campaign/steps/<key>/fights/<which>`,
+    `GET /campaign/steps/<key>/fights/<which>/turns`,
+    `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` and
+    `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>`.
+    `tests/test_campaign_http.py` holds this list and the README's to the
+    routes the module registers.
   * `http/static/` - the interface, as plain files with no build step:
     `index.html` (one page), `app.js` (one state object, one `render`, and
     the routing), `api.js` (every call the page makes, in one file),

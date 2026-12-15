@@ -460,6 +460,12 @@ def _bare(entry):
     return entry.words.replace(' {}', '').replace('{}', '').strip()
 
 
+def label(entry):
+    """What an entry is called where it is listed rather than used: its
+    words with the number or signal it takes left out."""
+    return _bare(entry)
+
+
 # ----------------------------------------------------------- reading a rule
 
 def _shown(entry, value):

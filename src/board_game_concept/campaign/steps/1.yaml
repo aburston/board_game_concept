@@ -1,0 +1,42 @@
+# Step one: a single unit, a single rule.
+#
+# The opponent is a post: a flag on a unit that cannot strike, cannot move
+# and does not think, on the square straight ahead of where the campaign
+# stands the player's first unit. It is given one energy and no more: a
+# player holding nothing but units designed with no energy holds nothing
+# that can play and is out before a turn is played. Walking into it is a fight, and enough
+# fights break it. What the step asks is a unit that can do that at all:
+# an attack to strike with, the energy to walk seven squares and still pay
+# for the blows, and the compute to run the one rule there is.
+step: 1
+name: The Post
+lesson: >-
+  A unit is four numbers and its rules. Attack is what it strikes with and
+  what a strike costs it in energy; health is what it can take; energy pays
+  for every step and every strike and comes back two a turn; compute is
+  what lets it think at all. One rule is enough here.
+budget: 20
+types: 1
+unlocks: [always, forward]
+opponent:
+  name: The Post
+  doctrine: one unit that never strikes, moves or thinks, carrying the flag straight ahead
+  rebuild: true
+  types:
+    - {name: Post, symbol: P, attack: 0, health: 6, energy: 1, compute: 0}
+  units:
+    - [Post, post1, 3, 0]
+  flag: post1
+reference:
+  types:
+    - name: Runner
+      symbol: r
+      attack: 2
+      health: 4
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: forward}}
+  units:
+    - [Runner, runner1, 3, 0]
+  flag: runner1

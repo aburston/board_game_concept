@@ -1,0 +1,55 @@
+# Step three: the flag is not straight ahead.
+#
+# A Keep in the corner with Walls before it. Nothing that only walks
+# forward ever meets it. Every unit always knows where the enemy flag is,
+# and a step towards it goes round the unit's own side and through
+# whatever else stands in the way - a Wall can be broken, at five turns'
+# rest a blow for the reference army's Lance.
+step: 3
+name: The Corner
+lesson: >-
+  Every unit knows where the enemy flag stands, always. A step towards it
+  takes the longer way first and the other when one of your own is in the
+  way, and fights whatever else it meets - so one rule finds a flag that
+  forward never would.
+budget: 75
+types: 3
+unlocks: [to_enemy_flag, no_enemy_flag]
+opponent:
+  name: The Corner
+  doctrine: a Keep carrying the flag in the corner, asleep until struck, behind three Walls
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+    - {name: Wall, symbol: W, attack: 0, health: 10, energy: 0, compute: 0}
+  units:
+    - [Keep, keep1, 0, 0]
+    - [Wall, wall1, 0, 1]
+    - [Wall, wall2, 1, 1]
+    - [Wall, wall3, 2, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Runner
+      symbol: r
+      attack: 2
+      health: 4
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 2
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Runner, runner1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+  flag: runner1

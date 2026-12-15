@@ -57,6 +57,19 @@ class GameRepository:
     def write_board(self, size_x, size_y):
         raise NotImplementedError
 
+    def is_campaign(self):
+        """Whether this game is a fight of somebody's campaign.
+
+        A campaign fight is a game like any other in everything but what its
+        seats start with: they are given no catalogue and no default array,
+        and hold what the campaign gives them. The mark is set when the
+        fight is made and never taken off.
+        """
+        raise NotImplementedError
+
+    def mark_campaign(self):
+        raise NotImplementedError
+
     def read_progress(self):
         """How far the game has got: the turn number, who is out, how it ended.
 

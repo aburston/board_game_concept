@@ -1,0 +1,50 @@
+# Step two: an opponent that hits back.
+#
+# A Keep, the stock army's own, on the square straight ahead, asleep until
+# struck and striking back when it is. A unit that walks at it every turn
+# arrives with nothing left to strike with and is worn down by the blows it
+# takes for standing there. What the step asks is a unit that rests before
+# it is spent, so that it arrives able to fight - and, with a second type
+# and more than twice the points, some thought about what to send.
+step: 2
+name: The Keep
+lesson: >-
+  A unit whose energy is below its attack cannot strike, and one that walks
+  every turn it can arrives spent. Rest before the fight, not during it: a
+  rule above the walking rule that sleeps while energy is short.
+budget: 45
+types: 2
+unlocks: [energy_below, hold, sleep]
+opponent:
+  name: The Keep
+  doctrine: one Keep carrying the flag straight ahead, asleep until struck, striking back
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 2, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+reference:
+  types:
+    - name: Runner
+      symbol: r
+      attack: 2
+      health: 4
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 2
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: forward}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Runner, runner1, 3, 0]
+    - [Lance, lance1, 3, 1]
+  flag: runner1

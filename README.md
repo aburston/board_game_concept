@@ -373,6 +373,47 @@ server thread for the length of the long-poll budget, so a host serving more
 than a few people wants `gunicorn` or `uwsgi` in front of the same app — and
 TLS, as below.
 
+# The campaign
+
+## The campaign over HTTP
+
+The campaign is served under `/campaign`, to the account a request's token
+proves. No route names a game or an account: an account reads and changes
+its own campaign and cannot name another's. The observer, which is shared
+between people, has none and is answered 403. A refusal is `{"error": ...}`:
+401 with no token, 404 for a step or a kept fight that does not exist, 400
+for anything the campaign or the game refuses.
+
+| route | what it answers |
+| --- | --- |
+| `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won and the best points, turns and ticks; what is unlocked; how many types the army holds and may hold |
+| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps whose formations use it |
+| `POST /campaign/army` | add a type: `name`, `symbol`, `attack`, `health`, `energy`, `compute` and `rules` |
+| `PUT /campaign/army/<name>` | change a type's symbol, statistics or rules; what the body does not name is left as it was |
+| `DELETE /campaign/army/<name>` | remove a type, and its units from every formation; `left` names the steps they left |
+| `GET /campaign/army/<name>/c` | the C the type's rules became, line by line with its ticks and the lines each rule stands on |
+| `GET /campaign/army/<name>/machine` | the machine code that C compiled to |
+| `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for, and the stock doctrines it may start from |
+| `POST /campaign/rules/check` | what `rules` would cost a type of this `design`: each rule's sentence and ticks, the most a turn can cost, the cap, and the compute that would carry it. Nothing is kept |
+| `GET /campaign/steps/<key>` | a step's briefing: its lesson, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program |
+| `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
+| `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
+| `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
+| `POST /campaign/steps/<key>/formation/units` | place a unit: `type`, `x`, `y` |
+| `PUT /campaign/steps/<key>/formation/units/<unit>` | move a unit: `x`, `y` |
+| `DELETE /campaign/steps/<key>/formation/units/<unit>` | take a unit back |
+| `PUT /campaign/steps/<key>/formation/flag` | choose the flag carrier: `unit` |
+| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, and the step it opened |
+| `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score and its turns |
+| `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
+| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it |
+| `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on |
+
+`<key>` is a step's number, or `doctrine-<name>` for one of the doctrines
+offered once the last step is won. A fight is a real game, resolved by the
+code that resolves any game, but it is not one of the server's games: it is
+kept in the campaign's own tree and no `/games` route lists or reads it.
+
 # Accounts
 
 The three CLI roles talk to a game by naming a number. A **server** does not

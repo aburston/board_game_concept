@@ -14,6 +14,7 @@ import * as api from './api.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
+import { renderCampaign, loadCampaign, freshCampaign } from './campaign.js';
 
 // --- the state
 //
@@ -66,6 +67,9 @@ export const state = {
   showHistory: false,  // whether the feed is showing turns before the last
   barrier: null,       // {met, waiting_on}: who this turn is still waiting on
   offline: false,      // whether the server has stopped answering
+  // the account's campaign as the server last described it, and what is
+  // half-done on its screens; `campaign.js` says what each part is
+  campaign: freshCampaign(),
   message: null,
   busy: false,
 };
@@ -87,7 +91,9 @@ export function say(message) {
 // --- the address is the route
 //
 // `#/` the lobby, `#/setup/<gameno>/<number>` the armoury, and
-// `#/play/<gameno>/<number>` a seat at the board.
+// `#/play/<gameno>/<number>` a seat at the board. `#/campaign` is the
+// account's campaign: the ladder, with `/army` the army, `/step/<key>` a
+// step and `/step/<key>/fight/<which>` one of its kept fights.
 
 export function parseRoute(hash) {
   const parts = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -99,6 +105,19 @@ export function parseRoute(hash) {
   if (parts[0] === 'play' && parts.length === 3) {
     return { name: 'play', gameno: decodeURIComponent(parts[1]),
              number: Number(parts[2]) };
+  }
+  if (parts[0] === 'campaign') {
+    const route = { name: 'campaign', view: 'ladder' };
+    if (parts[1] === 'army' && parts.length === 2) route.view = 'army';
+    if (parts[1] === 'step' && parts.length >= 3) {
+      route.view = 'step';
+      route.key = decodeURIComponent(parts[2]);
+      if (parts[3] === 'fight' && parts.length === 5) {
+        route.view = 'fight';
+        route.which = decodeURIComponent(parts[4]);
+      }
+    }
+    return route;
   }
   if (parts[0] === 'password') return { name: 'password' };
   return { name: 'lobby' };
@@ -154,6 +173,14 @@ export async function load() {
       state.games = (await api.listGames()).games;
       state.game = null;
       state.previous = null;
+      // how far up the ladder the account has got, for the lobby's entry
+      // to the campaign. The observer has none, and is not asked; a lobby
+      // that cannot read it still lists its games
+      state.campaign.overview = state.account.kind === 'observer' ? null
+        : await api.readCampaign().then((answer) => answer.campaign,
+                                        () => null);
+    } else if (route.name === 'campaign') {
+      await loadCampaign(route);
     } else if (route.name === 'setup' || route.name === 'play') {
       await loadSeat(route.gameno, route.number);
     }
@@ -273,6 +300,7 @@ const screens = {
   lobby: renderLobby,
   setup: renderArmoury,
   play: renderPlay,
+  campaign: renderCampaign,
 };
 
 export function render() {

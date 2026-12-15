@@ -25,6 +25,7 @@
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
+import { renderRuleRun } from './rules.js';
 
 const WAIT_BUDGET = 25;
 
@@ -51,9 +52,14 @@ export function seatReader(game) {
 }
 
 // the replay on the screen: the game it is of, the reader it is read
-// through and the route it was drawn on. The keyboard and the play timer
+// through and the screen it was drawn on. The keyboard and the play timer
 // outlive a render, and ask here what they are driving
 let watched = null;
+
+/** The screen being shown, as far as a replay cares which it is. */
+function where() {
+  return `${state.route.name}/${state.route.view || ''}`;
+}
 
 // the speeds a replay plays at, in turns a second
 const SPEEDS = [0.5, 1, 2, 4];
@@ -100,7 +106,7 @@ export function renderPlay() {
 export function renderReplay(game, reader) {
   const wrap = element('div', { class: 'replay' });
   const watching = game.number === 1000 || game.number === 0;
-  watched = { game, reader, route: state.route.name };
+  watched = { game, reader, route: where() };
 
   // a resolved game opens at its final turn, with the result
   const replay = state.replay;
@@ -198,7 +204,7 @@ export function play(game) {
   set({ replay: { ...replay, playing: true } });
   const tick = async () => {
     const now = state.replay;
-    if (!now.playing || !watched || state.route.name !== watched.route) return;
+    if (!now.playing || !watched || where() !== watched.route) return;
     const turnsNow = now.turns || [];
     const end = turnsNow[turnsNow.length - 1];
     if (now.turn >= end) {
@@ -581,7 +587,21 @@ function renderTraces(game, record) {
       (each) => `${each.player}/${each.unit}` === chosen);
     if (trace) {
       card.append(renderTraceDetail(trace));
-      card.append(renderProgramRun(record, trace));
+      if (Array.isArray(trace.rules)) {
+        // a campaign unit runs a rule list, and what the turn did with
+        // each rule is what its player reads. The C the rules became is
+        // there for whoever asks, marked the same way
+        card.append(renderRuleRun({ element, button }, trace, record.turn));
+        const open = Boolean(state.replay.showC);
+        card.append(element('p', {}, button(
+          `${open ? '▾' : '▸'} The C these rules became, with what ran`,
+          () => set({ replay: { ...state.replay, showC: !open } }),
+          { class: 'link fold-toggle',
+            'aria-expanded': open ? 'true' : 'false' })));
+        if (open) card.append(renderProgramRun(record, trace));
+      } else {
+        card.append(renderProgramRun(record, trace));
+      }
     }
   }
   return card;
@@ -1054,11 +1074,16 @@ function renderKeys(watching) {
 
 export function handleKey(event) {
   // the replay on the screen, whichever screen drew it
-  if (!watched || state.route.name !== watched.route) return;
+  if (!watched || where() !== watched.route) return;
   const game = watched.game;
   if (!game || !game.outcome) return;
   if (event.target && ['INPUT', 'SELECT', 'TEXTAREA']
       .includes(event.target.tagName)) return;
+  // a button or a link that has the keyboard is what Enter and Space are
+  // for: taking them here left every control on the screen out of reach of
+  // anybody not using a pointer
+  if (event.target && ['BUTTON', 'A'].includes(event.target.tagName)
+      && (event.key === 'Enter' || event.key === ' ')) return;
   const replay = state.replay;
   const turns = replay.turns || [];
   if (!turns.length) return;
