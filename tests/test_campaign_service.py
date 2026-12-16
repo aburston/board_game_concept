@@ -211,7 +211,7 @@ def test_a_locked_entry_is_refused_and_the_program_is_as_it_was(campaign):
         refused.value)
     assert campaign.army()[0]['rules'] == FORWARD
     with pytest.raises(GameError, match='step 2 unlocks it'):
-        campaign.change_type('Runner', rules=RESTING)
+        campaign.change_type('Runner', rules=[rule('always', 'hold')])
     assert campaign.army()[0]['rules'] == FORWARD
 
 
@@ -226,10 +226,14 @@ def test_a_type_with_no_compute_carries_no_program(campaign):
 
 def test_what_a_step_unlocks_may_be_used_once_the_step_may_be_fought(
         campaign):
-    assert set(campaign.overview()['unlocked']) == {'always', 'forward'}
-    having_won(campaign, 1)
-    assert 'energy_below' in campaign.overview()['unlocked']
+    assert set(campaign.overview()['unlocked']) == {
+        'always', 'forward', 'energy_below', 'sleep'}
     campaign.add_type(RUNNER, RESTING)
+    with pytest.raises(GameError, match='step 2 unlocks it'):
+        campaign.change_type('Runner', rules=[rule('always', 'hold')])
+    having_won(campaign, 1)
+    assert 'hold' in campaign.overview()['unlocked']
+    campaign.change_type('Runner', rules=[rule('always', 'hold')])
 
 
 def test_a_type_is_changed_for_every_step(campaign):
@@ -1154,9 +1158,9 @@ def test_the_two_backends_fight_a_step_the_same_way(tmp_path):
 def test_the_opening_steps_each_ask_for_a_rule_the_step_before_did_not(
         tmp_path):
     """Steps two and three, fought with the formation the campaign proposes
-    from the army that won the step before, unchanged, are not won: a unit
-    that walks every turn arrives spent, and one that only walks forward
-    never meets a flag in the corner. Later steps are not held to this -
+    from the reference army that won the step before, unchanged, are not
+    won: a lone Runner is worn down by a Keep that strikes back, and a unit
+    that only walks forward never meets a flag in the corner. Later steps are not held to this -
     the last is the stock army, which an army good enough for step seven
     beats with the points step eight adds (see the design's ladder)."""
     campaign = a_campaign(tmp_path)

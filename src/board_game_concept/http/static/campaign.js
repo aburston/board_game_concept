@@ -867,7 +867,9 @@ async function fight(key) {
     // kept until the step is opened again, so the replay can say what the
     // fight opened as well as how it ended
     held.result = answer.fight;
-    held.fighting = false;
+    // still said to be fought until the replay's screen takes over, so that
+    // a screen drawn before the address changes shows the notice and not a
+    // second fight to start; opening any step again clears it
     go(fightHash(key, 'latest'));
   } catch (error) {
     held.fighting = false;

@@ -81,8 +81,7 @@ walk(async (page, { base, username, password }) => {
   await page.keyboard.press('Tab');
   check(await focused(page) === 'Lance/rule/1/do',
         'Tab does not go from the amount to the action');
-  await page.keyboard.press('ArrowDown');
-  await lance.locator('.rule-sentence strong', { hasText: ', hold' }).waitFor();
+  // the action after stepping forward is sleeping
   await page.keyboard.press('ArrowDown');
   const resting = 'when my energy is below a step and a strike, sleep 1 turn';
   await lance.locator('.rule-sentence strong', { hasText: resting }).waitFor();

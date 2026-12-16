@@ -1,20 +1,21 @@
 # Step two: an opponent that hits back.
 #
 # A Keep, the stock army's own, on the square straight ahead, asleep until
-# struck and striking back when it is. A unit that walks at it every turn
-# arrives with nothing left to strike with and is worn down by the blows it
-# takes for standing there. What the step asks is a unit that rests before
-# it is spent, so that it arrives able to fight - and, with a second type
-# and more than twice the points, some thought about what to send.
+# struck and striking back when it is. The unit that won step one is worn
+# down by the blows it takes for standing in front of it. What the step
+# gives is a second type and more than twice the points, and the rule that
+# keeps a unit on its square - so the flag can stay at home with one type
+# while another goes to fight.
 step: 2
 name: The Keep
 lesson: >-
-  A unit whose energy is below its attack cannot strike, and one that walks
-  every turn it can arrives spent. Rest before the fight, not during it: a
-  rule above the walking rule that sleeps while energy is short.
+  This opponent strikes back. Every unit that walks into it takes a blow for
+  every blow it gives, and the unit carrying your flag is lost with the
+  fight if it goes too. Your army may now hold two types: one to fight, and
+  one to carry the flag that holds its square and stays out of it.
 budget: 45
 types: 2
-unlocks: [energy_below, hold, sleep]
+unlocks: [hold]
 opponent:
   name: The Keep
   doctrine: one Keep carrying the flag straight ahead, asleep until struck, striking back

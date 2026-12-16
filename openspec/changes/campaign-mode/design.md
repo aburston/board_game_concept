@@ -163,9 +163,9 @@ The vocabulary, with the step that unlocks each entry:
 |---|---|---|
 | condition | always | 1 |
 | action | step forward | 1 |
-| condition | my energy is below *a number / a step / a step and a strike* | 2 |
+| condition | my energy is below *a number / a step / a step and a strike* | 1 |
+| action | sleep *N* turns | 1 |
 | action | hold | 2 |
-| action | sleep *N* turns | 2 |
 | action | step towards the enemy flag | 3 |
 | condition | no enemy flag is left | 3 |
 | condition | I carry the flag | 4 |
@@ -318,8 +318,8 @@ The starting ladder, to be tuned against the reference-army tests:
 
 | Step | Types | Budget | Opponent | Lesson |
 |---|---|---|---|---|
-| 1 | 1 | 20 | a flag post with no attack and no controller, straight ahead | four numbers and one rule |
-| 2 | 2 | 45 | a Keep that strikes back | energy, and arriving able to fight |
+| 1 | 1 | 20 | a flag post with no attack and no controller, straight ahead | four numbers, walking, and waiting for energy |
+| 2 | 2 | 45 | a Keep that strikes back | a second type, and a carrier that holds its square |
 | 3 | 3 | 75 | a Keep in a corner behind Walls | the flag is always known; going round |
 | 4 | 4 | 110 | hunters that come for your flag | a flag carrier that stays home |
 | 5 | 5 | 160 | a rank of Pawns before Lines and a Keep | several units and their roles |
@@ -346,12 +346,20 @@ costs against the budget and what the reference army that wins it spends:
 | 8 | Flag Hunt: the stock army and its programs | 308 | 313: as step 7, nine Lances |
 
 The step 1 Post has energy 1 rather than none, and the step 2 Keep attack 2
-rather than the stock 1, so that a unit that walks without resting loses
-step 2. Steps 5, 6 and 7 use the hunter program at the Line's own fare
+rather than the stock 1, so that a lone unit that only walks loses step 2.
+
+Waiting for energy (`my energy is below` and `sleep`) is unlocked by step 1
+and not step 2, as first planned. Play showed that a step 1 unit designed
+with more health than the Runner - health 8, whose steps cost 2 - walks up
+to the post too spent to strike and can never save up while its only rule
+is to walk, so the step could end undecided for a reason the player had no
+rule to answer. With the waiting rule such a unit wins step 1. The cost is
+that a one-type army that waits for energy and carries enough health also
+wins step 2, which no longer demands a second type of every army. Steps 5, 6 and 7 use the hunter program at the Line's own fare
 (`hunter5.c`) and the guard and fugitive programs the doctrines already had.
 
-Steps 2 and 3 are lost by the army that won the step before, unchanged, so
-each asks for its rule. Steps 4, 6, 7 and 8 are won by it: the stock army
+Steps 2 and 3 are lost by the reference army that won the step before,
+unchanged, so each asks for something new of it. Steps 4, 6, 7 and 8 are won by it: the stock army
 fixed as step 8's opponent falls to any army good enough for step 7 with the
 55 points step 8 adds, and steps 4, 6 and 7 are not yet tuned to the earlier
 reference armies. Whether a later step should demand its lesson is for

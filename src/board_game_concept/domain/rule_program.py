@@ -78,15 +78,15 @@ def _action(id_, words, step, code, argument=None, needs=(), settles=True):
 
 
 VOCABULARY = (
-    # --- step 1: four numbers and one rule
+    # --- step 1: four numbers, walking, and waiting for energy
     _condition('always', 'always', 1, 'true'),
     _action('forward', 'step forward', 1, 'forward();', needs=['forward']),
-    # --- step 2: energy, and arriving able to fight
-    _condition('energy_below', 'my energy is below {}', 2, 'energy() < {}',
+    _condition('energy_below', 'my energy is below {}', 1, 'energy() < {}',
                Argument(AMOUNT, 1, 100)),
-    _action('hold', 'hold', 2, 'stay();', needs=['stay']),
-    _action('sleep', 'sleep {}', 2, 'sleep({});',
+    _action('sleep', 'sleep {}', 1, 'sleep({});',
             Argument(NUMBER, 1, MAX_SLEEP)),
+    # --- step 2: a second type, and a unit that stands its ground
+    _action('hold', 'hold', 2, 'stay();', needs=['stay']),
     # --- step 3: the flag is always known; going round
     _action('to_enemy_flag', 'step towards the enemy flag', 3,
             'to_enemy_flag();', needs=['to_enemy_flag']),

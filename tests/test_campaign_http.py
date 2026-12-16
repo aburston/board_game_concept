@@ -121,7 +121,8 @@ def test_a_first_visit_finds_step_one_open_and_no_army(ada):
     assert first['budget'] == 20 and first['types'] == 1
     assert first['fought'] == 0 and first['wins'] == 0 and first['best'] == {}
     assert campaign['furthest'] == 1 and not campaign['finished']
-    assert campaign['unlocked'] == ['always', 'forward']
+    assert campaign['unlocked'] == ['always', 'forward', 'energy_below',
+                                    'sleep']
     assert campaign['types'] == 0 and campaign['room'] == 1
     assert campaign['doctrines'] == []
     # a step not yet open says its name and nothing to act on
@@ -305,8 +306,10 @@ def test_a_rule_list_is_checked_against_a_design(app, ada):
 
 def test_the_vocabulary_is_what_is_unlocked_and_no_more(ada):
     vocabulary = ada.get('/campaign/vocabulary').get_json()['vocabulary']
-    assert [entry['id'] for entry in vocabulary['conditions']] == ['always']
-    assert [entry['id'] for entry in vocabulary['actions']] == ['forward']
+    assert [entry['id'] for entry in vocabulary['conditions']] == \
+        ['always', 'energy_below']
+    assert [entry['id'] for entry in vocabulary['actions']] == \
+        ['forward', 'sleep']
     assert vocabulary['doctrines'] == []
     assert vocabulary['most_rules'] == 16
 
@@ -320,8 +323,8 @@ def test_the_vocabulary_is_what_is_unlocked_and_no_more(ada):
     assert [named['value'] for named in below['asks']['named']] == \
         ['step', 'step_and_strike']
     assert [entry['id'] for entry in vocabulary['actions']] == \
-        ['forward', 'hold', 'sleep']
-    assert vocabulary['actions'][2]['asks']['counts'] == 'turn'
+        ['forward', 'sleep', 'hold']
+    assert vocabulary['actions'][1]['asks']['counts'] == 'turn'
     assert [doctrine['name'] for doctrine in vocabulary['doctrines']] == \
         ['vanguard'] or 'vanguard' not in [
             doctrine['name'] for doctrine in vocabulary['doctrines']]
@@ -392,7 +395,9 @@ def test_a_briefing_says_what_a_step_asks_and_shows_the_opponent(ada):
     assert [(entry['id'], entry['kind'], entry['words'])
             for entry in brief['unlocks']] == [
         ('always', 'condition', 'always'),
-        ('forward', 'action', 'step forward')]
+        ('forward', 'action', 'step forward'),
+        ('energy_below', 'condition', 'my energy is below'),
+        ('sleep', 'action', 'sleep')]
     opponent = brief['opponent']
     assert opponent['types'] == [{'name': 'Post', 'symbol': 'P', 'attack': 0,
                                   'health': 6, 'energy': 1}]
@@ -521,7 +526,7 @@ def test_step_one_is_won_with_its_reference_army_and_step_two_opens(ada):
         ['won', 'open', 'not yet open']
     assert campaign['steps'][0]['best'] == fight['score']
     assert campaign['furthest'] == 2 and campaign['room'] == 2
-    assert 'energy_below' in campaign['unlocked']
+    assert 'hold' in campaign['unlocked']
     assert ada.get('/campaign/steps/2/formation').status_code == 200
 
 

@@ -75,13 +75,14 @@ programs the catalogue gives it.
 
 Each step SHALL name the conditions and actions of `rule-programs` it
 unlocks, and an entry no step names SHALL NOT exist. The first step SHALL
-unlock only what its own fight needs. What a step unlocks SHALL be unlocked
-when the step may first be fought, and SHALL stay unlocked.
+unlock walking forward and waiting for energy, and nothing else. What a
+step unlocks SHALL be unlocked when the step may first be fought, and SHALL
+stay unlocked.
 
 #### Scenario: The first step's vocabulary
 
 - **WHEN** an account begins its campaign
-- **THEN** the condition `always` and the action `step forward` are unlocked and nothing else is
+- **THEN** the conditions `always` and `my energy is below` and the actions `step forward` and `sleep` are unlocked and nothing else is
 
 #### Scenario: Reaching a step unlocks its vocabulary
 

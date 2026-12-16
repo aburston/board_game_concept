@@ -76,9 +76,9 @@ def largest_program():
 PUBLISHED = {
     ('condition', 'always'): 1,
     ('action', 'step forward'): 1,
-    ('condition', 'my energy is below'): 2,
+    ('condition', 'my energy is below'): 1,
+    ('action', 'sleep'): 1,
     ('action', 'hold'): 2,
-    ('action', 'sleep'): 2,
     ('action', 'step towards the enemy flag'): 3,
     ('condition', 'no enemy flag is left'): 3,
     ('condition', 'I carry the flag'): 4,
@@ -119,7 +119,8 @@ def test_no_identifier_is_used_twice():
 def test_every_entry_is_unlocked_by_the_last_step():
     assert rules_of.unlocked_by(rules_of.LAST_STEP) == {
         entry.id for entry in rules_of.VOCABULARY}
-    assert rules_of.unlocked_by(1) == {'always', 'forward'}
+    assert rules_of.unlocked_by(1) == {'always', 'forward', 'energy_below',
+                                       'sleep'}
     # what a step unlocks is unlocked from then on
     for step in range(1, rules_of.LAST_STEP):
         assert rules_of.unlocked_by(step) <= rules_of.unlocked_by(step + 1)

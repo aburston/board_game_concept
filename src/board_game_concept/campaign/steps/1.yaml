@@ -1,23 +1,28 @@
-# Step one: a single unit, a single rule.
+# Step one: a single unit, walking, and waiting for energy.
 #
 # The opponent is a post: a flag on a unit that cannot strike, cannot move
 # and does not think, on the square straight ahead of where the campaign
 # stands the player's first unit. It is given one energy and no more: a
 # player holding nothing but units designed with no energy holds nothing
-# that can play and is out before a turn is played. Walking into it is a fight, and enough
-# fights break it. What the step asks is a unit that can do that at all:
-# an attack to strike with, the energy to walk seven squares and still pay
-# for the blows, and the compute to run the one rule there is.
+# that can play and is out before a turn is played. Walking into it is a
+# fight, and enough fights break it. What the step asks is a unit that can
+# do that at all: an attack to strike with, the energy to walk seven squares
+# and still pay for the blows, and the compute to run its rules. A unit that
+# spends every turn walking can arrive with too little left to strike and
+# never save up, so the step also gives the rule that waits for energy.
 step: 1
 name: The Post
 lesson: >-
   A unit is four numbers and its rules. Attack is what it strikes with and
   what a strike costs it in energy; health is what it can take; energy pays
-  for every step and every strike and comes back two a turn; compute is
-  what lets it think at all. One rule is enough here.
+  for every step, every strike and its thinking, and comes back two a turn;
+  compute is what lets it think at all. A unit that walks every turn it can
+  may arrive with too little energy to strike, and never save up. Put a rule
+  above the walking rule that waits while energy is short: when my energy is
+  below a step and a strike, sleep 1 turn.
 budget: 20
 types: 1
-unlocks: [always, forward]
+unlocks: [always, forward, energy_below, sleep]
 opponent:
   name: The Post
   doctrine: one unit that never strikes, moves or thinks, carrying the flag straight ahead

@@ -53,10 +53,10 @@ programs is the play and not the preparation for it.
   cannot be carried out, such as a step with nowhere to go, passes to the
   next. Nothing is typed as code: a rule is put together from a fixed
   vocabulary of conditions and actions.
-- The vocabulary **grows with the ladder**. The first step offers only what
-  its fight needs - a step forward - and each later step adds
-  the conditions and actions its lesson is about: energy and rest, a friend
-  in the way, the unknown, the radio, sleep.
+- The vocabulary **grows with the ladder**. The first step offers a step
+  forward and waiting for energy, and each later step adds the conditions
+  and actions its lesson is about: holding a square, a friend in the way,
+  the unknown, the radio.
 - The **stock doctrines are offered as rule lists** - hunter, explorer,
   vanguard, warden - so a player's first program is one they changed rather
   than one they began on an empty page.

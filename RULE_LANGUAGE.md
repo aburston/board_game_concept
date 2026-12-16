@@ -80,9 +80,9 @@ the entry; once unlocked it is yours for every type, at every step.
 |---|---|---|---|---|
 | condition | always | 1 | 2 | Holds every turn. |
 | action | step forward | 1 | 75 | One step towards the enemy's edge of the board. Passes on when one of your own is on that square, or the board ends there. An enemy on it is stepped onto, which is a fight. |
-| condition | my energy is below *amount* | 2 | 4 | Holds when the unit's energy is less than the amount: a number from 1 to 100, or *a step*, or *a step and a strike* (see below). |
+| condition | my energy is below *amount* | 1 | 4 | Holds when the unit's energy is less than the amount: a number from 1 to 100, or *a step*, or *a step and a strike* (see below). |
+| action | sleep *N* turns | 1 | 2 | Sleep for 1 to 100 turns. A sleeping unit does not think and does not pay for thought; it is woken early by a fight on its square. |
 | action | hold | 2 | 2 | Stand on this square, awake. Settles the turn. |
-| action | sleep *N* turns | 2 | 2 | Sleep for 1 to 100 turns. A sleeping unit does not think and does not pay for thought; it is woken early by a fight on its square. |
 | action | step towards the enemy flag | 3 | 140 | One step towards the nearest enemy flag: along the longer of the two gaps first, and along the other when that way is taken by one of your own or the edge. Passes on when neither will do, and when no enemy flag is left. |
 | condition | no enemy flag is left | 3 | 6 | Holds when there is no enemy flag on the board to walk at. |
 | condition | I carry the flag | 4 | 2 | Holds while the unit is carrying your flag. |
