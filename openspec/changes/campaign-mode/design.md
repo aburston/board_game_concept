@@ -168,33 +168,49 @@ The vocabulary, with the step that unlocks each entry:
 | action | hold | 2 |
 | action | step forward, even onto my own | 2 |
 | action | step towards the enemy flag, not onto my own | 3 |
+| action | step towards the enemy flag, even onto my own | 3 |
+| action | step left, not onto my own | 3 |
+| action | step left, even onto my own | 3 |
+| action | step right, not onto my own | 3 |
+| action | step right, even onto my own | 3 |
 | condition | no enemy flag is left | 3 |
 | condition | I carry the flag | 4 |
 | condition | I fought last turn | 4 |
 | action | sleep as long as I may | 4 |
 | action | step towards my flag, not onto my own | 4 |
+| action | step towards my flag, even onto my own | 4 |
 | condition | one of my own is ahead of me | 5 |
 | condition | I am number *N* of my type | 5 |
 | condition | my health is below *N* | 5 |
 | action | step back, not onto my own | 5 |
+| action | step back, even onto my own | 5 |
 | action | explore, not onto my own | 6 |
+| action | explore, even onto my own | 6 |
 | condition | nothing unknown is left | 6 |
 | condition | an enemy is known within *N* squares | 6 |
 | condition | the enemy flag is within *N* squares | 6 |
 | action | step towards the nearest known enemy, not onto my own | 6 |
+| action | step towards the nearest known enemy, even onto my own | 6 |
 | action | step away from the nearest known enemy, not onto my own | 6 |
+| action | step away from the nearest known enemy, even onto my own | 6 |
 | action | tell everyone *signal* | 7 |
 | condition | I heard *signal* | 7 |
 
 Forward is towards the enemy's edge, which a unit works out once, from the
 square it was deployed on - always in its own half - and remembers; a unit
-that has crossed the middle of the board must not turn round. No step goes off the board, and
-every step but one never goes onto a square one of the unit's own stands
-on - its words end "not onto my own" so that the player reads it in the
-rule. The one, *step forward, even onto my own*, unlocked by step 2 where a
-column first walks in, takes a friend's square: a friend that moves off it
-the same turn makes way, so the column keeps close, and one that does not
-is fought, as any two units on a square are. *Explore* and *step away* are
+that has crossed the middle of the board must not turn round. Left and right are as the unit faces
+the enemy's edge. No step goes off the board. Every move comes twice: as
+itself, which never goes onto a square one of the unit's own stands on and
+whose words end "not onto my own" so that the player reads it in the rule,
+and as its forced twin, "even onto my own", which takes a friend's square
+as well - a friend that moves off it the same turn makes way, so a column
+keeps close, and one that does not is fought, as any two units on a square
+are. The twin's C is its move's, with `_forced` after every move helper it
+names and the step it ends in allowed a friend's square (never its own,
+which the map also calls a friend's), so the two are mirrors by
+construction; a test runs each pair where no friend is in the way and
+finds the same order and the same statuses. A twin is unlocked with its
+move, and not before step 2, where a column first walks in. *Explore* and *step away* are
 careful: they take only squares the army's map calls unknown or empty. A
 step towards a square tries the axis with the longer gap first and then the
 other, as the stock hunter does.

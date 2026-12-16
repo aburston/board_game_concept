@@ -16,7 +16,7 @@ lesson: >-
   wounded unit out of the next blow.
 budget: 160
 types: 5
-unlocks: [friend_ahead, number_of_type, health_below, back]
+unlocks: [friend_ahead, number_of_type, health_below, back, force_back]
 opponent:
   name: The Line
   doctrine: four Pawns that advance, three Lines that hunt the enemy flag, and a Keep carrying their own

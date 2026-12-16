@@ -61,9 +61,16 @@ def with_every_action():
             for entry in rules_of.ACTIONS.values()]
 
 
-def largest_program():
-    """Sixteen rules that between them use every helper there is."""
-    chosen = [made for made in with_every_action() if made['do']['id'] != 'hold']
+def forced(made):
+    return made['do']['id'].startswith('force_')
+
+
+def largest_program(twins=False):
+    """Sixteen rules that between them use every helper there is but the
+    forced twins of the moves, or, with `twins`, every one but the plain
+    moves."""
+    chosen = [made for made in with_every_action()
+              if made['do']['id'] != 'hold' and forced(made) == twins]
     chosen += [made for made in with_every_condition()
                if rules_of.CONDITIONS[made['when']['id']].needs]
     chosen += with_every_condition()
@@ -81,21 +88,31 @@ PUBLISHED = {
     ('action', 'hold'): 2,
     ('action', 'step forward, even onto my own'): 2,
     ('action', 'step towards the enemy flag, not onto my own'): 3,
+    ('action', 'step towards the enemy flag, even onto my own'): 3,
+    ('action', 'step left, not onto my own'): 3,
+    ('action', 'step left, even onto my own'): 3,
+    ('action', 'step right, not onto my own'): 3,
+    ('action', 'step right, even onto my own'): 3,
     ('condition', 'no enemy flag is left'): 3,
     ('condition', 'I carry the flag'): 4,
     ('condition', 'I fought last turn'): 4,
     ('action', 'sleep as long as I may'): 4,
     ('action', 'step towards my flag, not onto my own'): 4,
+    ('action', 'step towards my flag, even onto my own'): 4,
     ('condition', 'one of my own is ahead of me'): 5,
     ('condition', 'I am number of my type'): 5,
     ('condition', 'my health is below'): 5,
     ('action', 'step back, not onto my own'): 5,
+    ('action', 'step back, even onto my own'): 5,
     ('action', 'explore, not onto my own'): 6,
+    ('action', 'explore, even onto my own'): 6,
     ('condition', 'nothing unknown is left'): 6,
     ('condition', 'an enemy is known within squares'): 6,
     ('condition', 'the enemy flag is within squares'): 6,
     ('action', 'step towards the nearest known enemy, not onto my own'): 6,
+    ('action', 'step towards the nearest known enemy, even onto my own'): 6,
     ('action', 'step away from the nearest known enemy, not onto my own'): 6,
+    ('action', 'step away from the nearest known enemy, even onto my own'): 6,
     ('action', 'tell everyone'): 7,
     ('condition', 'I heard'): 7,
 }
@@ -279,8 +296,9 @@ def test_only_the_helpers_a_program_uses_are_written():
     assert 'void fight_step(' in walking and 'walk_at' not in walking
 
 
-def test_nothing_a_rule_list_becomes_holds_a_loop():
-    source = rules_of.generate(RUNNER, largest_program()).source
+@pytest.mark.parametrize('twins', [False, True])
+def test_nothing_a_rule_list_becomes_holds_a_loop(twins):
+    source = rules_of.generate(RUNNER, largest_program(twins)).source
     code = '\n'.join(line.split('/*')[0] for line in source.splitlines())
     for word in ('for', 'while', 'do', 'goto'):
         assert f'{word} ' not in code and f'{word}(' not in code
@@ -314,6 +332,7 @@ def everything_the_vocabulary_allows():
     for signal in rules_of.SIGNALS:
         yield f"signal {signal}", [rule('heard', 'tell', signal, signal)]
     yield 'the largest program', largest_program()
+    yield 'the largest forced program', largest_program(twins=True)
     yield 'an empty program', []
     for name, _says, listed in rules_of.DOCTRINES:
         yield f'the {name}', list(listed)
@@ -332,11 +351,13 @@ def test_the_games_compiler_accepts_it(name, listed):
     assert compiled.cells < 1024
 
 
-def test_the_largest_program_uses_every_helper():
-    source = rules_of.generate(RUNNER, largest_program()).source
+def test_the_largest_programs_use_every_helper():
+    source = '\n'.join(rules_of.generate(RUNNER, largest_program(twins)).source
+                       for twins in (False, True))
     for helper in rules_of._HELPERS:
-        assert f' {helper.name}(' in source, helper.name
-    assert 'void scout_step(' in source
+        if helper.text:
+            assert f' {helper.name}(' in source, helper.name
+    assert 'void scout_step(' in source and 'void scout_step_forced(' in source
 
 
 CC = shutil.which('cc') or shutil.which('gcc') or shutil.which('clang')
@@ -439,9 +460,95 @@ def test_a_forced_step_goes_onto_one_of_my_own_and_only_the_edge_stops_it():
     assert read(at_the_edge) == [PASSED_ON, ACTED_ON]
 
 
+MOVES = ['forward', 'back', 'left', 'right', 'to_enemy_flag', 'to_my_flag',
+         'to_enemy', 'from_enemy', 'explore']
+
+
+def test_every_move_has_a_forced_twin_that_reads_as_its_mirror():
+    moves = [entry for entry in rules_of.VOCABULARY
+             if entry.kind == rules_of.ACTION
+             and entry.words.endswith(', not onto my own')]
+    assert sorted(entry.id for entry in moves) == sorted(MOVES)
+    for entry in moves:
+        twin = rules_of.ACTIONS['force_' + entry.id]
+        assert twin.words == entry.words.replace('not onto my own',
+                                                 'even onto my own')
+        assert twin.step == max(entry.step, 2)
+    twins = {entry.id for entry in rules_of.VOCABULARY
+             if 'even onto my own' in entry.words}
+    assert twins == {'force_' + move for move in MOVES}
+
+
+def situations():
+    """Where a unit might stand and what its army might know: both seats,
+    the middle and the edges, an enemy known and not."""
+    for player, at in ((2, (3, 6)), (2, (0, 3)), (2, (7, 1)), (1, (3, 1)),
+                       (1, (6, 5))):
+        for known in (ArmyMap(), a_map(visited=[(3, 3), (4, 4)],
+                                       enemies=[(1, 2), (5, 5)])):
+            yield player, at, known
+
+
+@pytest.mark.parametrize('move', MOVES)
+def test_a_twin_does_what_its_move_does_where_none_of_my_own_is_in_the_way(
+        move):
+    for player, at, known in situations():
+        orders = []
+        for id_ in (move, 'force_' + move):
+            result, _memory = think([rule('always', id_),
+                                     rule('always', 'hold')],
+                                    at=at, player=player, known=known,
+                                    flags={1: (2, 0), 2: (5, 7)},
+                                    memory={})
+            orders.append((result.order, result.sleep, read(result)))
+        assert orders[0] == orders[1], (move, player, at)
+
+
+@pytest.mark.parametrize('move,way', [('forward', (0, -1)), ('back', (0, 1)),
+                                      ('left', (-1, 0)), ('right', (1, 0))])
+def test_only_the_twin_steps_onto_one_of_my_own(move, way):
+    listed = [rule('always', move), rule('always', 'hold')]
+    forced = [rule('always', 'force_' + move), rule('always', 'hold')]
+    friend = {'own': (3 + way[0], 4 + way[1])}
+    plain, _memory = think(listed, at=(3, 4), friends=friend,
+                           memory={'ahead': -1})
+    twin, _memory = think(forced, at=(3, 4), friends=friend,
+                          memory={'ahead': -1})
+    assert plain.order == 'hold' and read(plain) == [PASSED_ON, ACTED_ON]
+    step = {(0, -1): NORTH, (0, 1): SOUTH, (-1, 0): WEST, (1, 0): EAST}[way]
+    assert twin.order == step and read(twin) == [ACTED_ON, NOT_REACHED]
+
+
+def test_left_and_right_are_as_the_unit_faces():
+    # the bottom seat faces north: its left is west
+    left, _memory = think([rule('always', 'left')], at=(3, 6))
+    right, _memory = think([rule('always', 'right')], at=(3, 6))
+    assert (left.order, right.order) == (WEST, EAST)
+    # the top seat faces south: its left is east
+    left, _memory = think([rule('always', 'left')], at=(3, 1), player=1,
+                          flags={1: (3, 1), 2: (3, 7)})
+    right, _memory = think([rule('always', 'right')], at=(3, 1), player=1,
+                           flags={1: (3, 1), 2: (3, 7)})
+    assert (left.order, right.order) == (EAST, WEST)
+
+
+def test_a_forced_step_towards_a_flag_goes_through_its_own():
+    # one of my own on the longer way: the move goes round, the twin through
+    listed = [rule('always', 'to_enemy_flag')]
+    forced = [rule('always', 'force_to_enemy_flag')]
+    friend = {'own': (3, 5)}
+    plain, _memory = think(listed, at=(3, 6), friends=friend,
+                           flags={1: (2, 0), 2: (3, 6)})
+    twin, _memory = think(forced, at=(3, 6), friends=friend,
+                          flags={1: (2, 0), 2: (3, 6)})
+    assert plain.order == WEST and twin.order == NORTH
+    # straight down a column, no gap across: neither steps aside, onto itself
+    level, _memory = think(forced, at=(3, 6), flags={1: (3, 0), 2: (3, 6)})
+    assert level.order == NORTH
+
+
 def test_every_step_that_will_not_go_onto_one_of_my_own_says_so():
-    careful = {'forward', 'back', 'to_enemy_flag', 'to_my_flag', 'to_enemy',
-               'from_enemy', 'explore'}
+    careful = set(MOVES)
     for entry in rules_of.VOCABULARY:
         if entry.id in careful:
             assert entry.words.endswith(', not onto my own'), entry.id
@@ -891,7 +998,9 @@ def test_no_run_costs_more_than_the_most_it_was_said_to():
     the program was priced at."""
     crowded = {'n': (3, 5), 'e': (4, 6), 'w': (2, 6), 's': (3, 7)}
     programs = [list(listed) for _name, _says, listed in rules_of.DOCTRINES]
-    programs += [largest_program(), with_every_action(),
+    programs += [largest_program(), largest_program(twins=True),
+                 [made for made in with_every_action() if not forced(made)],
+                 [made for made in with_every_action() if forced(made)],
                  with_every_condition()[:16]]
     for listed in programs:
         most = rules_of.price(dict(RUNNER, compute=10), listed)['most']

@@ -24,6 +24,7 @@ Three properties of the C are relied on and tested:
   the compiled code and can be worked out rather than guessed.
 """
 
+import re
 from collections import namedtuple
 
 from . import compiler
@@ -77,29 +78,51 @@ def _action(id_, words, step, code, argument=None, needs=(), settles=True):
                  settles)
 
 
+# a move: what it does said in words, and the helper it is. Every move comes
+# twice: as itself, which never steps onto a square one of my own stands
+# on and says so, and as its forced twin, which may, and says that. The
+# twin is the same helper written with `_forced` after every name it uses,
+# and the steps it takes allowed a friend's square as well as the others,
+# so that the two do the same thing everywhere but there. A twin is
+# unlocked with its move, and not before step 2, when there is first more
+# than one unit to tread on
+FORCED = '_forced'
+
+
+def _moves(id_, words, step, helper):
+    return (
+        _action(id_, f'{words}, not onto my own', step, f'{helper}();',
+                needs=[helper]),
+        _action(f'force_{id_}', f'{words}, even onto my own', max(step, 2),
+                f'{helper}{FORCED}();', needs=[helper + FORCED]),
+    )
+
+
+_FORWARD, _FORCE_FORWARD = _moves('forward', 'step forward', 1, 'forward')
+
 VOCABULARY = (
     # --- step 1: four numbers, walking, and waiting for energy
     _condition('always', 'always', 1, 'true'),
-    _action('forward', 'step forward, not onto my own', 1, 'forward();', needs=['forward']),
+    _FORWARD,
     _condition('energy_below', 'my energy is below {}', 1, 'energy() < {}',
                Argument(AMOUNT, 1, 100)),
     _action('sleep', 'sleep {}', 1, 'sleep({});',
             Argument(NUMBER, 1, MAX_SLEEP)),
     # --- step 2: a second type, and a unit that stands its ground
     _action('hold', 'hold', 2, 'stay();', needs=['stay']),
-    _action('force_forward', 'step forward, even onto my own', 2,
-            'force_forward();', needs=['force_forward']),
+    _FORCE_FORWARD,
     # --- step 3: the flag is always known; going round
-    _action('to_enemy_flag', 'step towards the enemy flag, not onto my own', 3,
-            'to_enemy_flag();', needs=['to_enemy_flag']),
+    *_moves('to_enemy_flag', 'step towards the enemy flag', 3,
+            'to_enemy_flag'),
+    *_moves('left', 'step left', 3, 'left'),
+    *_moves('right', 'step right', 3, 'right'),
     _condition('no_enemy_flag', 'no enemy flag is left', 3,
                'enemy_flag().x < 0'),
     # --- step 4: a flag carrier that stays home
     _condition('carry_flag', 'I carry the flag', 4, 'has_flag()'),
     _condition('fought', 'I fought last turn', 4, 'contact().x >= 0'),
     _action('sleep_long', 'sleep as long as I may', 4, 'sleep(MAX_SLEEP);'),
-    _action('to_my_flag', 'step towards my flag, not onto my own', 4, 'to_my_flag();',
-            needs=['to_my_flag']),
+    *_moves('to_my_flag', 'step towards my flag', 4, 'to_my_flag'),
     # --- step 5: several units and their roles
     _condition('friend_ahead', 'one of my own is ahead of me', 5,
                'friend_ahead()', needs=['friend_ahead']),
@@ -107,9 +130,9 @@ VOCABULARY = (
                'me() == {} - 1', Argument(NUMBER, 1, 16)),
     _condition('health_below', 'my health is below {}', 5, 'health() < {}',
                Argument(NUMBER, 1, 10)),
-    _action('back', 'step back, not onto my own', 5, 'back();', needs=['back']),
+    *_moves('back', 'step back', 5, 'back'),
     # --- step 6: the map, and scouting
-    _action('explore', 'explore, not onto my own', 6, 'explore();', needs=['explore']),
+    *_moves('explore', 'explore', 6, 'explore'),
     _condition('nothing_unknown', 'nothing unknown is left', 6,
                'nearest_unknown().d < 0'),
     _condition('enemy_within', 'an enemy is known within {} squares', 6,
@@ -118,11 +141,10 @@ VOCABULARY = (
     _condition('flag_within', 'the enemy flag is within {} squares', 6,
                'flag_within({})', Argument(NUMBER, 1, 18),
                needs=['flag_within']),
-    _action('to_enemy', 'step towards the nearest known enemy, not onto my '
-            'own', 6, 'to_enemy();', needs=['to_enemy']),
-    _action('from_enemy', 'step away from the nearest known enemy, not onto '
-            'my own', 6,
-            'from_enemy();', needs=['from_enemy']),
+    *_moves('to_enemy', 'step towards the nearest known enemy', 6,
+            'to_enemy'),
+    *_moves('from_enemy', 'step away from the nearest known enemy', 6,
+            'from_enemy'),
     # --- step 7: the radio
     _action('tell', 'tell everyone {}', 7, 'say("all", {}, 0, 0);',
             Argument(SIGNAL, None, None), settles=False),
@@ -207,25 +229,28 @@ void forward(void) {
     fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
 }
 """),
-    _Helper('force_forward', (), ('facing',), """\
-/* a step towards the enemy's edge onto whatever is there, one of my own
- * included: a friend that does not move off first is fought, as anyone on
- * a square two units are ordered onto is. Never off the board */
-void force_forward(void) {
-    struct point me = pos();
-    int way = facing();
-    if (map(me.x, me.y + way).kind != OFF_BOARD) {
-        move(way > 0 ? SOUTH : NORTH);
-        halt();
-    }
-}
-"""),
     _Helper('back', (), ('facing', 'fight_step'), """\
 /* a step towards my own edge */
 void back(void) {
     struct point me = pos();
     int way = 0 - facing();
     fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
+}
+"""),
+    _Helper('left', (), ('facing', 'fight_step'), """\
+/* a step to my left, as I face the enemy's edge */
+void left(void) {
+    struct point me = pos();
+    int way = facing();
+    fight_step(me.x + way, me.y, way > 0 ? EAST : WEST);
+}
+"""),
+    _Helper('right', (), ('facing', 'fight_step'), """\
+/* a step to my right, as I face the enemy's edge */
+void right(void) {
+    struct point me = pos();
+    int way = facing();
+    fight_step(me.x - way, me.y, way > 0 ? WEST : EAST);
 }
 """),
     _Helper('friend_ahead', (), ('facing',), """\
@@ -288,11 +313,12 @@ bool flag_within(int steps) {
     return flag.x >= 0 && dist(flag.x, flag.y) <= steps;
 }
 """),
-    _Helper('explore', (
+    _Helper('explore_memory', (
         'int nearest_yet;  /* how near I have been to the unknown square I '
         'am after */',
         'int stalled;      /* turns running I have failed to get nearer */',
-    ), (), """\
+    ), (), ''),
+    _Helper('scout_step', (), ('explore_memory',), """\
 /* a careful step for an explorer, which ends my turn. Stepping onto a
  * square my army knows nothing of is what I am for: it will be known next
  * turn, so I forget how near I had got and start after the next one */
@@ -301,7 +327,8 @@ void scout_step(int x, int y, int direction) {
     if (kind == UNKNOWN) nearest_yet = 0;
     if (kind == UNKNOWN || kind == EMPTY) { move(direction); halt(); }
 }
-
+"""),
+    _Helper('explore', (), ('explore_memory', 'scout_step'), """\
 /* a careful step towards the nearest square my army knows nothing of: down
  * the column towards it, along the row, then a step aside each way. I
  * remember how near I have got; twenty turns no nearer and it is behind
@@ -343,6 +370,78 @@ void listen(void) {
 }
 """)),
 )
+
+# the steps a move ends in, forced: each takes what its plain step takes
+# and a friend's square as well. My own square is never stepped onto - the
+# map calls it a friend's - which is what a step along an axis with no gap
+# would look at
+_FORCED_STEPS = {
+    'fight_step': """\
+/* step onto a square and end my turn, unless it is off the board - one of
+ * my own on it included, who is fought if it does not move off first. An
+ * enemy's square is stepped onto: that is a fight */
+void fight_step_forced(int x, int y, int direction) {
+    struct point me = pos();
+    if (x == me.x && y == me.y) return;
+    if (map(x, y).kind != OFF_BOARD) { move(direction); halt(); }
+}
+""",
+    'careful_step': """\
+/* step onto a square and end my turn, if my army's map calls it unknown or
+ * empty or shows one of my own on it: never onto an enemy I know of, or off
+ * the board */
+void careful_step_forced(int x, int y, int direction) {
+    struct point me = pos();
+    if (x == me.x && y == me.y) return;
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN || kind == EMPTY || kind == FRIEND) {
+        move(direction);
+        halt();
+    }
+}
+""",
+    'scout_step': """\
+/* a careful step for an explorer, which ends my turn: onto a square my
+ * army knows nothing of, or empty, or one of my own's. Stepping onto a
+ * square it knows nothing of is what I am for, so I forget how near I had
+ * got and start after the next one */
+void scout_step_forced(int x, int y, int direction) {
+    struct point me = pos();
+    if (x == me.x && y == me.y) return;
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN) nearest_yet = 0;
+    if (kind == UNKNOWN || kind == EMPTY || kind == FRIEND) {
+        move(direction);
+        halt();
+    }
+}
+""",
+}
+
+# every helper a move is made of: these have twins, and a twin calls the
+# twins of the ones it calls
+_TWINNED = ('fight_step', 'careful_step', 'scout_step', 'walk_at', 'forward',
+            'back', 'left', 'right', 'to_enemy_flag', 'to_my_flag', 'to_enemy',
+            'from_enemy', 'explore')
+
+
+def _twin(helper):
+    """A helper's forced twin: its text with every twinned name it uses
+    given `_forced`, or, for a step, the forced step written above."""
+    if helper.name in _FORCED_STEPS:
+        text = _FORCED_STEPS[helper.name]
+    else:
+        text = re.sub(r'\b(%s)\b' % '|'.join(_TWINNED),
+                      lambda found: found.group(1) + FORCED, helper.text)
+    needs = tuple(name + FORCED if name in _TWINNED else name
+                  for name in helper.needs)
+    return _Helper(helper.name + FORCED, helper.globals, needs, text)
+
+
+# the twins are written after everything else, in the order of the helpers
+# they mirror, which puts every one below what it calls
+_HELPERS = _HELPERS + tuple(_twin(helper) for helper in _HELPERS
+                            if helper.name in _TWINNED)
 
 _HELPER = {helper.name: helper for helper in _HELPERS}
 
@@ -585,6 +684,8 @@ def generate(design, rules):
         out.extend(globals_)
         out.append('')
     for helper in helpers:
+        if not helper.text:
+            continue
         out.extend(helper.text.rstrip('\n').split('\n'))
         out.append('')
     out.append('int main(void) {')

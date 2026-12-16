@@ -126,29 +126,25 @@ squares`; `the enemy flag is within N squares`; `no enemy flag is left`; and
 ### Requirement: Steps That Fight
 
 The vocabulary SHALL hold the actions `step forward, not onto my own`,
-`step back, not onto my own`, `step towards the enemy flag, not onto my
-own`, `step towards my flag, not onto my own` and `step towards the nearest
-known enemy, not onto my own`. Each SHALL order one step and settle the
-turn. None SHALL step onto a square one of the unit's own stands on, or off
-the board, and each SHALL say so in its words; any other square may be
-taken, an enemy's included. A step towards a square SHALL try the direction
-of the longer gap first and then the other.
+`step back, not onto my own`, `step left, not onto my own`, `step right,
+not onto my own`, `step towards the enemy flag, not onto my own`, `step
+towards my flag, not onto my own` and `step towards the nearest known
+enemy, not onto my own`. Left and right SHALL be as the unit faces the
+enemy's edge. Each SHALL order one step and settle the turn. None SHALL
+step onto a square one of the unit's own stands on, or off the board, and
+each SHALL say so in its words; any other square may be taken, an enemy's
+included. A step towards a square SHALL try the direction of the longer gap
+first and then the other.
 
-The vocabulary SHALL also hold `step forward, even onto my own`, unlocked by
-step 2, which SHALL order a step towards the enemy's edge whoever stands on
-that square, and SHALL pass on only where the board ends. A friend on the
-square that moves off it the same turn SHALL make way; one that does not
-SHALL be fought, as any two units ordered onto one square are.
+#### Scenario: Left is as the unit faces
+
+- **WHEN** a unit of the bottom seat and a unit of the top seat each run `step left, not onto my own`
+- **THEN** the first orders a step west and the second a step east
 
 #### Scenario: Forward is towards the enemy's edge
 
 - **WHEN** units of both seats run `step forward, not onto my own`
 - **THEN** each orders a step towards the other's edge of the board
-
-#### Scenario: A forced step goes onto its own
-
-- **WHEN** a unit runs "always, step forward, even onto my own" followed by "always, hold" with one of its own on the square ahead
-- **THEN** the first rule is acted on and the unit orders the step
 
 #### Scenario: Going round its own
 
@@ -164,6 +160,29 @@ SHALL be fought, as any two units ordered onto one square are.
 
 - **WHEN** a unit runs `step towards the enemy flag, not onto my own` and no enemy flag is left
 - **THEN** no step is ordered and the rule passes on
+
+### Requirement: Every Move Has A Forced Twin
+
+Every move that will not go onto one of the unit's own - the steps that
+fight and the steps that avoid - SHALL have a forced twin whose words are
+the move's with `even onto my own` in place of `not onto my own`. The twin
+SHALL do what its move does in every situation but one: where its move
+would pass on, or try another square, because one of the unit's own stands
+on the square, the twin SHALL order the step onto it. A friend that moves
+off that square the same turn SHALL make way; one that does not SHALL be
+fought, as any two units ordered onto one square are. A twin SHALL never
+step onto the unit's own square or off the board. A twin SHALL be unlocked
+by the step that unlocks its move, and not before step 2.
+
+#### Scenario: Mirrors where no friend is in the way
+
+- **WHEN** a move and its twin are run by units of either seat, in the middle of the board and at its edges, with and without an enemy known, and none of the unit's own nearby
+- **THEN** both give the same order and their rules read the same
+
+#### Scenario: A forced step goes onto its own
+
+- **WHEN** a unit runs "always, step forward, even onto my own" followed by "always, hold" with one of its own on the square ahead
+- **THEN** the first rule is acted on and the unit orders the step
 
 ### Requirement: Steps That Avoid
 

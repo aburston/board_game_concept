@@ -64,7 +64,10 @@ walk(async (page, { base, username, password }) => {
   check(JSON.stringify(await offered('action of rule 2')) === JSON.stringify(
     ['step forward, not onto my own', 'sleep', 'hold',
      'step forward, even onto my own',
-     'step towards the enemy flag, not onto my own']),
+     'step towards the enemy flag, not onto my own',
+     'step towards the enemy flag, even onto my own',
+     'step left, not onto my own', 'step left, even onto my own',
+     'step right, not onto my own', 'step right, even onto my own']),
         `the actions offered are ${JSON.stringify(
           await offered('action of rule 2'))}`);
 

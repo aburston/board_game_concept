@@ -11,10 +11,13 @@ lesson: >-
   Every unit knows where the enemy flag stands, always. A step towards it
   takes the longer way first and the other when one of your own is in the
   way, and fights whatever else it meets - so one rule finds a flag that
-  forward never would.
+  forward never would. A unit may now step left and right as well, as it
+  faces the enemy's edge, and every step has a twin that goes even onto
+  one of your own.
 budget: 75
 types: 3
-unlocks: [to_enemy_flag, no_enemy_flag]
+unlocks: [to_enemy_flag, force_to_enemy_flag, left, force_left, right, force_right,
+          no_enemy_flag]
 opponent:
   name: The Corner
   doctrine: a Keep carrying the flag in the corner, asleep until struck, behind three Walls

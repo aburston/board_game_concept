@@ -17,7 +17,8 @@ lesson: >-
   army can deal with what it meets before it walks on.
 budget: 210
 types: 6
-unlocks: [explore, nothing_unknown, enemy_within, flag_within, to_enemy, from_enemy]
+unlocks: [explore, force_explore, nothing_unknown, enemy_within, flag_within,
+          to_enemy, force_to_enemy, from_enemy, force_from_enemy]
 opponent:
   name: Out of Sight
   doctrine: a Keep that walks its own edge with the flag, away from the enemy, two Heavies that strike whatever comes within two squares, and three Lines that hunt the enemy flag

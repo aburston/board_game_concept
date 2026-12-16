@@ -15,7 +15,7 @@ lesson: >-
   is struck, and strikes back.
 budget: 110
 types: 4
-unlocks: [carry_flag, fought, sleep_long, to_my_flag]
+unlocks: [carry_flag, fought, sleep_long, to_my_flag, force_to_my_flag]
 opponent:
   name: The Raiders
   doctrine: three Runners that hunt the enemy flag, and a Keep at home carrying their own

@@ -83,23 +83,33 @@ the entry; once unlocked it is yours for every type, at every step.
 | condition | my energy is below *amount* | 1 | 4 | Holds when the unit's energy is less than the amount: a number from 1 to 100, or *a step*, or *a step and a strike* (see below). |
 | action | sleep *N* turns | 1 | 2 | Sleep for 1 to 100 turns. A sleeping unit does not think and does not pay for thought; it is woken early by a fight on its square. |
 | action | hold | 2 | 2 | Stand on this square, awake. Settles the turn. |
-| action | step forward, even onto my own | 2 | 52 | One step towards the enemy's edge of the board, whoever is on that square. Passes on only where the board ends. A friend that moves off the square this turn makes way, which is how a column keeps close behind its leader; a friend still on it is fought, both of you striking each other, as an enemy would be. |
+| action | step forward, even onto my own | 2 | 83 | The same as *step forward, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | step towards the enemy flag, not onto my own | 3 | 140 | One step towards the nearest enemy flag: along the longer of the two gaps first, and along the other when that way is taken by one of your own or the edge. Passes on when neither will do, and when no enemy flag is left. |
+| action | step towards the enemy flag, even onto my own | 3 | 156 | The same as *step towards the enemy flag, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
+| action | step left, not onto my own | 3 | 75 | One step to the unit's left, as it faces the enemy's edge of the board. Passes on when one of your own is on that square, or the board ends there. An enemy on it is stepped onto, which is a fight. |
+| action | step left, even onto my own | 3 | 83 | The same as *step left, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
+| action | step right, not onto my own | 3 | 75 | One step to the unit's right, as it faces the enemy's edge of the board, with the same care as a step left. |
+| action | step right, even onto my own | 3 | 83 | The same as *step right, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | condition | no enemy flag is left | 3 | 6 | Holds when there is no enemy flag on the board to walk at. |
 | condition | I carry the flag | 4 | 2 | Holds while the unit is carrying your flag. |
 | condition | I fought last turn | 4 | 9 | Holds when the unit was in a fight on its square the turn before, whoever began it. |
 | action | sleep as long as I may | 4 | 2 | Sleep for 100 turns, the longest the game allows, or until a fight on its square wakes it. |
 | action | step towards my flag, not onto my own | 4 | 140 | One step towards your own flag, chosen as a step towards the enemy flag is. Passes on for the unit that carries the flag, which is already there. |
+| action | step towards my flag, even onto my own | 4 | 156 | The same as *step towards my flag, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | condition | one of my own is ahead of me | 5 | 42 | Holds when the next square towards the enemy's edge has one of your own units on it. |
 | condition | I am number *N* of my type | 5 | 4 | Holds for one unit of the type: number 1 is the first of the type's units, number 2 the next, up to 16. It is how units of one type are given different jobs. |
 | condition | my health is below *N* | 5 | 4 | Holds when the unit's health is less than a number from 1 to 10. |
 | action | step back, not onto my own | 5 | 77 | One step towards your own edge of the board, with the same care as a step forward: never onto one of your own. |
+| action | step back, even onto my own | 5 | 85 | The same as *step back, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | explore, not onto my own | 6 | 246 | One careful step towards the nearest square your army knows nothing of. It always settles the turn: when there is nothing left to find, or it has got no nearer for twenty turns, the unit sleeps as long as it may. |
+| action | explore, even onto my own | 6 | 338 | The same as *explore, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | condition | nothing unknown is left | 6 | 9 | Holds when your army's map has no unknown square. |
 | condition | an enemy is known within *N* squares | 6 | 30 | Holds when the nearest enemy on your army's map is within 1 to 18 steps of the unit. |
 | condition | the enemy flag is within *N* squares | 6 | 29 | Holds when the nearest enemy flag is within 1 to 18 steps of the unit. |
 | action | step towards the nearest known enemy, not onto my own | 6 | 144 | One step towards the nearest enemy on your army's map, chosen as a step towards a flag is. Passes on when the army knows of no enemy. |
+| action | step towards the nearest known enemy, even onto my own | 6 | 160 | The same as *step towards the nearest known enemy, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | step away from the nearest known enemy, not onto my own | 6 | 131 | One careful step directly away from the nearest enemy on your army's map. Passes on when the army knows of none, or no careful step leads away. |
+| action | step away from the nearest known enemy, even onto my own | 6 | 177 | The same as *step away from the nearest known enemy, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | tell everyone *signal* | 7 | 8 | Sends the signal to every one of your units that thinks. Never settles the turn. |
 | condition | I heard *signal* | 7 | 7 | Holds when the signal was among the messages waiting for the unit when it began to think. A list with this condition in it also pays to listen, once a turn: 182 ticks at most. |
 
@@ -110,12 +120,22 @@ unit works out which way that is once, on the first turn it thinks, from the
 square it was deployed on - which is always in your own half - and keeps to
 it wherever it goes after.
 
+**Left and right** are as the unit faces the enemy's edge: for a unit of the
+bottom seat, facing north, left is west; for one of the top seat, facing
+south, left is east.
+
 **A step.** Every step is to the next square north, south, east or west. No
-step goes off the board, and every step that says *not onto my own* passes
-on rather than go onto a square one of your own stands on. A step onto an
-enemy's square is a fight. Only *step forward, even onto my own* goes onto a
-friend's square: if the friend has moved off it this turn the way is clear,
-and if not, the two fight as any two units on one square do.
+step goes off the board. A step onto an enemy's square is a fight.
+
+**Not onto my own, and even onto my own.** Every move comes twice. The one
+that says *not onto my own* passes on rather than go onto a square one of
+your own stands on. Its twin, which says *even onto my own*, is the same
+move in every other way - the same squares tried in the same order - but
+takes a friend's square too: if the friend has moved off it this turn the
+way is clear, and if not, the two fight as any two units on one square do.
+A twin is unlocked with its move, and step forward's with step 2, when
+there is first more than one unit to tread on. It costs a little more, for
+the check that keeps it off its own square.
 
 **A careful step.** *Explore* and *step away from the nearest known enemy*
 take only squares your army's map calls unknown or empty: never one it shows
