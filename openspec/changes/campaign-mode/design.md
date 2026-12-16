@@ -319,7 +319,7 @@ The starting ladder, to be tuned against the reference-army tests:
 | Step | Types | Budget | Opponent | Lesson |
 |---|---|---|---|---|
 | 1 | 1 | 20 | a flag post with no attack and no controller, straight ahead | four numbers, walking, and waiting for energy |
-| 2 | 2 | 45 | a Keep that strikes back | a second type, and a carrier that holds its square |
+| 2 | 2 | 45 | a Keep that strikes back hard, once | a second type, and a carrier that holds its square |
 | 3 | 3 | 75 | a Keep in a corner behind Walls | the flag is always known; going round |
 | 4 | 4 | 110 | hunters that come for your flag | a flag carrier that stays home |
 | 5 | 5 | 160 | a rank of Pawns before Lines and a Keep | several units and their roles |
@@ -337,7 +337,7 @@ costs against the budget and what the reference army that wins it spends:
 | Step | Opponent as shipped | Opponent | Reference |
 |---|---|---|---|
 | 1 | a Post (health 6, energy 1) straight ahead | 7 | 17: one Runner, forward |
-| 2 | a Keep with attack 2, asleep until struck | 25 | 42: rest before the fight |
+| 2 | a Keep with attack 10 and energy for one blow, asleep until struck | 38 | 37: a Bearer that holds the flag, two Pikes one behind the other |
 | 3 | a Keep in the corner behind three Walls | 54 | 67: Lances that step towards the flag |
 | 4 | three Runners hunting the flag; a Keep at home | 87 | 100: a Bastion that sleeps with the flag |
 | 5 | four Pawns that advance, three hunting Lines, a Keep | 139 | 160: Lances given roles by their number |
@@ -345,21 +345,32 @@ costs against the budget and what the reference army that wins it spends:
 | 7 | four Runners down the flanks, two Lines up the middle, a Keep between two Heavies on guard | 226 | 249: a Bastion that tells the alarm when struck, Lances that go home on it |
 | 8 | Flag Hunt: the stock army and its programs | 308 | 313: as step 7, nine Lances |
 
-The step 1 Post has energy 1 rather than none, and the step 2 Keep attack 2
-rather than the stock 1, so that a lone unit that only walks loses step 2.
+The step 1 Post has energy 1 rather than none, so that it is a unit and
+can be struck. The step 2 Keep has attack 10, health 10 and energy 10 rather
+than the stock 1, 10 and 5: its one blow destroys any unit, and having
+struck it holds no energy for another until it has rested five turns. No
+unit alone can win step 2: a sweep of lone designs at the step's budget -
+attack 1 to 10, health 1 to 10, compute 1 or 2, the rest in energy, each
+walking with and without waiting for energy - found none that wins, where
+356 of them won against the Keep of attack 2 and energy 5 it replaced; a
+lone unit of attack 10 at best destroys the Keep as it is destroyed, a
+draw. Two units can: the first to walk in draws the blow and the second
+strikes while the Keep is spent. Two units of one type can therefore still
+win step 2; the step asks for a second unit behind the first, and a second
+type only as the cheapest way to carry the flag.
 
 Waiting for energy (`my energy is below` and `sleep`) is unlocked by step 1
 and not step 2, as first planned. Play showed that a step 1 unit designed
 with more health than the Runner - health 8, whose steps cost 2 - walks up
 to the post too spent to strike and can never save up while its only rule
 is to walk, so the step could end undecided for a reason the player had no
-rule to answer. With the waiting rule such a unit wins step 1. The cost is
-that a one-type army that waits for energy and carries enough health also
-wins step 2, which no longer demands a second type of every army. Steps 5, 6 and 7 use the hunter program at the Line's own fare
+rule to answer. With the waiting rule such a unit wins step 1. Steps 5, 6
+and 7 use the hunter program at the Line's own fare
 (`hunter5.c`) and the guard and fugitive programs the doctrines already had.
 
-Steps 2 and 3 are lost by the reference army that won the step before,
-unchanged, so each asks for something new of it. Steps 4, 6, 7 and 8 are won by it: the stock army
+Steps 2 and 3 are not won by the reference army that won the step before,
+unchanged, so each asks for something new of it: step 1's Runners, two of
+them as the formation proposes, draw step 2 with the Keep. Steps 4, 6, 7 and 8 are won by it: the stock army
 fixed as step 8's opponent falls to any army good enough for step 7 with the
 55 points step 8 adds, and steps 4, 6 and 7 are not yet tuned to the earlier
 reference armies. Whether a later step should demand its lesson is for

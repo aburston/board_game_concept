@@ -1,51 +1,55 @@
 # Step two: an opponent that hits back.
 #
-# A Keep, the stock army's own, on the square straight ahead, asleep until
-# struck and striking back when it is. The unit that won step one is worn
-# down by the blows it takes for standing in front of it. What the step
-# gives is a second type and more than twice the points, and the rule that
-# keeps a unit on its square - so the flag can stay at home with one type
-# while another goes to fight.
+# A Keep on the square straight ahead, asleep until struck, that strikes
+# back with attack 10 - enough to destroy any unit a player can design in
+# one blow. Its blow is paid for from its energy like any other, and it
+# holds energy for one blow and no more: once it has struck, it needs five
+# turns' rest before it can strike again. So no unit alone can win here -
+# whatever walks in first is destroyed - but a second unit close behind
+# strikes while the Keep is spent. The flag must stay out of it, on a unit
+# of a second type that holds its square.
 step: 2
 name: The Keep
 lesson: >-
-  This opponent strikes back. Every unit that walks into it takes a blow for
-  every blow it gives, and the unit carrying your flag is lost with the
-  fight if it goes too. Your army may now hold two types: one to fight, and
-  one to carry the flag that holds its square and stays out of it.
+  This Keep strikes back hard enough to destroy any unit in one blow, but a
+  blow costs it its attack in energy, and it holds enough for only one.
+  The first unit to walk in draws the blow; a second close behind strikes
+  while the Keep is spent. Your army may now hold two types: send the
+  fighters one behind the other, and give the flag to a unit of the other
+  type that holds its square.
 budget: 45
 types: 2
 unlocks: [hold]
 opponent:
   name: The Keep
-  doctrine: one Keep carrying the flag straight ahead, asleep until struck, striking back
+  doctrine: one Keep carrying the flag straight ahead, asleep until struck, that strikes back hard enough to destroy any unit and then needs five turns to strike again
   rebuild: true
   types:
-    - {name: Keep, symbol: K, attack: 2, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+    - {name: Keep, symbol: K, attack: 10, health: 10, energy: 10, compute: 8, program: programs/warden.c}
   units:
     - [Keep, keep1, 3, 0]
   flag: keep1
 reference:
   types:
-    - name: Runner
-      symbol: r
-      attack: 2
-      health: 4
-      energy: 10
+    - name: Bearer
+      symbol: b
+      attack: 0
+      health: 1
+      energy: 1
       compute: 1
       rules:
         - {when: {id: always}, do: {id: hold}}
-    - name: Lance
-      symbol: '!'
+    - name: Pike
+      symbol: p
       attack: 5
-      health: 6
-      energy: 12
-      compute: 2
+      health: 1
+      energy: 10
+      compute: 1
       rules:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: forward}}
-        - {when: {id: always}, do: {id: sleep, value: 1}}
   units:
-    - [Runner, runner1, 3, 0]
-    - [Lance, lance1, 3, 1]
-  flag: runner1
+    - [Bearer, bearer1, 2, 0]
+    - [Pike, pike1, 3, 1]
+    - [Pike, pike2, 3, 0]
+  flag: bearer1

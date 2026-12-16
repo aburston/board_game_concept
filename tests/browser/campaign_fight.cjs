@@ -5,8 +5,8 @@
 // open and its army has room for another type, and the fight opens in the
 // replay, where its unit's rule reads "acted on", by a word and a sign.
 // The ladder then shows step one won; the step offers the fight that first
-// won it and the latest. Step two, fought with the same army, is lost: it
-// is told so and on which turn its flag fell. A second account's program
+// won it and the latest. Step two, fought by a lone Runner, is lost: it is
+// told so and on which turn its flag fell. A second account's program
 // halts, and the rule it halted in reads "halted here".
 
 const { walk, check, signIn, said, turnShown } = require('./walk.cjs');
@@ -114,8 +114,16 @@ walk(async (page, { base, username, password, halter }) => {
   check(await page.locator('.fight-result .opened').count() === 0,
         'a fight watched again says again that it opened a step');
 
-  // --- losing: told so, and on which turn the flag fell
+  // --- losing: told so, and on which turn the flag fell. The Runner
+  // alone carries the flag into the Keep, which destroys it in one blow
   await page.goto(`${base}/#/campaign/step/2`);
+  await page.locator('.formation').waitFor();
+  const second = page.getByRole('button', { name: 'take back runner2' });
+  if (await second.count()) {
+    await second.click();
+    await page.locator('.formation-units tr[data-unit="runner2"]')
+      .waitFor({ state: 'detached' });
+  }
   await page.locator('.fight-button').click();
   await result.waitFor({ timeout: 60000 });
   await page.locator('.fight-result.lost').waitFor();

@@ -782,11 +782,9 @@ def test_a_later_loss_locks_nothing(campaign):
     win(campaign, '1')
     win(campaign, '2')
     assert campaign.overview()['furthest'] == 3
-    # the army that won step one, unchanged, loses to the Keep of step two
-    campaign.change_type('Lance', rules=FORWARD)
-    campaign.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7},
-                           {'type': 'Runner', 'x': 3, 'y': 6}], 'runner1')
-    campaign.change_type('Runner', rules=FORWARD)
+    # a lone unit carrying the flag walks into the Keep of step two and is
+    # destroyed by its first blow
+    campaign.arrange('2', [{'type': 'Pike', 'x': 3, 'y': 7}], 'pike1')
     lost = campaign.fight('2')
     assert lost['result'] == service.LOST
     assert lost['score'] is None
@@ -803,8 +801,9 @@ def test_an_earlier_step_is_fought_again_with_the_army_as_it_now_is(
     have since been changed and the vocabulary since unlocked."""
     win(campaign, '1')
     win(campaign, '2')
-    campaign.change_type('Runner', {'attack': 3},
+    campaign.change_type('Pike', {'attack': 3, 'health': 4},
                          [rule('energy_below', 'sleep', 2, 1)] + FORWARD)
+    campaign.arrange('1', [{'type': 'Pike', 'x': 3, 'y': 7}], 'pike1')
     again = campaign.fight('1')
     assert again['result'] == service.WON
     assert again['score']['points'] == 18 <= 20
@@ -813,9 +812,9 @@ def test_an_earlier_step_is_fought_again_with_the_army_as_it_now_is(
                                  base_path=campaign.store.root(ACCOUNT))
     mine = repository.read_player(2)
     assert mine['budget'] == 20
-    assert sorted(mine['types']) == ['Runner']
-    assert mine['types']['Runner']['attack'] == 3
-    assert 'energy() < 2' in mine['types']['Runner']['program']
+    assert sorted(mine['types']) == ['Pike']
+    assert mine['types']['Pike']['attack'] == 3
+    assert 'energy() < 2' in mine['types']['Pike']['program']
     assert (again['fought'], again['wins']) == (2, 2)
 
 
@@ -920,33 +919,41 @@ def test_a_kept_turn_shows_what_a_seat_is_shown(campaign):
             for turn in kept['turns']]
     first = seen[1]
     assert sorted((unit['player'], unit['name']) for unit in first['units']
-                  ) == [(1, 'keep1'), (2, 'lance1'), (2, 'runner1')]
+                  ) == [(1, 'keep1'), (2, 'bearer1'), (2, 'pike1'),
+                        (2, 'pike2')]
     assert first['board']['rows'][0][3] == 'K'
     assert any(turn['events'] for turn in seen)
     traces = [trace for turn in seen for trace in turn['traces']]
     assert traces and {trace['player'] for trace in traces} == {2}
-    assert {trace['unit'] for trace in traces} == {'lance1', 'runner1'}
+    assert {trace['unit'] for trace in traces} == {'bearer1', 'pike1',
+                                                   'pike2'}
     for turn in seen:
         text = repr(turn)
         assert 'compute' not in text
         assert 'sleep(MAX_SLEEP)' not in text
-    lance = [trace for trace in traces if trace['unit'] == 'lance1']
-    assert all(len(trace['rules']) == 3 for trace in lance)
-    assert [listed['sentence'] for listed in lance[0]['rules']] == [
+    pikes = [trace for trace in traces if trace['unit'] == 'pike2']
+    assert all(len(trace['rules']) == 2 for trace in pikes)
+    assert [listed['sentence'] for listed in pikes[0]['rules']] == [
         'when my energy is below a step and a strike, sleep 1 turn',
-        'always, step forward', 'always, sleep 1 turn']
+        'always, step forward']
     states = {tuple(listed['status'] for listed in trace['rules'])
-              for trace in lance}
-    walked = (rule_program.PASSED_OVER, rule_program.ACTED_ON,
-              rule_program.NOT_REACHED)
-    rested = (rule_program.ACTED_ON, rule_program.NOT_REACHED,
-              rule_program.NOT_REACHED)
-    unreached = (rule_program.NOT_REACHED,) * 3
-    assert {walked, rested} <= states <= {walked, rested, unreached}
-    # a turn slept through reached no rule
-    slept = [trace for trace in lance if trace['slept']]
+              for trace in pikes}
+    # the second Pike walks, and waits behind the first, whose square is
+    # the one it would step to
+    walked = (rule_program.PASSED_OVER, rule_program.ACTED_ON)
+    blocked = (rule_program.PASSED_OVER, rule_program.PASSED_ON)
+    rested = (rule_program.ACTED_ON, rule_program.NOT_REACHED)
+    assert {walked, blocked} <= states <= {walked, blocked, rested}
+    # a turn slept through reached no rule: step three's Lances rest
+    win(campaign, '3')
+    slept = [trace
+             for turn in campaign.kept_fight('3', service.LATEST)['turns']
+             for trace in campaign.kept_turn('3', service.LATEST,
+                                             turn)['traces']
+             if trace['slept']]
     assert slept and all(
-        tuple(listed['status'] for listed in trace['rules']) == unreached
+        set(listed['status'] for listed in trace['rules']) == {
+            rule_program.NOT_REACHED}
         for trace in slept)
 
 

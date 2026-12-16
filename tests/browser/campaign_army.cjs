@@ -23,8 +23,8 @@ walk(async (page, { base, username, password }) => {
   // --- designing a type: the cost moves with the design
   const form = page.locator('.add-type');
   const cost = form.locator('.type-cost');
-  await form.getByLabel('Name').fill('Pike');
-  await form.getByLabel('Symbol (one character)').fill('p');
+  await form.getByLabel('Name').fill('Glaive');
+  await form.getByLabel('Symbol (one character)').fill('g');
   check(await said(cost) === '4', `an untouched design costs ${await said(cost)}`);
   await form.getByLabel('Attack (0–10)').fill('5');
   check(await said(cost) === '8', `with attack 5 the cost reads ${await said(cost)}`);
@@ -33,7 +33,7 @@ walk(async (page, { base, username, password }) => {
   await form.getByLabel('Compute (0–10)').fill('2');
   check(await said(cost) === '25', `the design costs ${await said(cost)}, not 25`);
   await form.getByRole('button', { name: 'Add type' }).click();
-  const pike = page.locator('.army-type[data-type="Pike"]');
+  const pike = page.locator('.army-type[data-type="Glaive"]');
   await pike.waitFor();
 
   // --- a full army says which step makes room, and offers no more
@@ -145,7 +145,7 @@ walk(async (page, { base, username, password }) => {
   await warning.waitFor({ state: 'detached' });
 
   // --- starting from a doctrine
-  const doctrine = pike.getByLabel('a doctrine for Pike to start from');
+  const doctrine = pike.getByLabel('a doctrine for Glaive to start from');
   const names = await doctrine.locator('option').allInnerTexts();
   check(names.length >= 1 && names[0].startsWith('hunter:'),
         `the doctrines offered are ${JSON.stringify(names)}`);
@@ -162,23 +162,23 @@ walk(async (page, { base, username, password }) => {
   check((await sentences()).length === 2, 'a doctrine\'s rule cannot be removed');
 
   // --- removing a type that formations use is confirmed first
-  const runner = page.locator('.army-type[data-type="Runner"]');
-  await runner.getByRole('button', { name: 'Remove Runner' }).click();
-  const confirm = runner.locator('.confirm-remove');
+  const used = page.locator('.army-type[data-type="Pike"]');
+  await used.getByRole('button', { name: 'Remove Pike' }).click();
+  const confirm = used.locator('.confirm-remove');
   await confirm.waitFor();
-  check((await said(confirm)).includes('formation of step 1, step 2')
+  check((await said(confirm)).includes('formation of step 2')
         && (await said(confirm)).includes('takes them out'),
         `the confirmation reads "${await said(confirm)}"`);
-  check(await page.locator('.army-type[data-type="Runner"]').count() === 1,
+  check(await page.locator('.army-type[data-type="Pike"]').count() === 1,
         'the type was removed before it was confirmed');
-  await runner.getByRole('button', { name: 'Keep Runner' }).click();
+  await used.getByRole('button', { name: 'Keep Pike' }).click();
   await confirm.waitFor({ state: 'detached' });
   await page.reload();
-  await page.locator('.army-type[data-type="Runner"]').waitFor();
-  await runner.getByRole('button', { name: 'Remove Runner' }).click();
-  await runner.getByRole('button', { name: 'Remove Runner and its units' })
+  await page.locator('.army-type[data-type="Pike"]').waitFor();
+  await used.getByRole('button', { name: 'Remove Pike' }).click();
+  await used.getByRole('button', { name: 'Remove Pike and its units' })
     .click();
-  await runner.waitFor({ state: 'detached' });
+  await used.waitFor({ state: 'detached' });
   check((await said(room)) === 'The army holds 2 of the 3 types it may hold.',
         `after removing a type the room reads "${await said(room)}"`);
   check(await page.locator('.add-type').count() === 1,

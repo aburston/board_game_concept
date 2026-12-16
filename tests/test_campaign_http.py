@@ -412,8 +412,8 @@ def test_a_briefing_says_nothing_of_the_opponents_compute_or_programs(ada):
     assert answer.status_code == 200
     brief = answer.get_json()['briefing']
     keep = brief['opponent']['types'][0]
-    assert keep == {'name': 'Keep', 'symbol': 'K', 'attack': 2,
-                    'health': 10, 'energy': 5}
+    assert keep == {'name': 'Keep', 'symbol': 'K', 'attack': 10,
+                    'health': 10, 'energy': 10}
 
     said = answer.get_data(as_text=True)
     step = content.read_step(2)
@@ -545,7 +545,10 @@ def test_step_three_is_refused_before_step_two_is_won(ada):
 
 def test_a_lost_fight_is_answered_as_lost_and_opens_nothing(ada):
     ada.win(1)
-    # step one's army, unchanged, walks at the Keep and is worn down
+    # step one's Runner alone, carrying the flag, walks at the Keep and is
+    # destroyed by its first blow
+    ada.put('/campaign/steps/2/formation', {
+        'units': [{'type': 'Runner', 'x': 3, 'y': 7}], 'flag': 'runner1'})
     answer = ada.post('/campaign/steps/2/fight')
     assert answer.status_code == 200
     fight = answer.get_json()['fight']
@@ -588,40 +591,40 @@ def test_a_kept_fight_is_read_in_the_shape_of_a_games_record(app, ada):
         for trace in view['traces']:
             # the player's own, and nothing of the opponent's controller
             assert trace['player'] == service.PLAYER_SEAT
-            assert trace['unit'] in ('runner1', 'lance1')
-            assert trace['type'] in ('Runner', 'Lance')
-            assert len(trace['rules']) == (1 if trace['type'] == 'Runner'
-                                           else 3)
+            assert trace['unit'] in ('bearer1', 'pike1', 'pike2')
+            assert trace['type'] in ('Bearer', 'Pike')
+            assert len(trace['rules']) == (1 if trace['type'] == 'Bearer'
+                                           else 2)
             for rule in trace['rules']:
                 assert set(rule) == {'sentence', 'status'}
                 statuses.add(rule['status'])
         assert 'keep1' not in {trace['unit'] for trace in view['traces']}
     assert 'acted on' in statuses and 'passed over' in statuses
-    assert 'not reached' in statuses
+    assert 'tried and passed on' in statuses
     assert statuses <= {'not reached', 'passed over', 'tried and passed on',
                         'acted on', 'halted here'}
 
     # the first turn anything thought on: the turns before it are the
     # empty board and the two setups published
     first = ada.get('/campaign/steps/2/fights/latest/turns/2')
-    lance = [trace for trace in first.get_json()['turn']['traces']
-             if trace['unit'] == 'lance1'][0]
-    assert [rule['sentence'] for rule in lance['rules']] == [
+    pike = [trace for trace in first.get_json()['turn']['traces']
+            if trace['unit'] == 'pike1'][0]
+    assert [rule['sentence'] for rule in pike['rules']] == [
         'when my energy is below a step and a strike, sleep 1 turn',
-        'always, step forward', 'always, sleep 1 turn']
-    assert [rule['status'] for rule in lance['rules']] == [
-        'passed over', 'acted on', 'not reached']
+        'always, step forward']
+    assert [rule['status'] for rule in pike['rules']] == [
+        'passed over', 'acted on']
 
     known = ada.get(f'/campaign/steps/2/fights/latest/turns/{turns[0]}'
                     f'?known=1')
     assert known.status_code == 200
 
-    listing = ada.get('/campaign/steps/2/fights/latest/programs/Lance')
+    listing = ada.get('/campaign/steps/2/fights/latest/programs/Pike')
     assert listing.status_code == 200
     program = listing.get_json()['program']
-    assert program['type'] == 'Lance' and program['lines']
+    assert program['type'] == 'Pike' and program['lines']
     assert [rule['sentence'] for rule in program['rules']] == \
-        [rule['sentence'] for rule in lance['rules']]
+        [rule['sentence'] for rule in pike['rules']]
     assert all({'test', 'act'} <= set(rule) for rule in program['rules'])
     # the opponent's type is not the account's to read
     refused(ada.get('/campaign/steps/2/fights/latest/programs/Keep'), 404)

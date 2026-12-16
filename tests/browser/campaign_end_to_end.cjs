@@ -1,13 +1,14 @@
 // The campaign from the beginning, through the interface alone.
 //
 // A new player registers, designs a Runner that walks forward and wins
-// step one with it; makes the Runner hold, designs a Lance that rests
-// before it fights and wins step two with the two; turns the Lance on the
-// enemy flag and wins step three with a second Lance beside the first -
-// each step's reference army, entered by choosing. It then changes the
-// Runner, goes back to step one and fights it again, which locks nothing,
-// and watches the fight that first won step one, where the Runner's rule is
-// the one it carried then. The lobby's list of games is what it was before.
+// step one with it; makes the Runner hold the flag, designs a Pike that
+// rests before it fights and wins step two with two Pikes one behind the
+// other; designs a Lance that goes at the enemy flag and wins step three
+// with two Lances beside the Runner - each army entered by choosing. It
+// then changes the Runner, goes back to step one and fights it again, which
+// locks nothing, and watches the fight that first won step one, where the
+// Runner's rule is the one it carried then. The lobby's list of games is
+// what it was before.
 
 const { walk, check, said, turnShown } = require('./walk.cjs');
 
@@ -130,9 +131,30 @@ walk(async (page, { base, username, password }) => {
   await arrange(page, base, '1', [['Runner', 3, 7, 'runner1']], 'runner1');
   const first = await fight(page, 'won');
 
-  // --- step two: the Runner holds, a Lance rests before it fights
+  // --- step two: the Runner holds the flag, two Pikes rest before they
+  // fight and walk in one behind the other
   await toArmy(page, base);
   await choose(runner, 'action of rule 1', 'hold', 'always, hold');
+  const pike = await design(page, 'Pike', 'p', [5, 1, 7, 1]);
+  for (let i = 0; i < 2; i += 1) {
+    await pike.getByRole('button', { name: 'Add a rule' }).click();
+    await pike.locator('.rule').nth(i).waitFor();
+  }
+  await choose(pike, 'condition of rule 1', 'my energy is below',
+               'when my energy is below');
+  await choose(pike, 'action of rule 1', 'sleep', 'sleep 1 turn');
+  const resting = 'when my energy is below a step and a strike, sleep 1 turn';
+  await choose(pike, 'condition of rule 1: how much', 'a step and a strike',
+               resting);
+  await rulesRead(pike, [resting, 'always, step forward'],
+                  'the Pike\'s rules');
+  await arrange(page, base, '2', [['Runner', 2, 7, 'runner1'],
+                                  ['Pike', 3, 6, 'pike1'],
+                                  ['Pike', 3, 7, 'pike2']], 'runner1');
+  await fight(page, 'won');
+
+  // --- step three: a third type, Lances that go at the enemy flag
+  await toArmy(page, base);
   const lance = await design(page, 'Lance', '!', [5, 6, 12, 2]);
   for (let i = 0; i < 3; i += 1) {
     await lance.getByRole('button', { name: 'Add a rule' }).click();
@@ -141,20 +163,11 @@ walk(async (page, { base, username, password }) => {
   await choose(lance, 'condition of rule 1', 'my energy is below',
                'when my energy is below');
   await choose(lance, 'action of rule 1', 'sleep', 'sleep 1 turn');
-  const resting = 'when my energy is below a step and a strike, sleep 1 turn';
   await choose(lance, 'condition of rule 1: how much', 'a step and a strike',
                resting);
-  await choose(lance, 'action of rule 3', 'sleep', 'always, sleep 1 turn');
-  await rulesRead(lance, [resting, 'always, step forward',
-                          'always, sleep 1 turn'], 'the Lance\'s rules');
-  await arrange(page, base, '2', [['Runner', 3, 7, 'runner1'],
-                                  ['Lance', 3, 6, 'lance1']], 'runner1');
-  await fight(page, 'won');
-
-  // --- step three: the Lances go at the enemy flag
-  await toArmy(page, base);
   await choose(lance, 'action of rule 2', 'step towards the enemy flag',
                'always, step towards the enemy flag');
+  await choose(lance, 'action of rule 3', 'sleep', 'always, sleep 1 turn');
   await page.reload();
   await lance.waitFor();
   await rulesRead(lance, [resting, 'always, step towards the enemy flag',
