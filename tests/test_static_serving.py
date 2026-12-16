@@ -562,7 +562,7 @@ def test_a_unit_keeps_its_element_so_a_turn_is_seen_as_movement():
 
 def test_the_replay_opens_at_the_final_turn_with_the_result():
     play = _module('play.js')
-    assert 'renderReplay(game, seatReader(game))' in _function(
+    assert 'renderReplay(game, seatReader(game),' in _function(
         play, 'renderPlay')
     screen = _function(play, 'renderReplay')
     assert 'const wanted = replay.turn === null ? last : replay.turn;' in screen
@@ -905,7 +905,7 @@ def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
     rest = play.replace(reader, '')
     assert 'api.readTurn(' not in rest
     assert 'api.readProgram(' not in rest
-    assert 'export function renderReplay(game, reader)' in play
+    assert 'export function renderReplay(game, reader, ways)' in play
     # the keyboard and the play timer drive whichever replay is on the
     # screen, on whichever route drew it
     keys = _function(play, 'handleKey')

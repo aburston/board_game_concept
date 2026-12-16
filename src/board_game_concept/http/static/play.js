@@ -90,7 +90,8 @@ export function renderPlay() {
     return wrap;
   }
 
-  wrap.append(renderReplay(game, seatReader(game)));
+  wrap.append(renderReplay(game, seatReader(game),
+                          () => [link('← lobby', '#/')]));
   return wrap;
 }
 
@@ -103,7 +104,7 @@ export function renderPlay() {
  * the record holds are `state.replay.turns`, which whoever opens the replay
  * fills from `reader.listTurns()`.
  */
-export function renderReplay(game, reader) {
+export function renderReplay(game, reader, ways) {
   const wrap = element('div', { class: 'replay' });
   const watching = game.number === 1000 || game.number === 0;
   watched = { game, reader, route: where() };
@@ -141,6 +142,9 @@ export function renderReplay(game, reader) {
   side.append(renderForces(game, record));
   layout.append(side);
   wrap.append(layout);
+  // the way out, again below the board: on a narrow screen the links at the
+  // top are a long way up from the turn being looked at
+  if (ways) wrap.append(element('p', { class: 'replay-ways' }, ...ways()));
 
   wrap.append(renderTurnReport(game, record));
   wrap.append(renderKeys(watching));

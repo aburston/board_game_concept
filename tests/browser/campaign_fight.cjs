@@ -5,9 +5,10 @@
 // open and its army has room for another type, and the fight opens in the
 // replay, where its unit's rule reads "acted on", by a word and a sign.
 // The ladder then shows step one won; the step offers the fight that first
-// won it and the latest. Step two, fought by a lone Runner, is lost: it is
-// told so and on which turn its flag fell. A second account's program
-// halts, and the rule it halted in reads "halted here".
+// won it and the latest, each opened at its final turn, and the step is
+// reached again from below the board. Step two, fought by a lone Runner,
+// is lost: it is told so and on which turn its flag fell. A second
+// account's program halts, and the rule it halted in reads "halted here".
 
 const { walk, check, signIn, said, turnShown } = require('./walk.cjs');
 
@@ -83,9 +84,17 @@ walk(async (page, { base, username, password, halter }) => {
   await page.locator('.traces .fold-toggle').click();
   await page.locator('.ran-listing tr.ran').first().waitFor();
 
-  // --- the ladder: one won with its best, the next open
-  await page.locator('.back-to-step').click();
+  // --- the way back is offered below the board as well as above it, and
+  // the step it leads to opens at its top
+  const below = page.locator('.replay-ways .back-to-step');
+  check(await below.count() === 1, 'no way back is offered below the board');
+  await below.scrollIntoViewIfNeeded();
+  await below.click();
   await page.locator('.kept-fights').waitFor();
+  check(await page.evaluate(() => window.scrollY) === 0,
+        'the step opened partway down the page');
+
+  // --- the ladder: one won with its best, the next open
   await page.goto(`${base}/#/campaign`);
   await page.locator('.ladder').waitFor();
   const rungs = page.locator('.ladder > .rung');
@@ -113,6 +122,11 @@ walk(async (page, { base, username, password, halter }) => {
         'the first win is not shown as it ended');
   check(await page.locator('.fight-result .opened').count() === 0,
         'a fight watched again says again that it opened a step');
+  // at its final turn, with no unit chosen: not at the turn and the unit
+  // last looked at in the fight before
+  await turnShown(page, turns);
+  check(await page.locator('.trace-detail').count() === 0,
+        'a fight opened again shows the unit last chosen');
 
   // --- losing: told so, and on which turn the flag fell. The Runner
   // alone carries the flag into the Keep, which destroys it in one blow

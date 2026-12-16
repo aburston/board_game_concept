@@ -483,6 +483,17 @@ export function link(text, hash, attributes) {
 
 // --- start
 
-window.addEventListener('hashchange', () => { load(); });
+// A new address is a new screen: it opens at its top, and a replay it shows
+// opens at its final turn. The page used to keep where it was scrolled to,
+// and a game's replay the turn last looked at, so a fight opened again from
+// elsewhere came up partway down, at an old turn, its way back out of sight
+export function leaving() {
+  state.replay = freshReplay([], state.replay.speed);
+  state.selected = [];
+  state.campaign.fight = null;
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', () => { leaving(); load(); });
 window.addEventListener('DOMContentLoaded', () => { load(); });
 if (document.readyState !== 'loading') load();

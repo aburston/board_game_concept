@@ -185,7 +185,7 @@ walk(async (page, { base, username, password }) => {
   await turnShown(page, last);
 
   // --- and out again
-  await go(page.locator('.back-to-step'), 'the way back to the step');
+  await go(page.locator('.back-to-step').first(), 'the way back to the step');
   await page.keyboard.press('Enter');
   await page.locator('.kept-fights .watch-latest').waitFor();
 });

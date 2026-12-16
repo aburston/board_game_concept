@@ -962,10 +962,11 @@ function renderFight(route) {
   const title = brief.step ? `Step ${brief.step} — ${brief.name}` : brief.name;
   wrap.append(element('h1', {}, `${title}: `,
                       KEPT_WORDS[route.which] || route.which));
-  wrap.append(element('p', {},
+  const ways = () => [
     link('← the step', stepHash(route.key), { class: 'back-to-step' }),
     ' · ', link('the ladder', '#/campaign'), ' · ',
-    link('your army', '#/campaign/army')));
+    link('your army', '#/campaign/army')];
+  wrap.append(element('p', {}, ...ways()));
 
   // how it ended, and what it opened where this is the fight just fought
   const just = route.which === 'latest' && held.result
@@ -1006,6 +1007,6 @@ function renderFight(route) {
     outcome: fought.outcome || { decided: false },
     board: { size_x: brief.size_x || 8, size_y: brief.size_y || 8 },
   };
-  wrap.append(renderReplay(game, fightReader(route.key, route.which)));
+  wrap.append(renderReplay(game, fightReader(route.key, route.which), ways));
   return wrap;
 }
