@@ -44,7 +44,10 @@ walk(async (page, { base, username, password, seat, unit, enemy }) => {
   const heading = await page.locator('.program-run h3').innerText();
   check(/program on turn 2/.test(heading), `the listing is headed "${heading}"`);
 
-  // --- an opposing unit: no trace, and so no program
+  // --- an opposing unit: no trace, and so no program. The bubble over the
+  // board is put away first, as it may cover the unit
+  await page.keyboard.press('Escape');
+  await page.locator('.speech-bubble').waitFor({ state: 'detached' });
   await page.locator(`[data-key="${enemy}"]`).first().click();
   await page.locator(`[data-key="${enemy}"].selected, .board`).first().waitFor();
   check(await page.locator('.ran-listing').count() === 0,

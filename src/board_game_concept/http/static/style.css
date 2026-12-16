@@ -172,6 +172,66 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; }
 .board .selected { fill: none; stroke: var(--mine); stroke-width: 3; stroke-dasharray: 4 3; }
 
+/* what the chosen unit did, said in a bubble beside it on the board. The
+   script puts it below or above the unit's square and its tail at the
+   square's middle; it is hidden until it has been put there */
+.board-stage { position: relative; }
+.speech-bubble {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  width: min(100%, 24rem);
+  box-sizing: border-box;
+  background: var(--card);
+  border: 2px solid var(--mine);
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  visibility: hidden;
+}
+.speech-bubble.placed { visibility: visible; }
+.speech-bubble .bubble-body {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+}
+.speech-bubble .bubble-tail {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: calc(var(--tail, 50%) - 9px);
+  background: var(--card);
+  border: 2px solid var(--mine);
+  transform: rotate(45deg);
+}
+.speech-bubble.below .bubble-tail { top: -9px; }
+.speech-bubble.above .bubble-tail { bottom: -9px; }
+.speech-bubble.adrift .bubble-tail { display: none; }
+.speech-bubble .bubble-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.speech-bubble .bubble-close { font-size: 1.25rem; line-height: 1; }
+/* small, so that it leaves most of the board in sight */
+.speech-bubble { font-size: 0.875rem; }
+.speech-bubble h3, .speech-bubble .rule-run h3 { margin: 0.4rem 0 0.2rem; font-size: 0.9rem; }
+.speech-bubble p { margin: 0.25rem 0; }
+/* what the controller thought and ordered, a plain line under the rules */
+.speech-bubble .trace-detail {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+}
+.speech-bubble .rule-run h3:first-child { margin-top: 0.25rem; }
+.speech-bubble .rule-statuses { margin: 0.2rem 0; }
+
 
 /* a unit moves by a change of transform; the transition is the animation */
 .board .unit { transition: transform 320ms ease; }

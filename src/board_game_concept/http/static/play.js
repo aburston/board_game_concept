@@ -245,7 +245,10 @@ function renderReplayBoard(game, record) {
   const flags = flagsOf(record, units);
   const known = record.known ? knownMap(record) : null;
 
-  card.append(renderBoard(record.board, units, {
+  // the board, and over it the bubble that says what the chosen unit did
+  const stage = element('div', { class: 'board-stage' });
+  card.append(stage);
+  stage.append(renderBoard(record.board, units, {
     mine: watching ? null : game.number,
     selected: state.selected,
     cursor: state.cursor,
@@ -270,9 +273,16 @@ function renderReplayBoard(game, record) {
     },
     onSquare: (x, y) => set({ selected: [], cursor: { x, y } }),
   }));
+  const bubble = renderBubble(game, record);
+  if (bubble) {
+    stage.append(bubble);
+    // placed once it is on the page, where the square it points at can be
+    // measured
+    window.requestAnimationFrame(placeBubble);
+  }
   card.append(renderControls(game, record));
-  // on a narrow screen the traces are in the other pane: what the chosen
-  // unit did, and its rules, are drawn here under the controls instead
+  // on a narrow screen the traces are in the other pane: the chosen unit's
+  // program, when it is shown, is drawn here under the controls instead
   if (chosenUnderBoard()) {
     const chosen = renderChosen(game, record);
     if (chosen) card.append(chosen);
@@ -562,7 +572,10 @@ function renderTraces(game, record) {
         (each) => each.player === trace.player && each.name === trace.unit);
       set({ selected: key === chosen ? [] : [key],
             cursor: unit && unit.x !== null ? { x: unit.x, y: unit.y }
-                                            : state.cursor });
+                                            : state.cursor,
+            // the bubble is on the board: a narrow screen showing the
+            // traces in its place turns to the board to show it
+            ...(key !== chosen && NARROW.matches ? { pane: 'board' } : {}) });
     };
     row.addEventListener('click', choose);
     row.addEventListener('keydown', (event) => {
@@ -610,43 +623,132 @@ function chosenUnderBoard() {
 }
 
 /**
- * The unit chosen on the board or in the traces: what its controller did
- * this turn and, for a campaign unit, each of its rules and what the turn
- * did with it. Nothing where no unit is chosen.
+ * The program of the unit chosen on the board or in the traces, with what
+ * ran marked: always for a program written in C, and for a campaign unit's
+ * rules when its player asks for the C they became. Nothing otherwise.
  */
 function renderChosen(game, record) {
   const chosen = state.selected[0] || null;
   if (!chosen) return null;
-  const box = element('div', { class: 'chosen-unit' });
   const trace = (record.traces || []).find(
     (each) => `${each.player}/${each.unit}` === chosen);
+  if (!trace || (Array.isArray(trace.rules) && !state.replay.showC)) {
+    return null;
+  }
+  return element('div', { class: 'chosen-unit' },
+                 renderProgramRun(record, trace));
+}
+
+// --- the bubble: what the chosen unit did, said beside it on the board
+
+/**
+ * What the chosen unit did this turn, in a bubble pointing at it: what its
+ * controller thought and ordered and, for a campaign unit, each of its
+ * rules with what the turn did with it. A unit whose thinking is not this
+ * seat's to see, or that did not think, says so.
+ */
+function renderBubble(game, record) {
+  const chosen = state.selected[0] || null;
+  if (!chosen) return null;
+  const [player, ...rest] = chosen.split('/');
+  const name = rest.join('/');
+  const unit = (record.units || []).find(
+    (each) => `${each.player}/${each.name}` === chosen);
+  const trace = (record.traces || []).find(
+    (each) => `${each.player}/${each.unit}` === chosen);
+  const bubble = element('div', {
+    class: 'speech-bubble', role: 'region',
+    'aria-label': `what ${name} did on turn ${record.turn}`,
+  });
+  if (unit && unit.x !== null && unit.x !== undefined) {
+    bubble.dataset.x = unit.x;
+    bubble.dataset.y = unit.y;
+  }
+  bubble.append(element('span', { class: 'bubble-tail', 'aria-hidden': 'true' }));
+  const body = element('div', { class: 'bubble-body' });
+  bubble.append(body);
+  body.append(element('div', { class: 'bubble-head' },
+    element('strong', {}, `${name} on turn ${record.turn}`),
+    button('×', () => set({ selected: [] }),
+           { class: 'link bubble-close', 'aria-label': `close ${name}` })));
   if (!trace) {
-    const [player, name] = chosen.split('/');
     const watching = game.number === 1000 || game.number === 0;
-    box.append(element('p', { class: 'small muted not-traced' },
+    body.append(element('p', { class: 'small muted not-traced' },
       !watching && Number(player) !== game.number
         ? `${name} is not yours: how it thinks is not shown.`
         : `${name} did not think this turn.`));
-    return box;
+    return bubble;
   }
-  box.append(renderTraceDetail(trace));
-  if (Array.isArray(trace.rules)) {
+  if (!Array.isArray(trace.rules)) {
+    body.append(renderTraceDetail(trace));
+  } else {
     // a campaign unit runs a rule list, and what the turn did with each
-    // rule is what its player reads. The C the rules became is there for
-    // whoever asks, marked the same way
-    box.append(renderRuleRun({ element, button }, trace, record.turn));
+    // rule is what its player reads, first. What its controller thought and
+    // ordered follows; the C the rules became is there for whoever asks,
+    // marked the same way, beside the board
+    body.append(renderRuleRun({ element, button }, trace, record.turn));
+    body.append(renderTraceDetail(trace));
     const open = Boolean(state.replay.showC);
-    box.append(element('p', {}, button(
+    body.append(element('p', {}, button(
       `${open ? '▾' : '▸'} The C these rules became, with what ran`,
       () => set({ replay: { ...state.replay, showC: !open } }),
       { class: 'link fold-toggle',
         'aria-expanded': open ? 'true' : 'false' })));
-    if (open) box.append(renderProgramRun(record, trace));
-  } else {
-    box.append(renderProgramRun(record, trace));
   }
-  return box;
+  return bubble;
 }
+
+/**
+ * Put the bubble beside the square its unit stands on: below it on the top
+ * half of the board, above it on the bottom half, its tail at the square's
+ * middle. A unit off the board has the bubble at the top, with no tail.
+ */
+function placeBubble() {
+  const bubble = document.querySelector('.speech-bubble');
+  if (!bubble) return;
+  const stage = bubble.parentElement.getBoundingClientRect();
+  const { x, y } = bubble.dataset;
+  const square = x === undefined ? null : bubble.parentElement.querySelector(
+    `.board rect.square[data-x="${x}"][data-y="${y}"]`);
+  const body = bubble.querySelector('.bubble-body');
+  bubble.classList.remove('below', 'above', 'adrift');
+  bubble.style.top = '';
+  bubble.style.bottom = '';
+  if (!square) {
+    bubble.classList.add('adrift', 'placed');
+    bubble.style.left = '0px';
+    bubble.style.top = '0px';
+    return;
+  }
+  const at = square.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const middle = at.left + at.width / 2 - stage.left;
+  const left = Math.max(0, Math.min(middle - width / 2, stage.width - width));
+  bubble.style.left = `${left}px`;
+  bubble.style.setProperty('--tail', `${middle - left}px`);
+  const gap = 10;
+  let room;
+  if (at.top + at.height / 2 - stage.top < stage.height / 2) {
+    bubble.classList.add('below');
+    bubble.style.top = `${at.bottom - stage.top + gap}px`;
+    room = stage.bottom - at.bottom - gap;
+  } else {
+    bubble.classList.add('above');
+    bubble.style.top = 'auto';
+    bubble.style.bottom = `${stage.bottom - at.top + gap}px`;
+    room = at.top - stage.top - gap;
+  }
+  // no taller than a third of the screen, so that it leaves most of the
+  // board to be seen and chosen from, and scrolled within itself beyond it.
+  // A unit it covers is chosen once it is put away, by its close button or
+  // Escape
+  const most = Math.max(160, Math.round(window.innerHeight
+    * (NARROW.matches ? 0.45 : 0.34)));
+  body.style.maxHeight = `${Math.min(Math.max(room, 160), most)}px`;
+  bubble.classList.add('placed');
+}
+
+window.addEventListener('resize', () => placeBubble());
 
 /** What a controller said, and to whom, in one phrase. */
 function describeSaid(trace) {
