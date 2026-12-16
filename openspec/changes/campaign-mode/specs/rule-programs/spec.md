@@ -48,7 +48,7 @@ unit with no order.
 
 #### Scenario: The first rule that holds acts
 
-- **WHEN** a unit with 1 energy runs "when my energy is below 3, hold" followed by "always, step forward"
+- **WHEN** a unit with 1 energy runs "when my energy is below 3, hold" followed by "always, step forward, not onto my own"
 - **THEN** it holds, and the second rule is neither tried nor paid for
 
 #### Scenario: A rule that does not hold is passed over
@@ -69,7 +69,7 @@ the turn, so that a unit may tell and then act.
 
 #### Scenario: A blocked step passes on
 
-- **WHEN** a unit runs "always, step forward" followed by "always, hold" with one of its own on the square ahead
+- **WHEN** a unit runs "always, step forward, not onto my own" followed by "always, hold" with one of its own on the square ahead
 - **THEN** the step is not ordered and the unit holds
 
 #### Scenario: Telling and then acting
@@ -125,21 +125,34 @@ squares`; `the enemy flag is within N squares`; `no enemy flag is left`; and
 
 ### Requirement: Steps That Fight
 
-The vocabulary SHALL hold the actions `step forward`, `step back`, `step
-towards the enemy flag`, `step towards my flag` and `step towards the
-nearest known enemy`. Each SHALL order one step and settle the turn. None
-SHALL step onto a square one of the unit's own stands on, or off the board;
-any other square may be taken, an enemy's included. A step towards a square
-SHALL try the direction of the longer gap first and then the other.
+The vocabulary SHALL hold the actions `step forward, not onto my own`,
+`step back, not onto my own`, `step towards the enemy flag, not onto my
+own`, `step towards my flag, not onto my own` and `step towards the nearest
+known enemy, not onto my own`. Each SHALL order one step and settle the
+turn. None SHALL step onto a square one of the unit's own stands on, or off
+the board, and each SHALL say so in its words; any other square may be
+taken, an enemy's included. A step towards a square SHALL try the direction
+of the longer gap first and then the other.
+
+The vocabulary SHALL also hold `step forward, even onto my own`, unlocked by
+step 2, which SHALL order a step towards the enemy's edge whoever stands on
+that square, and SHALL pass on only where the board ends. A friend on the
+square that moves off it the same turn SHALL make way; one that does not
+SHALL be fought, as any two units ordered onto one square are.
 
 #### Scenario: Forward is towards the enemy's edge
 
-- **WHEN** units of both seats run `step forward`
+- **WHEN** units of both seats run `step forward, not onto my own`
 - **THEN** each orders a step towards the other's edge of the board
+
+#### Scenario: A forced step goes onto its own
+
+- **WHEN** a unit runs "always, step forward, even onto my own" followed by "always, hold" with one of its own on the square ahead
+- **THEN** the first rule is acted on and the unit orders the step
 
 #### Scenario: Going round its own
 
-- **WHEN** a unit runs `step towards the enemy flag` with one of its own on the square in the direction of the longer gap
+- **WHEN** a unit runs `step towards the enemy flag, not onto my own` with one of its own on the square in the direction of the longer gap
 - **THEN** it orders a step in the other direction towards the flag
 
 #### Scenario: Walking into an enemy
@@ -149,31 +162,32 @@ SHALL try the direction of the longer gap first and then the other.
 
 #### Scenario: Nothing to walk at
 
-- **WHEN** a unit runs `step towards the enemy flag` and no enemy flag is left
+- **WHEN** a unit runs `step towards the enemy flag, not onto my own` and no enemy flag is left
 - **THEN** no step is ordered and the rule passes on
 
 ### Requirement: Steps That Avoid
 
-The vocabulary SHALL hold the actions `explore`, a step towards the nearest
-square the army knows nothing of, and `step away from the nearest known
-enemy`. Each SHALL step only onto a square the army's map calls unknown or
-empty. `explore` SHALL try a step aside when the way towards is closed, and
+The vocabulary SHALL hold the actions `explore, not onto my own`, a step
+towards the nearest square the army knows nothing of, and `step away from
+the nearest known enemy, not onto my own`. Each SHALL step only onto a
+square the army's map calls unknown or empty, and so never onto one of the
+unit's own. `explore` SHALL try a step aside when the way towards is closed, and
 SHALL sleep as long as a unit may when nothing unknown is left or when
 twenty turns have brought the unit no nearer.
 
 #### Scenario: A careful step
 
-- **WHEN** a unit runs `explore` and the square towards the nearest unknown holds a known enemy
+- **WHEN** a unit runs `explore, not onto my own` and the square towards the nearest unknown holds a known enemy
 - **THEN** it does not step onto that square, and tries another
 
 #### Scenario: Nothing left to find
 
-- **WHEN** a unit runs `explore` with every square known
+- **WHEN** a unit runs `explore, not onto my own` with every square known
 - **THEN** it sleeps as long as a unit may
 
 #### Scenario: Out of reach
 
-- **WHEN** twenty turns of `explore` have brought a unit no nearer to an unknown square
+- **WHEN** twenty turns of `explore, not onto my own` have brought a unit no nearer to an unknown square
 - **THEN** it sleeps as long as a unit may rather than pace
 
 ### Requirement: Waiting And Sleeping
@@ -284,7 +298,7 @@ SHALL name the rule it halted in.
 
 #### Scenario: Reading a turn
 
-- **WHEN** a unit with 5 energy runs "when my energy is below 3, hold", "always, step forward", "always, hold" with the way ahead clear
+- **WHEN** a unit with 5 energy runs "when my energy is below 3, hold", "always, step forward, not onto my own", "always, hold" with the way ahead clear
 - **THEN** the first rule reads passed over, the second acted on and the third not reached
 
 #### Scenario: A rule that could not act

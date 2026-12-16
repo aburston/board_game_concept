@@ -127,7 +127,7 @@ walk(async (page, { base, username, password }) => {
   const runner = await design(page, 'Runner', 'r', [2, 4, 10, 1]);
   await runner.getByRole('button', { name: 'Add a rule' }).click();
   await runner.locator('.rule').first().waitFor();
-  await rulesRead(runner, ['always, step forward'], 'the Runner\'s rules');
+  await rulesRead(runner, ['always, step forward, not onto my own'], 'the Runner\'s rules');
   await arrange(page, base, '1', [['Runner', 3, 7, 'runner1']], 'runner1');
   const first = await fight(page, 'won');
 
@@ -146,7 +146,7 @@ walk(async (page, { base, username, password }) => {
   const resting = 'when my energy is below a step and a strike, sleep 1 turn';
   await choose(pike, 'condition of rule 1: how much', 'a step and a strike',
                resting);
-  await rulesRead(pike, [resting, 'always, step forward'],
+  await rulesRead(pike, [resting, 'always, step forward, not onto my own'],
                   'the Pike\'s rules');
   await arrange(page, base, '2', [['Runner', 2, 7, 'runner1'],
                                   ['Pike', 3, 6, 'pike1'],
@@ -165,12 +165,12 @@ walk(async (page, { base, username, password }) => {
   await choose(lance, 'action of rule 1', 'sleep', 'sleep 1 turn');
   await choose(lance, 'condition of rule 1: how much', 'a step and a strike',
                resting);
-  await choose(lance, 'action of rule 2', 'step towards the enemy flag',
-               'always, step towards the enemy flag');
+  await choose(lance, 'action of rule 2', 'step towards the enemy flag, not onto my own',
+               'always, step towards the enemy flag, not onto my own');
   await choose(lance, 'action of rule 3', 'sleep', 'always, sleep 1 turn');
   await page.reload();
   await lance.waitFor();
-  await rulesRead(lance, [resting, 'always, step towards the enemy flag',
+  await rulesRead(lance, [resting, 'always, step towards the enemy flag, not onto my own',
                           'always, sleep 1 turn'],
                   'after a reload the Lance\'s rules');
   await arrange(page, base, '3', [['Runner', 3, 7, 'runner1'],
@@ -221,7 +221,7 @@ walk(async (page, { base, username, password }) => {
   await page.locator('tr.trace', { hasText: 'runner1' }).first().click();
   const rule = page.locator('.rule-run .rule-status').first();
   await rule.waitFor();
-  check((await said(rule.locator('.rule-said'))) === 'always, step forward',
+  check((await said(rule.locator('.rule-said'))) === 'always, step forward, not onto my own',
         'the first win does not show the rule the Runner carried then');
 
   // --- and the lobby's games are as they were

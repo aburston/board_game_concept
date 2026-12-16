@@ -51,7 +51,7 @@ walk(async (page, { base, username, password }) => {
   await pike.locator('.rule').nth(1).waitFor();
   const sentences = () => pike.locator('.rule-sentence strong').allInnerTexts();
   check(JSON.stringify(await sentences()) === JSON.stringify(
-    ['always, step forward', 'always, step forward']),
+    ['always, step forward, not onto my own', 'always, step forward, not onto my own']),
         `two new rules read ${JSON.stringify(await sentences())}`);
 
   // only what is unlocked is offered
@@ -62,7 +62,9 @@ walk(async (page, { base, username, password }) => {
         `the conditions offered are ${JSON.stringify(
           await offered('condition of rule 2'))}`);
   check(JSON.stringify(await offered('action of rule 2')) === JSON.stringify(
-    ['step forward', 'sleep', 'hold', 'step towards the enemy flag']),
+    ['step forward, not onto my own', 'sleep', 'hold',
+     'step forward, even onto my own',
+     'step towards the enemy flag, not onto my own']),
         `the actions offered are ${JSON.stringify(
           await offered('action of rule 2'))}`);
 
@@ -79,7 +81,7 @@ walk(async (page, { base, username, password }) => {
   const resting = 'when my energy is below a step and a strike, sleep 1 turn';
   await pike.locator('.rule-sentence strong', { hasText: resting }).waitFor();
   check(JSON.stringify(await sentences()) === JSON.stringify(
-    ['always, step forward', resting]),
+    ['always, step forward, not onto my own', resting]),
         `the rules read ${JSON.stringify(await sentences())}`);
 
   // --- order matters and can be changed
@@ -87,7 +89,7 @@ walk(async (page, { base, username, password }) => {
   await pike.locator('.rule').nth(0).locator(
     '.rule-sentence strong', { hasText: resting }).waitFor();
   check(JSON.stringify(await sentences()) === JSON.stringify(
-    [resting, 'always, step forward']),
+    [resting, 'always, step forward, not onto my own']),
         `after moving up the rules read ${JSON.stringify(await sentences())}`);
 
   // --- what it costs
@@ -152,9 +154,9 @@ walk(async (page, { base, username, password }) => {
   await doctrine.selectOption({ index: 0 });
   await pike.getByRole('button', { name: 'Use its rules' }).click();
   await pike.locator('.rule-sentence strong',
-                     { hasText: 'step towards the enemy flag' }).waitFor();
+                     { hasText: 'step towards the enemy flag, not onto my own' }).waitFor();
   check(JSON.stringify(await sentences()) === JSON.stringify(
-    [resting, 'always, step towards the enemy flag', 'always, sleep 1 turn']),
+    [resting, 'always, step towards the enemy flag, not onto my own', 'always, sleep 1 turn']),
         `the hunter's rules read ${JSON.stringify(await sentences())}`);
   // which it may then change
   await pike.getByRole('button', { name: 'remove rule 3' }).click();

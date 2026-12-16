@@ -80,15 +80,17 @@ def _action(id_, words, step, code, argument=None, needs=(), settles=True):
 VOCABULARY = (
     # --- step 1: four numbers, walking, and waiting for energy
     _condition('always', 'always', 1, 'true'),
-    _action('forward', 'step forward', 1, 'forward();', needs=['forward']),
+    _action('forward', 'step forward, not onto my own', 1, 'forward();', needs=['forward']),
     _condition('energy_below', 'my energy is below {}', 1, 'energy() < {}',
                Argument(AMOUNT, 1, 100)),
     _action('sleep', 'sleep {}', 1, 'sleep({});',
             Argument(NUMBER, 1, MAX_SLEEP)),
     # --- step 2: a second type, and a unit that stands its ground
     _action('hold', 'hold', 2, 'stay();', needs=['stay']),
+    _action('force_forward', 'step forward, even onto my own', 2,
+            'force_forward();', needs=['force_forward']),
     # --- step 3: the flag is always known; going round
-    _action('to_enemy_flag', 'step towards the enemy flag', 3,
+    _action('to_enemy_flag', 'step towards the enemy flag, not onto my own', 3,
             'to_enemy_flag();', needs=['to_enemy_flag']),
     _condition('no_enemy_flag', 'no enemy flag is left', 3,
                'enemy_flag().x < 0'),
@@ -96,7 +98,7 @@ VOCABULARY = (
     _condition('carry_flag', 'I carry the flag', 4, 'has_flag()'),
     _condition('fought', 'I fought last turn', 4, 'contact().x >= 0'),
     _action('sleep_long', 'sleep as long as I may', 4, 'sleep(MAX_SLEEP);'),
-    _action('to_my_flag', 'step towards my flag', 4, 'to_my_flag();',
+    _action('to_my_flag', 'step towards my flag, not onto my own', 4, 'to_my_flag();',
             needs=['to_my_flag']),
     # --- step 5: several units and their roles
     _condition('friend_ahead', 'one of my own is ahead of me', 5,
@@ -105,9 +107,9 @@ VOCABULARY = (
                'me() == {} - 1', Argument(NUMBER, 1, 16)),
     _condition('health_below', 'my health is below {}', 5, 'health() < {}',
                Argument(NUMBER, 1, 10)),
-    _action('back', 'step back', 5, 'back();', needs=['back']),
+    _action('back', 'step back, not onto my own', 5, 'back();', needs=['back']),
     # --- step 6: the map, and scouting
-    _action('explore', 'explore', 6, 'explore();', needs=['explore']),
+    _action('explore', 'explore, not onto my own', 6, 'explore();', needs=['explore']),
     _condition('nothing_unknown', 'nothing unknown is left', 6,
                'nearest_unknown().d < 0'),
     _condition('enemy_within', 'an enemy is known within {} squares', 6,
@@ -116,9 +118,10 @@ VOCABULARY = (
     _condition('flag_within', 'the enemy flag is within {} squares', 6,
                'flag_within({})', Argument(NUMBER, 1, 18),
                needs=['flag_within']),
-    _action('to_enemy', 'step towards the nearest known enemy', 6,
-            'to_enemy();', needs=['to_enemy']),
-    _action('from_enemy', 'step away from the nearest known enemy', 6,
+    _action('to_enemy', 'step towards the nearest known enemy, not onto my '
+            'own', 6, 'to_enemy();', needs=['to_enemy']),
+    _action('from_enemy', 'step away from the nearest known enemy, not onto '
+            'my own', 6,
             'from_enemy();', needs=['from_enemy']),
     # --- step 7: the radio
     _action('tell', 'tell everyone {}', 7, 'say("all", {}, 0, 0);',
@@ -202,6 +205,19 @@ void forward(void) {
     struct point me = pos();
     int way = facing();
     fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
+}
+"""),
+    _Helper('force_forward', (), ('facing',), """\
+/* a step towards the enemy's edge onto whatever is there, one of my own
+ * included: a friend that does not move off first is fought, as anyone on
+ * a square two units are ordered onto is. Never off the board */
+void force_forward(void) {
+    struct point me = pos();
+    int way = facing();
+    if (map(me.x, me.y + way).kind != OFF_BOARD) {
+        move(way > 0 ? SOUTH : NORTH);
+        halt();
+    }
 }
 """),
     _Helper('back', (), ('facing', 'fight_step'), """\

@@ -106,7 +106,7 @@ def test_a_rule_reads_the_same_in_the_browser_as_on_the_server(asked):
     assert answer['sentences'] == [rule_program.sentence(made)
                                    for made in given['rules']]
     assert 'when my energy is below 3, hold' in answer['sentences']
-    assert 'always, step forward' in answer['sentences']
+    assert 'always, step forward, not onto my own' in answer['sentences']
     assert ('when my energy is below a step, sleep 1 turn'
             in answer['sentences'])
     assert ('when my energy is below a step and a strike, sleep 4 turns'

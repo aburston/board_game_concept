@@ -75,26 +75,27 @@ def largest_program():
 # the design's table: every entry and the step that unlocks it
 PUBLISHED = {
     ('condition', 'always'): 1,
-    ('action', 'step forward'): 1,
+    ('action', 'step forward, not onto my own'): 1,
     ('condition', 'my energy is below'): 1,
     ('action', 'sleep'): 1,
     ('action', 'hold'): 2,
-    ('action', 'step towards the enemy flag'): 3,
+    ('action', 'step forward, even onto my own'): 2,
+    ('action', 'step towards the enemy flag, not onto my own'): 3,
     ('condition', 'no enemy flag is left'): 3,
     ('condition', 'I carry the flag'): 4,
     ('condition', 'I fought last turn'): 4,
     ('action', 'sleep as long as I may'): 4,
-    ('action', 'step towards my flag'): 4,
+    ('action', 'step towards my flag, not onto my own'): 4,
     ('condition', 'one of my own is ahead of me'): 5,
     ('condition', 'I am number of my type'): 5,
     ('condition', 'my health is below'): 5,
-    ('action', 'step back'): 5,
-    ('action', 'explore'): 6,
+    ('action', 'step back, not onto my own'): 5,
+    ('action', 'explore, not onto my own'): 6,
     ('condition', 'nothing unknown is left'): 6,
     ('condition', 'an enemy is known within squares'): 6,
     ('condition', 'the enemy flag is within squares'): 6,
-    ('action', 'step towards the nearest known enemy'): 6,
-    ('action', 'step away from the nearest known enemy'): 6,
+    ('action', 'step towards the nearest known enemy, not onto my own'): 6,
+    ('action', 'step away from the nearest known enemy, not onto my own'): 6,
     ('action', 'tell everyone'): 7,
     ('condition', 'I heard'): 7,
 }
@@ -140,7 +141,7 @@ def test_a_rule_reads_as_a_sentence():
     assert rules_of.sentence(rule('energy_below', 'hold', 3)) == (
         'when my energy is below 3, hold')
     assert rules_of.sentence(rule('always', 'forward')) == (
-        'always, step forward')
+        'always, step forward, not onto my own')
     assert rules_of.sentence(
         rule('energy_below', 'sleep', rules_of.STEP_AND_STRIKE, 1)) == (
         'when my energy is below a step and a strike, sleep 1 turn')
@@ -173,7 +174,7 @@ def test_a_locked_entry_is_refused_naming_it_and_its_step():
     with pytest.raises(RuleError) as refused:
         rules_of.normalise(program, rules_of.unlocked_by(1))
     assert str(refused.value) == (
-        'rule 2: `explore` is not unlocked yet; step 6 unlocks it')
+        'rule 2: `explore, not onto my own` is not unlocked yet; step 6 unlocks it')
     assert refused.value.rule == 2
     assert refused.value.entry.id == 'explore'
 
@@ -250,7 +251,7 @@ def test_a_rule_is_a_testing_line_and_an_acting_line_with_its_words():
     assert lines[second['test'] - 1].split() == (
         'if (true) { /* 2: always */'.split())
     assert lines[second['act'] - 1].split() == (
-        'to_enemy_flag(); /* step towards the enemy flag */'.split())
+        'to_enemy_flag(); /* step towards the enemy flag, not onto my own */'.split())
     assert lines[generated.end - 1].split()[0] == 'halt();'
     assert lines[-1] == '}'
 
@@ -421,6 +422,31 @@ def test_a_blocked_step_passes_on_to_the_next_rule():
     blocked, _memory = think(listed, friends={'own': (3, 5)})
     assert blocked.order == 'hold'
     assert read(blocked) == [PASSED_ON, ACTED_ON]
+
+
+def test_a_forced_step_goes_onto_one_of_my_own_and_only_the_edge_stops_it():
+    listed = [rule('always', 'force_forward'), rule('always', 'hold')]
+    clear, _memory = think(listed)
+    assert clear.order == NORTH and read(clear) == [ACTED_ON, NOT_REACHED]
+    # the friend ahead does not stop it, as it stops a step forward
+    crowded, _memory = think(listed, friends={'own': (3, 5)})
+    assert crowded.order == NORTH and read(crowded) == [ACTED_ON, NOT_REACHED]
+    # it does not go off the board: the edge passes it on
+    facing_north = {}
+    think(listed, at=(3, 6), memory=facing_north)
+    at_the_edge, _memory = think(listed, at=(3, 0), memory=facing_north)
+    assert at_the_edge.order == 'hold'
+    assert read(at_the_edge) == [PASSED_ON, ACTED_ON]
+
+
+def test_every_step_that_will_not_go_onto_one_of_my_own_says_so():
+    careful = {'forward', 'back', 'to_enemy_flag', 'to_my_flag', 'to_enemy',
+               'from_enemy', 'explore'}
+    for entry in rules_of.VOCABULARY:
+        if entry.id in careful:
+            assert entry.words.endswith(', not onto my own'), entry.id
+    assert rules_of.ACTIONS['force_forward'].words == \
+        'step forward, even onto my own'
 
 
 def test_a_step_off_the_board_passes_on():
@@ -823,7 +849,7 @@ def test_a_fight_is_remembered_for_one_turn():
 def test_each_rule_is_priced_by_its_test_and_its_action():
     priced = rules_of.price(RUNNER, HOLD_WHEN_TIRED)
     assert [entry['sentence'] for entry in priced['rules']] == [
-        'when my energy is below 3, hold', 'always, step forward',
+        'when my energy is below 3, hold', 'always, step forward, not onto my own',
         'always, hold']
     for entry in priced['rules']:
         assert entry['test'] > 0 and entry['act'] > 0

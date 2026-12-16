@@ -16,10 +16,12 @@ lesson: >-
   The first unit to walk in draws the blow; a second close behind strikes
   while the Keep is spent. Your army may now hold two types: send the
   fighters one behind the other, and give the flag to a unit of the other
-  type that holds its square.
+  type that holds its square. A step forward never goes onto one of your
+  own; "step forward, even onto my own" does, so that the unit behind keeps
+  close - but if the one ahead has not moved off, the two fight each other.
 budget: 45
 types: 2
-unlocks: [hold]
+unlocks: [hold, force_forward]
 opponent:
   name: The Keep
   doctrine: one Keep carrying the flag straight ahead, asleep until struck, that strikes back hard enough to destroy any unit and then needs five turns to strike again

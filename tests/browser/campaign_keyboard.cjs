@@ -86,7 +86,7 @@ walk(async (page, { base, username, password }) => {
   const resting = 'when my energy is below a step and a strike, sleep 1 turn';
   await lance.locator('.rule-sentence strong', { hasText: resting }).waitFor();
   check(JSON.stringify(await sentences()) === JSON.stringify(
-    ['always, step forward', resting]),
+    ['always, step forward, not onto my own', resting]),
         `the rules built read ${JSON.stringify(await sentences())}`);
 
   // --- changing their order
@@ -96,7 +96,7 @@ walk(async (page, { base, username, password }) => {
   await lance.locator('.rule').nth(0).locator(
     '.rule-sentence strong', { hasText: resting }).waitFor();
   check(JSON.stringify(await sentences()) === JSON.stringify(
-    [resting, 'always, step forward']),
+    [resting, 'always, step forward, not onto my own']),
         `after moving up the rules read ${JSON.stringify(await sentences())}`);
   check(await focused(page) === 'Lance/rule/0/down',
         `after moving a rule the keyboard is on "${await focused(page)}"`);

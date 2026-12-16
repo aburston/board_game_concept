@@ -90,13 +90,13 @@ program unchanged.
 
 #### Scenario: Giving a type a program
 
-- **WHEN** an account gives a type the program "always, step forward"
+- **WHEN** an account gives a type the program "always, step forward, not onto my own"
 - **THEN** the type carries it
 
 #### Scenario: A locked entry
 
-- **WHEN** an account that may fight only the first step gives a type a rule using `explore`
-- **THEN** it is refused, naming `explore` and the step that unlocks it, and the type's program is as it was
+- **WHEN** an account that may fight only the first step gives a type a rule using `explore, not onto my own`
+- **THEN** it is refused, naming `explore, not onto my own` and the step that unlocks it, and the type's program is as it was
 
 ### Requirement: Any Type May Be Changed At Any Time
 

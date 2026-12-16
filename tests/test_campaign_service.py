@@ -207,7 +207,7 @@ def test_a_locked_entry_is_refused_and_the_program_is_as_it_was(campaign):
     campaign.add_type(RUNNER, FORWARD)
     with pytest.raises(GameError) as refused:
         campaign.change_type('Runner', rules=[rule('always', 'explore')])
-    assert '`explore` is not unlocked yet; step 6 unlocks it' in str(
+    assert '`explore, not onto my own` is not unlocked yet; step 6 unlocks it' in str(
         refused.value)
     assert campaign.army()[0]['rules'] == FORWARD
     with pytest.raises(GameError, match='step 2 unlocks it'):
@@ -647,8 +647,8 @@ def test_a_formation_with_a_locked_rule_is_refused(campaign):
     document = campaign.read()
     document['types'][0]['rules'] = [rule('always', 'explore')]
     campaign.store.write(ACCOUNT, document)
-    with pytest.raises(GameError, match='Runner: rule 1: `explore` is not '
-                                        'unlocked yet'):
+    with pytest.raises(GameError, match='Runner: rule 1: `explore, not onto '
+                                        'my own` is not unlocked yet'):
         campaign.fight('1')
 
 
@@ -902,7 +902,7 @@ def test_a_kept_fight_does_not_follow_the_army(campaign):
     assert campaign.kept_turn('1', service.LATEST, 3) == turn
     assert before['compute'] == 1
     assert [listed['sentence'] for listed in before['rules']] == [
-        'always, step forward']
+        'always, step forward, not onto my own']
     assert len(campaign.program('Runner')['rules']) == 2
     # and the step it won is still won
     assert campaign.overview()['steps'][0]['state'] == 'won'
@@ -935,7 +935,7 @@ def test_a_kept_turn_shows_what_a_seat_is_shown(campaign):
     assert all(len(trace['rules']) == 2 for trace in pikes)
     assert [listed['sentence'] for listed in pikes[0]['rules']] == [
         'when my energy is below a step and a strike, sleep 1 turn',
-        'always, step forward']
+        'always, step forward, not onto my own']
     states = {tuple(listed['status'] for listed in trace['rules'])
               for trace in pikes}
     # the second Pike walks, and waits behind the first, whose square is

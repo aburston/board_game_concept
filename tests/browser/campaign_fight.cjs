@@ -57,7 +57,7 @@ walk(async (page, { base, username, password, halter }) => {
   const run = page.locator('.rule-run');
   await run.waitFor();
   const rule = run.locator('.rule-status').first();
-  check((await said(rule.locator('.rule-said'))) === 'always, step forward',
+  check((await said(rule.locator('.rule-said'))) === 'always, step forward, not onto my own',
         `the rule shown reads "${await said(rule.locator('.rule-said'))}"`);
   check((await said(rule.locator('.status-words'))) === 'acted on',
         `the rule reads "${await said(rule.locator('.status-words'))}"`);
@@ -129,7 +129,7 @@ walk(async (page, { base, username, password, halter }) => {
   await page.locator('tr.trace', { hasText: 'runner1' }).first().click();
   await narrowBubble.locator('.rule-run').waitFor();
   check((await said(narrowBubble.locator('.rule-said').first()))
-        === 'always, step forward', 'the bubble is not the unit\'s');
+        === 'always, step forward, not onto my own', 'the bubble is not the unit\'s');
   await page.setViewportSize(wide);
   await page.locator('.tray-pane .chosen-unit .ran-listing').waitFor();
 

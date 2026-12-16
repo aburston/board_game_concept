@@ -197,7 +197,7 @@ def test_a_type_is_added_read_changed_and_removed(ada):
     assert [design['name'] for design in army['types']] == ['Runner']
     runner = army['types'][0]
     assert runner['cost'] == 17 and runner['used_in'] == []
-    assert runner['price']['rules'][0]['sentence'] == 'always, step forward'
+    assert runner['price']['rules'][0]['sentence'] == 'always, step forward, not onto my own'
     assert army['room'] == 1 and army['next_room'] == 2
 
     changed = ada.put('/campaign/army/Runner', {'attack': 3})
@@ -281,7 +281,7 @@ def test_a_rule_list_is_checked_against_a_design(app, ada):
     price = answer.get_json()['price']
     assert [rule['sentence'] for rule in price['rules']] == [
         'when my energy is below a step and a strike, sleep 1 turn',
-        'always, step forward', 'always, sleep 1 turn']
+        'always, step forward, not onto my own', 'always, sleep 1 turn']
     assert all(rule['test'] >= 0 and rule['act'] > 0
                for rule in price['rules'])
     assert price['most'] <= price['cap'] and price['fits'] is True
@@ -323,7 +323,7 @@ def test_the_vocabulary_is_what_is_unlocked_and_no_more(ada):
     assert [named['value'] for named in below['asks']['named']] == \
         ['step', 'step_and_strike']
     assert [entry['id'] for entry in vocabulary['actions']] == \
-        ['forward', 'sleep', 'hold']
+        ['forward', 'sleep', 'hold', 'force_forward']
     assert vocabulary['actions'][1]['asks']['counts'] == 'turn'
     assert [doctrine['name'] for doctrine in vocabulary['doctrines']] == \
         ['vanguard'] or 'vanguard' not in [
@@ -345,7 +345,7 @@ def test_the_c_and_the_machine_code_are_answered_only_where_asked_for(ada):
     # each rule's words stand as a comment beside the lines it became
     listing = [line['text'] for line in program['lines']]
     for said in ('when my energy is below a step and a strike',
-                 'sleep 1 turn', 'always', 'step forward'):
+                 'sleep 1 turn', 'always', 'step forward, not onto my own'):
         assert any(said in line.partition('/*')[2] for line in listing), said
     assert len(program['rules']) == 3
     assert sum(line['ticks'] or 0 for line in program['lines']) > 0
@@ -395,7 +395,7 @@ def test_a_briefing_says_what_a_step_asks_and_shows_the_opponent(ada):
     assert [(entry['id'], entry['kind'], entry['words'])
             for entry in brief['unlocks']] == [
         ('always', 'condition', 'always'),
-        ('forward', 'action', 'step forward'),
+        ('forward', 'action', 'step forward, not onto my own'),
         ('energy_below', 'condition', 'my energy is below'),
         ('sleep', 'action', 'sleep')]
     opponent = brief['opponent']
@@ -611,7 +611,7 @@ def test_a_kept_fight_is_read_in_the_shape_of_a_games_record(app, ada):
             if trace['unit'] == 'pike1'][0]
     assert [rule['sentence'] for rule in pike['rules']] == [
         'when my energy is below a step and a strike, sleep 1 turn',
-        'always, step forward']
+        'always, step forward, not onto my own']
     assert [rule['status'] for rule in pike['rules']] == [
         'passed over', 'acted on']
 
@@ -665,7 +665,7 @@ def test_a_fight_is_kept_as_it_was_fought_when_the_type_changes(ada):
     after = ada.get('/campaign/steps/1/fights/first_win/turns/2').get_json()
     assert before == after
     assert before['turn']['traces'][0]['rules'] == [
-        {'sentence': 'always, step forward', 'status': 'acted on'}]
+        {'sentence': 'always, step forward, not onto my own', 'status': 'acted on'}]
     assert ada.campaign()['steps'][0]['state'] == 'won'
 
 

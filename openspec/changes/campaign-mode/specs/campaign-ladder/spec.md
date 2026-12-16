@@ -82,7 +82,7 @@ stay unlocked.
 #### Scenario: The first step's vocabulary
 
 - **WHEN** an account begins its campaign
-- **THEN** the conditions `always` and `my energy is below` and the actions `step forward` and `sleep` are unlocked and nothing else is
+- **THEN** the conditions `always` and `my energy is below` and the actions `step forward, not onto my own` and `sleep` are unlocked and nothing else is
 
 #### Scenario: Reaching a step unlocks its vocabulary
 
