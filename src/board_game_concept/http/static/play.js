@@ -271,6 +271,12 @@ function renderReplayBoard(game, record) {
     onSquare: (x, y) => set({ selected: [], cursor: { x, y } }),
   }));
   card.append(renderControls(game, record));
+  // on a narrow screen the traces are in the other pane: what the chosen
+  // unit did, and its rules, are drawn here under the controls instead
+  if (chosenUnderBoard()) {
+    const chosen = renderChosen(game, record);
+    if (chosen) card.append(chosen);
+  }
   return card;
 }
 
@@ -586,29 +592,60 @@ function renderTraces(game, record) {
   }
   table.append(body);
   card.append(table);
-  if (chosen) {
-    const trace = traces.find(
-      (each) => `${each.player}/${each.unit}` === chosen);
-    if (trace) {
-      card.append(renderTraceDetail(trace));
-      if (Array.isArray(trace.rules)) {
-        // a campaign unit runs a rule list, and what the turn did with
-        // each rule is what its player reads. The C the rules became is
-        // there for whoever asks, marked the same way
-        card.append(renderRuleRun({ element, button }, trace, record.turn));
-        const open = Boolean(state.replay.showC);
-        card.append(element('p', {}, button(
-          `${open ? '▾' : '▸'} The C these rules became, with what ran`,
-          () => set({ replay: { ...state.replay, showC: !open } }),
-          { class: 'link fold-toggle',
-            'aria-expanded': open ? 'true' : 'false' })));
-        if (open) card.append(renderProgramRun(record, trace));
-      } else {
-        card.append(renderProgramRun(record, trace));
-      }
-    }
+  if (!chosenUnderBoard()) {
+    const shown = renderChosen(game, record);
+    if (shown) card.append(shown);
   }
   return card;
+}
+
+// the width at which the stylesheet shows the board and the traces one at
+// a time, as `.pane-switch-wrap` is shown
+const NARROW = window.matchMedia('(max-width: 44rem)');
+NARROW.addEventListener('change', () => { if (watched) set({}); });
+
+/** Whether the chosen unit is drawn under the board, not in the traces. */
+function chosenUnderBoard() {
+  return NARROW.matches && state.pane !== 'trays';
+}
+
+/**
+ * The unit chosen on the board or in the traces: what its controller did
+ * this turn and, for a campaign unit, each of its rules and what the turn
+ * did with it. Nothing where no unit is chosen.
+ */
+function renderChosen(game, record) {
+  const chosen = state.selected[0] || null;
+  if (!chosen) return null;
+  const box = element('div', { class: 'chosen-unit' });
+  const trace = (record.traces || []).find(
+    (each) => `${each.player}/${each.unit}` === chosen);
+  if (!trace) {
+    const [player, name] = chosen.split('/');
+    const watching = game.number === 1000 || game.number === 0;
+    box.append(element('p', { class: 'small muted not-traced' },
+      !watching && Number(player) !== game.number
+        ? `${name} is not yours: how it thinks is not shown.`
+        : `${name} did not think this turn.`));
+    return box;
+  }
+  box.append(renderTraceDetail(trace));
+  if (Array.isArray(trace.rules)) {
+    // a campaign unit runs a rule list, and what the turn did with each
+    // rule is what its player reads. The C the rules became is there for
+    // whoever asks, marked the same way
+    box.append(renderRuleRun({ element, button }, trace, record.turn));
+    const open = Boolean(state.replay.showC);
+    box.append(element('p', {}, button(
+      `${open ? '▾' : '▸'} The C these rules became, with what ran`,
+      () => set({ replay: { ...state.replay, showC: !open } }),
+      { class: 'link fold-toggle',
+        'aria-expanded': open ? 'true' : 'false' })));
+    if (open) box.append(renderProgramRun(record, trace));
+  } else {
+    box.append(renderProgramRun(record, trace));
+  }
+  return box;
 }
 
 /** What a controller said, and to whom, in one phrase. */

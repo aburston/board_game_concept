@@ -921,8 +921,11 @@ def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
 
 def test_a_chosen_unit_s_program_is_shown_with_what_ran_marked():
     play, sheet = _module('play.js'), _stylesheet()
-    assert 'card.append(renderProgramRun(record, trace));' in _function(
-        play, 'renderTraces')
+    assert 'box.append(renderProgramRun(record, trace));' in _function(
+        play, 'renderChosen')
+    # beside the board in the traces, or under it where only one is shown
+    assert 'renderChosen(game, record)' in _function(play, 'renderTraces')
+    assert 'renderChosen(game, record)' in _function(play, 'renderReplayBoard')
     run = _function(play, 'renderProgramRun')
     assert 'reader.readListing(which.type, which.player)' in run
     marked = _function(play, 'renderMarkedListing')

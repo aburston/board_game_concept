@@ -3,7 +3,8 @@
 // An account fights step one: it is told the fight is being fought until
 // it is answered, then that it won and in how many turns, that step two is
 // open and its army has room for another type, and the fight opens in the
-// replay, where its unit's rule reads "acted on", by a word and a sign.
+// replay, where its unit's rule reads "acted on", by a word and a sign,
+// beside the board or, on a narrow screen, under it.
 // The ladder then shows step one won; the step offers the fight that first
 // won it and the latest, each opened at its final turn, and the step is
 // reached again from below the board. Step two, fought by a lone Runner,
@@ -83,6 +84,24 @@ walk(async (page, { base, username, password, halter }) => {
         'the C is shown in the replay before it is asked for');
   await page.locator('.traces .fold-toggle').click();
   await page.locator('.ran-listing tr.ran').first().waitFor();
+
+  // on a narrow screen, where the board and the traces are shown one at a
+  // time, a unit chosen on the board shows its rules under the controls
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const under = page.locator('.board-pane .chosen-unit .rule-run');
+  await under.waitFor();
+  check(await under.isVisible(), 'a narrow screen hides the chosen unit\'s rules');
+  check(await page.locator('.rule-run').count() === 1,
+        'the chosen unit\'s rules are drawn twice');
+  await page.locator('.board [data-key="2/runner1"]').click();
+  await under.waitFor({ state: 'detached' });
+  await page.locator('.board [data-key="2/runner1"]').click();
+  await under.waitFor();
+  check((await said(under.locator('.rule-said').first()))
+        === 'always, step forward', 'the rules under the board are not the unit\'s');
+  await page.setViewportSize(wide);
+  await page.locator('.tray-pane .chosen-unit .rule-run').waitFor();
 
   // --- the way back is offered below the board as well as above it, and
   // the step it leads to opens at its top
