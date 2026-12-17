@@ -210,6 +210,11 @@ more than colour.
 - **WHEN** an account chooses one of its units on a turn of a kept fight
 - **THEN** it reads the unit's rules, each saying what the turn did with it, beside the ticks and the order the trace already shows
 
+#### Scenario: Choosing an opposing unit
+
+- **WHEN** an account chooses an opposing unit on a turn of a kept fight
+- **THEN** it reads the unit's type, attack, health, energy and square, and is told its program and how it thinks are not shown
+
 #### Scenario: A C program in a multiplayer game
 
 - **WHEN** a seat chooses one of its units on a turn of a resolved game

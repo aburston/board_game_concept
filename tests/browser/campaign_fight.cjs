@@ -51,6 +51,10 @@ walk(async (page, { base, username, password, halter }) => {
   await turnShown(page, 0);
   await page.keyboard.press('ArrowRight');
   await turnShown(page, 1);
+  // what the turn did is told for the opponent's units as well as its own
+  const happened = page.locator('.card', { has: page.locator('h2', { hasText: 'What happened' }) });
+  check((await said(happened)).includes('post1 is placed at (3, 0)'),
+        `the turn's account reads "${await said(happened)}"`);
   await page.keyboard.press('ArrowRight');
   await turnShown(page, 2);
   await page.locator('tr.trace', { hasText: 'runner1' }).first().click();
@@ -75,6 +79,9 @@ walk(async (page, { base, username, password, halter }) => {
   check(await bubble.locator('.rule-run').count() === 1
         && await bubble.locator('.trace-detail').count() === 1,
         'the unit\'s rules and trace are not in the bubble');
+  check((await said(bubble.locator('.unit-stats'))).startsWith(
+    'Runner · attack 2 · health 4 · energy '),
+        `the unit's numbers read "${await said(bubble.locator('.unit-stats'))}"`);
   const pointsAt = async (key) => {
     const tail = await bubble.locator('.bubble-tail').boundingBox();
     const unit = await page.locator(`.board [data-key="${key}"]`)
@@ -95,9 +102,15 @@ walk(async (page, { base, username, password, halter }) => {
   check(await run.count() === 0, 'the post\'s bubble shows rules');
   check(await page.locator('.trace-detail').count() === 0,
         'choosing an opposing unit shows a trace');
+  // its type and numbers are shown, and its program is not
+  check((await said(bubble.locator('.unit-stats')))
+        === 'Post · attack 0 · health 6 · energy 1 · at (3, 0) · carries the flag',
+        `the opponent's numbers read "${await said(bubble.locator('.unit-stats'))}"`);
   check((await said(bubble.locator('.not-traced')))
-        === 'post1 is not yours: how it thinks is not shown.',
+        === 'Not yours: its program and how it thinks are not shown.',
         `the opponent's bubble reads "${await said(bubble)}"`);
+  check(await bubble.locator('.fold-toggle').count() === 0,
+        'the opponent\'s program is offered');
   check(await pointsAt('1/post1'), 'the bubble does not point at the post');
   await bubble.getByRole('button', { name: 'close post1' }).click();
   await bubble.waitFor({ state: 'detached' });

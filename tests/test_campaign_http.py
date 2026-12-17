@@ -626,7 +626,33 @@ def test_a_kept_fight_is_read_in_the_shape_of_a_games_record(app, ada):
     assert [rule['sentence'] for rule in program['rules']] == \
         [rule['sentence'] for rule in pike['rules']]
     assert all({'test', 'act'} <= set(rule) for rule in program['rules'])
-    # the opponent's type is not the account's to read
+    # the opponent's units are shown, with their numbers and their squares,
+    # on every turn they stand: the Keep until the turn it falls
+    for turn in turns[1:-1]:
+        keep = [unit for unit in ada.get(
+            f'/campaign/steps/2/fights/latest/turns/{turn}').get_json()
+            ['turn']['units'] if unit['name'] == 'keep1']
+        assert keep, turn
+        assert {'type', 'attack', 'health', 'energy', 'x', 'y'} <= \
+            set(keep[0]) and keep[0]['type'] == 'Keep'
+        assert (keep[0]['x'], keep[0]['y']) == (3, 0)
+    # and what every unit of both sides did is told, turn by turn - where
+    # the Keep was placed and where it fell - but not what the opponent's
+    # controllers thought
+    kinds = {}
+    for turn in turns:
+        for event in ada.get(f'/campaign/steps/2/fights/latest/turns/{turn}'
+                             ).get_json()['turn']['events']:
+            players = {int(number) for number in str(
+                event['detail'].get('players') or '').split(',') if number}
+            kinds.setdefault(event['kind'], set()).update(players)
+            if event['detail'].get('unit') == 'keep1':
+                kinds.setdefault(('keep1', event['kind']), set())
+    assert ('keep1', 'deployed') in kinds
+    assert 1 in kinds['deployed'] and 2 in kinds['deployed']
+    assert 1 in kinds['destroyed']
+    assert kinds['thought'] == {service.PLAYER_SEAT}
+    # but the opponent's type is not the account's to read
     refused(ada.get('/campaign/steps/2/fights/latest/programs/Keep'), 404)
     said = ada.get(f'/campaign/steps/2/fights/latest/turns/{turns[-1]}') \
         .get_data(as_text=True)
@@ -638,6 +664,30 @@ def test_a_kept_fight_is_read_in_the_shape_of_a_games_record(app, ada):
     refused(ada.get('/campaign/steps/2/fights/latest/turns/999'), 404)
     refused(ada.get('/campaign/steps/2/fights/earliest/turns'), 404)
     refused(ada.get('/campaign/steps/3/fights/latest'), 404)
+
+
+def test_a_type_named_as_the_opponents_reads_only_its_own_program(ada):
+    ada.win(1)
+    # a type of the account's own called Keep, as the opponent's is
+    assert ada.post('/campaign/army', dict(
+        RUNNER, name='Keep', symbol='k', rules=FORWARD)).status_code == 201
+    ada.put('/campaign/steps/2/formation', {
+        'units': [{'type': 'Keep', 'x': 3, 'y': 7}], 'flag': 'keep1'})
+    assert ada.post('/campaign/steps/2/fight').status_code == 200
+    listing = ada.get('/campaign/steps/2/fights/latest/programs/Keep')
+    assert listing.status_code == 200
+    program = listing.get_json()['program']
+    assert [rule['sentence'] for rule in program['rules']] == \
+        ['always, step forward, not onto my own']
+    # nothing of the warden's that every program does not also have
+    said = listing.get_data(as_text=True)
+    own = {line.strip() for line in program['lines']} if isinstance(
+        program['lines'][0], str) else {
+            str(line.get('text', '')).strip() for line in program['lines']}
+    warden = content.read_program('programs/warden.c')
+    for line in warden.splitlines():
+        if len(line.strip()) > 8 and line.strip() not in own:
+            assert line.strip() not in said
 
 
 def test_a_fight_is_its_own_accounts_and_nobody_elses(app, ada):

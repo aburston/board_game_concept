@@ -410,7 +410,11 @@ game number:
 - a step: its briefing; its formation, read and changed;
 - fighting a step, which answers the outcome;
 - a kept fight's record, **in the shape a game's record has** - the turn
-  list, a turn, a type's listing - so one replay viewer reads both.
+  list, a turn, a type's listing - so one replay viewer reads both. A turn
+  of a kept fight tells what every unit of both sides did - not only, as a
+  multiplayer seat is told, what its own units took part in - but leaves
+  out the opponent's `thought` events, which carry its controllers'
+  decisions and signals. A type's listing is the player's own types only.
 
 Refusals are `{'error': ...}` with the statuses the game routes use.
 

@@ -34,6 +34,7 @@ import io
 from .. import campaign as content
 from ..cli import session as session_module
 from ..domain import Player, UnitType, army, placement, rule_program
+from ..domain.events import players_in
 from ..domain.program import ProgramError, cap
 from . import commands, games, replay
 from .errors import GameError, NoSuchGame, NotAuthorised
@@ -1128,6 +1129,7 @@ class Campaign:
         if not record:
             raise NoSuchFight(f'that fight has no turn {turn}')
         view = replay.turn_view(record, PLAYER_SEAT, False, known=known)
+        view['events'] = self._seen(record)
         fought = {held['name']: held for held in entry.get('types') or []}
         types = {unit.get('name'): unit.get('type')
                  for unit in record.get('units') or []
@@ -1139,6 +1141,20 @@ class Campaign:
             trace['type'] = held['name']
             trace['rules'] = self._statuses(held, trace)
         return view
+
+    @staticmethod
+    def _seen(record):
+        """Everything a kept fight's turn did that could be watched: where
+        every unit of both sides was placed, moved, struck, rested and fell.
+        A game between players tells each seat only what its own units took
+        part in; a campaign fight has one player, and the opponent's army is
+        there to be studied. What the opponent's controllers thought - their
+        ticks, their decisions, what they said - is not shown."""
+        turn = record.get('turn')
+        return [{'turn': turn, **entry}
+                for entry in record.get('events') or []
+                if entry.get('kind') != 'thought'
+                or PLAYER_SEAT in players_in(entry.get('detail'))]
 
     @staticmethod
     def _statuses(held, trace):

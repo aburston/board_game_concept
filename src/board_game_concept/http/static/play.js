@@ -671,11 +671,13 @@ function renderBubble(game, record) {
     element('strong', {}, `${name} on turn ${record.turn}`),
     button('×', () => set({ selected: [] }),
            { class: 'link bubble-close', 'aria-label': `close ${name}` })));
+  // what anyone on the board can see of it, either side's
+  if (unit) body.append(renderUnitStats(unit));
   if (!trace) {
     const watching = game.number === 1000 || game.number === 0;
     body.append(element('p', { class: 'small muted not-traced' },
       !watching && Number(player) !== game.number
-        ? `${name} is not yours: how it thinks is not shown.`
+        ? 'Not yours: its program and how it thinks are not shown.'
         : `${name} did not think this turn.`));
     return bubble;
   }
@@ -696,6 +698,23 @@ function renderBubble(game, record) {
         'aria-expanded': open ? 'true' : 'false' })));
   }
   return bubble;
+}
+
+/** A unit's type and numbers as they stand this turn, and where it is. */
+function renderUnitStats(unit) {
+  const of = (now, full) => (Number.isFinite(Number(full)) && full !== null
+    && full !== undefined && Number(full) !== Number(now)
+    ? `${now} of ${full}` : String(now));
+  const parts = [
+    unit.type || null,
+    `attack ${unit.attack}`,
+    `health ${of(unit.health, unit.type_health)}`,
+    `energy ${of(unit.energy, unit.type_energy)}`,
+    unit.x !== null && unit.x !== undefined ? `at (${unit.x}, ${unit.y})`
+                                             : null,
+    unit.flag ? 'carries the flag' : null,
+  ].filter(Boolean);
+  return element('p', { class: 'small unit-stats' }, parts.join(' · '));
 }
 
 /**
