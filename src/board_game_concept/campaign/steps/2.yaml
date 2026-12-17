@@ -1,0 +1,57 @@
+# Step two: an opponent that hits back.
+#
+# A Keep on the square straight ahead, asleep until struck, that strikes
+# back with attack 10 - enough to destroy any unit a player can design in
+# one blow. Its blow is paid for from its energy like any other, and it
+# holds energy for one blow and no more: once it has struck, it needs five
+# turns' rest before it can strike again. So no unit alone can win here -
+# whatever walks in first is destroyed - but a second unit close behind
+# strikes while the Keep is spent. The flag must stay out of it, on a unit
+# of a second type that holds its square.
+step: 2
+name: The Keep
+lesson: >-
+  This Keep strikes back hard enough to destroy any unit in one blow, but a
+  blow costs it its attack in energy, and it holds enough for only one.
+  The first unit to walk in draws the blow; a second close behind strikes
+  while the Keep is spent. Your army may now hold two types: send the
+  fighters one behind the other, and give the flag to a unit of the other
+  type that holds its square. A step forward never goes onto one of your
+  own; "step forward, even onto my own" does, so that the unit behind keeps
+  close - but if the one ahead has not moved off, the two fight each other.
+budget: 45
+types: 2
+unlocks: [hold, force_forward]
+opponent:
+  name: The Keep
+  doctrine: one Keep carrying the flag straight ahead, asleep until struck, that strikes back hard enough to destroy any unit and then needs five turns to strike again
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 10, health: 10, energy: 10, compute: 8, program: programs/warden.c}
+  units:
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+reference:
+  types:
+    - name: Bearer
+      symbol: b
+      attack: 0
+      health: 1
+      energy: 1
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: hold}}
+    - name: Pike
+      symbol: p
+      attack: 5
+      health: 1
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: forward}}
+  units:
+    - [Bearer, bearer1, 2, 0]
+    - [Pike, pike1, 3, 1]
+    - [Pike, pike2, 3, 0]
+  flag: bearer1

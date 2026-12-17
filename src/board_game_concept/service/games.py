@@ -85,13 +85,19 @@ def add_player(data, command):
     they deploy a unit of one of these types. The catalogue is theirs from
     here on: they may redefine any of it, define types of their own alongside
     it, and never deploy the ones they do not want.
+
+    A game that is a fight of a campaign is the exception: its seats are
+    given nothing, because a fight is fought with the army the campaign
+    brings to it and a record of it should list no type nobody fielded.
     """
     if data.getNewGame() is False:
         raise GameError("can't add players to an existing game")
     player = _player(command.number, command.budget)
     data.getPlayers()[command.number] = {
         'obj': player,
-        'types': army.types(),
+        # a campaign fight's seats hold what the campaign gives them and
+        # nothing of the catalogue
+        'types': {} if getattr(data, 'campaign', False) else army.types(),
     }
 
 

@@ -15,7 +15,7 @@ whether any controller is ever stopped.
 ## What was played
 
 **The code.** Branch `ccr-ab4868e2-ax1gla` with the change applied, at
-commit `e1fd059`. Nothing under `src/` or `matches/bots/` was changed to play
+commit `e1fd059`. Nothing under `src/` or the doctrine files was changed to play
 these games.
 
 **The board and the seats.** As in every series since the seventh:

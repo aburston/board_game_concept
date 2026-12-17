@@ -190,6 +190,32 @@ class SqliteGameRepository(GameRepository):
             'size_y=excluded.size_y',
             (int(size_x), int(size_y)))
 
+    # --- what kind of game it is
+
+    # the marks a game carries are a table of their own, made when a game is
+    # first marked and not by `schema.sql`: a table added there is one every
+    # database made before it lacks, and a database lacking a schema table
+    # reads as empty until it is next written. No game made before campaigns
+    # is a campaign fight, so for those the table's absence is the answer.
+
+    def is_campaign(self):
+        if not self._db_ready():
+            return False
+        try:
+            row = self._get(
+                "SELECT 1 FROM marks WHERE name='campaign'").fetchone()
+        except sqlite3.OperationalError:
+            return False
+        return row is not None
+
+    def mark_campaign(self):
+        self.ensure()
+        connection = self._get()
+        connection.execute(
+            'CREATE TABLE IF NOT EXISTS marks (name TEXT PRIMARY KEY)')
+        connection.execute(
+            "INSERT OR IGNORE INTO marks (name) VALUES ('campaign')")
+
     # --- progress
 
     def read_progress(self):
