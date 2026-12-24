@@ -66,7 +66,9 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await page.locator('.campaign-entry').waitFor();
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
-    check(short || await page.locator('.place.open').isVisible(),
+    // with every level won it is the last
+    check(await page.locator('.place[data-level="8"], [data-level="8"] .place')
+      .first().isVisible(),
           'the level the player has got to is not in sight');
 
     await openLevel(page, base, 8);
