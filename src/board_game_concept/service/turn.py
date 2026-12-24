@@ -625,6 +625,8 @@ def state_record(game):
     units = units_document(game.board)['units']
     for unit in units:
         unit.pop('id', None)
+        # what a unit is drawn as is no part of the state of the game
+        unit.pop('sprite', None)
     standing = {}
     for unit in game.board.units:
         if unit.on_board and not unit.destroyed and unit.player is not None:
@@ -796,6 +798,7 @@ def _remember_types(repository, number, view, turn_number):
                 'owner': owner,
                 'name': unit['type'],
                 'symbol': unit['symbol'],
+                'sprite': unit.get('sprite'),
                 # the design, not the state the unit was in when it was met:
                 # a wounded enemy is not a weaker type
                 'attack': unit['type_attack'],
@@ -885,6 +888,7 @@ def _loaded_orders_document(game, number, player, turn):
             'type': unit.get('type'),
             'name': unit.get('name'),
             'symbol': unit.get('symbol'),
+            'sprite': unit.get('sprite') or type_record.get('sprite'),
             'attack': unit.get('attack'),
             'health': unit.get('health'),
             'energy': unit.get('energy'),

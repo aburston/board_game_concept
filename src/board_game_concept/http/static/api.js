@@ -77,6 +77,7 @@ async function call(method, path, body, patience) {
 
 const get = (path) => call('GET', path);
 const post = (path, body) => call('POST', path, body);
+const put = (path, body) => call('PUT', path, body);
 const remove = (path) => call('DELETE', path);
 
 // --- accounts
@@ -143,8 +144,11 @@ export const readTurn = (gameno, number, turn, known, seat) => {
              + (query.length ? `?${query.join('&')}` : ''));
 };
 
-export const readProgram = (gameno, number, typeName) =>
-  get(`${seatPath(gameno, number)}/programs/${encodeURIComponent(typeName)}`);
+// `seat` says whose type is meant, for a session that sees every seat's:
+// two seats may each hold a type of one name
+export const readProgram = (gameno, number, typeName, seat) =>
+  get(`${seatPath(gameno, number)}/programs/${encodeURIComponent(typeName)}`
+      + (seat !== null && seat !== undefined ? `?seat=${seat}` : ''));
 
 // the cost table, and a check of a program against the one compiler there
 // is. Rules rather than game state, so neither names a seat
@@ -165,6 +169,71 @@ export const waitForTurn = (gameno, number, budget) =>
 export const waitForCommit = (gameno, number, budget) =>
   call('GET', `${seatPath(gameno, number)}/wait/commit?budget=${budget}`,
        undefined, waitPatience(budget));
+
+// --- the campaign
+//
+// One account's, which the cookie says: no call here names a game or an
+// account. A step is named by its key - its number, or `doctrine-<name>` for
+// one of the doctrines offered after the ladder.
+
+const typePath = (name) => `/campaign/army/${encodeURIComponent(name)}`;
+const stepPath = (key) => `/campaign/steps/${encodeURIComponent(key)}`;
+const fightPath = (key, which) =>
+  `${stepPath(key)}/fights/${encodeURIComponent(which)}`;
+
+export const readCampaign = () => get('/campaign');
+
+export const readArmy = () => get('/campaign/army');
+
+export const addCampaignType = (design) => post('/campaign/army', design);
+
+export const changeCampaignType = (name, changes) =>
+  put(typePath(name), changes);
+
+export const removeCampaignType = (name) => remove(typePath(name));
+
+// the C a type's rules became and the machine code that compiled to, each
+// read only when somebody opens it
+export const readTypeC = (name) => get(`${typePath(name)}/c`);
+
+export const readTypeMachine = (name) => get(`${typePath(name)}/machine`);
+
+export const readVocabulary = () => get('/campaign/vocabulary');
+
+export const readBriefing = (key) => get(stepPath(key));
+
+export const readFormation = (key) => get(`${stepPath(key)}/formation`);
+
+export const proposeFormation = (key) => remove(`${stepPath(key)}/formation`);
+
+export const placeUnit = (key, type, x, y) =>
+  post(`${stepPath(key)}/formation/units`, { type, x, y });
+
+export const moveUnit = (key, unit, x, y) =>
+  put(`${stepPath(key)}/formation/units/${encodeURIComponent(unit)}`,
+      { x, y });
+
+export const takeBackUnit = (key, unit) =>
+  remove(`${stepPath(key)}/formation/units/${encodeURIComponent(unit)}`);
+
+export const chooseFlag = (key, unit) =>
+  put(`${stepPath(key)}/formation/flag`, { unit });
+
+// a fight is answered when it is over, and a whole game is played before it
+// is: it is given minutes rather than the patience an ordinary request gets
+const FIGHT_PATIENCE = 300000;
+
+export const fightStep = (key) =>
+  call('POST', `${stepPath(key)}/fight`, undefined, FIGHT_PATIENCE);
+
+// a kept fight, read as a game's record is read
+export const readFight = (key, which) => get(fightPath(key, which));
+
+export const readFightTurn = (key, which, turn, known) =>
+  get(`${fightPath(key, which)}/turns/${turn}${known ? '?known=1' : ''}`);
+
+export const readFightProgram = (key, which, typeName) =>
+  get(`${fightPath(key, which)}/programs/${encodeURIComponent(typeName)}`);
 
 // --- the commands, as the records `service/commands.py` reads back
 //
@@ -187,9 +256,12 @@ export const addPlayer = (number, budget) => (
 export const removePlayer = (number) =>
   ({ kind: 'remove_player', number });
 
-export const addType = (name, symbol, attack, health, energy, compute) =>
+export const addType = (name, symbol, attack, health, energy, compute,
+                        sprite) =>
   ({ kind: 'add_type', name, symbol, attack, health, energy,
-     compute: compute === undefined ? 0 : compute });
+     compute: compute === undefined ? 0 : compute,
+     // left out when none was picked, and the server gives the type one
+     ...(sprite ? { sprite } : {}) });
 
 export const setProgram = (typeName, program) =>
   ({ kind: 'set_program', type_name: typeName, program });

@@ -14,7 +14,9 @@ unit in play.
 The system SHALL define a unit type from a name, a display symbol, four
 integer statistics - attack, health, energy and compute - and a program,
 which MAY be empty. Compute SHALL be an integer from 0 to 10. A type with
-compute 0 SHALL have no controller and SHALL carry no program.
+compute 0 SHALL have no controller and SHALL carry no program. A definition
+MAY also name a sprite, as `unit-sprites` describes; every type SHALL have
+one, given where none was named, and SHALL still have a symbol.
 
 #### Scenario: Defining a valid type
 
@@ -33,6 +35,16 @@ compute 0 SHALL have no controller and SHALL carry no program.
 - **WHEN** a unit type is created with compute 0
 - **THEN** the type is created
 - **AND** setting a program on it is refused
+
+#### Scenario: Every unit has its type's sprite
+
+- **WHEN** a unit is deployed from a type
+- **THEN** the unit has the sprite the type has
+
+#### Scenario: Setting a program keeps the sprite
+
+- **WHEN** a type that names a sprite is given a program
+- **THEN** its sprite is unchanged
 
 ### Requirement: Walls And Scouts
 

@@ -1,0 +1,75 @@
+# Step seven: raiders on the flanks.
+#
+# Four Runners down the flanks that hunt the enemy flag, two Lines that
+# hunt it up the middle, and a Keep carrying their own between two Heavies
+# that strike whatever comes within two squares. The raid comes from three
+# sides while the army is away. What the step adds is speech: a unit can
+# tell everyone a signal, and a rule can ask whether a signal was heard -
+# so a carrier that is struck can call the others home.
+step: 7
+name: Raiders
+asks: Tell the others what you know.
+lesson: >-
+  A unit can tell every unit of its army a signal - alarm, advance,
+  retreat or rally - and a rule can ask whether a signal was heard. A word
+  is heard on the next turn, and telling costs nothing but the turn's
+  thought: the carrier that is struck can call the others home.
+budget: 265
+targets: {points: 249, turns: 13, ticks: 9100}
+types: 7
+unlocks: [tell, heard]
+opponent:
+  name: Raiders
+  doctrine: four Runners down the flanks that hunt the enemy flag, two Lines that hunt it up the middle, and a Keep carrying their own between two Heavies that strike whatever comes within two squares
+  rebuild: true
+  types:
+    - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
+    - {name: Line, symbol: L, attack: 3, health: 6, energy: 12, compute: 4, program: programs/hunter5.c}
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.c}
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Runner, runner1, 0, 1]
+    - [Runner, runner2, 1, 1]
+    - [Runner, runner3, 6, 1]
+    - [Runner, runner4, 7, 1]
+    - [Line, line1, 3, 1]
+    - [Line, line2, 4, 1]
+    - [Heavy, heavy1, 2, 0]
+    - [Heavy, heavy2, 4, 0]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+reference:
+  types:
+    - name: Bastion
+      symbol: B
+      attack: 4
+      health: 10
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: fought}, do: {id: tell, value: alarm}}
+        - {when: {id: carry_flag}, do: {id: sleep_long}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 9
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: heard, value: alarm}, do: {id: to_my_flag}}
+        - {when: {id: enemy_within, value: 2}, do: {id: to_enemy}}
+        - {when: {id: number_of_type, value: 4}, do: {id: forward}}
+        - {when: {id: number_of_type, value: 5}, do: {id: forward}}
+        - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+    - [Lance, lance4, 5, 1]
+    - [Lance, lance5, 1, 1]
+    - [Lance, lance6, 6, 1]
+    - [Lance, lance7, 0, 1]
+  flag: bastion1

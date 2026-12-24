@@ -37,8 +37,21 @@ _UNIT_COLUMNS = (
     'attack', 'health', 'energy',
     'type_attack', 'type_health', 'type_energy',
     'x', 'y', 'state', 'direction', 'destroyed', 'on_board', 'flag',
-    'type_compute', 'meter', 'asleep', 'controller',
+    'type_compute', 'meter', 'asleep', 'controller', 'sprite',
 )
+
+# columns a table has gained since games were first kept in it, all of them
+# text a row may lack. `CREATE TABLE IF NOT EXISTS` adds a table to an older
+# database and never a column to a table it has, so these are added when one is
+# opened. Only what a game can be played without belongs here: a database with
+# no `compute` was played by other rules and is refused, not repaired
+_ADDED_COLUMNS = {
+    'unit_types': ('sprite',),
+    'units': ('sprite',),
+    'orders': ('sprite',),
+    'known_types': ('sprite',),
+    'drafts': ('sprites',),
+}
 
 
 def _schema_path():
@@ -90,13 +103,49 @@ class SqliteGameRepository(GameRepository):
         # isolation_level=None puts the connection in autocommit mode and
         # lets `held()` open the transaction it wants; the default would open
         # one implicitly on the first data statement and get in the way
+        #
+        # The last connection to close holds the whole file while it tidies
+        # up, so opening one waits for that; once open it holds the file
+        # itself, and `_begin` does whatever waiting there is after
         self._connection = sqlite3.connect(self.db_path, isolation_level=None,
-                                           timeout=0)
+                                           timeout=TIMEOUT)
         self._connection.row_factory = sqlite3.Row
         # WAL so a reader does not block a writer, foreign keys so the schema
         # is trustworthy
         self._connection.execute('PRAGMA journal_mode=WAL')
         self._connection.execute('PRAGMA foreign_keys=ON')
+        self._add_missing_columns()
+        self._connection.execute('PRAGMA busy_timeout=0')
+
+    def _missing_columns(self):
+        """What an older database's tables lack, as (table, column) pairs. A
+        table that is not there at all is the schema's to create."""
+        missing = []
+        for table, columns in _ADDED_COLUMNS.items():
+            present = {row['name'] for row in self._connection.execute(
+                f'PRAGMA table_info({table})')}
+            if present:
+                missing += [(table, column) for column in columns
+                            if column not in present]
+        return missing
+
+    def _add_missing_columns(self):
+        """Give an older database the columns it was written before.
+
+        Asked again once the write lock is held, because two sessions may
+        open one game at the same moment and only one of them is to add it.
+        """
+        if not self._missing_columns():
+            return
+        self._begin(read=False)
+        try:
+            for table, column in self._missing_columns():
+                self._connection.execute(
+                    f'ALTER TABLE {table} ADD COLUMN {column} TEXT')
+        except BaseException:
+            self._connection.execute('ROLLBACK')
+            raise
+        self._connection.execute('COMMIT')
 
     def _apply_schema(self):
         with open(_schema_path(), encoding='utf-8') as file:
@@ -121,7 +170,7 @@ class SqliteGameRepository(GameRepository):
     def _begin(self, read):
         """Open the transaction, waiting for it as the file lock does.
 
-        The connection is opened with `timeout=0`, so SQLite gives up on a
+        The connection is left with no wait of its own, so SQLite gives up on a
         held lock at once. That is right for the statement level and wrong
         here: the YAML backend's lock waits up to `TIMEOUT` before it calls a
         game busy, and two backends that disagree about how long "in use"
@@ -189,6 +238,32 @@ class SqliteGameRepository(GameRepository):
             'ON CONFLICT(id) DO UPDATE SET size_x=excluded.size_x, '
             'size_y=excluded.size_y',
             (int(size_x), int(size_y)))
+
+    # --- what kind of game it is
+
+    # the marks a game carries are a table of their own, made when a game is
+    # first marked and not by `schema.sql`: a table added there is one every
+    # database made before it lacks, and a database lacking a schema table
+    # reads as empty until it is next written. No game made before campaigns
+    # is a campaign fight, so for those the table's absence is the answer.
+
+    def is_campaign(self):
+        if not self._db_ready():
+            return False
+        try:
+            row = self._get(
+                "SELECT 1 FROM marks WHERE name='campaign'").fetchone()
+        except sqlite3.OperationalError:
+            return False
+        return row is not None
+
+    def mark_campaign(self):
+        self.ensure()
+        connection = self._get()
+        connection.execute(
+            'CREATE TABLE IF NOT EXISTS marks (name TEXT PRIMARY KEY)')
+        connection.execute(
+            "INSERT OR IGNORE INTO marks (name) VALUES ('campaign')")
 
     # --- progress
 
@@ -271,7 +346,7 @@ class SqliteGameRepository(GameRepository):
         try:
             rows = self._get(
                 'SELECT name, symbol, attack, health, energy, compute, '
-                'program, machine FROM unit_types WHERE player_number=? '
+                'program, machine, sprite FROM unit_types WHERE player_number=? '
                 'ORDER BY name',
                 (int(number),)).fetchall()
         except sqlite3.OperationalError as e:
@@ -303,6 +378,7 @@ class SqliteGameRepository(GameRepository):
                 'attack': r['attack'], 'health': r['health'],
                 'energy': r['energy'], 'compute': r['compute'],
                 'program': r['program'],
+                'sprite': r['sprite'],
                 'machine': (json.loads(r['machine']) if r['machine']
                             else None),
             }
@@ -330,14 +406,15 @@ class SqliteGameRepository(GameRepository):
             machine = type_data.get('machine') or None
             connection.execute(
                 'INSERT INTO unit_types (player_number, name, symbol, '
-                'attack, health, energy, compute, program, machine) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'attack, health, energy, compute, program, machine, '
+                'sprite) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 (int(number), name, type_data['symbol'],
                  int(type_data['attack']), int(type_data['health']),
                  int(type_data['energy']),
                  int(type_data.get('compute') or 0),
                  type_data.get('program') or None,
-                 json.dumps(machine) if machine else None))
+                 json.dumps(machine) if machine else None,
+                 type_data.get('sprite')))
 
     # --- what a player can see
 
@@ -455,27 +532,33 @@ class SqliteGameRepository(GameRepository):
         if not self._db_ready():
             return None
         row = self._get(
-            'SELECT turn_no, commands FROM drafts WHERE player_number=?',
+            'SELECT turn_no, commands, sprites FROM drafts WHERE player_number=?',
             (int(number),)).fetchone()
         if row is None:
             return None
         try:
             commands = json.loads(row['commands'])
+            sprites = json.loads(row['sprites'] or 'null')
         except (TypeError, ValueError) as error:
             raise UnreadableGame(
                 f"the draft held by session {number} could not be read: "
                 f"{error}") from error
-        return {'turn': row['turn_no'], 'commands': commands}
+        draft = {'turn': row['turn_no'], 'commands': commands}
+        if sprites:
+            draft['sprites'] = sprites
+        return draft
 
     def write_draft(self, number, draft):
         self.ensure()
         connection = self._get()
         connection.execute(
-            'INSERT INTO drafts (player_number, turn_no, commands) '
-            'VALUES (?, ?, ?) ON CONFLICT(player_number) DO UPDATE SET '
-            'turn_no=excluded.turn_no, commands=excluded.commands',
+            'INSERT INTO drafts (player_number, turn_no, commands, sprites) '
+            'VALUES (?, ?, ?, ?) ON CONFLICT(player_number) DO UPDATE SET '
+            'turn_no=excluded.turn_no, commands=excluded.commands, '
+            'sprites=excluded.sprites',
             (int(number), int(draft.get('turn', 0)),
-             json.dumps(draft.get('commands') or [])))
+             json.dumps(draft.get('commands') or []),
+             json.dumps(draft['sprites']) if draft.get('sprites') else None))
 
     def clear_draft(self, number):
         connection = self._get()
@@ -618,7 +701,7 @@ class SqliteGameRepository(GameRepository):
             return []
         rows = self._get(
             'SELECT owner, name, symbol, attack, health, energy, '
-            'first_seen, last_seen FROM known_types WHERE player_number=? '
+            'sprite, first_seen, last_seen FROM known_types WHERE player_number=? '
             'ORDER BY first_seen, owner, name', (int(number),)).fetchall()
         return [dict(row) for row in rows]
 
@@ -630,12 +713,12 @@ class SqliteGameRepository(GameRepository):
         for entry in entries or []:
             connection.execute(
                 'INSERT INTO known_types (player_number, owner, name, '
-                'symbol, attack, health, energy, first_seen, last_seen) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'symbol, attack, health, energy, first_seen, last_seen, '
+                'sprite) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 (int(number), int(entry['owner']), entry['name'],
                  entry['symbol'], int(entry['attack']), int(entry['health']),
                  int(entry['energy']), entry.get('first_seen'),
-                 entry.get('last_seen')))
+                 entry.get('last_seen'), entry.get('sprite')))
 
     # --- private helpers
 
@@ -690,6 +773,7 @@ def _unit_row_to_dict(row):
         'type': row['type_name'],
         'name': row['name'],
         'symbol': row['symbol'],
+        'sprite': row['sprite'],
         'attack': row['attack'],
         'health': row['health'],
         'energy': row['energy'],
@@ -735,7 +819,7 @@ def _insert_unit(connection, unit):
          int(unit['state']), int(unit['direction']),
          int(bool(unit['destroyed'])), int(bool(unit['on_board'])),
          int(bool(unit['flag'])),
-         *_controller_columns(unit)))
+         *_controller_columns(unit), unit.get('sprite')))
 
 
 def _insert_order(connection, player_number, index, unit):
@@ -751,7 +835,7 @@ def _insert_order(connection, player_number, index, unit):
          int(unit['state']), int(unit['direction']),
          int(bool(unit['destroyed'])), int(bool(unit['on_board'])),
          int(bool(unit['flag'])),
-         *_controller_columns(unit)))
+         *_controller_columns(unit), unit.get('sprite')))
 
 
 # every table `schema.sql` creates, read once and kept

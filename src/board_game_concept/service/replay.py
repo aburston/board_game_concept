@@ -17,6 +17,7 @@ else's. The same goes for a program.
 from ..domain.events import players_in
 from ..domain.compiler import compile as compile_program
 from ..domain.program import ProgramError, TICKS_PER_COMPUTE, cap
+from ..domain.sprites import drawn_as, numbers_among_types
 from ..domain.square import Empty
 from ..http.views import FLAG_SYMBOL, _as_int
 from . import turn_feed
@@ -105,12 +106,17 @@ def turn_view(record, player_number, sees_everything, known=False,
         traces = [trace for trace in traces
                   if _as_int(trace.get('player')) == int(player_number)]
     progress = record.get('progress') or {}
+    # over every unit of the record, the destroyed ones too, so that a unit's
+    # number is the same on every turn
+    numbers = numbers_among_types(
+        (_as_int(unit.get('player')), unit.get('type'), unit.get('name'))
+        for unit in units)
     return {
         'turn': turn,
         'board': board,
         'known': army,
         'map': army_map,
-        'units': [_unit_entry(unit) for unit in units
+        'units': [_unit_entry(unit, numbers) for unit in units
                   if not unit.get('destroyed')],
         'events': [{'turn': turn, **entry} for entry in events],
         'rejected': rejections_in(record, player_number, sees_everything),
@@ -233,13 +239,15 @@ def rejections_in(record, player_number, sees_everything=False):
     return made
 
 
-def _unit_entry(unit):
+def _unit_entry(unit, numbers):
     """A unit of the record as the units table shows one."""
     return {
         'player': _as_int(unit.get('player')),
         'name': unit.get('name'),
         'type': unit.get('type'),
         'symbol': unit.get('symbol'),
+        'sprite': drawn_as(unit),
+        'number': numbers[(_as_int(unit.get('player')), unit.get('name'))],
         'attack': _as_int(unit.get('attack')),
         'health': _as_int(unit.get('health')),
         'energy': _as_int(unit.get('energy')),

@@ -85,13 +85,19 @@ def add_player(data, command):
     they deploy a unit of one of these types. The catalogue is theirs from
     here on: they may redefine any of it, define types of their own alongside
     it, and never deploy the ones they do not want.
+
+    A game that is a fight of a campaign is the exception: its seats are
+    given nothing, because a fight is fought with the army the campaign
+    brings to it and a record of it should list no type nobody fielded.
     """
     if data.getNewGame() is False:
         raise GameError("can't add players to an existing game")
     player = _player(command.number, command.budget)
     data.getPlayers()[command.number] = {
         'obj': player,
-        'types': army.types(),
+        # a campaign fight's seats hold what the campaign gives them and
+        # nothing of the catalogue
+        'types': {} if getattr(data, 'campaign', False) else army.types(),
     }
 
 
@@ -174,7 +180,7 @@ def define_type(data, command):
     try:
         obj = UnitType(command.name, command.symbol, command.attack,
                        command.health, command.energy, command.compute,
-                       program)
+                       program, sprite=command.sprite or None)
     except ProgramError as e:
         raise GameError(f"error adding unit type: the program is refused at "
                         f"{e}") from e
@@ -188,6 +194,7 @@ def define_type(data, command):
         'energy': command.energy,
         'compute': command.compute,
         'program': program,
+        'sprite': obj.sprite,
         # what the program compiled to, kept with the source so that the
         # units run, and show, what was set whatever the compiler does later
         'machine': obj.machine,
@@ -220,13 +227,15 @@ def set_program(data, command):
     try:
         obj = UnitType(record['name'], record['symbol'],
                        int(record['attack']), int(record['health']),
-                       int(record['energy']), compute, command.program)
+                       int(record['energy']), compute, command.program,
+                       sprite=record.get('sprite'))
     except ProgramError as e:
         raise GameError(f"the program is refused at {e}") from e
     except Exception as e:
         raise GameError(f"error setting program: {e}") from e
     record['program'] = command.program or None
     record['machine'] = obj.machine
+    record['sprite'] = obj.sprite
     record['obj'] = obj
     # the units already deployed from this type run the program as well: a
     # unit is a copy of its type, and the program is the type's

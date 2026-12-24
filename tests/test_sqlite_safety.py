@@ -5,6 +5,9 @@ its advisory `flock`. This is the SQLite equivalent: `held()` is a
 transaction, and the same word does what the file lock did.
 """
 
+import sqlite3
+import threading
+
 import pytest
 
 from board_game_concept.storage.lock import GameIsBusy
@@ -79,3 +82,27 @@ def test_nested_held_is_one_transaction(tmp_path):
     # the outer transaction rolled back, so the inner writes are gone too
     reader = SqliteGameRepository('one', base_path=str(tmp_path))
     assert reader.read_board() == (3, 3)
+
+
+def test_opening_a_game_waits_for_one_that_is_closing(tmp_path):
+    """The last connection to close holds the whole file while it tidies up.
+    A browser reading several turns at once opens and closes the game as many
+    times over, and one of them must not fail for meeting another."""
+    made = _repository(tmp_path)
+    made.write_board(4, 4)
+    made._connection.close()
+    closing = sqlite3.connect(made.db_path, isolation_level=None,
+                              check_same_thread=False)
+    closing.execute('PRAGMA locking_mode=EXCLUSIVE')
+    closing.execute('BEGIN EXCLUSIVE')
+    closing.execute('COMMIT')
+    opened = SqliteGameRepository('one', base_path=str(tmp_path))
+    closes = threading.Timer(0.3, closing.close)
+    closes.start()
+    try:
+        assert opened.read_board() == (4, 4)
+    finally:
+        closes.join()
+    # and once it is open, whether to wait is the caller's to say again
+    assert opened._connection.execute(
+        'PRAGMA busy_timeout').fetchone()[0] == 0

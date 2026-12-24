@@ -16,12 +16,42 @@
 // observer and the administrator are given every seat's. Nothing here
 // decides what to conceal, and the board of what an army knew is drawn from
 // the map the server kept for it, never worked out here.
+//
+// The viewer does not know where a record is kept. It is handed a reader - a
+// small object that lists the turns, reads one, and reads a type's listing -
+// and asks it for everything. A game's seat is read through the seat routes;
+// a campaign fight is read through the campaign's, by a reader of its own.
 
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
+import { namedSprite, statisticKey, statisticRows } from './blocks.js';
+import { gameWatched, pause, play, readerWatched, showTurn, stepTurn,
+         watchThrough } from './turns.js';
 
 const WAIT_BUDGET = 25;
+
+/**
+ * The reader of a game's record as one of its seats is served it.
+ *
+ * A reader is all the replay knows of where a record is kept:
+ * `listTurns()` answers `{turns}`, `readTurn(turn, known, seat)` answers
+ * `{turn}` and `readListing(typeName, player)` answers `{program}`, each as
+ * the seat routes do.
+ */
+export function seatReader(game) {
+  const watching = game.number === 1000 || game.number === 0;
+  return {
+    listTurns: () => api.listTurns(game.gameno, game.number),
+    readTurn: (turn, known, seat) =>
+      api.readTurn(game.gameno, game.number, turn, known, seat),
+    // a seat reads its own types and needs say no more; a session that sees
+    // every seat's says whose it means
+    readListing: (typeName, player) =>
+      api.readProgram(game.gameno, game.number, typeName,
+                      watching ? player : null),
+  };
+}
 
 // the speeds a replay plays at, in turns a second
 const SPEEDS = [0.5, 1, 2, 4];
@@ -36,7 +66,7 @@ export function renderPlay() {
   wrap.append(element('h1', {},
     `Game ${game.gameno} — `,
     watching ? 'watching' : `seat ${game.number}`));
-  wrap.append(element('p', {}, link('← lobby', '#/')));
+  wrap.append(element('p', {}, link('← lobby', '#/lobby')));
 
   if (!game.outcome) {
     // the game is not resolved: either this seat has still to commit, or
@@ -46,10 +76,30 @@ export function renderPlay() {
       state.watching = true;
       watch(game).finally(() => { state.watching = false; });
     }
+    watchThrough(null);
     wrap.append(renderWaiting(game));
     if (game.board) wrap.append(renderSetupBoard(game));
     return wrap;
   }
+
+  wrap.append(renderReplay(game, seatReader(game),
+                          () => [link('← lobby', '#/lobby')]));
+  return wrap;
+}
+
+/**
+ * The replay of a resolved game, read through `reader`.
+ *
+ * `game` says what is being watched and by whom: its `number` is the seat
+ * the viewer holds (or the observer's, or the administrator's), its
+ * `outcome` how it ended and its `board` the size of the field. The turns
+ * the record holds are `state.replay.turns`, which whoever opens the replay
+ * fills from `reader.listTurns()`.
+ */
+export function renderReplay(game, reader, ways) {
+  const wrap = element('div', { class: 'replay' });
+  const watching = game.number === 1000 || game.number === 0;
+  watchThrough(game, reader);
 
   // a resolved game opens at its final turn, with the result
   const replay = state.replay;
@@ -84,92 +134,13 @@ export function renderPlay() {
   side.append(renderForces(game, record));
   layout.append(side);
   wrap.append(layout);
+  // the way out, again below the board: on a narrow screen the links at the
+  // top are a long way up from the turn being looked at
+  if (ways) wrap.append(element('p', { class: 'replay-ways' }, ...ways()));
 
   wrap.append(renderTurnReport(game, record));
   wrap.append(renderKeys(watching));
   return wrap;
-}
-
-// --- moving through the record
-
-/**
- * Read one turn of the record and show it.
- *
- * The board the replay draws is the record's, whole; `known` asks for the
- * board as an army knew it, and `seat` says whose army when the viewer has
- * none of its own. Nothing is kept but the one turn being shown: the record
- * is the server's, and a turn is cheap to read again.
- */
-export async function showTurn(game, turn) {
-  const replay = state.replay;
-  const turns = replay.turns || [];
-  if (!turns.length) return;
-  const wanted = Math.min(Math.max(turn, turns[0]), turns[turns.length - 1]);
-  const seat = replay.seat || null;
-  try {
-    const answer = await api.readTurn(game.gameno, game.number, wanted,
-                                      replay.known, seat);
-    const record = answer.turn;
-    record.known = Boolean(replay.known);
-    record.seat = seat;
-    set({ replay: { ...state.replay, turn: wanted, record },
-          cursor: state.cursor });
-  } catch (error) {
-    say(error.message);
-    set({ replay: { ...state.replay, playing: false } });
-  }
-}
-
-export function stepTurn(game, by) {
-  const replay = state.replay;
-  if (replay.turn === null) return;
-  const turns = replay.turns || [];
-  const next = replay.turn + by;
-  if (next < turns[0] || next > turns[turns.length - 1]) {
-    if (replay.playing) set({ replay: { ...replay, playing: false } });
-    return;
-  }
-  showTurn(game, next);
-}
-
-/**
- * Play the record on from the turn being shown, at the chosen speed, until
- * it is paused or runs out. One timer, re-armed after each turn is drawn, so
- * a slow read never piles turns up.
- */
-export function play(game) {
-  const replay = state.replay;
-  const turns = replay.turns || [];
-  const last = turns.length ? turns[turns.length - 1] : null;
-  // playing from the end starts again from the beginning: a player who
-  // presses play on the final turn wants to see the game, not nothing
-  const from = replay.turn === last ? turns[0] : replay.turn;
-  set({ replay: { ...replay, playing: true } });
-  const tick = async () => {
-    const now = state.replay;
-    if (!now.playing || state.route.name !== 'play') return;
-    const turnsNow = now.turns || [];
-    const end = turnsNow[turnsNow.length - 1];
-    if (now.turn >= end) {
-      set({ replay: { ...now, playing: false } });
-      return;
-    }
-    await showTurn(game, now.turn + 1);
-    play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-  };
-  window.clearTimeout(play._timer);
-  if (from !== replay.turn) {
-    showTurn(game, from).then(() => {
-      play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-    });
-  } else {
-    play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-  }
-}
-
-export function pause() {
-  window.clearTimeout(play._timer);
-  set({ replay: { ...state.replay, playing: false } });
 }
 
 // --- the board and its controls
@@ -184,7 +155,10 @@ function renderReplayBoard(game, record) {
   const flags = flagsOf(record, units);
   const known = record.known ? knownMap(record) : null;
 
-  card.append(renderBoard(record.board, units, {
+  // the board, and over it the bubble that says what the chosen unit did
+  const stage = element('div', { class: 'board-stage' });
+  card.append(stage);
+  stage.append(renderBoard(record.board, units, {
     mine: watching ? null : game.number,
     selected: state.selected,
     cursor: state.cursor,
@@ -194,12 +168,9 @@ function renderReplayBoard(game, record) {
     known,
     hint: true,
     anyUnit: true,
-    healthOf: (unit) => ({ now: Number(unit.health),
-                           full: Number(unit.type_health) || null }),
-    energyOf: (unit) => (Number.isFinite(Number(unit.type_energy))
-      && Number(unit.type_energy) > 0
-      ? { now: Number(unit.energy), full: Number(unit.type_energy) }
-      : null),
+    showPlayers: watching || (game.players || []).length > 2,
+    // which of its two pictures a sprite is drawn with
+    turn: record.turn,
     // a click on any unit opens its trace, where this seat is entitled to
     // one, and otherwise says what the unit is
     onUnit: (unit) => {
@@ -209,7 +180,20 @@ function renderReplayBoard(game, record) {
     },
     onSquare: (x, y) => set({ selected: [], cursor: { x, y } }),
   }));
+  const bubble = renderBubble(game, record);
+  if (bubble) {
+    stage.append(bubble);
+    // placed once it is on the page, where the square it points at can be
+    // measured
+    window.requestAnimationFrame(placeBubble);
+  }
   card.append(renderControls(game, record));
+  // on a narrow screen the traces are in the other pane: the chosen unit's
+  // program, when it is shown, is drawn here under the controls instead
+  if (chosenUnderBoard()) {
+    const chosen = renderChosen(game, record);
+    if (chosen) card.append(chosen);
+  }
   return card;
 }
 
@@ -495,7 +479,10 @@ function renderTraces(game, record) {
         (each) => each.player === trace.player && each.name === trace.unit);
       set({ selected: key === chosen ? [] : [key],
             cursor: unit && unit.x !== null ? { x: unit.x, y: unit.y }
-                                            : state.cursor });
+                                            : state.cursor,
+            // the bubble is on the board: a narrow screen showing the
+            // traces in its place turns to the board to show it
+            ...(key !== chosen && NARROW.matches ? { pane: 'board' } : {}) });
     };
     row.addEventListener('click', choose);
     row.addEventListener('keydown', (event) => {
@@ -525,13 +512,150 @@ function renderTraces(game, record) {
   }
   table.append(body);
   card.append(table);
-  if (chosen) {
-    const trace = traces.find(
-      (each) => `${each.player}/${each.unit}` === chosen);
-    if (trace) card.append(renderTraceDetail(trace));
+  if (!chosenUnderBoard()) {
+    const shown = renderChosen(game, record);
+    if (shown) card.append(shown);
   }
   return card;
 }
+
+// the width at which the stylesheet shows the board and the traces one at
+// a time, as `.pane-switch-wrap` is shown
+const NARROW = window.matchMedia('(max-width: 44rem)');
+NARROW.addEventListener('change', () => { if (readerWatched()) set({}); });
+
+/** Whether the chosen unit is drawn under the board, not in the traces. */
+function chosenUnderBoard() {
+  return NARROW.matches && state.pane !== 'trays';
+}
+
+/**
+ * The program of the unit chosen on the board or in the traces, with what
+ * ran marked. Nothing for a unit that has none to show.
+ */
+function renderChosen(game, record) {
+  const chosen = state.selected[0] || null;
+  if (!chosen) return null;
+  const trace = (record.traces || []).find(
+    (each) => `${each.player}/${each.unit}` === chosen);
+  if (!trace) return null;
+  return element('div', { class: 'chosen-unit' },
+                 renderProgramRun(record, trace));
+}
+
+// --- the bubble: what the chosen unit did, said beside it on the board
+
+/**
+ * What the chosen unit did this turn, in a bubble pointing at it: what its
+ * controller thought and ordered. A unit whose thinking is not this
+ * seat's to see, or that did not think, says so.
+ */
+function renderBubble(game, record) {
+  const chosen = state.selected[0] || null;
+  if (!chosen) return null;
+  const [player, ...rest] = chosen.split('/');
+  const name = rest.join('/');
+  const unit = (record.units || []).find(
+    (each) => `${each.player}/${each.name}` === chosen);
+  const trace = (record.traces || []).find(
+    (each) => `${each.player}/${each.unit}` === chosen);
+  const bubble = element('div', {
+    class: 'speech-bubble', role: 'region',
+    'aria-label': `what ${name} did on turn ${record.turn}`,
+  });
+  if (unit && unit.x !== null && unit.x !== undefined) {
+    bubble.dataset.x = unit.x;
+    bubble.dataset.y = unit.y;
+  }
+  bubble.append(element('span', { class: 'bubble-tail', 'aria-hidden': 'true' }));
+  const body = element('div', { class: 'bubble-body' });
+  bubble.append(body);
+  body.append(element('div', { class: 'bubble-head' },
+    element('strong', {}, `${name} on turn ${record.turn}`),
+    button('×', () => set({ selected: [] }),
+           { class: 'link bubble-close', 'aria-label': `close ${name}` })));
+  // what anyone on the board can see of it, either side's
+  if (unit) body.append(renderUnitStats(unit));
+  if (!trace) {
+    const watching = game.number === 1000 || game.number === 0;
+    body.append(element('p', { class: 'small muted not-traced' },
+      !watching && Number(player) !== game.number
+        ? 'Not yours: its program and how it thinks are not shown.'
+        : `${name} did not think this turn.`));
+    return bubble;
+  }
+  body.append(renderTraceDetail(trace));
+  return bubble;
+}
+
+/** A unit's type and numbers as they stand this turn, and where it is. */
+function renderUnitStats(unit) {
+  const of = (now, full) => (Number.isFinite(Number(full)) && full !== null
+    && full !== undefined && Number(full) !== Number(now)
+    ? `${now} of ${full}` : String(now));
+  const parts = [
+    unit.type || null,
+    `attack ${unit.attack}`,
+    `health ${of(unit.health, unit.type_health)}`,
+    `energy ${of(unit.energy, unit.type_energy)}`,
+    unit.x !== null && unit.x !== undefined ? `at (${unit.x}, ${unit.y})`
+                                             : null,
+    unit.flag ? 'carries the flag' : null,
+  ].filter(Boolean);
+  return element('p', { class: 'small unit-stats' }, parts.join(' · '));
+}
+
+/**
+ * Put the bubble beside the square its unit stands on: below it on the top
+ * half of the board, above it on the bottom half, its tail at the square's
+ * middle. A unit off the board has the bubble at the top, with no tail.
+ */
+function placeBubble() {
+  const bubble = document.querySelector('.speech-bubble');
+  if (!bubble) return;
+  const stage = bubble.parentElement.getBoundingClientRect();
+  const { x, y } = bubble.dataset;
+  const square = x === undefined ? null : bubble.parentElement.querySelector(
+    `.board rect.square[data-x="${x}"][data-y="${y}"]`);
+  const body = bubble.querySelector('.bubble-body');
+  bubble.classList.remove('below', 'above', 'adrift');
+  bubble.style.top = '';
+  bubble.style.bottom = '';
+  if (!square) {
+    bubble.classList.add('adrift', 'placed');
+    bubble.style.left = '0px';
+    bubble.style.top = '0px';
+    return;
+  }
+  const at = square.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const middle = at.left + at.width / 2 - stage.left;
+  const left = Math.max(0, Math.min(middle - width / 2, stage.width - width));
+  bubble.style.left = `${left}px`;
+  bubble.style.setProperty('--tail', `${middle - left}px`);
+  const gap = 10;
+  let room;
+  if (at.top + at.height / 2 - stage.top < stage.height / 2) {
+    bubble.classList.add('below');
+    bubble.style.top = `${at.bottom - stage.top + gap}px`;
+    room = stage.bottom - at.bottom - gap;
+  } else {
+    bubble.classList.add('above');
+    bubble.style.top = 'auto';
+    bubble.style.bottom = `${stage.bottom - at.top + gap}px`;
+    room = at.top - stage.top - gap;
+  }
+  // no taller than a third of the screen, so that it leaves most of the
+  // board to be seen and chosen from, and scrolled within itself beyond it.
+  // A unit it covers is chosen once it is put away, by its close button or
+  // Escape
+  const most = Math.max(160, Math.round(window.innerHeight
+    * (NARROW.matches ? 0.45 : 0.34)));
+  body.style.maxHeight = `${Math.min(Math.max(room, 160), most)}px`;
+  bubble.classList.add('placed');
+}
+
+window.addEventListener('resize', () => placeBubble());
 
 /** What a controller said, and to whom, in one phrase. */
 function describeSaid(trace) {
@@ -548,7 +672,7 @@ function describeSaid(trace) {
   return parts.join(' — ');
 }
 
-function renderTraceDetail(trace) {
+export function renderTraceDetail(trace) {
   const box = element('div', { class: 'trace-detail notice' });
   const said = [];
   if (trace.slept) {
@@ -578,6 +702,123 @@ function renderTraceDetail(trace) {
   return box;
 }
 
+// --- the program a controller ran, with what ran marked
+
+/**
+ * Which listing a trace's unit runs: the type of the unit, by its owner.
+ * Two seats may hold a type of one name, so the owner is part of the key.
+ */
+function listingKey(record, trace) {
+  const unit = (record.units || []).find(
+    (each) => each.player === trace.player && each.name === trace.unit);
+  return unit && unit.type ? { player: trace.player, type: unit.type,
+                               key: `${trace.player}/${unit.type}` }
+                           : null;
+}
+
+/**
+ * The chosen unit's program, with the lines its controller ran this turn
+ * marked.
+ *
+ * The listing is read once a type and kept beside the replay: a program
+ * does not change while a game is being watched. Which lines ran is the
+ * trace's own `ran`, kept by the machine as it ran them; nothing here works
+ * out where a run went.
+ */
+export function renderProgramRun(record, trace) {
+  const box = element('div', { class: 'program-run' });
+  const which = listingKey(record, trace);
+  if (!which) return box;
+  const listings = state.replay.listings || {};
+  const held = listings[which.key];
+  if (held === undefined) {
+    const reader = readerWatched();
+    if (reader) {
+      // marked as on its way at once, so that a render while it is being
+      // read does not ask for it again
+      state.replay.listings = { ...listings, [which.key]: null };
+      reader.readListing(which.type, which.player).then(
+        (answer) => answer.program,
+        () => false,
+      ).then((program) => {
+        set({ replay: { ...state.replay,
+                        listings: { ...(state.replay.listings || {}),
+                                    [which.key]: program } } });
+      });
+    }
+    box.append(element('p', { class: 'small muted' }, 'Reading its program'));
+    return box;
+  }
+  if (held === null) {
+    box.append(element('p', { class: 'small muted' }, 'Reading its program'));
+    return box;
+  }
+  if (held === false || !(held.lines || []).length) return box;
+  box.append(element('h3', { 'data-row': '' },
+                     `${which.type}'s program on turn ${record.turn}`));
+  box.append(renderMarkedListing(held, trace));
+  return box;
+}
+
+/**
+ * How one line of a listing stood on a turn: `ran`, `not run`, `halted`
+ * where the controller stopped, or nothing for a line that holds no code or
+ * a trace that kept no lines.
+ */
+export function lineMark(line, trace) {
+  if (!Array.isArray(trace.ran)) return '';
+  if (trace.halted !== null && trace.halted !== undefined
+      && Number(trace.halted) === Number(line.line)) return 'halted';
+  if (trace.ran.includes(line.line)) return 'ran';
+  return line.ticks === null || line.ticks === undefined ? '' : 'not run';
+}
+
+const MARKS = {
+  ran: { sign: '▶', words: 'ran' },
+  'not run': { sign: '·', words: 'not run' },
+  halted: { sign: '✖', words: 'halted here' },
+};
+
+/**
+ * A listing with a turn's run marked on it: a sign and a word against every
+ * line of code, so that what ran is told by more than a colour.
+ */
+export function renderMarkedListing(listing, trace) {
+  const wrap = element('div', { class: 'marked-listing' });
+  if (trace.slept) {
+    wrap.append(element('p', { class: 'small muted', 'data-row': '' },
+      'It was asleep this turn, so none of its program ran.'));
+  } else if (!Array.isArray(trace.ran)) {
+    wrap.append(element('p', { class: 'small muted', 'data-row': '' },
+      'This game was recorded before the lines a controller ran were kept, '
+      + 'so the program is shown unmarked.'));
+  } else {
+    wrap.append(element('p', { class: 'small muted', 'data-row': '' },
+      '▶ marks a line that ran this turn and · one that did not.'));
+  }
+  const table = element('table', { class: 'listing ran-listing' });
+  table.append(element('thead', {}, element('tr', { 'data-row': '' },
+    element('th', {}, 'Ran'),
+    element('th', { class: 'number' }, 'Line'),
+    element('th', {}, 'Program'))));
+  const body = element('tbody', {});
+  for (const line of listing.lines || []) {
+    const mark = trace.slept ? '' : lineMark(line, trace);
+    const shown = MARKS[mark];
+    body.append(element('tr', { 'data-row': '',
+                                class: mark ? mark.replace(' ', '-') : 'plain' },
+      element('td', { class: 'mark' }, shown
+        ? [element('span', { 'aria-hidden': 'true' }, shown.sign),
+           element('span', { class: 'mark-words' }, ` ${shown.words}`)]
+        : ''),
+      element('td', { class: 'number' }, String(line.line)),
+      element('td', {}, element('code', {}, line.text))));
+  }
+  table.append(body);
+  wrap.append(table);
+  return wrap;
+}
+
 // --- the forces as the record holds them at this turn
 
 function renderForces(game, record) {
@@ -585,6 +826,7 @@ function renderForces(game, record) {
   card.append(element('h2', {}, 'Forces'));
   const units = record.units || [];
   const players = seatsIn(record);
+  if (players.length) card.append(statisticKey(false));
   for (const player of players) {
     card.append(element('h3', {},
       player === game.number ? 'Yours' : `Player ${player}`));
@@ -600,20 +842,21 @@ function rosterTable(units) {
   const table = element('table', { class: 'roster' });
   table.append(element('thead', {}, element('tr', {},
     element('th', {}, 'Unit'),
-    element('th', {}, 'Type'),
-    element('th', { class: 'number' }, 'Atk'),
-    element('th', { class: 'number' }, 'Health'),
-    element('th', { class: 'number' }, 'Energy'),
+    element('th', {}, 'Statistics'),
     element('th', {}, 'Where'))));
   const body = element('tbody', {});
   for (const unit of units) {
     body.append(element('tr', {},
-      element('td', {}, unit.name,
-              unit.flag ? element('span', { class: 'flag-key' }, ' ⚑') : null),
-      element('td', {}, unit.type),
-      element('td', { class: 'number' }, String(unit.attack)),
-      element('td', { class: 'number' }, String(Math.max(0, unit.health))),
-      element('td', { class: 'number' }, String(Math.max(0, unit.energy))),
+      element('td', {}, namedSprite(unit.sprite,
+        element('strong', {}, unit.name),
+        unit.flag ? element('span', { title: 'carries the flag' }, ' ⚑') : null,
+        element('div', { class: 'small muted' },
+                unit.number ? `${unit.type} ${unit.number}` : unit.type))),
+      // against what it was built with. The record holds no compute for a
+      // unit, so there is none here to tell
+      element('td', {}, statisticRows(
+        { attack: unit.attack, health: unit.health, energy: unit.energy },
+        { health: unit.type_health, energy: unit.type_energy })),
       element('td', { class: 'small' },
         unit.x === null || unit.y === null
           ? element('span', { class: 'muted' }, 'not on the board')
@@ -690,7 +933,8 @@ function renderSetupBoard(game) {
       && entry.x !== null && entry.y !== null)
     .map((entry) => ({
       player: entry.player, name: entry.unit, type: entry.type,
-      symbol: entry.symbol || '?', attack: entry.attack,
+      symbol: entry.symbol || '?', sprite: entry.sprite,
+      number: entry.number, attack: entry.attack,
       health: entry.health, energy: entry.energy, x: entry.x, y: entry.y,
       pending: true,
     }));
@@ -699,6 +943,8 @@ function renderSetupBoard(game) {
     mine: game.number,
     flags: game.flags || [],
     watching: game.number === 1000 || game.number === 0,
+    showPlayers: game.number === 1000 || game.number === 0
+      || (game.players || []).length > 2,
   }));
   return card;
 }
@@ -884,10 +1130,17 @@ function renderKeys(watching) {
 }
 
 export function handleKey(event) {
-  const game = state.game;
-  if (!game || state.route.name !== 'play' || !game.outcome) return;
+  // a campaign fight is studied on its level's screen, which has its own
+  if (state.route.name !== 'play') return;
+  const game = gameWatched();
+  if (!game || !game.outcome) return;
   if (event.target && ['INPUT', 'SELECT', 'TEXTAREA']
       .includes(event.target.tagName)) return;
+  // a button or a link that has the keyboard is what Enter and Space are
+  // for: taking them here left every control on the screen out of reach of
+  // anybody not using a pointer
+  if (event.target && ['BUTTON', 'A'].includes(event.target.tagName)
+      && (event.key === 'Enter' || event.key === ' ')) return;
   const replay = state.replay;
   const turns = replay.turns || [];
   if (!turns.length) return;

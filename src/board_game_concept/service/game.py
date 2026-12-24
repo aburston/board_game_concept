@@ -54,6 +54,9 @@ class Game:
         # and ordering, so an observer for which it were true would be a session
         # the rules considered mid-setup. XXX needs a better name
         self.new_game = not self.sees_everything
+        # whether this game is a fight of a campaign: its seats are given no
+        # catalogue and no default array, and nothing else about it differs
+        self.campaign = False
 
         # what this session has done since it last committed, in the order it
         # did it. Held here as well as on disk so that recording one more is a
@@ -240,6 +243,7 @@ class Game:
         else:
             self.board = Board(*size)
 
+        self.campaign = self.repository.is_campaign()
         progress = self.repository.read_progress()
         self.setProgress(progress)
         self._load_players()
@@ -373,6 +377,9 @@ class Game:
         """
         if self.sees_everything or not identity.is_player(self.player_number):
             return False
+        if self.campaign:
+            # a campaign fight is fought with what the campaign brings
+            return False
         if not self.new_game or self.draft or self.board is None:
             return False
         if self.player_number not in self.players:
@@ -496,7 +503,11 @@ class Game:
                         int(unit_type['energy']),
                         int(unit_type.get('compute') or 0),
                         unit_type.get('program') or None,
-                        unit_type.get('machine') or None)
+                        unit_type.get('machine') or None,
+                        sprite=unit_type.get('sprite') or None)
+                    # a record from before there were sprites names none, and
+                    # is given the one a type that names none is given
+                    unit_type['sprite'] = unit_type['obj'].sprite
                     if unit_type.get('program'):
                         # a record from before the machine code was stored
                         # compiles afresh, and keeps what it compiled to
@@ -602,7 +613,7 @@ class Game:
             # unit as a fresh one
             energy = max(energy, (health + 3) // 4)
         unit_type = UnitType(unit['type'], unit['symbol'], attack, health,
-                             energy, 0)
+                             energy, 0, sprite=unit.get('sprite') or None)
         types[unit['type']] = {
             'name': unit['type'],
             'symbol': unit['symbol'],
@@ -612,6 +623,7 @@ class Game:
             'compute': 0,
             'program': None,
             'machine': None,
+            'sprite': unit_type.sprite,
             'obj': unit_type,
         }
         return unit_type

@@ -16,6 +16,7 @@ The words are also chosen here rather than in the renderer: a state of 1 is
 """
 
 from ..domain import Empty, UnitType, budget, placement
+from ..domain.sprites import drawn_as, numbers_among_types, sprite_for
 
 # what the stored numbers mean, said the way a player says them
 DIRECTION_WORDS = {
@@ -94,6 +95,8 @@ def types_view(players):
                 'player': number,
                 'name': unit_type['name'],
                 'symbol': unit_type['symbol'],
+                'sprite': (unit_type.get('sprite')
+                           or sprite_for(unit_type['name'], attack, energy)),
                 'attack': attack,
                 'health': health,
                 'energy': energy,
@@ -146,6 +149,10 @@ def types_seen_view(entries, met=True):
             'player': entry['owner'] if met else entry['player'],
             'name': entry['name'],
             'symbol': entry['symbol'],
+            # disclosed with the symbol: a design met before there were
+            # sprites is given what a type that names none is given
+            'sprite': (entry.get('sprite')
+                       or sprite_for(entry['name'], attack, energy)),
             'attack': attack,
             'health': health,
             'energy': energy,
@@ -156,14 +163,22 @@ def types_seen_view(entries, met=True):
     return made
 
 
-def units_view(board):
+def units_view(board, seat=None):
     """Every unit this board holds, with the values play has left it.
 
     A unit's statistics are its own, not its type's: a unit that has been
     fought has less health than it was built with, and that is what a player
     needs to see.
+
+    `seat` is the player reading, or None for a session that sees everything.
+    A unit's number among its type's is given to a seat for its own units
+    only: it counts every unit of the type, so an enemy's would say how many
+    there are.
     """
     entries = []
+    numbers = numbers_among_types(
+        (unit.player.number, unit.type_name, unit.name)
+        for unit in board.units)
     for unit in board.units:
         placed = _on_board(unit)
         entries.append({
@@ -171,6 +186,10 @@ def units_view(board):
             'name': unit.name,
             'type': unit.type_name,
             'symbol': unit.symbol,
+            'sprite': unit.sprite,
+            'number': (numbers[(unit.player.number, unit.name)]
+                       if seat is None or unit.player.number == int(seat)
+                       else None),
             'attack': unit.attack,
             'health': unit.health,
             'energy': unit.energy,
@@ -238,6 +257,10 @@ def pending_view(players, board=None):
         # as the string rather than as null
         if not units or units == 'None':
             continue
+        numbers = numbers_among_types(
+            (_as_int(unit.get('player')),
+             unit.get('type_name') or unit.get('type'), unit.get('name'))
+            for unit in units)
         for unit in units:
             name = unit.get('name')
             order = order_word(unit.get('state'), unit.get('direction'))
@@ -257,6 +280,8 @@ def pending_view(players, board=None):
                 # was looking at an empty board because of it
                 'type': unit.get('type_name') or unit.get('type'),
                 'symbol': unit.get('symbol'),
+                'sprite': drawn_as(unit),
+                'number': numbers.get((_as_int(unit.get('player')), name)),
                 'attack': _as_int(unit.get('attack')),
                 'health': _as_int(unit.get('health')),
                 'energy': _as_int(unit.get('energy')),

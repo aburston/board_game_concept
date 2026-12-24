@@ -37,7 +37,7 @@ pytestmark = pytest.mark.backend('sqlite')
 
 ROOT = Path(__file__).resolve().parent.parent
 MATCHES = ROOT / 'matches'
-BOTS = MATCHES / 'bots'
+BOTS = ROOT / 'src' / 'board_game_concept' / 'campaign' / 'doctrines'
 
 STOCK = ('garrison', 'advance', 'flag_hunt', 'screen')
 REBUILT = ('lancers', 'heavies', 'runners', 'bulwark', 'executioner',
@@ -460,6 +460,69 @@ class TestTheProgramsRunWithinTheirCaps:
         assert outcome['decided'] is False
         assert outcome['reason'] == 'repeated'
         assert outcome['turn'] <= 3
+
+
+class TestTheTwoReadersOfADoctrineAgree:
+    """A doctrine file is read twice: by the arena, which writes the
+    commands a client is to type at a seat the game has seeded, and by the
+    campaign, which fields the doctrine in a fight's seat that was given
+    nothing. Each doctrine built both ways holds the same units of the same
+    types on the same squares, running the same programs, under the same
+    flag."""
+
+    @staticmethod
+    def fielded(session, player):
+        types = session.getPlayers()[player]['types']
+        units = sorted(
+            (u.name, u.type_name, u.x, u.y, bool(u.flag))
+            for u in session.getBoard().units
+            if u.player is not None and u.player.number == player)
+        used = sorted({unit[1] for unit in units})
+        designs = [(name, types[name]['symbol'], types[name]['attack'],
+                    types[name]['health'], types[name]['energy'],
+                    types[name]['compute'], types[name]['program'])
+                   for name in used]
+        return designs, units
+
+    @pytest.mark.parametrize('player', (1, 2))
+    @pytest.mark.parametrize('name', DOCTRINES)
+    def test_the_arena_and_the_campaign_field_the_same_army(
+            self, tmp_path, arena, name, player):
+        from board_game_concept import campaign as content
+        from board_game_concept.service import campaign as service
+
+        typed = GameHarness(tmp_path / 'typed')
+        typed.create(SIZE, SIZE, [1, 2])
+        session = typed.session(player)
+        view = {'me': player,
+                'placement': {'rows': games_rows(session, player)},
+                'units': [{'player': player, 'name': u.name, 'x': u.x}
+                          for u in session.getBoard().units
+                          if u.player is not None
+                          and u.player.number == player]}
+        apply(session, doctrine(arena, name).setup(view))
+
+        loaded = GameHarness(tmp_path / 'loaded')
+        repository = loaded.repository()
+        repository.ensure()
+        repository.mark_campaign()
+        loaded.create(SIZE, SIZE, [1, 2])
+        seat = loaded.session(player)
+        assert list(seat.getBoard().units) == []
+        service.field(seat, service.doctrine_setup(
+            content.read_doctrine(name), content.DOCTRINES, player))
+
+        assert self.fielded(seat, player) == self.fielded(session, player)
+        assert self.fielded(seat, player)[1], name
+        assert session.clientSave() and seat.clientSave()
+
+    def test_the_arena_reads_a_shipped_doctrine_by_its_name(self, arena):
+        from board_game_concept import campaign as content
+        assert sorted(content.doctrine_names()) == sorted(DOCTRINES)
+        named = arena.load_doctrine('lancers')
+        by_path = arena.load_doctrine(BOTS / 'lancers.yaml')
+        assert named.setup(stock_view(1)) == by_path.setup(stock_view(1))
+        assert named.base == BOTS
 
 
 def games_rows(session, player):

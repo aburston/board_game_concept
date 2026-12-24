@@ -87,6 +87,12 @@ registration: nothing in play raises or lowers it. A player file may carry a
 | `energy` | integer, **0 to 100** |
 | `compute` | integer, **0 to 10**; 0 when left out |
 
+A type also has a **sprite**, the picture the web interface draws its units
+as. It is one of a fixed set, chosen in the armoury; a type that names none, as
+one typed at a prompt does, is given one from its name or its shape. A sprite
+costs nothing and changes nothing: no rule in this document reads it, and no
+program can.
+
 **Attack 0 is allowed, with or without energy.** With no energy it is a wall
 (**R2.10**): health standing on a square. With energy and compute it is a
 **scout** — it goes where it likes and strikes nothing, and it is priced

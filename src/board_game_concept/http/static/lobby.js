@@ -8,6 +8,11 @@ import { state, set, say, go, load, element, button, link } from './app.js';
 
 export function renderLobby() {
   const wrap = element('div', {});
+  // the campaign is offered beside the games and not in place of them, to
+  // every account that may hold a seat. The observer is shared between
+  // people and has none
+  if (mayHoldASeat(state.account)) wrap.append(renderCampaignEntry());
+
   wrap.append(element('h1', {}, 'Games'));
 
   if (state.account.kind === 'admin') wrap.append(renderCreate());
@@ -22,6 +27,32 @@ export function renderLobby() {
 
   for (const game of state.games) wrap.append(renderGame(game));
   return wrap;
+}
+
+/**
+ * The way into the campaign, saying how far up the ladder the account has
+ * got. Drawn from what the server said of the campaign when the lobby was
+ * loaded; where that could not be read the entry is offered all the same.
+ */
+function renderCampaignEntry() {
+  const card = element('div', { class: 'card campaign-entry' });
+  card.append(element('h2', {}, 'Campaign'));
+  const overview = state.campaign.overview;
+  let reached = 'Design an army a type at a time, a level at a time.';
+  if (overview) {
+    const steps = overview.steps.length;
+    const won = overview.steps.filter((step) => step.state === 'won').length;
+    reached = overview.finished
+      ? `You have won all ${steps} levels.`
+      : `You have reached level ${overview.furthest} of ${steps}`
+        + (won ? `, with ${won} won.` : '.');
+  }
+  card.append(element('p', { class: 'campaign-reached' }, reached));
+  card.append(element('p', {},
+    link(overview && overview.furthest > 1 ? 'Continue the campaign'
+                                           : 'Open the campaign',
+         '#/campaign', { class: 'primary-link campaign-link' })));
+  return card;
 }
 
 /**

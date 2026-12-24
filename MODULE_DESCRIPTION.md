@@ -23,6 +23,7 @@ src/board_game_concept/
     storage/    where a game is kept
     http/       the HTTP tier: `views.py` and the Flask app
     cli/        the three interactive roles
+    campaign/   the campaign's content: the ladder's steps and the doctrines
 ```
 
 Each package depends only on the ones below it. Nothing in `domain` knows that
@@ -78,7 +79,27 @@ touching the parts that do not care.
   turn. A program is given a line map, so that a listing prices the C a line
   at a time and a halt is traced to the source line; the machine's own text
   is what `show machine` shows. Nothing here reads anything but the snapshot
-  it is handed, so a turn stays a pure function of the board.
+  it is handed, so a turn stays a pure function of the board. A run also
+  keeps the source line of every word it charges, as `Result.ran`: where the
+  run went, which decides nothing and which `run(..., record=False)` leaves
+  out, the two being held to the same result by `tests/test_lines_run.py`.
+- **`rule_program.py`** - the rule language of the campaign: a type's program
+  as an ordered list of rules, each a condition and an action chosen from
+  `VOCABULARY`, which is data - an entry's identifier, its words, the range
+  of the number it takes, the step of the ladder that unlocks it and the C
+  it becomes. `normalise` checks a list against the entries unlocked and
+  refuses it in a sentence that names the rule; `generate` writes the C,
+  one `if` a rule with the rule's words beside it and only the helper
+  functions the rules use, and answers the lines each rule stands on;
+  `price` reads the compiled program for what each rule's test and action
+  can cost and the most a turn can cost, which it can state as a bound
+  because no generated program holds a loop; `statuses` turns the lines a
+  run went through into what the turn did with each rule - passed over,
+  tried and passed on, acted on, not reached, halted here; `DOCTRINES` are
+  the four stock doctrines written as rule lists. It is a pure function of
+  its input and knows nothing of the campaign: a rule list is compiled by
+  the compiler and run by the machine like any C, with no second
+  interpreter. `RULE_LANGUAGE.md` is its guide for a player.
 - **`army_map.py`** - `ArmyMap`, the board as one army knows it, shared by
   its units: the squares friendly units have stood on and the enemies they
   have fought where they fought them, each stamped with the turn. Filled by
@@ -90,6 +111,10 @@ touching the parts that do not care.
   and the sixteen-unit stock array, described by depth from the player's own
   edge: a front rank whose programs all leave it, and a back rank that
   follows, with the Walls beside the Keeps.
+- **`sprites.py`** - the names of the sprites a type may be drawn with, the
+  rule for a type that names none, and a unit's number among its type's.
+  Decoration only: nothing that resolves a turn reads it. The pictures are in
+  `http/static/sprites.js`, and a test holds the two lists to one another.
 - **`placement.py`** - where a player may deploy during setup: the two
   halves of a two-player board, the neutral row of an odd one, and the whole
   board for any other count.
@@ -153,6 +178,32 @@ not know how it is drawn.
   it, which is what lets a board draw where a fight was.
 - **`registry.py`** - which games exist and what state each is in - setting
   up, decided, undecided - derived by reading the games tree.
+- **`campaign.py`** - the campaign: one account's army of rule-programmed
+  types, a formation of it for each step of the ladder, and what has been
+  won. `Campaign` reads and changes the account's document through a
+  `CampaignStore`, holding it for the whole of each change. The army is held
+  to what any type is held to by building the type, as `define_type` does,
+  and to what the campaign sets: one more type for each step won, and only
+  the vocabulary unlocked. A step not yet arranged is given a proposed
+  formation - the step before's, then the newest type on the free squares of
+  the default array's two ranks while the budget pays. `fight` refuses a
+  step not open and a formation over its step's budget or types or with no
+  flag carrier; otherwise it makes a two-seat game on the default board,
+  marked as a campaign fight, fields the opponent in seat 1 and the
+  formation in seat 2 with the calls a player's commands make, commits both
+  and resolves it with `resolveWhenReady` - there is no second resolver, and
+  a test commits the same two setups to a multiplayer game and compares
+  every turn. It then scores a win by points, turns and ticks, says which of
+  the step's three targets it met - a step's stars are worked out from its
+  bests and kept nowhere - and how far the fight is worth showing, opens the
+  next step on a first win, and keeps two fights whole for a step - the
+  first win and the latest - each with the rule lists it was fought with
+  and the lines each rule stood on, deleting any other. `doctrine_setup`
+  reads a doctrine as plain data for a seat, beginning from the catalogue
+  and the default array where the doctrine is written as changes to the
+  stock army, and `field` fields it; `kept_turn` serves a turn of a kept
+  fight as `replay.turn_view` shows a resolved game to the seat that played
+  it, with the five rule statuses on each of the player's traces.
 - **`identity.py`** - who a session is: the administrator, a player, or the
   observer, and what each is entitled to. The reserved numbers live here rather
   than in the domain because the engine resolves turns for players and has
@@ -192,6 +243,14 @@ not know how it is drawn.
 - **`serialise.py`** - the plain-data documents storage takes: `units_document`
   for the units file shape, `serialise_draft` and `restore_draft` for the
   commands a session has not committed yet.
+- **`campaign_store.py`** - `CampaignStore`, where campaigns are kept: one
+  document for each account, read and written whole, as `campaign.yaml` or
+  `campaign.sqlite3` inside `<base>/campaigns/<account>/`, replaced by a
+  rename or in a transaction. `held(account)` is an advisory lock on that
+  directory, taken around a read and the write that follows from it. The
+  fights a campaign keeps are ordinary games in an ordinary repository
+  under `<base>/campaigns/<account>/games/`, which the registry, listing
+  `<base>/games`, never sees.
 - **`lock.py`** - holding a game while it is read or written on the YAML
   backend. An advisory lock on a file in the game's root: a caller holding
   it for writing excludes every other holder, and readers may hold it
@@ -227,7 +286,15 @@ not know how it is drawn.
   the machine code, or the refusal with its line; the browser's editor draws
   nothing but that answer, so it cannot disagree with the server. Writes: `POST /games/<gameno>/players/<n>/commands` takes the
   record `commands.as_record` produces, decodes with `from_record`, holds
-  the game for writing, and runs `games.perform`. Commit: `POST
+  the game for writing, and runs `games.perform`. An `add_type` record may
+  carry a `sprite`, one of the names in `domain/sprites.py`, as in
+  `{"kind": "add_type", "name": "Raider", "symbol": "R", "attack": 4,
+  "health": 3, "energy": 12, "compute": 4, "sprite": "squid"}`; one that
+  carries none is given one, and one that names another is refused. The
+  `types`, `designs`, `units` and `pending` views and a turn's units give the
+  `sprite` beside the `symbol`, and those that list units give each one's
+  `number` among its type's, counted from 1 - null for an enemy's until the
+  game is resolved. Commit: `POST
   /games/<gameno>/players/<n>/commit` publishes and, when the barrier is
   met, resolves the whole game inline - 200 with `resolved: true` when the
   request itself resolved it, 202 with `waiting_on: [n, ...]` when it left
@@ -316,7 +383,16 @@ developer tooling, so it is run as `python -m board_game_concept.test_suite`.
    at once; combat is resolved in every contested square; each army's map
    learns where its units stood and what they fought; and the turn is
    written into the record - the board after it, the events, each army's
-   map and each controller's trace.
+   map and each controller's trace. A trace says what the controller came
+   to - its ticks, its order, what it said, where it halted - and, as `ran`,
+   which lines of its program it went through: a sorted list of line
+   numbers, kept once a unit in the trace and not repeated in the turn's
+   events. They are what a replay marks a listing with. Two stock armies
+   play 74 turns; with the lines kept that game is 2,702,536 bytes on the
+   SQLite backend against 2,686,056 without them, and 2,047,032 against
+   2,009,568 on the YAML backend - under two per cent either way. A game
+   recorded before the lines were kept has traces with no `ran`, and is
+   read as it always was.
 4. Anything a turn will not do - an order a controller gave that its unit
    could not pay for or that would leave the board, a contest that decided
    nothing - is in the record against the unit that gave it, rather than
@@ -350,6 +426,25 @@ that made it and is discarded when that session commits, its work having become
 the published setup. Committing is recorded against a player, and is spent when
 the game is resolved.
 
+A game may carry one mark, `campaign`, set when a fight of a campaign is
+made: `is_campaign()` and `mark_campaign()` on the repository. A marked
+game's seats are given no catalogue by `add_player` and no default array by
+`Game.load()`; nothing else about it differs. The YAML backend keeps it in
+`data/marks.yaml`; the SQLite backend in a `marks` table it makes when a
+game is first marked and not in `schema.sql`, because a table added there is
+one every older database lacks until it is next written.
+
+### campaign - what the campaign is made of
+
+Content and no rules: `steps/<n>.yaml`, one file a step, and
+`doctrines/*.yaml` with the programs their types run under
+`doctrines/programs/`, all of it package data. A doctrine is what a seat
+fields - types, units by column and depth from the seat's own edge, the flag
+carrier - and a step adds its lesson, budget, number of types, the
+vocabulary it unlocks, its opponent and a reference army that wins it.
+`matches/arena.py` plays one doctrine against another and names a shipped
+one by its file's name.
+
 ## Testing
 
 ```
@@ -362,6 +457,21 @@ pytest
   directive and macro, what the compiler accepts and what it refuses naming
   the line, how each line and function is priced, the cost table, that a C
   compiler agrees about every accepted program, and the machine code shown.
+- `tests/test_campaign_store.py`, `test_campaign_service.py` - the campaign
+  beneath HTTP: the store on both backends, the mark a fight's game carries,
+  the army and every refusal it gives beside the one a multiplayer seat
+  gives, formations and their proposal, a hand-written step loaded, fights
+  refused and fought, a fight compared turn for turn with a multiplayer
+  game of the same setups, what a win opens and scores, the two fights kept
+  for a step, a kept turn as a seat is shown one, and every shipped step
+  won by its reference army on each backend.
+- `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
+  language: the vocabulary as the published table, every refusal, the C a
+  list becomes and that both compilers take it, what each condition and
+  action does on a board, the price held against measured turns of a whole
+  game, the stock doctrines as rule lists against the scenarios of the
+  programs they are named for, and the guide held to the module row for
+  row.
 - `tests/test_program_parser.py`, `test_program_executor.py` - the machine
   beneath it: what compiles and what is refused, what each word does and
   costs, the faults, the meter, the cap, sleep and the radio.
@@ -426,15 +536,54 @@ it.
     cannot drift out of step with what is on disk. Also making a game.
   * `http/registry.py` - `GET /games` and `POST /games`, the two things a
     lobby needs that the per-game API could not answer.
+  * `http/campaign_routes.py` - the campaign served under `/campaign`, for the
+    account the token proves and never by a game number; nothing is decided
+    there, each route asks `service/campaign.py`. The campaign:
+    `GET /campaign`. The army: `GET /campaign/army`, `POST /campaign/army`,
+    `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`; a type's C
+    and machine code, each only on its own route,
+    `GET /campaign/army/<name>/c` and `GET /campaign/army/<name>/machine`;
+    what may be chosen, `GET /campaign/vocabulary`; and a rule list priced
+    before it is kept, `POST /campaign/rules/check`. A step: its briefing,
+    `GET /campaign/steps/<key>`; its formation,
+    `GET /campaign/steps/<key>/formation`,
+    `PUT /campaign/steps/<key>/formation`,
+    `DELETE /campaign/steps/<key>/formation`,
+    `POST /campaign/steps/<key>/formation/units`,
+    `PUT /campaign/steps/<key>/formation/units/<unit>`,
+    `DELETE /campaign/steps/<key>/formation/units/<unit>` and
+    `PUT /campaign/steps/<key>/formation/flag`; and fighting it,
+    `POST /campaign/steps/<key>/fight`, answered when the fight is over. A
+    kept fight, in the shape a game's record has so one replay viewer reads
+    both: `GET /campaign/steps/<key>/fights/<which>`,
+    `GET /campaign/steps/<key>/fights/<which>/turns`,
+    `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` and
+    `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>`.
+    `tests/test_campaign_http.py` holds this list and the README's to the
+    routes the module registers.
   * `http/static/` - the interface, as plain files with no build step:
     `index.html` (one page), `app.js` (one state object, one `render`, and
     the routing), `api.js` (every call the page makes, in one file),
-    `board.js` (the SVG board), `lobby.js`, `armoury.js` (designing types
+    `turns.js` (reading a record's turns and showing them in the order asked
+    for: a replay that is driven, and a showing that plays once),
+    `board.js` (the SVG board), `sprites.js` (every picture, as rows of
+    characters: the sprites, digits, icons, marks and heading letters),
+    `blocks.js` (a number as countable blocks, for the board and the lists),
+    `lobby.js`, `armoury.js` (designing types
     and writing their programs: the listing the server's check prices line
     by line, with the cost table and the machine code folded beneath it),
     `play.js`
     (the replay: stepping and playing through the record, the known board,
-    the traces), `style.css`.
+    the traces, and the chosen unit's program with the lines it ran that
+    turn marked; it is handed a reader - an object that lists the turns,
+    reads one and reads a type's listing - and knows nothing else of where
+    a record is kept), `campaign.js` (where a player arrives, the campaign's
+    map, and giving the keyboard back after a redraw), `level.js` (a level's
+    one screen: its board, the queue that keeps every change in order, the
+    fight and how it ended, and studying it), `workshop.js` (what stands
+    beside the board: a type's sprite, statistics and cards, or a unit being
+    studied), `rules.js` (rules as cards of icons, and the meter of what they
+    cost), `style.css`.
 
 The interface reaches the game only through the contract every other client
 uses. That is the cheapest test that the contract is complete: anything the

@@ -31,7 +31,7 @@ def test_types_view_lists_every_type_with_its_statistics(tmp_path):
     assert by_name['tank'] == {
         'player': 1, 'name': 'tank', 'symbol': 'T',
         'attack': 3, 'health': 5, 'energy': 10, 'compute': 0,
-        'program': False, 'cost': 18}
+        'program': False, 'cost': 18, 'sprite': 'fighter'}
     assert by_name['scout']['player'] == 2
 
 

@@ -37,7 +37,9 @@ can resize it, and resize it again, until setup is committed.
 ### Requirement: Every Registered Player Is Given The Default Catalogue
 
 The system SHALL give every player registered in a game a catalogue of eight
-unit types. Each SHALL be a type as any other, and SHALL cost the sum of its
+unit types, a game that is a campaign fight excepted: its seats SHALL be
+given no catalogue, and SHALL hold the types the campaign gives them and no
+other. Each SHALL be a type as any other, and SHALL cost the sum of its
 four statistics like any other. Each type with compute SHALL carry a default
 program, so that a player who changes nothing fields an army that plays.
 
@@ -111,6 +113,11 @@ want.
 
 - **WHEN** a unit running the hunter finds one of its own both ways round on a turn
 - **THEN** it sleeps that turn and pays no energy for the thinking beyond the ticks it took to find out
+
+#### Scenario: A campaign fight's seats hold only what they bring
+
+- **WHEN** a step of a campaign is fought
+- **THEN** each seat of the fight holds the types its side brought to it and none of the catalogue's
 
 ### Requirement: A Two-Player Game Is Given A Default Deployment
 
@@ -211,6 +218,7 @@ their place, by the commands that take back any deployment.
 
 The system SHALL deploy the default array only in a game of exactly two
 players whose board has room for it inside each player's placement area.
+It SHALL NOT be deployed in a campaign fight.
 Where it does not fit, no unit SHALL be deployed and no flag SHALL be set, and
 the player SHALL still be given the catalogue.
 
@@ -242,6 +250,12 @@ deploy and carry the flag by hand.
 - **WHEN** a player who was given no array designs a type, deploys a unit and
   carries the flag
 - **THEN** the setup is committed as any hand-made setup is
+
+#### Scenario: A campaign fight is not seeded
+
+- **WHEN** a step of a campaign is fought on the default board
+- **THEN** neither seat is given the default array
+- **AND** the units on the board at the first turn are those of the player's formation and the step's opponent and no other
 
 ### Requirement: The Default Deployment Is Paid For Like Any Other
 
@@ -317,3 +331,15 @@ scenario this specification sets for the stock army.
 
 - **WHEN** two players commit the stock army unchanged under the rewritten programs
 - **THEN** every scenario of "Every Registered Player Is Given The Default Catalogue" and the two-player array holds: at least one unit moves on turn one, every unit with a controller but the Keeps leaves its square within twenty turns, a blocked hunter sleeps, and the two seats mirror each other
+
+### Requirement: Each Catalogue Type Has A Sprite Of Its Own
+
+Each of the eight catalogue types SHALL name a sprite, and no two of them
+SHALL name the same one, so that a player who changes nothing can tell every
+type of the default army by its picture.
+
+#### Scenario: A player is registered
+
+- **WHEN** a player is given the default catalogue
+- **THEN** each of its eight types has a sprite
+- **AND** the eight sprites are all different

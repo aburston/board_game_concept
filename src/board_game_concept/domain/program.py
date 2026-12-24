@@ -565,6 +565,7 @@ class Result:
         self.halted_word = None    # the word it stopped at, or None
         self.charged = 0           # energy the meter took
         self.meter = 0             # the meter after the run
+        self.ran = set()           # the source lines whose words were run
 
 
 class _Fault(Exception):
@@ -610,7 +611,7 @@ _UNARY = {
 
 
 def run(program, snapshot, me, contact, memory, inbox, compute, energy,
-        meter):
+        meter, record=True):
     """Run a unit's program once, against a snapshot. Returns a `Result`.
 
     `me` is the unit's own state as a dict (x, y, health, energy, flag,
@@ -624,6 +625,11 @@ def run(program, snapshot, me, contact, memory, inbox, compute, energy,
     charged before it runs, and a word the cap, the meter or a fault stops
     is not charged: the controller halts at it, the unit gives no order,
     and the trace names the word and its line.
+
+    The source line of every word that is charged is kept on the result,
+    which is how a replay says what a program did. Keeping them reads
+    nothing and decides nothing: `record=False` runs the same run without
+    them, and a test holds the two to the same result.
     """
     result = Result()
     limit = cap(compute)
@@ -672,6 +678,8 @@ def run(program, snapshot, me, contact, memory, inbox, compute, energy,
             result.halted, result.halted_word = item.line, item.word
             break
         result.ticks += cost
+        if record and item.line is not None:
+            result.ran.add(item.line)
         pc += 1
         op = item.op
         try:

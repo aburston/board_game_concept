@@ -15,6 +15,9 @@ import * as api from './api.js';
 import { state, set, say, go, load, loadSeat, element, button, field,
          link } from './app.js';
 import { renderBoard } from './board.js';
+import { budgetBlock, budgetBlocks, namedSprite, statisticKey,
+         statisticRows } from './blocks.js';
+import { SPRITES, spritePicture } from './sprites.js';
 
 export function renderArmoury() {
   const game = state.game;
@@ -24,7 +27,7 @@ export function renderArmoury() {
   wrap.append(element('h1', {},
     `Game ${game.gameno} — `,
     game.number === 0 ? 'setting up' : `seat ${game.number}`));
-  wrap.append(element('p', {}, link('← lobby', '#/')));
+  wrap.append(element('p', {}, link('← lobby', '#/lobby')));
 
   if (game.number === 0) {
     // the setup was committed: the board is published and the seats are
@@ -93,7 +96,7 @@ function renderDeployed(game) {
   const body = element('tbody', {});
   for (const unit of mine) {
     body.append(element('tr', {},
-      element('td', {}, unit.name),
+      element('td', {}, namedSprite(unit.sprite, unit.name)),
       element('td', {}, unit.type),
       element('td', { class: 'number' }, `(${unit.x}, ${unit.y})`),
       element('td', {}, button('take back', async () => {
@@ -309,7 +312,7 @@ function renderCommittedAdminSetup(game) {
     + 'a setup of their own. Nothing is asked of you until then.'));
   card.append(element('p', {},
     link('Watch this game', `#/play/${encodeURIComponent(game.gameno)}/1000`),
-    ' · ', link('back to the lobby', '#/')));
+    ' · ', link('back to the lobby', '#/lobby')));
   return card;
 }
 
@@ -480,12 +483,14 @@ function renderBudget(game) {
   }
   const spent = Number(mine.spent || 0);
   const left = Number(mine.left);
-  const bar = element('div', { class: 'meter' },
-    element('span', { style: `width: ${Math.min(100, 100 * spent / mine.budget)}%` }));
-  card.append(bar);
+  const worth = budgetBlock(mine.budget);
+  // the blocks are what is left, and the figures are what is exact: a block
+  // is lit only while all of its points are there to spend
+  card.append(budgetBlocks(mine.budget, left));
   card.append(element('p', { class: 'small' },
-    `${spent} spent of ${mine.budget} — `,
-    element('strong', {}, `${left} left`)));
+    element('strong', {}, `${left} left`),
+    ` of ${mine.budget} — ${spent} spent. A block is worth ${worth} `
+    + `${worth === 1 ? 'point' : 'points'}.`));
   return card;
 }
 
@@ -559,6 +564,7 @@ function renderDesigner(game) {
     element('div', { class: 'grow' }, health.label),
     element('div', { class: 'grow' }, energy.label),
     element('div', { class: 'grow' }, compute.label)));
+  form.append(renderSpritePicker());
   form.append(price);
   form.append(thinking);
   form.append(element('p', { class: 'small muted' },
@@ -570,14 +576,47 @@ function renderDesigner(game) {
   form.addEventListener('submit', send(game, () => api.addType(
     name.input.value.trim(), symbol.input.value.trim(),
     Number(attack.input.value), Number(health.input.value),
-    Number(energy.input.value), Number(compute.input.value || 0)), () => {
+    Number(energy.input.value), Number(compute.input.value || 0),
+    state.design.sprite), () => {
       // only once it was accepted: a refusal leaves the design to be fixed
       state.design = { name: '', symbol: '', attack: '1', health: '1',
-                       energy: '1', compute: '0' };
+                       energy: '1', compute: '0', sprite: '' };
     }));
   card.append(form);
   recost();
   return card;
+}
+
+/**
+ * The sprites, to pick one from for the type being designed.
+ *
+ * Radio buttons drawn as pictures, so the keyboard moves among them as it
+ * does among any others and each is read out by its name. None is a choice
+ * too: a type that names no sprite is given one by the server.
+ */
+function renderSpritePicker() {
+  const picker = element('fieldset', { class: 'sprite-picker' });
+  const picked = element('strong', {});
+  const say_ = () => {
+    picked.textContent = state.design.sprite || 'chosen for you';
+  };
+  picker.append(element('legend', {}, 'Sprite: ', picked));
+  for (const name of ['', ...Object.keys(SPRITES)]) {
+    const input = element('input', {
+      type: 'radio', name: 'sprite', value: name,
+      'aria-label': name || 'chosen for you',
+    });
+    input.checked = state.design.sprite === name;
+    input.addEventListener('change', () => {
+      state.design.sprite = name;
+      say_();
+    });
+    picker.append(element('label', { title: name || 'chosen for you' }, input,
+      element('span', { class: 'tile' },
+              name ? spritePicture(name) : element('span', {}, 'any'))));
+  }
+  say_();
+  return picker;
 }
 
 function renderTypes(game) {
@@ -591,13 +630,10 @@ function renderTypes(game) {
     return card;
   }
   const left = Number(me(game).left);
+  card.append(statisticKey(true));
   const table = element('table', {});
   table.append(element('thead', {}, element('tr', {},
-    element('th', {}, 'Name'), element('th', {}, 'Symbol'),
-    element('th', { class: 'number' }, 'Atk'),
-    element('th', { class: 'number' }, 'HP'),
-    element('th', { class: 'number' }, 'Energy'),
-    element('th', { class: 'number' }, 'Compute'),
+    element('th', {}, 'Type'), element('th', {}, 'Statistics'),
     element('th', {}, 'Program'),
     element('th', { class: 'number' }, 'Cost'),
     element('th', {}, ''))));
@@ -607,12 +643,10 @@ function renderTypes(game) {
     const affordable = !Number.isFinite(left) || cost <= left;
     const brain = Number(type.compute || 0);
     body.append(element('tr', {},
-      element('td', {}, type.name),
-      element('td', {}, type.symbol),
-      element('td', { class: 'number' }, String(type.attack)),
-      element('td', { class: 'number' }, String(type.health)),
-      element('td', { class: 'number' }, String(type.energy)),
-      element('td', { class: 'number' }, String(brain)),
+      element('td', {}, namedSprite(type.sprite,
+        element('strong', {}, type.name),
+        element('div', { class: 'small muted' }, `symbol ${type.symbol}`))),
+      element('td', {}, statisticRows({ ...type, compute: brain })),
       // whether it carries a program; the program itself is in the editor
       // below. A type with no compute has no controller and is said so,
       // rather than being shown as a type that forgot its program
@@ -627,7 +661,7 @@ function renderTypes(game) {
                    { class: 'small' }))),
       element('td', { class: 'number' }, String(cost)),
       element('td', {}, affordable
-        ? element('span', { class: 'tag mine' }, 'affordable')
+        ? element('span', { class: 'tag good' }, 'affordable')
         : element('span', { class: 'tag warn' }, 'too dear'))));
   }
   table.append(body);

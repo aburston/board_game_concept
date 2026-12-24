@@ -67,6 +67,28 @@ def test_a_draft_keeps_the_order_it_was_given_in():
     assert restore_draft(yaml.safe_load(document), turn=0) == commands
 
 
+def test_a_chosen_sprite_is_kept_beside_the_commands_and_not_in_them():
+    """A version from before sprites refuses a command that carries one, and
+    loses the whole draft with it."""
+    chosen, plain = (parse('add type Cross X 1 1 10 2') for _ in range(2))
+    chosen.sprite = 'squid'
+    document = serialise_draft([plain, chosen], turn=0)
+
+    assert all('sprite' not in record for record in document['commands'])
+    kept = restore_draft(yaml.safe_load(yaml.safe_dump(document)), turn=0)
+    assert [command.sprite for command in kept] == [None, 'squid']
+
+
+def test_a_sprite_whose_command_was_rewritten_is_let_go():
+    chosen = parse('add type Cross X 1 1 10 2')
+    chosen.sprite = 'squid'
+    document = serialise_draft([chosen], turn=0)
+    document['commands'][0]['name'] = 'Other'
+    assert restore_draft(document, turn=0)[0].sprite is None
+    document['commands'] = []
+    assert restore_draft(document, turn=0) == []
+
+
 def test_a_draft_for_another_turn_is_not_restored():
     """Work left behind by a session that ended mid-resolution is discarded."""
     document = yaml.safe_dump(

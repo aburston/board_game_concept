@@ -27,8 +27,10 @@ PACKAGE = os.path.join(ROOT, 'src', 'board_game_concept')
 PYPROJECT = os.path.join(ROOT, 'pyproject.toml')
 
 # what counts as a file the code needs at runtime rather than source:
-# the schemas, and the web interface, which is served as it was written
-DATA_SUFFIXES = ('.sql', '.html', '.js', '.css')
+# the schemas, the web interface, which is served as it was written, the
+# header a program includes, and the campaign's steps and doctrines with
+# the programs the doctrines' types run
+DATA_SUFFIXES = ('.sql', '.html', '.js', '.css', '.yaml', '.c', '.h')
 
 
 def _owning_package(directory):

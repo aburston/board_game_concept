@@ -299,7 +299,7 @@ attack, health and energy, and nothing discloses how it thinks.
 #### Scenario: Another seat's trace is withheld
 
 - **WHEN** a seat reads the record of a turn
-- **THEN** nothing of any other seat's controllers is in it: not their ticks, their orders, their words or their programs
+- **THEN** nothing of any other seat's controllers is in it: not their ticks, their orders, their words, their programs or the lines they ran
 
 ### Requirement: A Program May Call A Subroutine
 
@@ -699,3 +699,30 @@ turns at 1 tick, an `n` below 1 counting as 1 and above 100 as 100.
 
 - **WHEN** a program runs `500 sleep`
 - **THEN** the unit sleeps 100 turns
+
+### Requirement: The Lines A Controller Ran Are Kept With Its Trace
+
+The record SHALL say, with each controller trace, which lines of the
+program's source the controller ran on that turn, readable by whoever may
+read the trace and by no one else. Recording them SHALL change nothing a run
+does: not its ticks, its energy, its order, its messages or its memory.
+
+#### Scenario: The lines that ran are traced
+
+- **WHEN** a seat reads the record of a turn
+- **THEN** for each of its own units it reads which lines of the type's program the controller ran on that turn, and a line the run never reached is not among them
+
+#### Scenario: A sleeping unit ran nothing
+
+- **WHEN** a unit sleeps through a turn without being woken
+- **THEN** its trace for that turn names no line as run
+
+#### Scenario: Recording changes nothing
+
+- **WHEN** the same game is resolved with the lines recorded and without
+- **THEN** every turn's board, events, ticks, energy, orders and messages are the same
+
+#### Scenario: A game recorded before lines were kept
+
+- **WHEN** a seat reads a turn of a game resolved before lines were recorded
+- **THEN** the trace is read as it always was, and says nothing of which lines ran

@@ -151,9 +151,20 @@ written: the board is one `<svg>` and a unit moves by a change of `transform`,
 so the animation is a CSS transition rather than a library. The repository
 stays one language with one toolchain.
 
+Every type is drawn as a **sprite**, a small picture in its own colours, on the
+board and wherever it is listed. You pick one of sixteen when you design a
+type, or leave it to be chosen for you; it has no effect on play. Whose a unit
+is is said by the frame round its square: unbroken for yours, broken for an
+enemy's. Numbers are drawn as blocks you can count, one to a point — orange
+for attack, red for health, yellow for energy, violet for compute — and energy
+of ten or more as square tens and flat ones. On the board that is a unit's
+health with its energy under it; a thin line is none left. The small figure is
+the unit's number among its type's.
+
 The armoury is where a game is played. A type is designed with four
 statistics — attack, health, energy and compute — and its cost is shown as
-you type them. A type with compute has a controller, and the armoury has an
+you type them. Your budget is a row of blocks too, with what one is worth and
+the exact points beneath it. A type with compute has a controller, and the armoury has an
 editor for the program it runs: every line is priced in ticks as it is
 written, from the same tariff the server charges, and the total is held
 against the per-turn cap the type's compute buys, so a program that does not
@@ -168,8 +179,9 @@ what the unit does; the cost table and the machine code a program compiled
 to fold open beneath the editor, for whoever asks.
 
 The record tells you what every turn did. Every unit is drawn with the
-health it has left against the health its type was built with, so a unit a
-blow from destruction does not look like a fresh one. Under the board is an
+health it has left against the health its type was built with, a lost point
+being an empty outline, so a unit a blow from destruction does not look like a
+fresh one. Under the board is an
 account of the turn in the order it happened — who engaged whom, every
 attack and the damage it dealt, and every unit destroyed — and, for your own
 units, what their controllers thought: the order each gave, the ticks it
@@ -197,7 +209,8 @@ the first is offered a setup screen.
 
 Committing a setup is the last thing a player does. The page then says which
 seats are still being waited for, and the moment the last of them commits
-the whole game is resolved and the replay opens at its first turn. The lobby
+the whole game is resolved and the replay opens at its final turn, with the
+result. The lobby
 sends a seat that has committed to the replay rather than back to its
 armoury, and the armoury says the setup is committed rather than offering
 forms whose every answer would be refused.
@@ -213,13 +226,11 @@ is playing a different game from everybody else at the table. A game set up
 before flags, or before controllers, existed cannot be opened, so finish one
 by starting it again.
 
-Beside the board is a roster: your own units with what each has left against
-what it was built with, and every enemy design you have met with the
-statistics its owner built it with. That memory outlives the contact that
-taught it, and it is also what your army's map keeps: a square your units
-have stood on, and an enemy they fought where they fought it, each stamped
-with the turn. Only the design and the square: nothing of how an enemy
-thinks. The watching observer gets the same roster for every player.
+Beside the board the forces are listed: every player's units at that turn, with
+what each has left against what it was built with. The watching observer gets
+the same list. What your army remembered is kept too, as its map: a square your
+units have stood on, and an enemy they fought where they fought it, each
+stamped with the turn, and nothing of how an enemy thinks.
 
 The replay draws the whole board after every turn, because a replay is
 watched once the game is over and nothing on it can still be acted on. What
@@ -229,7 +240,9 @@ and the observer's. Press `K` and the board is drawn instead as your army
 knew it after that turn — the squares your units had stood on, the enemies
 they had fought where they fought them, and everything else unknown — which
 is the board your controllers were actually reading. Hovering a unit gives
-its statistics, yours or an enemy's.
+its statistics, yours or an enemy's. A sprite has two pictures and shows one on
+even turns and the other on odd ones, unless your system asks for reduced
+motion.
 
 It is watched from the keyboard: `←` and `→` step a turn, `Space` plays
 and pauses, `+` and `-` change the speed, `Home` and `End` go to the first
@@ -372,6 +385,106 @@ a club and not for anything else. Each player waiting for a turn holds a
 server thread for the length of the long-poll budget, so a host serving more
 than a few people wants `gunicorn` or `uwsgi` in front of the same app — and
 TLS, as below.
+
+# The campaign
+
+The campaign is the game for one person, against the game itself, and it is
+where a player who signs in arrives: at the furthest level they have reached,
+ready to play. The lobby, and with it the games played against people, is
+behind the **Multiplayer** link. The administrator and the observer arrive in
+the lobby; the observer, which is shared, has no campaign.
+
+There are eight levels, from a single unit walking at a flag post to the whole
+stock army at the full 320 points, each on the full 8×8 board. Designing your
+units is the game, and a level is one screen to do it on:
+
+* **the board** shows the opponent where it will stand and your own units
+  where you have put them. Press a unit and then a square to move it, or drag
+  it; press an empty square to put another of the chosen type there; press a
+  unit to give it the flag or take it back. Press one of the opponent's to read
+  its attack, health and energy. How it thinks is never shown.
+* **the workshop**, beside the board, holds one type at a time, with a tab for
+  each. A type begins as a sprite you choose. Its attack, health, energy and
+  compute are blocks you press or raise and lower, and beneath them are the
+  points you have left. Everything is kept as you change it.
+* **its cards** are its program. Each has two icons: when, and what to do. A
+  unit does the first of its cards that it can, so their order is the program:
+  drag a card by its handle, or press `Alt` with `↑` or `↓`. **+ CARD** opens
+  the tray of icons you have unlocked, and a card pointed at is read out as a
+  sentence. One meter shows how much of its thinking the type is using, and
+  says when it is too much. **Costs** shows what each card costs, **Stock**
+  starts from one of the game's own doctrines, and **The C** and **Machine
+  code** show what the cards become. `RULE_LANGUAGE.md` lists every icon, what it means and
+  what it costs.
+* **Hint** says what the level teaches, and what its stars ask.
+
+Nothing here scrolls. Where the workshop holds more than there is room for, a
+button at its bottom turns the page: **1 of 3 ›**. To take a card to another
+page, hold it over that button. What you open, such as a card, the hint or the
+C, fills the workshop until you press **CLOSE**. In a window less than 900 wide,
+such as a phone's, the screen has two sides: the board, with your types beneath
+it to choose which to place, and the workshop. **UNITS** and **BOARD**, at the
+bottom beside **FIGHT**, flip it from one to the other. In a window
+smaller than 360 by 640 (or, if at least 900 wide, less than 480 high), or with
+letters too large to fit, the page scrolls instead.
+
+**FIGHT** plays it out and shows it at once on the same board, two turns a
+second; how it ends is told when it ends. **SKIP** goes to the end. A win opens
+the next level and its new icons and, for most levels, makes room for another
+type; it earns up to three stars, for points spent, turns taken and thinking
+done, and a star once earned is kept. Losing costs nothing: **TRY AGAIN** puts
+everything back as you left it. **Study it** goes through the fight turn by
+turn: choose any of your units to see which of its cards it acted on and what
+became of the others. The latest fight and the first win of every level are
+kept to be studied.
+
+**◀ MAP** shows every level with its stars, and which are still locked, a page
+at a time where they do not all fit. Any
+level you have opened can be played again. After the eighth, the other armies
+the game ships are offered on the map as open fights at the full budget, and
+your army may hold as many types as you like.
+
+Each level has an address, `#/campaign/level/<number>`, and the map is
+`#/campaign`.
+
+## The campaign over HTTP
+
+The campaign is served under `/campaign`, to the account a request's token
+proves. No route names a game or an account: an account reads and changes
+its own campaign and cannot name another's. The observer, which is shared
+between people, has none and is answered 403. A refusal is `{"error": ...}`:
+401 with no token, 404 for a step or a kept fight that does not exist, 400
+for anything the campaign or the game refuses.
+
+| route | what it answers |
+| --- | --- |
+| `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won, the best points, turns and ticks and the `stars` those earn; what is unlocked; how many types the army holds and may hold |
+| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps whose formations use it |
+| `POST /campaign/army` | add a type: `attack`, `health`, `energy` and `compute`, with a `sprite`, a `name`, a `symbol` and `rules` if wanted. A name left out is taken from the sprite, and a symbol from the name |
+| `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation |
+| `DELETE /campaign/army/<name>` | remove a type, and its units from every formation; `left` names the steps they left |
+| `GET /campaign/army/<name>/c` | the C the type's rules became, line by line with its ticks and the lines each rule stands on |
+| `GET /campaign/army/<name>/machine` | the machine code that C compiled to |
+| `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for and, for a forced move, the move it is the `twin` of; and the stock doctrines it may start from |
+| `POST /campaign/rules/check` | what `rules` would cost a type of this `design`: each rule's sentence and ticks, the most a turn can cost, the cap, and the compute that would carry it. Nothing is kept |
+| `GET /campaign/steps/<key>` | a step's briefing: the one line it `asks`, its lesson, the `targets` its stars are earned within, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program |
+| `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
+| `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
+| `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
+| `POST /campaign/steps/<key>/formation/units` | place a unit: `type`, `x`, `y` |
+| `PUT /campaign/steps/<key>/formation/units/<unit>` | move a unit: `x`, `y` |
+| `DELETE /campaign/steps/<key>/formation/units/<unit>` | take a unit back |
+| `PUT /campaign/steps/<key>/formation/flag` | choose the flag carrier: `unit` |
+| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, the targets it `met`, the `new_stars` it earned, the step it opened, and the last turn worth showing, `shown_until` |
+| `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score, its turns, the last worth showing, and the account's types with the rules and sprites they fought with |
+| `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
+| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it |
+| `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on |
+
+`<key>` is a step's number, or `doctrine-<name>` for one of the doctrines
+offered once the last step is won. A fight is a real game, resolved by the
+code that resolves any game, but it is not one of the server's games: it is
+kept in the campaign's own tree and no `/games` route lists or reads it.
 
 # Accounts
 
@@ -596,6 +709,12 @@ BOARD_GAME_BACKEND=sqlite pytest   # same suite over SQLite
 pytest tests/test_basic.py      # or one file
 ```
 
+`tests/test_browser_walks.py` serves a deployment on a local port and
+walks the web interface in a real browser, with the scripts under
+`tests/browser/`. It needs Node with Playwright and its browser installed,
+and is skipped, saying so, where they are not. The GitHub builds install both
+and fail if the browser does not open.
+
 The suite runs the installed commands when they are on your path and falls
 back to the module files when they are not, so it passes either way — but
 `tests/test_cli_installation.py` skips unless you have installed the package,
@@ -614,7 +733,7 @@ looks exactly like passing. `pip install -e` points them at `src/`.
 `bgcserver` that registers the seats and commits, one `bgcclient` per seat
 that sets its army up and commits, and the record read back through the
 same client once the game has resolved. A doctrine is a file under
-`matches/bots/`: the types it fields with their four statistics, the
+`src/board_game_concept/campaign/doctrines/` (the campaign fights the same files): the types it fields with their four statistics, the
 program each type's units run, where its units stand and which carries the
 flag - or nothing but programs, for a doctrine that keeps the stock army
 and only tells it how to think. Once both seats have committed there is
@@ -624,8 +743,8 @@ game's own defaults: nothing names a board size or a budget, so it is the
 8 x 8 board, 320 points a seat, and the stock army each seat opens with.
 
 ```
-python matches/arena.py --game 221 --p1 matches/bots/flag_hunt.yaml \
-                        --p2 matches/bots/lancers.yaml   # one game
+python matches/arena.py --game 221 --p1 flag_hunt --p2 lancers   # one game; a shipped
+                        # doctrine by name, or a path to a file
 matches/series.sh                                        # games 221-240
 PARALLEL=4 matches/series.sh 225 226                     # some, at once
 ```

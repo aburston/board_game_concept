@@ -1,0 +1,362 @@
+"""The interface, walked in a real browser.
+
+`test_static_serving.py` reads the page's source and `test_web_flow.py`
+drives the contract the page calls; neither opens the page. These do: a
+deployment is served on a local port and a script under `tests/browser/`
+drives it with Playwright the way a person would, failing with a sentence
+the first time the page is not as it should be.
+
+They need Node with Playwright and its browser. Where those are not
+installed the walks are skipped, saying so, and nothing else in the suite
+depends on them.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+
+import pytest
+from werkzeug.serving import make_server
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
+                      authorise, make_admin, make_observer,
+                      make_player)
+from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
+from board_game_concept.domain import army                      # noqa: E402
+from board_game_concept.http.app import create_app              # noqa: E402
+from board_game_concept.service import campaign as campaigns    # noqa: E402
+from board_game_concept.service import registry                 # noqa: E402
+from board_game_concept.storage.campaign_store import (         # noqa: E402
+    make_campaign_store)
+
+WALKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'browser')
+
+
+def _has_a_browser():
+    node = shutil.which('node')
+    if node is None:
+        return False
+    probe = subprocess.run(
+        [node, '-e', "require('playwright')"], cwd=WALKS,
+        capture_output=True, check=False)
+    return probe.returncode == 0
+
+
+pytestmark = pytest.mark.skipif(
+    not _has_a_browser(),
+    reason='the browser walks need Node with Playwright installed')
+
+
+@pytest.fixture(name='served')
+def _served(tmp_path):
+    """A deployment served on a local port: `(app, base url, base path)`."""
+    app = create_app(base_path=str(tmp_path), backend=DEFAULT_BACKEND)
+    server = make_server('127.0.0.1', 0, app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield app, f'http://127.0.0.1:{server.server_port}', tmp_path
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
+
+def run_walk(name, **arguments):
+    """Run one walk and fail with what it said if it did not pass."""
+    done = subprocess.run(
+        ['node', os.path.join(WALKS, f'{name}.cjs'), json.dumps(arguments)],
+        cwd=WALKS, capture_output=True, text=True, timeout=180, check=False)
+    assert done.returncode == 0, (done.stderr or done.stdout).strip()
+
+
+def a_stock_game(base_path, gameno):
+    harness = GameHarness(base_path, gameno=gameno)
+    harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
+    assert harness.session(1).clientSave()
+    assert harness.session(2).clientSave()
+    harness.play()
+    return harness
+
+
+def forget_the_lines(harness):
+    """Leave a game's record as one kept before lines were recorded."""
+    repository = harness.repository()
+    with repository.held():
+        for turn in repository.turn_numbers():
+            record = repository.read_turn(turn)
+            for trace in record.get('traces') or []:
+                trace.pop('ran', None)
+            repository.write_turn(turn, record)
+
+
+def test_the_replay_marks_what_a_program_ran(served):
+    app, base, base_path = served
+    a_stock_game(base_path, 'stock')
+    forget_the_lines(a_stock_game(base_path, 'old'))
+    for gameno in ('stock', 'old'):
+        authorise(app, gameno, 2, username='walker')
+    run_walk('replay_marks', base=base, username='walker',
+             password=PLAYER_PASSWORD, seat=2, unit='runner1',
+             enemy='1/runner1')
+
+
+def test_turns_are_shown_in_the_order_they_are_asked_for(served):
+    app, base, base_path = served
+    a_stock_game(base_path, 'stock')
+    authorise(app, 'stock', 2, username='walker')
+    run_walk('turns_in_order', base=base, username='walker',
+             password=PLAYER_PASSWORD, seat=2)
+
+
+def test_rows_are_divided_into_pages_by_what_fits(served):
+    _app, base, _base_path = served
+    run_walk('pages', base=base)
+
+
+# --- the campaign
+
+
+RUNNER = {'name': 'Runner', 'symbol': 'r', 'attack': 2, 'health': 4,
+          'energy': 10, 'compute': 1}
+FORWARD = {'when': {'id': 'always'}, 'do': {'id': 'forward'}}
+
+
+def a_campaign(app, base_path, username):
+    """The campaign of a registered account, reached round the outside so
+    that a walk can begin from wherever it is about."""
+    account = make_player(app, username)
+    return campaigns.Campaign(
+        make_campaign_store(DEFAULT_BACKEND, str(base_path)),
+        account.account_id)
+
+
+def having_won(campaign, *steps):
+    """Win these steps with their reference armies."""
+    for step in steps:
+        campaigns.with_reference(campaign, str(step))
+        assert campaign.fight(str(step))['result'] == campaigns.WON
+    return campaign
+
+
+def having_said(campaign, *steps):
+    """Say these steps are won, without the fights."""
+    document = campaign.read()
+    document['won'] = list(steps)
+    campaign.store.write(campaign.account_id, document)
+    return campaign
+
+
+def test_a_player_arrives_where_they_are_wanted(served):
+    app, base, base_path = served
+    harness = GameHarness(base_path, gameno='lobby1')
+    harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
+    make_observer(app)
+    make_admin(app, PLAYER_PASSWORD)
+    veteran = having_won(a_campaign(app, base_path, 'veteran'), 1, 2)
+    document = veteran.read()
+    document['steps']['1']['best']['points'] += 1
+    veteran.store.write(veteran.account_id, document)
+    authorise(app, 'lobby1', 1, username='veteran')
+    having_said(a_campaign(app, base_path, 'master'),
+                *range(1, campaigns.last_step() + 1))
+    run_walk('campaign_arrival', base=base, password=PLAYER_PASSWORD,
+             observerPassword=OBSERVER_PASSWORD, gameno='lobby1',
+             steps=len(campaigns.ladder()))
+
+
+def test_a_type_is_made_in_the_workshop(served):
+    app, base, base_path = served
+    make_player(app, 'designer')
+    having_won(a_campaign(app, base_path, 'veteran'), 1, 2)
+    run_walk('campaign_workshop', base=base, username='designer',
+             veteran='veteran', password=PLAYER_PASSWORD)
+
+
+def test_cards_are_put_in_order_by_mouse_by_finger_and_by_keyboard(served):
+    app, base, base_path = served
+    campaign = having_said(a_campaign(app, base_path, 'sorter'), 1)
+    campaign.add_type(dict(RUNNER, compute=3), [
+        FORWARD, {'when': {'id': 'always'}, 'do': {'id': 'sleep', 'value': 1}},
+        {'when': {'id': 'always'}, 'do': {'id': 'hold'}}])
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_order', base=base, username='sorter', many='fullest',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_level_is_one_screen_whose_board_does_not_move(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'few').add_type(RUNNER, [FORWARD])
+    many = having_said(a_campaign(app, base_path, 'many'), *range(1, 8))
+    for index in range(8):
+        many.add_type(dict(RUNNER, name=f'Type{index}', symbol=str(index),
+                           compute=4), [FORWARD] * 3)
+    run_walk('campaign_screen', base=base, few='few', many='many',
+             password=PLAYER_PASSWORD)
+
+
+def the_fullest(app, base_path, username, won=7):
+    """A campaign at its last level with every icon unlocked, eight types,
+    and as many cards on the first as there may be."""
+    full = having_won(having_said(a_campaign(app, base_path, username),
+                                  *range(1, won + 1)))
+    entries = full.vocabulary()
+    whens, acts = entries['conditions'], entries['actions']
+
+    def part(entry):
+        asks = entry.get('asks')
+        if not asks:
+            return {'id': entry['id']}
+        if asks.get('choices'):
+            return {'id': entry['id'], 'value': asks['choices'][0]}
+        return {'id': entry['id'], 'value': asks.get('low') or 1}
+    cards = [{'when': part(whens[index % len(whens)]),
+              'do': part(acts[index % len(acts)])}
+             for index in range(entries['most_rules'])]
+    for index in range(8):
+        full.add_type(dict(RUNNER, name=f'Type{index}', symbol=str(index),
+                           compute=10 if not index else 4),
+                      cards if not index else [FORWARD] * 3)
+    full.arrange('8', [{'type': 'Type0', 'x': 3, 'y': 7},
+                       {'type': 'Type1', 'x': 4, 'y': 7}], 'type01')
+    return full
+
+
+# the smallest there is to be room for, a phone, a tablet, and three desktops
+SIZES = ((360, 640), (360, 740), (768, 1024), (1280, 720), (1280, 800),
+         (1366, 600))
+
+
+@pytest.mark.parametrize('size', SIZES, ids=lambda size: f'{size[0]}x{size[1]}')
+def test_nothing_in_the_campaign_scrolls_and_nothing_is_lost(served, size):
+    app, base, base_path = served
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_fits', base=base, username='fullest',
+             password=PLAYER_PASSWORD, sizes=[size])
+
+
+@pytest.mark.parametrize('size', [(360, 640), (1280, 720)],
+                         ids=lambda size: f'{size[0]}x{size[1]}')
+def test_an_army_of_any_size_and_the_whole_map_fit(served, size):
+    """With every level won: twenty types, and the doctrines on the map."""
+    app, base, base_path = served
+    full = the_fullest(app, base_path, 'fullest', won=campaigns.last_step())
+    for index in range(8, 20):
+        full.add_type(dict(RUNNER, name=f'Type{index}', symbol=chr(57 + index)),
+                      [FORWARD])
+    run_walk('campaign_fits', base=base, username='fullest',
+             password=PLAYER_PASSWORD, sizes=[size], short=True)
+
+
+def test_a_window_too_small_or_a_letter_too_large_scrolls(served):
+    app, base, base_path = served
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_enlarged', base=base, username='fullest',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_narrow_level_has_two_sides(served):
+    app, base, base_path = served
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_sides', base=base, username='fullest',
+             password=PLAYER_PASSWORD)
+
+
+def test_what_is_changed_is_kept_and_a_fight_waits_for_it(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'hasty').add_type(RUNNER, [FORWARD])
+    run_walk('campaign_kept', base=base, username='hasty',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_formation_is_arranged_on_the_levels_board(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'arranger').add_type(RUNNER, [FORWARD])
+    first = campaigns.ladder()[0]
+    setup = campaigns.doctrine_setup(first.opponent, first.base,
+                                     campaigns.OPPONENT_SEAT)
+    run_walk('campaign_formation', base=base, username='arranger',
+             password=PLAYER_PASSWORD, enemies=setup['units'])
+
+
+def test_a_fight_is_shown_and_its_end_told_only_at_its_end(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'fighter').add_type(RUNNER, [FORWARD])
+    # alone, it carries the flag into the Keep, which destroys it in one blow
+    loser = having_said(a_campaign(app, base_path, 'loser'), 1)
+    loser.add_type(RUNNER, [FORWARD])
+    loser.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    run_walk('campaign_showing', base=base, username='fighter', loser='loser',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_fight_is_studied_with_what_each_card_did(served):
+    app, base, base_path = served
+    a_campaign(app, base_path, 'student').add_type(RUNNER, [FORWARD])
+    a_campaign(app, base_path, 'sleeper').add_type(RUNNER, [
+        {'when': {'id': 'always'}, 'do': {'id': 'sleep', 'value': 5}},
+        FORWARD])
+    # two cards that cost more than the compute carries: the unit behind
+    # cannot step, tries its second card and is stopped in it
+    halter = a_campaign(app, base_path, 'halter')
+    halter.add_type({'name': 'Mite', 'symbol': 'm', 'attack': 1, 'health': 1,
+                     'energy': 6, 'compute': 1}, [FORWARD, FORWARD])
+    halter.arrange('1', [{'type': 'Mite', 'x': 3, 'y': 7},
+                         {'type': 'Mite', 'x': 3, 'y': 6}], 'mite1')
+    run_walk('campaign_study', base=base, username='student',
+             sleeper='sleeper', halter='halter', password=PLAYER_PASSWORD)
+
+
+def the_proof(step):
+    """A level's reference army, as a walk is told to build it."""
+    setup = campaigns.reference_setup(step)
+    return {'step': step.number,
+            'types': [{**{key: design[key] for key in (
+                'name', 'attack', 'health', 'energy', 'compute')},
+                       'rules': campaigns.rule_program.normalise(
+                           design['rules'])} for design in setup['types']],
+            'units': setup['units'],
+            'flag': next(unit for unit in setup['units']
+                         if unit['name'] == setup['flag'])}
+
+
+SPRITES = ('crab', 'squid', 'ghost', 'moth', 'saucer', 'beetle', 'tank',
+           'scout')
+
+
+def test_the_campaign_is_played_from_registering_to_its_last_level(served):
+    """A new player, through the interface alone, wins every level with its
+    reference army and all three stars; the games listed are the games
+    there were."""
+    _app, base, base_path = served
+    registry.create('lobby1', backend=DEFAULT_BACKEND,
+                    base_path=str(base_path))
+    listed = registry.games(backend=DEFAULT_BACKEND, base_path=str(base_path))
+    run_walk('campaign_levels', base=base, username='voyager',
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=False,
+             levels=[the_proof(step) for step in campaigns.ladder()])
+    assert registry.games(backend=DEFAULT_BACKEND,
+                          base_path=str(base_path)) == listed
+
+
+@pytest.mark.parametrize('phone', ['finger', 'keys'])
+def test_a_whole_level_is_played_on_a_phone(served, phone):
+    """From building to studying in a window of 360 by 640, with a finger and
+    from the keyboard alone."""
+    app, base, base_path = served
+    having_said(a_campaign(app, base_path, 'commuter'), 1)
+    run_walk('campaign_levels', base=base, username='commuter', phone=phone,
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=phone == 'keys',
+             levels=[the_proof(campaigns.ladder()[1])])
+
+
+def test_a_whole_level_is_played_from_the_keyboard_alone(served):
+    app, base, base_path = served
+    having_said(a_campaign(app, base_path, 'typist'), 1)
+    run_walk('campaign_levels', base=base, username='typist',
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=True,
+             levels=[the_proof(campaigns.ladder()[1])])

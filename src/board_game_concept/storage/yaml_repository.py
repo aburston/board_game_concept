@@ -108,6 +108,16 @@ class YamlGameRepository(GameRepository):
         with self._replace(os.path.join(self.data_path, 'board.yaml')) as file:
             yaml.dump({'board': {'size_x': size_x, 'size_y': size_y}}, file, Dumper=_DUMPER)
 
+    def is_campaign(self):
+        marks = self._read_yaml(
+            os.path.join(self.data_path, 'marks.yaml'), "the game's marks")
+        return bool((marks or {}).get('campaign'))
+
+    def mark_campaign(self):
+        self.ensure()
+        with self._replace(os.path.join(self.data_path, 'marks.yaml')) as file:
+            yaml.dump({'campaign': True}, file, Dumper=_DUMPER)
+
     def read_progress(self):
         return self._read_yaml(
             os.path.join(self.data_path, 'progress.yaml'), 'the game progress')
@@ -479,6 +489,9 @@ def _unit_line(unit):
         f'type: "{unit.get("type")}", '
         f'name: "{unit.get("name")}", '
         f'symbol: "{unit.get("symbol")}", '
+        # left out where there is none to write, so that a reader sees a
+        # record with no sprite rather than one called "None"
+        + (f'sprite: "{unit["sprite"]}", ' if unit.get('sprite') else '') +
         f"attack: {unit.get('attack')}, "
         f"health: {unit.get('health')}, "
         f"energy: {unit.get('energy')}, "

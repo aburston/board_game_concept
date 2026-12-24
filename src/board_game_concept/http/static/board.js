@@ -20,20 +20,27 @@
 // and nothing more, and the box, the double-click and the arrow that an order
 // used to be drawn with are gone with the orders.
 
+import { drawOnBoard } from './blocks.js';
+import { MARKS, drawNumber, drawPicture, drawSprite } from './sprites.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 
 const SQUARE = 44;
 const PAD = 6;
 
-// the ring is smaller than the square it stands in, so that what is drawn
-// round it - the energy arc, the health bar - has somewhere to be drawn
-const RING = SQUARE / 2 - 11;
-
-// where the energy arc runs, outside the ring and touching nothing. Stroked
-// at 3, so it occupies 12.5 to 15.5 from the centre of a square: clear of the
-// ring's outer edge at 12, and clear of the health bar, whose lower edge is
-// 16 from the centre. Half a square is 22, so it is well inside its own
-const ARC = RING + 3;
+// how a unit's square is laid out, in the board's own units from the square's
+// corner. Everything but the frame keeps between 4 and 41, and the frame keeps
+// inside its own square, so there is always a gap between two neighbours.
+// Where the blocks go is `blocks.js`'s to say
+const UNIT = {
+  frame: { edge: 1.4, line: 1.3 },
+  number: { x: 4, y: 4, pixel: 1.5 },
+  flag: { x: 4, y: 14, pixel: 1.25 },
+  sprite: { x: 10, y: 4.5, pixel: 2 },
+  corner: 4.6,
+  // over the sprite's lower edge, clear of the health beneath it
+  fight: { y: 13.8, height: 8.2, pixel: 1 },
+};
 
 // how far the pointer travels before a click becomes a drag. Without it every
 // tap on a unit is a one-pixel drag, and choosing a unit - the thing done
@@ -46,19 +53,18 @@ const UNKNOWN_SYMBOL = '?';
 const ENEMY_SYMBOL = 'E';
 
 /**
- * Which band a share of something falls in: green, amber or red.
+ * Which of a sprite's two pictures a turn is drawn with.
  *
- * One function for both of the things drawn round a unit, so energy and
- * health are read on one scale rather than two.
- *
- * A boundary belongs to the worse band - a unit at exactly a third is red,
- * and at exactly two thirds amber - because a player reading a unit should
- * not be told it is fine when it is on the line.
+ * The turn's parity and nothing else, so a turn looks the same reached from
+ * either side and a board nobody is stepping is still. The first throughout
+ * for a reader who asks for reduced motion.
  */
-function band(share) {
-  if (share > 2 / 3) return 'full';
-  if (share > 1 / 3) return 'low';
-  return 'spent';
+export function frameFor(turn, still) {
+  return still ? 0 : Math.abs(Number(turn) || 0) % 2;
+}
+
+function wantsStillness() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function svg(tag, attributes) {
@@ -181,26 +187,21 @@ export function renderBoard(board, units, options) {
     }
   }
 
-  // every flag in the game, on the square it stands on. Drawn for a carrier
-  // this seat has never met as well as for one it can see: a flag's square is
-  // the one thing shown without contact, and what stands there is not part of
-  // it - so this draws a flag and never a unit
+  // every flag this seat cannot see the carrier of, on the square it stands
+  // on: a flag's square is the one thing shown without contact, and what
+  // stands there is not part of it - so this draws a flag, large and with no
+  // frame, and never a unit. One whose carrier is drawn goes with the carrier
   for (const flag of flags) {
+    if (unitAt(units, flag.x, flag.y)) continue;
     const group = svg('g', {
-      class: `flag ${flag.player === settings.mine ? 'mine' : 'theirs'}`,
-      transform: `translate(${PAD + flag.x * SQUARE}, ${PAD + flag.y * SQUARE})`,
+      class: `flag ${flag.player === mine ? 'mine' : 'theirs'}`
+        + ` player-${flag.player}`,
+      transform: placeOf(flag.x, flag.y),
     });
-    const mark = svg('text', {
-      class: 'standard',
-      x: SQUARE - 9,
-      y: 13,
-      'font-size': 13,
-      'text-anchor': 'middle',
-    });
-    mark.textContent = '⚑';
-    group.append(mark);
+    group.append(drawPicture(MARKS.flag, 16, 13, 3, 'standard'));
+    if (settings.showPlayers) group.append(playerNumber(flag.player).group);
     const title = svg('title', {});
-    title.textContent = flag.player === settings.mine
+    title.textContent = flag.player === mine
       ? `your flag, at (${flag.x}, ${flag.y})`
       : `player ${flag.player}'s flag, at (${flag.x}, ${flag.y}). `
         + 'Destroy what carries it and they are out of the game';
@@ -208,60 +209,14 @@ export function renderBoard(board, units, options) {
     root.append(group);
   }
 
-  // where the turn was fought. Drawn on the square rather than named in a
-  // list, because "the contest at (0, 4)" is a coordinate and this is a
-  // board: the whole point of having one is that it shows you where
-  for (const mark of marks.values()) {
-    const group = svg('g', { class: 'clash' });
-    const blade = svg('text', {
-      class: 'blades',
-      x: PAD + mark.x * SQUARE + 9,
-      y: PAD + mark.y * SQUARE + SQUARE - 3,
-      'font-size': 13,
-      'text-anchor': 'middle',
-    });
-    blade.textContent = mark.fallen.length ? '☠' : '⚔';
-    group.append(blade);
-    // what it cost this seat, not what was exchanged: a player reads a board
-    // for what happened to them
-    const cost = mark.taken || mark.dealt;
-    if (cost) {
-      const damage = svg('text', {
-        class: 'damage' + (mark.taken ? ' mine' : ''),
-        x: PAD + mark.x * SQUARE + SQUARE - 10,
-        y: PAD + mark.y * SQUARE + SQUARE - 3,
-        'font-size': 11,
-        'text-anchor': 'middle',
-      });
-      damage.textContent = `-${cost}`;
-      group.append(damage);
-    }
-    const title = svg('title', {});
-    title.textContent = describeFight(mark).replace(/^\. /, '');
-    group.append(title);
-    root.append(group);
-  }
-
-  // the cursor, drawn as an outline rather than a fill so it does not depend
-  // on colour to be seen
-  if (settings.cursor) {
-    root.append(svg('rect', {
-      class: 'cursor',
-      x: PAD + settings.cursor.x * SQUARE + 1.5,
-      y: PAD + settings.cursor.y * SQUARE + 1.5,
-      width: SQUARE - 3,
-      height: SQUARE - 3,
-      rx: 3,
-    }));
-  }
-
+  const frame = frameFor(settings.turn, wantsStillness());
   for (const unit of units) {
     if (unit.x === null || unit.y === null) continue;
     const own = unit.player === mine;
     const group = svg('g', {
       class: `unit ${own ? 'mine' : 'theirs'} player-${unit.player}`
         + (unit.pending ? ' pending' : ''),
-      transform: `translate(${PAD + unit.x * SQUARE}, ${PAD + unit.y * SQUARE})`,
+      transform: placeOf(unit.x, unit.y),
     });
     // a unit keeps its element across redraws of the replay by its key, so
     // the browser can animate it from where it was to where it is
@@ -270,79 +225,21 @@ export function renderBoard(board, units, options) {
     // transform. The squares under it carry theirs for the same reason
     group.dataset.x = unit.x;
     group.dataset.y = unit.y;
-    // an invisible target covering the square. The ring is 23px across on a
-    // phone and a finger is about 44: what somebody aims at is the square
+    // an invisible target covering the square. A finger is about as wide as
+    // one: what somebody aims at is the square and not the picture on it
     group.append(svg('rect', {
       class: 'hit',
       x: 0, y: 0, width: SQUARE, height: SQUARE,
       fill: 'transparent',
     }));
-    group.append(svg('circle', {
-      class: 'ring',
-      cx: SQUARE / 2,
-      cy: SQUARE / 2,
-      r: RING,
-    }));
-
-    // the energy the unit has left, drawn as an arc round it. Energy is what
-    // decides whether a unit can move, whether it can strike, and whether its
-    // controller can think - and a spent unit and a fresh one used to be
-    // drawn identically.
-    //
-    // Drawn OUTSIDE the ring rather than along it. The ring says whose the
-    // unit is, and an arc painted on the same line hid that
-    const power = settings.energyOf ? settings.energyOf(unit) : null;
-    if (power && Number.isFinite(power.now) && power.full > 0) {
-      const round = 2 * Math.PI * ARC;
-      const share = Math.max(0, Math.min(1, power.now / power.full));
-      group.append(svg('circle', {
-        class: `energy ${band(share)}`,
-        cx: SQUARE / 2,
-        cy: SQUARE / 2,
-        r: ARC,
-        // drawn from the top, clockwise, so it reads like a dial rather than
-        // starting at three o'clock where SVG would put it
-        transform: `rotate(-90 ${SQUARE / 2} ${SQUARE / 2})`,
-        'stroke-dasharray': `${round * share} ${round}`,
-      }));
-    }
-    const text = svg('text', {
-      x: SQUARE / 2,
-      y: SQUARE / 2 + 5,
-      'font-size': 14,
+    const carried = unit.flag || flags.some(
+      (flag) => flag.player === unit.player
+        && flag.x === unit.x && flag.y === unit.y);
+    const isChosen = selected.has(`${unit.player}/${unit.name}`)
+      || (own && selected.has(unit.name));
+    drawUnit(group, unit, {
+      frame, carried, isChosen, showPlayers: settings.showPlayers,
     });
-    text.textContent = unit.symbol;
-    group.append(text);
-
-    // health, as a bar under the ring. A unit one blow from destruction and a
-    // unit nobody has touched drew identically, which made the number that
-    // decides a fight the one thing the board withheld
-    const left = settings.healthOf ? settings.healthOf(unit) : null;
-    if (left && Number.isFinite(left.now)) {
-      const width = SQUARE - 16;
-      const share = left.full ? Math.max(0, Math.min(1, left.now / left.full))
-                              : 1;
-      group.append(svg('rect', {
-        class: 'health-track',
-        x: 8, y: 3, width, height: 3, rx: 1.5,
-      }));
-      group.append(svg('rect', {
-        // the same three bands as the energy arc above it, from the same
-        // function: a player learns one scale, not two
-        class: `health-left ${band(share)}`,
-        x: 8, y: 3, width: Math.max(0, width * share), height: 3, rx: 1.5,
-      }));
-    }
-
-    // the chosen unit is outlined, and dashed as well as coloured, so which it
-    // is does not depend on colour alone
-    if (selected.has(`${unit.player}/${unit.name}`)
-        || (own && selected.has(unit.name))) {
-      group.append(svg('rect', {
-        class: 'selected',
-        x: 2, y: 2, width: SQUARE - 4, height: SQUARE - 4, rx: 3,
-      }));
-    }
     // a click on a unit chooses it: on the deploy board it is this seat's
     // own and is taken back, and on the replay board it is any unit and its
     // trace is shown. The screen decides which; the board only says which
@@ -373,12 +270,159 @@ export function renderBoard(board, units, options) {
     // what a person gets for hovering: everything the unit is, and how to
     // read more of it
     const title = svg('title', {});
-    title.textContent = describeUnit(unit, own, left, settings.hint);
+    title.textContent = describeUnit(unit, own, settings.hint)
+      + describeFight(marks.get(`${unit.x},${unit.y}`));
     group.append(title);
 
     root.append(group);
   }
+
+  // where the turn was fought, over the units, because the square says it and
+  // one of them may be standing on it. Nothing here takes a click: what is
+  // under it is what was aimed at, and says the fight in words
+  for (const mark of marks.values()) {
+    root.append(drawFight(mark, Boolean(unitAt(units, mark.x, mark.y))));
+  }
+
+  // the cursor: an outline outside a unit's frame and thicker than one, so it
+  // is not mistaken for it and does not depend on colour to be seen
+  if (settings.cursor) {
+    root.append(svg('rect', {
+      class: 'cursor',
+      x: PAD + settings.cursor.x * SQUARE,
+      y: PAD + settings.cursor.y * SQUARE,
+      width: SQUARE,
+      height: SQUARE,
+    }));
+  }
   return root;
+}
+
+function placeOf(x, y) {
+  return `translate(${PAD + x * SQUARE}, ${PAD + y * SQUARE})`;
+}
+
+function unitAt(units, x, y) {
+  return units.find((unit) => unit.x === x && unit.y === y);
+}
+
+/**
+ * Everything a unit is drawn as, in its own square.
+ *
+ * The frame says whose it is and nothing else here does: a sprite is in its
+ * own colours whoever holds it, and the blocks are in their statistic's.
+ */
+function drawUnit(group, unit, how) {
+  const { edge, line } = UNIT.frame;
+  group.append(svg('rect', {
+    class: 'frame',
+    x: edge + line / 2,
+    y: edge + line / 2,
+    width: SQUARE - 2 * edge - line,
+    height: SQUARE - 2 * edge - line,
+    'stroke-width': line,
+  }));
+  if (how.isChosen) {
+    const near = edge;
+    const far = SQUARE - edge;
+    const leg = UNIT.corner;
+    group.append(svg('path', {
+      class: 'selected',
+      d: `M${near} ${near}h${leg}l${-leg} ${leg}z`
+        + `M${far} ${near}v${leg}l${-leg} ${-leg}z`
+        + `M${far} ${far}h${-leg}l${leg} ${-leg}z`
+        + `M${near} ${far}v${-leg}l${leg} ${leg}z`,
+    }));
+  }
+  const { sprite, flag } = UNIT;
+  group.append(drawSprite(unit.sprite, how.frame,
+                          sprite.x, sprite.y, sprite.pixel));
+  drawLabel(group, unit, how.showPlayers);
+  if (how.carried) {
+    group.append(drawPicture(MARKS.flag, flag.x, flag.y, flag.pixel,
+                             'standard'));
+  }
+  group.append(drawOnBoard('health', unit.health, unit.type_health));
+  group.append(drawOnBoard('energy', unit.energy));
+}
+
+/**
+ * The player's number on a plate of their colour, for a board where a frame's
+ * colour is not enough to say whose a thing is.
+ */
+function playerNumber(player) {
+  const { x, y, pixel } = UNIT.number;
+  const number = drawNumber(player, x, y, pixel, 'digits');
+  const group = svg('g', { class: 'player-number' });
+  group.append(svg('rect', {
+    class: 'plate', x: x - 1, y: y - 1,
+    width: number.width + 2, height: 5 * pixel + 2,
+  }), number.group);
+  return { group, width: number.width + 2 };
+}
+
+/** The unit's number among its type's, and its player's before it if asked. */
+function drawLabel(group, unit, showPlayers) {
+  const { x, y, pixel } = UNIT.number;
+  let from = x;
+  if (showPlayers) {
+    const player = playerNumber(unit.player);
+    group.append(player.group);
+    from += player.width;
+  }
+  // an enemy's is not given before the game is resolved
+  if (unit.number === null || unit.number === undefined) return;
+  const number = drawNumber(unit.number, from, y, pixel, 'number');
+  // where it runs on past its column it lies over the sprite, so it is given
+  // a plate to be read against
+  if (from + number.width > UNIT.sprite.x) {
+    group.append(svg('rect', {
+      class: 'number-plate', x: from - 1, y: y - 1,
+      width: number.width + 2, height: 5 * pixel + 2,
+    }));
+  }
+  group.append(number.group);
+}
+
+/**
+ * What was fought on a square: blades, or a skull where a unit fell, and the
+ * damage. Large in the middle of a square nobody holds, and on a plate over
+ * the sprite's foot on one somebody does, clear of every block.
+ */
+function drawFight(mark, held) {
+  const { y, height, pixel } = held ? UNIT.fight
+    : { y: 0, height: SQUARE, pixel: 2 };
+  const group = svg('g', { class: `clash${held ? ' held' : ''}`,
+                           transform: placeOf(mark.x, mark.y) });
+  // what it cost this seat, not what was exchanged: a player reads a board
+  // for what happened to them
+  const cost = mark.taken || mark.dealt;
+  const picture = mark.fallen.length ? MARKS.skull : MARKS.blades;
+  const size = held ? pixel : pixel * (cost ? 1 : 1.5);
+  const wide = picture[0].length * size;
+  const digits = held ? 1.2 : 2;
+  const damage = cost ? String(cost).length * 4 * digits + 3 * digits : 0;
+  const total = wide + (cost ? 2 * pixel + damage : 0);
+  // centred on the sprite where there is one, and on the square otherwise
+  const start = SQUARE / 2 - total / 2;
+  const middle = held ? y + height / 2 : SQUARE / 2;
+  if (held) {
+    group.append(svg('rect', { class: 'plate', x: start - 1.2, y,
+                               width: total + 1.4, height }));
+  }
+  group.append(drawPicture(picture, start,
+                           middle - (picture.length * size) / 2, size,
+                           mark.fallen.length ? 'skull' : 'blades'));
+  if (cost) {
+    const at_ = start + wide + 2 * pixel;
+    const lost = svg('g', { class: 'damage' + (mark.taken ? ' mine' : '') });
+    lost.append(svg('rect', { x: at_, y: middle - digits / 2,
+                              width: 2 * digits, height: digits }));
+    lost.append(drawNumber(cost, at_ + 3 * digits, middle - 2.5 * digits,
+                           digits, '').group);
+    group.append(lost);
+  }
+  return group;
 }
 
 // --- picking a unit up
@@ -516,13 +560,15 @@ function describeKnowledge(knowledge, known, x, y) {
  * The same sentence for an enemy as for your own, because what you may know
  * about an enemy is decided before the view reaches here.
  */
-export function describeUnit(unit, own, left, hint) {
-  const full = left && left.full ? ` of ${left.full}` : '';
+export function describeUnit(unit, own, hint) {
+  // what it was built with, where this session knows the design
+  const outOf = (built) => (built === null || built === undefined
+    ? '' : ` of ${built}`);
   const said = [
-    `${unit.name} (${unit.type}) — ${own ? 'yours' : 'theirs'}`,
+    `${unit.name} (${unit.type}) — ${own ? 'yours' : `player ${unit.player}'s`}`,
     `attack ${unit.attack}`,
-    `health ${unit.health}${full}`,
-    `energy ${unit.energy}`,
+    `health ${Math.max(0, unit.health)}${outOf(unit.type_health)}`,
+    `energy ${Math.max(0, unit.energy)}${outOf(unit.type_energy)}`,
   ];
   // the one thing about a unit a player cannot read off the drawing, and
   // which used to be a paragraph under the board
@@ -558,4 +604,4 @@ function describeSquare(board, units, x, y, empty) {
     here.map((unit) => `${unit.name} (${unit.type})`).join(', ');
 }
 
-export { SQUARE, PAD, UNKNOWN_SYMBOL, ENEMY_SYMBOL };
+export { SQUARE, PAD, UNIT, UNKNOWN_SYMBOL, ENEMY_SYMBOL };

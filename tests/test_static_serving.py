@@ -23,7 +23,9 @@ STATIC = os.path.join(
     'src', 'board_game_concept', 'http', 'static')
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
-           'play.js']
+           'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
+           'level.js', 'workshop.js', 'pages.js',
+           'turns.js']
 
 NODE = shutil.which('node')
 
@@ -231,7 +233,7 @@ def test_the_keyboard_help_is_hidden_where_there_is_no_keyboard():
 
 
 def test_a_unit_carries_a_tap_target_the_size_of_its_square():
-    """The ring is 23px across on a phone; a finger is about 44."""
+    """What a finger aims at is the square, not the picture on it."""
     board = _module('board.js')
     assert re.search(r"class:\s*'hit'", board)
     assert re.search(r"width:\s*SQUARE,\s*height:\s*SQUARE", board)
@@ -280,18 +282,6 @@ def test_the_board_size_fields_are_read_and_written_through_the_state():
     assert "made.input.addEventListener('input'" in armoury
 
 
-def test_a_units_ring_shows_the_energy_it_has_left():
-    board, play = _module('board.js'), _module('play.js')
-    # drawn as a share of a circle's circumference, from the top - outside
-    # the ring rather than along it, so the ring it is drawn beside is left
-    # whole and goes on saying whose the unit is
-    assert 'class: `energy ${band(share)}`' in board
-    assert 'r: ARC,' in board and 'const ARC = RING + 3;' in board
-    assert 'stroke-dasharray' in board
-    assert 'energyOf' in board and 'energyOf:' in play
-    assert '.unit .energy' in _stylesheet()
-
-
 def test_the_number_fields_refuse_what_the_domain_would():
     """A negative attack was typed, sent, and refused only by the server."""
     app_js, armoury = _module('app.js'), _module('armoury.js')
@@ -319,18 +309,31 @@ def test_compute_is_chosen_beside_the_other_three_statistics():
     assert 'attack + health + energy + compute' in designer
     # and the four are sent
     assert re.search(r'api\.addType\(\s*name\.input\.value\.trim\(\),'
-                     r'[\s\S]*?Number\(compute\.input\.value \|\| 0\)\)',
-                     designer)
+                     r'[\s\S]*?Number\(compute\.input\.value \|\| 0\),'
+                     r'\s*state\.design\.sprite\)', designer)
     assert re.search(r'function costOf\(type\) \{\s*\n\s*return '
                      r'Number\(type\.attack\) \+ Number\(type\.health\) '
                      r'\+ Number\(type\.energy\)\s*\n\s*\+ '
                      r'Number\(type\.compute \|\| 0\);', armoury)
 
 
+def test_a_sprite_is_picked_with_radio_buttons_kept_in_the_state():
+    armoury = _module('armoury.js')
+    picker = _function(armoury, 'renderSpritePicker')
+    assert "type: 'radio'" in picker and "'aria-label': name" in picker
+    assert 'input.checked = state.design.sprite === name' in picker
+    assert 'state.design.sprite = name' in picker
+    assert "sprite: ''" in _module('app.js')
+    # picked is told by a mark as well as by a colour
+    assert re.search(r'input:checked \+ \.tile::after \{ content:',
+                     _stylesheet())
+
+
 def test_the_types_table_shows_compute_and_whether_there_is_a_program():
     armoury = _module('armoury.js')
     types = _function(armoury, 'renderTypes')
-    assert "'Compute'" in types and "'Program'" in types
+    assert 'compute: brain' in types and "'Program'" in types
+    assert 'statisticKey(true)' in types, 'the icons are named in words'
     # a type with no compute is said to have no controller, rather than
     # shown as a type that forgot its program
     assert "'no controller'" in types
@@ -524,10 +527,11 @@ def test_the_check_is_what_the_editor_draws(client):
 
 
 def test_the_play_screen_is_a_replay():
-    play = _module('play.js')
-    for control in ('function renderControls', 'async function showTurn',
-                    'function stepTurn', 'function play(', 'function pause'):
-        assert control in play, control
+    play, turns = _module('play.js'), _module('turns.js')
+    assert 'function renderControls' in play
+    for control in ('async function showTurn', 'function stepTurn',
+                    'function play(', 'function pause'):
+        assert control in turns, control
     controls = _function(play, 'renderControls')
     assert "type: 'range'" in controls, 'the scrubber'
     assert "class: 'speed'" in controls, 'the speed'
@@ -539,7 +543,12 @@ def test_the_play_screen_is_a_replay():
 
 def test_the_board_is_drawn_from_the_record():
     play = _module('play.js')
-    assert 'api.readTurn(game.gameno, game.number, wanted,' in play
+    # read through the reader the replay was handed, which for a game's
+    # seat is the seat's own turn route
+    assert 'watched.reader.readTurn(wanted, replay.known, seat)' in _function(
+        _module('turns.js'), 'showTurn')
+    assert 'api.readTurn(game.gameno, game.number, turn, known, seat)' in (
+        _function(play, 'seatReader'))
     board_card = _function(play, 'renderReplayBoard')
     assert 'renderBoard(record.board, units' in board_card
     # and every unit on it: the record shows every seat the whole board
@@ -557,7 +566,9 @@ def test_a_unit_keeps_its_element_so_a_turn_is_seen_as_movement():
 
 def test_the_replay_opens_at_the_final_turn_with_the_result():
     play = _module('play.js')
-    screen = _function(play, 'renderPlay')
+    assert 'renderReplay(game, seatReader(game),' in _function(
+        play, 'renderPlay')
+    screen = _function(play, 'renderReplay')
     assert 'const wanted = replay.turn === null ? last : replay.turn;' in screen
     assert 'renderOutcome(game, record)' in screen
     outcome = _function(play, 'outcomeText')
@@ -574,7 +585,7 @@ def test_the_army_knew_toggle_and_whose():
     assert 'show what my army knew' in controls
     # the observer and the administrator choose whose knowledge
     assert "'aria-label': 'whose knowledge'" in controls
-    assert 'replay.known, seat)' in _function(play, 'showTurn')
+    assert 'replay.known, seat)' in _function(_module('turns.js'), 'showTurn')
     board = _module('board.js')
     assert 'export function knownAt' in board
     assert "class: 'remembered-enemy'" in board, (
@@ -629,7 +640,7 @@ def test_waiting_says_whose_setups_are_to_come_and_moves_on_by_itself():
 
 def test_the_eliminated_player_is_told_when_the_replay_reaches_that_turn():
     play = _module('play.js')
-    assert 'isOutAt(record, game.number)' in _function(play, 'renderPlay')
+    assert 'isOutAt(record, game.number)' in _function(play, 'renderReplay')
     out = _function(play, 'renderOut')
     assert 'Your flag has fallen by this turn' in out
     assert 'still yours to watch' in out
@@ -879,6 +890,71 @@ def test_an_arrow_key_on_the_replay_board_orders_nothing():
 def test_the_selection_is_visible_by_more_than_colour():
     board, sheet = _module('board.js'), _stylesheet()
     assert "class: 'selected'" in board
-    assert re.search(r'\.board \.selected \{[^}]*stroke-dasharray', sheet)
+    # the square's corners are filled in, which no frame does
+    assert re.search(r"class: 'selected',\s*d: ", board)
     assert re.search(r'\.board \.cursor \{[^}]*stroke-width: 3', sheet)
     assert '.traces tbody tr.chosen td:first-child { box-shadow' in sheet
+
+
+# --- the replay is handed its reader, and marks what a program ran
+
+
+def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
+    """The viewer is handed a reader that lists turns, reads one and reads a
+    listing. Below `seatReader` nothing in it names a seat's routes for the
+    record, so a record kept elsewhere is watched by handing it another."""
+    play, turns = _module('play.js'), _module('turns.js')
+    reader = _function(play, 'seatReader')
+    for method in ('listTurns:', 'readTurn:', 'readListing:'):
+        assert method in reader
+    rest = play.replace(reader, '') + turns
+    assert 'api.readTurn(' not in rest
+    assert 'api.readProgram(' not in rest
+    assert 'export function renderReplay(game, reader, ways)' in play
+    # the keyboard and the play timer drive whichever replay is on the
+    # screen, on whichever route drew it
+    keys = _function(play, 'handleKey')
+    assert 'const game = gameWatched();' in keys
+    timer = _function(turns, 'play')
+    assert '!gameWatched()' in timer
+    assert 'where() === watched.route' in _function(turns, 'gameWatched')
+    # a screen is its route and, where a route has several, which of them:
+    # a replay drawn on one campaign screen is not driven from another
+    assert "`${state.route.name}/${state.route.view || ''}`" in \
+        _function(turns, 'where')
+    assert "'play'" not in timer
+    # but for a campaign's level, whose screen has keys of its own
+    assert "if (state.route.name !== 'play') return;" in keys
+
+
+def test_a_chosen_unit_s_program_is_shown_with_what_ran_marked():
+    play, sheet = _module('play.js'), _stylesheet()
+    assert 'renderProgramRun(record, trace)' in _function(play, 'renderChosen')
+    # beside the board in the traces, or under it where only one is shown
+    assert 'renderChosen(game, record)' in _function(play, 'renderTraces')
+    assert 'renderChosen(game, record)' in _function(play, 'renderReplayBoard')
+    # and what the unit did, with its rules, in a bubble on the board
+    bubble = _function(play, 'renderBubble')
+    assert 'renderTraceDetail(trace)' in bubble
+    assert 'renderBubble(game, record)' in _function(play, 'renderReplayBoard')
+    assert '.speech-bubble .bubble-tail' in sheet
+    run = _function(play, 'renderProgramRun')
+    assert 'reader.readListing(which.type, which.player)' in run
+    marked = _function(play, 'renderMarkedListing')
+    # a sign and a word, and the colour only on top of them
+    assert "'aria-hidden': 'true' }, shown.sign" in marked
+    assert 'shown.words' in marked
+    for words in ("words: 'ran'", "words: 'not run'", "words: 'halted here'"):
+        assert words in play
+    assert '.ran-listing tr.ran td' in sheet
+    # a record from before the lines were kept is shown, and says so
+    assert 'recorded before the lines a controller ran were kept' in marked
+    assert 'shown unmarked' in marked
+
+
+def test_a_replay_starts_again_for_another_game():
+    """A turn or a listing read for one game is never shown as another's."""
+    app = _module('app.js')
+    assert 'freshReplay((turns && turns.turns) || [], state.replay.speed)' in app
+    fresh = _function(app, 'freshReplay')
+    assert 'record: null' in fresh and 'listings: {}' in fresh

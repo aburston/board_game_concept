@@ -4,60 +4,49 @@
    outline first. */
 
 :root {
-  color-scheme: light dark;
+  /* one scheme, whatever the browser asks for */
+  color-scheme: dark;
 
-  --ink: #16181d;
-  --ink-soft: #5a6472;
-  --page: #f6f7f9;
-  --card: #ffffff;
-  --line: #d8dde5;
-  --edge: #b9c2ce;
+  --ink: #e8ecfa;
+  --ink-soft: #a3acca;
+  --page: #05060d;
+  --card: #0b0e1a;
+  --line: #232a42;
+  --edge: #66719a;
 
-  --mine: #2f6f4f;
-  --mine-soft: #e6f2ec;
-  --theirs: #8a3324;
-  --theirs-soft: #f7e9e6;
-  --warn: #8a6d1f;
-  --warn-soft: #fbf3dd;
+  /* the players, and nothing else: a colour here says whose a thing is. The
+     first two are a seat's own and its enemy's to a seat, and players 1 and 2
+     to a session that watches */
+  --mine: #3dff8b;
+  --mine-soft: #0c2419;
+  --theirs: #ff5ad1;
+  --theirs-soft: #2a0f25;
+  --third: #9fe8ff;
+  --fourth: #d8ff5a;
 
-  --focus: #1b62c9;
+  /* the four statistics, wherever one is drawn */
+  --attack: #ff9a3c;
+  --health: #ff4d4d;
+  --energy: #ffe14d;
+  --compute: #a99bff;
 
-  /* how much of something is left, drawn round a unit: its energy and its
-     health. Not `--mine` / `--warn` / `--theirs`, which say whose a thing is
-     and whether it wants attention - a level is not an owner, and reusing
-     those would make a healthy enemy's bar the same green as one of yours */
-  --level-full: #4c9f5a;
-  --level-low: #c98a15;
-  --level-spent: #c1272d;
+  /* what may be pressed or has been chosen, what wants attention, and what
+     has gone wrong. None of them is a player's */
+  --accent: #5b9dff;
+  --accent-soft: #101d38;
+  --warn: #f2c14e;
+  --warn-soft: #251d0a;
+  --danger: #ff8a7a;
+  --danger-soft: #2c1210;
+  --focus: #ffffff;
 
   --square: 3.25rem;
-  --radius: 0.5rem;
+  --radius: 0;
   --gap: 1rem;
 
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
           "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e8ebf0;
-    --ink-soft: #9aa5b4;
-    --page: #14161a;
-    --card: #1c1f25;
-    --line: #2c313a;
-    --edge: #3a414c;
-    --mine: #7fd0a4;
-    --mine-soft: #1b2b23;
-    --theirs: #e79a8c;
-    --theirs-soft: #2c1f1c;
-    --warn: #e2c069;
-    --warn-soft: #2a2417;
-    --focus: #7fb2ff;
-    --level-full: #6fc584;
-    --level-low: #e2b04a;
-    --level-spent: #ff6b6b;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -68,6 +57,16 @@ body {
   color: var(--ink);
   background: var(--page);
   line-height: 1.5;
+}
+
+/* there for whoever reads or searches the page, and not drawn */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :focus-visible {
@@ -81,23 +80,52 @@ header {
   justify-content: space-between;
   gap: var(--gap);
   padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 2px solid var(--line);
   background: var(--card);
   flex-wrap: wrap;
 }
 
-.brand { font-weight: 600; color: inherit; text-decoration: none; }
+.brand {
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: inherit;
+  text-decoration: none;
+}
+a { color: var(--accent); }
 nav { color: var(--ink-soft); font-size: 0.9rem; }
 nav a { color: inherit; }
 
 main { padding: 1.25rem; max-width: 62rem; margin: 0 auto; }
 
-h1 { font-size: 1.35rem; margin: 0 0 1rem; }
-h2 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+h1 { font-size: 1.35rem; margin: 0 0 1rem; --pixel: 3px; }
+h2 { font-size: 1.05rem; margin: 1.5rem 0 0.7rem; --pixel: 2px; }
+h3 { --pixel: 2px; color: var(--ink-soft); }
+.card > h1:first-child, .card > h2:first-child { margin-top: 0.2rem; }
+
+/* a heading in pixel letters: a picture a word, wrapping where words do. A
+   heading with a character there is no letter for has no `pixel` class and is
+   the bold text it would otherwise be */
+.pixel {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--pixel) * 3) calc(var(--pixel) * 4);
+}
+.pixel > svg {
+  width: calc(var(--letters) * var(--pixel));
+  max-width: 100%;
+  height: auto;
+  fill: currentColor;
+  /* whole pixels: a letter drawn across a fraction of one loses a stroke */
+  flex: none;
+}
 
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   padding: 1rem 1.1rem;
   margin-bottom: var(--gap);
@@ -111,16 +139,25 @@ label { display: block; font-size: 0.85rem; color: var(--ink-soft); }
 input, select, button {
   font: inherit;
   color: inherit;
-  border-radius: 0.35rem;
-  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  border: 2px solid var(--edge);
   padding: 0.4rem 0.6rem;
-  background: var(--card);
+  background: var(--page);
 }
 
-button { cursor: pointer; }
+/* a field sits under its name, clear of the one before it */
+label > input:not([type="checkbox"]):not([type="radio"]), label > select {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0.2rem 0 0.7rem;
+}
+
+button { cursor: pointer; background: var(--card); }
+button:hover:not(:disabled) { border-color: var(--ink); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
-button.primary { background: var(--mine); border-color: var(--mine); color: var(--card); font-weight: 600; }
-button.danger { border-color: var(--theirs); color: var(--theirs); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--page); font-weight: 700; }
+button.danger { border-color: var(--danger); color: var(--danger); }
 
 table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
@@ -133,18 +170,47 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .tag {
   display: inline-block;
   border: 1px solid var(--edge);
-  border-radius: 999px;
-  padding: 0 0.55rem;
+  border-radius: var(--radius);
+  padding: 0 0.45rem;
   font-size: 0.78rem;
 }
 .tag.mine { border-color: var(--mine); color: var(--mine); background: var(--mine-soft); }
+.tag.good { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .tag.open { border-color: var(--edge); }
 .tag.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
 
-/* the budget meter: a number as well as a bar, because a bar alone is not
-   a number and a player is spending points rather than a proportion */
-.meter { height: 0.5rem; background: var(--line); border-radius: 999px; overflow: hidden; }
-.meter > span { display: block; height: 100%; background: var(--mine); }
+/* the budget: a block to so many points, lit for the ones that are left. The
+   figures under it are exact, because a player spends points */
+.budget-blocks { display: flex; flex-wrap: wrap; gap: 4px; }
+.budget-blocks > span { width: 18px; height: 18px; border: 2px solid var(--edge); }
+.budget-blocks > .lit { background: var(--accent); border-color: var(--accent); }
+
+/* a statistic in a list: its icon, its blocks and its figure */
+.icon { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
+.icon.attack { fill: var(--attack); }
+.icon.health { fill: var(--health); }
+.icon.energy { fill: var(--energy); }
+.icon.compute { fill: var(--compute); }
+.statistics { display: grid; gap: 5px; }
+.statistic { display: flex; align-items: center; gap: 8px; }
+.statistic .blocks { flex: 0 1 auto; min-width: 0; }
+.statistic .figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.statistic-key > span { display: inline-block; margin-right: 0.8rem; white-space: nowrap; }
+
+.sprite-picture { width: 48px; height: 32px; flex: none; }
+.named-sprite { display: flex; align-items: center; gap: 0.7rem; }
+
+/* the sprites to pick from. The radio button is there for the keyboard and
+   for a reader, and what is drawn is the tile beside it: the picked one has a
+   thick edge and a mark in its corner, so it is not told by colour */
+.sprite-picker { border: 2px solid var(--line); margin: 0.4rem 0 0.8rem; padding: 0.5rem 0.7rem; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sprite-picker legend { font-size: 0.85rem; color: var(--ink-soft); padding: 0 0.3rem; }
+.sprite-picker label { position: relative; cursor: pointer; }
+.sprite-picker input { position: absolute; opacity: 0; width: 100%; height: 100%; min-height: 0; margin: 0; cursor: pointer; }
+.sprite-picker .tile { position: relative; display: grid; place-items: center; width: 64px; height: 48px; border: 2px solid var(--line); background: var(--page); }
+.sprite-picker input:checked + .tile { border: 4px solid var(--accent); }
+.sprite-picker input:checked + .tile::after { content: "✓"; position: absolute; right: 0; bottom: 0; padding: 0 3px; font-size: 0.75rem; line-height: 1.2; font-weight: 700; color: var(--page); background: var(--accent); }
+.sprite-picker input:focus-visible + .tile { outline: 3px solid var(--focus); outline-offset: 1px; }
 
 /* the board takes the width it is given rather than the width its squares
    happen to add up to: a 6x6 board is 276px of a pane three times that, and
@@ -160,7 +226,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   max-height: calc(100vh - 12rem);
 }
 .board .square { fill: var(--card); stroke: var(--line); stroke-width: 1; }
-.board .square.reachable { fill: var(--mine-soft); }
+.board .square.reachable { fill: var(--accent-soft); }
 /* a square this seat may not deploy in, while it is placing units: greyed and
    not clickable, so the limit guides the hand instead of refusing it after */
 .board .square.out-of-play {
@@ -169,8 +235,66 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   cursor: not-allowed;
 }
 .board .square:focus-visible { outline: none; }
-.board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; }
-.board .selected { fill: none; stroke: var(--mine); stroke-width: 3; stroke-dasharray: 4 3; }
+.board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; pointer-events: none; }
+.board .selected { fill: var(--focus); }
+
+/* what the chosen unit did, said in a bubble beside it on the board. The
+   script puts it below or above the unit's square and its tail at the
+   square's middle; it is hidden until it has been put there */
+.board-stage { position: relative; }
+.speech-bubble {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  width: min(100%, 24rem);
+  box-sizing: border-box;
+  background: var(--card);
+  border: 2px solid var(--accent);
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  visibility: hidden;
+}
+.speech-bubble.placed { visibility: visible; }
+.speech-bubble .bubble-body {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+}
+.speech-bubble .bubble-tail {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: calc(var(--tail, 50%) - 9px);
+  background: var(--card);
+  border: 2px solid var(--accent);
+  transform: rotate(45deg);
+}
+.speech-bubble.below .bubble-tail { top: -9px; }
+.speech-bubble.above .bubble-tail { bottom: -9px; }
+.speech-bubble.adrift .bubble-tail { display: none; }
+.speech-bubble .bubble-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.speech-bubble .bubble-close { font-size: 1.25rem; line-height: 1; }
+/* small, so that it leaves most of the board in sight */
+.speech-bubble { font-size: 0.875rem; }
+.speech-bubble h3 { margin: 0.4rem 0 0.2rem; font-size: 0.9rem; }
+.speech-bubble p { margin: 0.25rem 0; }
+/* what the controller thought and ordered, a plain line under the rules */
+.speech-bubble .trace-detail {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+}
 
 
 /* a unit moves by a change of transform; the transition is the animation */
@@ -195,34 +319,37 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 /* while it is being dragged it follows the pointer, so the transition that
    animates a turn's moves would make it lag a hand by a third of a second */
 .board .unit.dragging { transition: none; cursor: grabbing; }
-.board .unit.dragging .ring { stroke-width: 3; }
-.board .unit text { font-family: var(--mono); font-weight: 700; text-anchor: middle; }
-.board .unit.mine text { fill: var(--mine); }
-.board .unit.theirs text { fill: var(--theirs); }
-.board .unit .ring { fill: none; stroke-width: 2; }
 
-/* what a unit can still pay for, drawn as an arc outside its ring - never
-   over it, because the ring is what says whose the unit is. Coloured by how
-   much is left rather than by whose it is, on the same three bands as health,
-   so the two things drawn round a unit are read on one scale */
-.board .unit .energy {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: butt;
-  opacity: 0.9;
-}
-.board .unit .energy.full { stroke: var(--level-full); }
-.board .unit .energy.low { stroke: var(--level-low); }
-.board .unit .energy.spent { stroke: var(--level-spent); }
-.board .unit.mine .ring { stroke: var(--mine); }
-.board .unit.theirs .ring { stroke: var(--theirs); stroke-dasharray: 3 2; }
+/* whose a unit is, said by the frame round its square and by nothing else: a
+   seat's own unbroken and an enemy's broken, so it does not depend on colour.
+   One custom property, so the frame, the flag and the player's number cannot
+   disagree about whose a thing is */
+.board .mine { --owner: var(--mine); --owner-soft: var(--mine-soft); }
+.board .theirs { --owner: var(--theirs); --owner-soft: var(--theirs-soft); }
+.board .unit .frame { fill: var(--owner-soft); stroke: var(--owner); }
+.board .unit.theirs .frame { stroke-dasharray: 4 2.4; }
+.board .unit.dragging .frame { stroke-width: 2.6; }
+.board .standard { fill: var(--owner); }
+.board .unit .number { fill: var(--ink); }
+.board .unit .number-plate { fill: var(--page); }
+.board .player-number .plate { fill: var(--owner); }
+.board .player-number .digits { fill: var(--page); }
+
+/* a statistic's blocks, on the board and in a list alike. A point that is
+   lost is an outline where a held one is solid */
+.blocks.attack { --block: var(--attack); }
+.blocks.health { --block: var(--health); }
+.blocks.energy { --block: var(--energy); }
+.blocks.compute { --block: var(--compute); }
+.blocks .lit, .blocks .ten, .blocks .nothing { fill: var(--block); }
+.blocks .empty { fill: none; stroke: var(--block); }
 
 .orders td.fare { font-variant-numeric: tabular-nums; }
 .orders tr.rest td { color: var(--ink-soft); }
 .orders tr.unaffordable td.fare { color: var(--warn); font-weight: 600; }
 
-.notice { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 0.5rem 0.75rem; border-radius: 0.25rem; }
-.lost { border-left: 3px solid var(--theirs); background: var(--theirs-soft); padding: 0.5rem 0.75rem; border-radius: 0.25rem; }
+.notice { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 0.5rem 0.75rem; }
+.lost { border-left: 3px solid var(--danger); background: var(--danger-soft); padding: 0.5rem 0.75rem; }
 
 .say {
   position: fixed;
@@ -231,11 +358,10 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   margin-inline: auto;
   max-width: 34rem;
   background: var(--card);
-  border: 1px solid var(--edge);
-  border-left: 3px solid var(--theirs);
+  border: 2px solid var(--edge);
+  border-left: 4px solid var(--danger);
   border-radius: var(--radius);
   padding: 0.6rem 0.9rem;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
 }
 
 .waiting::after {
@@ -286,8 +412,12 @@ kbd {
      1.1rem of card padding, a 10x10 board had only 298 of 375 pixels */
   main { padding: 0.75rem; }
   .card { padding: 0.75rem; }
-  h1 { font-size: 1.2rem; }
+  h1 { font-size: 1.2rem; --pixel: 2.5px; }
   table { font-size: 0.86rem; }
+  /* the picture over the name, which leaves the width to the blocks */
+  .named-sprite { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+  .sprite-picture { width: 36px; height: 24px; }
+  .statistic { gap: 5px; }
   th, td { padding: 0.3rem 0.35rem; }
 }
 
@@ -321,8 +451,8 @@ kbd {
 /* a unit's row in the tray chooses it, which on a phone is the target a
    finger can actually hit */
 .orders tbody tr { cursor: pointer; }
-.orders tbody tr.chosen td { background: var(--mine-soft); }
-.orders tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
+.orders tbody tr.chosen td { background: var(--accent-soft); }
+.orders tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .orders tbody tr:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 
 @media (pointer: coarse) {
@@ -336,34 +466,9 @@ kbd {
    the cursor's and the dashes are the enemy's, and a third stroke on a 32px
    square is a square nobody can read */
 .board .square.fought { fill: var(--warn-soft); stroke: var(--warn); }
-.board .clash .blades { fill: var(--warn); }
-/* the marks sit on a square a unit may be standing on, so they are drawn
-   with the page behind them rather than trusting the tint to be enough */
-.board .clash text {
-  paint-order: stroke;
-  stroke: var(--card);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-/* health, under a unit's ring. The track is what it was built with and the
-   bar what play has left it, so a shrinking bar is a unit in trouble */
-.board .health-track { fill: var(--line); }
-/* coloured by how much is left rather than by whose the unit is, on the same
-   bands as its energy. Whose it is is said by the ring and the glyph, which
-   keep the owner's colour - and which the arc no longer paints over */
-.board .health-left.full { fill: var(--level-full); }
-.board .health-left.low { fill: var(--level-low); }
-.board .health-left.spent { fill: var(--level-spent); }
-
-/* the same number in the tray, for anybody reading rows rather than squares */
-.health.hurt { color: var(--warn); }
-.health.critical { color: var(--theirs); font-weight: 600; }
-
-/* and energy the same way: the ring on the board says it as a proportion,
-   the tray says it as the pair of numbers the proportion is drawn from */
-.power.spent { color: var(--ink-soft); }
-.power.critical { color: var(--warn); font-weight: 600; }
+.board .clash { pointer-events: none; }
+.board .clash .plate { fill: var(--page); }
+.board .clash .blades, .board .clash .skull { fill: var(--warn); }
 
 /* the feed. One line per thing that happened, fighting picked out from
    manoeuvring, because a player scans this for the blows first */
@@ -373,9 +478,9 @@ ul.feed li {
   border-left: 3px solid var(--line);
   margin-bottom: 0.15rem;
 }
-ul.feed li.fought { border-left-color: var(--theirs); background: var(--theirs-soft); }
+ul.feed li.fought { border-left-color: var(--danger); background: var(--danger-soft); }
 ul.feed li.destroyed { font-weight: 600; }
-ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: var(--mine); }
+ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: var(--accent); }
 .clash-key { color: var(--warn); font-weight: 600; }
 
 /* turns before the last one, once somebody asks for them */
@@ -384,7 +489,7 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 /* damage this seat took is its own colour: what it cost you and what you
    cost them are different questions and used to be one number */
 .board .clash .damage { fill: var(--ink-soft); }
-.board .clash .damage.mine { fill: var(--theirs); font-weight: 600; }
+.board .clash .damage.mine { fill: var(--danger); font-weight: 600; }
 
 
 /* the roster: what you have and what you have met, side by side with the
@@ -394,27 +499,21 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .roster tbody tr.gone td:last-child { text-decoration: none; }
 .card h3 { font-size: 0.95rem; margin: 0.7rem 0 0.3rem; }
 
-/* a watched board belongs to nobody, so it is coloured by player rather
-   than by whose it is. Four are named; a fifth falls back to the ink.
-   Health and energy are not among them: they are drawn by how much is left,
-   here as everywhere, and it is the ring and the glyph that say which player
-   a unit belongs to */
-.board.watching .unit .ring { stroke: var(--ink-soft); stroke-dasharray: none; }
-.board.watching .unit text { fill: var(--ink-soft); }
-.board.watching .unit.player-1 .ring { stroke: var(--mine); fill: none; }
-.board.watching .unit.player-1 text { fill: var(--mine); }
-.board.watching .unit.player-2 .ring { stroke: var(--theirs); fill: none; }
-.board.watching .unit.player-2 text { fill: var(--theirs); }
-.board.watching .unit.player-3 .ring { stroke: var(--focus); fill: none; }
-.board.watching .unit.player-3 text { fill: var(--focus); }
-.board.watching .unit.player-4 .ring { stroke: var(--warn); fill: none; }
-.board.watching .unit.player-4 text { fill: var(--warn); }
+/* a watched board belongs to nobody, so it is coloured by player rather than
+   by whose it is, and nothing on it is broken. Four are named; a fifth falls
+   back to the ink and is told by its number, which a watched board shows */
+.board.watching .unit, .board.watching .flag { --owner: var(--ink-soft); --owner-soft: var(--card); }
+.board.watching .unit .frame { stroke-dasharray: none; }
+.board.watching .player-1 { --owner: var(--mine); --owner-soft: var(--mine-soft); }
+.board.watching .player-2 { --owner: var(--theirs); --owner-soft: var(--theirs-soft); }
+.board.watching .player-3 { --owner: var(--third); }
+.board.watching .player-4 { --owner: var(--fourth); }
 
 /* a unit that has been committed and not yet placed. Drawn where it was
    deployed, faintly, because it is not on the board until the turn resolves
    - an empty board was the alternative and it read as work lost */
-.board .unit.pending { opacity: 0.55; }
-.board .unit.pending .ring { stroke-dasharray: 2 3; }
+.board .unit.pending { opacity: 0.6; }
+.board .unit.pending .frame { fill: none; }
 
 /* the banner drawn while the server is not answering. Above whatever screen
    is up, because it is about the page rather than about one of them */
@@ -422,10 +521,6 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 
 /* a flag, on the square it stands on. Drawn for every player whatever they
    have met: where a flag is, is the one thing shown without contact */
-.board .flag .standard { font-size: 13px; }
-.board .flag.mine .standard { fill: var(--mine); }
-.board .flag.theirs .standard { fill: var(--theirs); }
-.flag-key { color: var(--theirs); font-weight: 600; }
 
 /* --- the replay -------------------------------------------------------- */
 
@@ -434,10 +529,10 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .replay-controls { margin-top: 0.6rem; }
 .replay-controls .scrub-row { display: flex; align-items: center; gap: 0.75rem; margin: 0.3rem 0; }
 .replay-controls .turn-label { white-space: nowrap; min-width: 7rem; }
-.replay-controls .scrubber { flex: 1 1 auto; min-width: 8rem; accent-color: var(--mine); }
+.replay-controls .scrubber { flex: 1 1 auto; min-width: 8rem; accent-color: var(--accent); }
 .replay-controls .replay-buttons { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.3rem 0; }
 .replay-controls .control { min-width: 2.6rem; }
-.replay-controls .control[aria-pressed="true"] { outline: 2px solid var(--mine); outline-offset: 1px; }
+.replay-controls .control[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .replay-controls label.inline { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; color: var(--ink); }
 .replay-controls .known-row { margin: 0.3rem 0; }
 
@@ -445,15 +540,15 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
    hatched and marked `?`, and an enemy it remembers is a glyph with the turn
    it was met - a memory, not a sighting, so it is not drawn as a unit */
 .board.known .square.unknown { fill: var(--line); opacity: 0.55; }
-.board.known .square.remembered { fill: var(--theirs-soft); stroke: var(--theirs); }
+.board.known .square.remembered { fill: var(--theirs-soft); }
 .board .remembered-enemy text { fill: var(--theirs); font-family: var(--mono); font-weight: 700; }
 .board .remembered-enemy .met { font-weight: 400; fill: var(--ink-soft); }
 
 /* a controller's trace: the chosen unit's row is marked as the board's
    chosen unit is, by an inset bar and not by colour alone */
 .traces tbody tr { cursor: pointer; }
-.traces tbody tr.chosen td { background: var(--mine-soft); }
-.traces tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
+.traces tbody tr.chosen td { background: var(--accent-soft); }
+.traces tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .traces tbody tr.halted td { color: var(--warn); }
 .traces tbody tr:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .trace-detail { margin-top: 0.5rem; }
@@ -468,10 +563,10 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
   font-family: var(--mono);
   font-size: 0.9rem;
   line-height: 1.45;
-  border: 1px solid var(--edge);
-  border-radius: 0.35rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius);
   padding: 0.5rem;
-  background: var(--card);
+  background: var(--page);
   color: var(--ink);
   resize: vertical;
 }
@@ -480,11 +575,309 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .program-editor .listing tr.bad td { background: var(--warn-soft); }
 .program-editor .listing tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .program-editor .listing .tag { margin-left: 0.5rem; }
-.program-editor .listing tr.function td { color: var(--muted); padding-top: 0; padding-bottom: 0; }
+.program-editor .listing tr.function td { color: var(--ink-soft); padding-top: 0; padding-bottom: 0; }
 .program-editor .listing.stale { opacity: 0.6; }
 .program-editor details.cost-table, .program-editor details.machine-code { margin-top: 0.75rem; }
 .program-editor details.cost-table summary, .program-editor details.machine-code summary { cursor: pointer; }
 .program-editor .costs { font-size: 0.86rem; margin-top: 0.5rem; }
 .program-editor .costs code { font-family: var(--mono); white-space: pre; }
 .program-editor pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; margin: 0.5rem 0 0; }
-button.link { background: none; border: none; color: var(--focus); text-decoration: underline; padding: 0; }
+button.link { background: none; border: none; color: var(--accent); text-decoration: underline; padding: 0; }
+
+/* a program with a turn's run marked on it. A line that ran carries a sign
+   and a word as well as a tint, and one that did not is greyed and says so,
+   so that neither is told by colour alone */
+.program-run h3 { margin-top: 0.75rem; }
+.marked-listing { max-height: 24rem; overflow: auto; }
+.ran-listing { font-size: 0.86rem; }
+.ran-listing code { font-family: var(--mono); white-space: pre; }
+.ran-listing td.mark { white-space: nowrap; color: var(--ink-soft); }
+.ran-listing tr.ran td { background: var(--accent-soft); }
+.ran-listing tr.ran td.mark { color: var(--accent); font-weight: 600; }
+.ran-listing tr.ran td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.ran-listing tr.not-run td { color: var(--ink-soft); }
+.ran-listing tr.halted td { background: var(--warn-soft); color: var(--warn); }
+.ran-listing tr.halted td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+
+/* --- the campaign --- */
+
+.campaign-entry h2 { margin-top: 0; }
+
+/* the rules' pictures and the stars. A player's own colour and the enemy's
+   mean here what they mean on the board, and each flag has its own shape */
+.rule-icon { width: 34px; height: 34px; flex: none; }
+.rule-icon .ink { fill: var(--ink); }
+.rule-icon .own { fill: var(--mine); }
+.rule-icon .enemy { fill: var(--theirs); }
+.rule-icon .health { fill: var(--health); }
+.rule-icon .energy { fill: var(--energy); }
+.rule-icon .accent { fill: var(--accent); }
+.mark-picture { width: 18px; height: 18px; flex: none; vertical-align: -3px; fill: var(--edge); }
+.mark-picture.star { fill: var(--warn); }
+.stars { display: inline-flex; gap: 4px; }
+
+/* the map: a place to a level, with its number, its stars or its lock */
+.map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.8rem; }
+.place { display: flex; }
+.place-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.8rem 0.5rem; text-align: center; color: var(--ink); text-decoration: none; border: 2px solid var(--line); background: var(--card); }
+a.place-card:hover { border-color: var(--ink); }
+.place.open .place-card { border-color: var(--accent); background: var(--accent-soft); }
+.place.not-yet-open .place-card { color: var(--ink-soft); border-style: dashed; }
+.place-number { font-family: var(--mono); font-size: 1.3rem; line-height: 1; }
+.place-card .sprite-picture { width: 60px; height: 40px; }
+.place-card .lock { width: 32px; height: 32px; margin: 4px; }
+.place-name { font-size: 0.9rem; }
+.place-says { color: var(--accent); font-weight: 700; }
+
+/* --- what does not fit is on another page: `pages.js` divides the rows and
+   hides those of the other pages. `loose` is a window too small for that, or
+   letters too large: it all is shown, and the page scrolls */
+.paged { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.page-box { flex: 1; min-height: 0; min-width: 0; display: grid; align-content: start; grid-auto-rows: max-content; gap: 0.6rem; }
+.page-box > * { min-width: 0; }
+.paged [hidden] { display: none !important; }
+.page-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.page-foot > :first-child:not(button) { flex: 1; min-width: 0; }
+.turn-page { flex: none; white-space: nowrap; font-weight: 700; color: var(--accent); border-color: var(--accent); }
+
+/* a level is one screen, and so is the map: each fills the window, and
+   nothing in it scrolls. A level has a heading of its own in place of the
+   page's */
+body.playing, body.mapping { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.mapping > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-block: 0.75rem; }
+.map-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.map-screen h1 { margin-bottom: 0.7rem; }
+.map-screen h2 { margin-top: 0.2rem; }
+.map-screen p { margin: 0; }
+.map-screen .page-foot { padding-top: 0.5rem; }
+body.playing > #chrome { display: none; }
+/* what is said is said over the heading, where nothing is waiting to be
+   pressed */
+body.playing > .say { inset-block: 0.3rem auto; pointer-events: none; }
+body.playing > main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .notice, .level > .waiting { margin: 1rem; }
+.level-top { flex: none; display: flex; align-items: center; gap: 0.9rem; padding: 0.45rem 1rem; border-bottom: 2px solid var(--line); background: var(--card); white-space: nowrap; }
+.level-top h1 { margin: 0; --pixel: 2px; flex-wrap: nowrap; }
+.level-top .level-name { overflow: hidden; text-overflow: ellipsis; }
+.to-map { font-weight: 700; text-decoration: none; font-size: 0.9rem; }
+.level-who { margin-left: auto; color: var(--ink-soft); }
+.level-who a, .level-who button.link { color: var(--ink-soft); }
+
+/* the board takes the height that is left, over what there is to say and to
+   press, with the workshop beside them. The rows under the board have one
+   height, whatever is in them, so that nothing in them moves it */
+.level-main { flex: 1; min-height: 0; display: grid; column-gap: 1rem; row-gap: 0.5rem; padding: 0.75rem 1rem;
+  grid-template: "stage stage stage shop" minmax(0, 1fr) "line tools go shop" 3.4rem / minmax(0, 1fr) auto auto 27rem; }
+.stage { grid-area: stage; min-width: 0; min-height: 12rem; position: relative; }
+.stage .field { position: absolute; inset: 0; }
+.stage .board { display: block; width: 100%; height: 100%; max-height: none; }
+/* where the keyboard is on the board is drawn only while it is there */
+.stage .board .cursor { display: none; }
+.stage .field:focus-visible .board .cursor { display: inline; }
+.to-place, .flip { display: none; }
+
+.level-bar { display: contents; }
+.level-bar .line { grid-area: line; min-width: 0; margin: 0; display: flex; align-items: center; gap: 0.5rem; line-height: 1.25; }
+.level-bar .asks { font-size: 1.05rem; }
+.level-bar .refusal { color: var(--warn); }
+.level-bar .refusal::before { content: "!"; font-weight: 700; border: 2px solid; padding: 0 0.4rem; }
+.level-bar .board-tools { grid-area: tools; }
+.level-bar .bar-buttons { grid-area: go; }
+.level-bar .board-tools, .level-bar .bar-buttons { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.level-bar button { min-height: 0; white-space: nowrap; }
+.level-bar .fight { font-size: 1.15rem; padding: 0.5rem 1.6rem; }
+.level-bar .scrubber { flex: 1; min-width: 4rem; padding: 0; accent-color: var(--accent); }
+.level-bar .turn-now { white-space: nowrap; font-size: 1.05rem; }
+button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+button[aria-disabled="true"] { opacity: 0.45; }
+
+/* how a fight ended, over the board it ended on */
+.result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center; background: rgba(5, 6, 13, 0.82); padding: 0.4rem; }
+.result h2 { margin: 0; --pixel: 7px; justify-content: center; }
+.result p { margin: 0; }
+.result .earned { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.6rem; }
+.result .earned li { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.9rem; }
+.result .earned .mark-picture { width: 44px; height: 44px; }
+.result .after { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.onward { font-size: 1.1rem; font-weight: 700; padding: 0.5rem 1.2rem; background: var(--accent); border: 2px solid var(--accent); color: var(--page); text-decoration: none; }
+
+/* the workshop */
+.shop { grid-area: shop; min-height: 0; min-width: 0; border: 2px solid var(--line); background: var(--card); padding: 0.7rem 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.shop > * { flex: none; }
+.shop > .paged { flex: 1; }
+.shop p { margin: 0; }
+.shop[inert] { opacity: 0.55; }
+.shop button { min-height: 0; }
+.shop h2 { margin: 0; }
+.shop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+/* what has been opened, and the button that puts it away */
+.over-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; min-width: 0; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent); }
+.over-head > :first-child { flex: 1; min-width: 0; }
+.over-head > .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.over-head .put-away { flex: none; }
+.shop > .over { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.targets li, .new-icons li { display: flex; align-items: center; gap: 0.5rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.tab { padding: 0.3rem 0.35rem; border-color: var(--line); background: var(--page); }
+.tab.on { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.tab .sprite-picture { width: 39px; height: 26px; display: block; }
+.tab.turn-row { min-height: 2.55rem; color: var(--accent); font-weight: 700; }
+.tab.add { height: 2.55rem; color: var(--accent); border-color: var(--accent); border-style: dashed; font-weight: 700; font-size: 0.85rem; }
+.sprites { display: flex; flex-wrap: wrap; gap: 5px; }
+.sprite-choice { padding: 0.35rem 0.4rem; border-color: var(--line); background: var(--page); }
+.sprite-choice .sprite-picture { width: 48px; height: 32px; display: block; }
+.sprite-choice[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.type-name { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.type-name .name { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-name > .small { white-space: nowrap; }
+.type-name > button { margin-left: auto; }
+.looks form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.shop .looks form label > input { margin-bottom: 0; }
+.looks label.symbol input { width: 3rem; }
+
+/* a statistic: what it is, its blocks, its figure, and a button either way */
+.stats { display: grid; gap: 0.3rem; }
+.stat { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) 1.9rem auto auto; align-items: center; gap: 0.45rem; }
+.stat .icon { width: 1.2rem; height: 1.2rem; }
+.stat .figure { text-align: right; font-variant-numeric: tabular-nums; }
+.pips { display: flex; flex-wrap: wrap; gap: 3px; }
+.pip { width: 17px; height: 17px; border: 2px solid var(--edge); }
+.pip[data-point] { cursor: pointer; }
+.stat.energy .pip { width: 7px; }
+.stat.energy .pip.ten { width: 17px; }
+.stat.attack .on { background: var(--attack); border-color: var(--attack); }
+.stat.health .on { background: var(--health); border-color: var(--health); }
+.stat.energy .on { background: var(--energy); border-color: var(--energy); }
+.stat.compute .on { background: var(--compute); border-color: var(--compute); }
+.step { width: 2rem; padding: 0.15rem 0; font-weight: 700; line-height: 1.3; }
+.budget { display: grid; gap: 0.25rem; }
+.budget .budget-blocks > span { width: 10px; height: 12px; }
+.budget .budget-blocks { gap: 2px; }
+.budget.over strong { color: var(--warn); }
+
+/* a rule is a card of two icons */
+.cards { display: grid; gap: 0.45rem; }
+.card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.rule-card { position: relative; display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.4rem; border: 2px solid var(--line); background: var(--page); cursor: pointer; }
+.rule-card:hover { border-color: var(--edge); }
+.rule-card.open { border-color: var(--accent); }
+/* the likeness of a card that follows the pointer, and where it came from */
+.rule-card.held { position: fixed; z-index: 9; opacity: 0.9; border-color: var(--focus); pointer-events: none; }
+.rule-card.lifted { opacity: 0.35; }
+.rule-card.before { box-shadow: 0 -5px 0 var(--focus); }
+.rule-card.after { box-shadow: 0 5px 0 var(--focus); }
+.grip { align-self: stretch; display: grid; place-items: center; width: 1.7rem; margin-left: -0.4rem; color: var(--ink-soft); letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.card-half { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.2rem; border: 2px solid transparent; background: none; }
+.card-half.out { border-color: var(--accent); }
+.rule-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rule-value.word { font-size: 0.8rem; line-height: 1.1; max-width: 3.6rem; text-align: left; }
+.then { color: var(--ink-soft); font-size: 0.8rem; }
+.push { padding: 0 0.25rem; font-size: 0.7rem; font-weight: 700; line-height: 1.5; border: 2px dashed var(--edge); color: var(--ink-soft); background: none; }
+.push.on { border: 2px solid var(--accent); color: var(--page); background: var(--accent); }
+.rule-ticks { margin-left: auto; white-space: nowrap; }
+.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 5px; }
+.tray-icon { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.2rem; font-size: 0.72rem; line-height: 1.15; border-color: var(--line); background: var(--page); }
+.tray-icon .rule-icon { width: 44px; height: 44px; }
+.tray-icon[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.value-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.value-row .rule-icon { width: 24px; height: 24px; }
+.value-now { min-width: 2rem; text-align: center; }
+.card-add { display: flex; align-items: center; gap: 0.5rem; }
+.card-add > button { flex: none; }
+.card-tools { margin-left: auto; display: inline-flex; gap: 0.4rem; }
+/* two lines are kept for it, so that pointing at a card moves nothing */
+.saying { height: 2.4rem; font-size: 0.86rem; line-height: 1.2rem; overflow: hidden; color: var(--ink-soft); }
+.listings { display: flex; gap: 0.4rem; }
+.stock .doctrine { display: block; text-align: left; width: 100%; }
+.stock .doctrine > * { display: block; }
+
+/* the one meter: how much of its thinking a type's cards can use */
+.thinking { display: grid; gap: 0.4rem; }
+.meter-row { display: flex; align-items: center; gap: 0.6rem; }
+.meter { display: flex; flex: 1; gap: 2px; }
+.meter i { flex: 1; height: 12px; border: 1px solid var(--edge); }
+.meter .on { background: var(--compute); border-color: var(--compute); }
+.meter.over .on { background: var(--warn); border-color: var(--warn); }
+/* a program is read a page at a time: a long line is carried on, and the
+   columns are as wide whichever lines are shown */
+.shop .listing { font-size: 0.86rem; table-layout: fixed; }
+.shop .listing th, .shop .listing td { padding: 0.1rem 0.35rem; vertical-align: top; }
+.shop .listing .number { width: 3.4rem; }
+.shop .listing th:first-child:not(.number), .shop .listing .mark { width: 5.4rem; }
+.shop .listing code, .shop pre.machine > span { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.shop pre.machine { font-size: 0.86rem; margin: 0; }
+.shop pre.machine > span { display: block; }
+.shop .marked-listing { max-height: none; overflow: visible; }
+.shop h3 { margin: 0; }
+.shop .program-run, .shop .marked-listing { display: grid; gap: 0.5rem; min-width: 0; }
+
+/* the cards of a unit being studied. The one it acted on has a thick edge
+   and an arrow as well as a tint, and each of the rest says what became of it
+   in words */
+.run .rule-card { cursor: default; }
+.did { margin-left: auto; text-align: right; }
+.did .sign { font-weight: 700; }
+.rule-card.acted-on { border: 4px solid var(--accent); background: var(--accent-soft); }
+.rule-card.acted-on .did { font-weight: 700; }
+.rule-card.passed-over, .rule-card.not-reached { color: var(--ink-soft); }
+.rule-card.halted-here { border-color: var(--warn); background: var(--warn-soft); }
+.rule-card.halted-here .did { color: var(--warn); font-weight: 700; }
+
+@media (max-width: 899px) {
+  /* one side at a time, with the line and the buttons at the bottom of both */
+  .level-top { padding: 0.35rem 0.6rem; gap: 0.6rem; }
+  .level-top .level-name { display: none; }
+  .level-main { gap: 0.35rem; padding: 0.35rem;
+    grid-template: "stage stage" minmax(0, 1fr) "place tools" 2.75rem "line go" 3.1rem / minmax(0, 1fr) auto; }
+  .level[data-side="shop"] .level-main { grid-template: "shop shop" minmax(0, 1fr) "line go" 3.1rem / minmax(0, 1fr) auto; }
+  .level[data-side="shop"] .stage, .level[data-side="shop"] .to-place,
+  .level[data-side="shop"] .board-tools, .level[data-side="board"] .shop { display: none; }
+  .level-bar .flip { display: block; width: 5.4rem; padding-inline: 0; border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .to-place { grid-area: place; display: flex; gap: 4px; min-width: 0; }
+  .to-place .tab { flex: 0 1 3.4rem; min-width: 0; padding: 0.2rem; display: grid; place-items: center; }
+  .to-place .sprite-picture { width: 100%; max-width: 39px; }
+  .shop { padding: 0.5rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .level.flipped .stage, .level.flipped .shop { animation: turn-in 0.16s ease-out; }
+  }
+}
+@keyframes turn-in { from { transform: scaleX(0); } }
+@media (max-width: 599px) {
+  .level-who { display: none; }
+  .level-main { grid-template: "stage" minmax(0, 1fr) "place" 2.75rem "tools" 2.75rem "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
+  .level[data-side="shop"] .level-main { grid-template: "shop" minmax(0, 1fr) "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
+  .level-bar .line { font-size: 0.86rem; }
+  .level-bar .asks { font-size: 0.95rem; }
+  .level-bar .bar-buttons { gap: 0.35rem; }
+  .level-bar .bar-buttons .primary, .level-bar .skip { margin-left: auto; }
+  .result { gap: 0.55rem; }
+  .result h2 { --pixel: 4px; }
+  .result .earned { gap: 0.4rem 0.9rem; }
+  .result .earned .mark-picture { width: 32px; height: 32px; }
+  .tabs { gap: 4px; }
+  .tabs .tab { flex: 0 0 min(3.4rem, (100% - 28px) / 8); padding: 0.3rem 0.15rem; display: grid; place-items: center; }
+  .army-full { flex: 1 0 9rem; }
+  .tabs .tab .sprite-picture { width: 100%; max-width: 39px; }
+  .tabs .tab.add { flex: none; padding-inline: 0.4rem; }
+  .pip { width: 12px; height: 15px; }
+  .stat.energy .pip { width: 5px; }
+  .stat.energy .pip.ten { width: 12px; }
+  .map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .shop .step, .shop button.small { padding: 0.5rem 0.7rem; }
+  .shop .step { width: 2.6rem; }
+  .level-bar button.small { padding: 0.5rem 0.6rem; }
+}
+
+/* too small a window, or too large a letter: all of it, down the page */
+body.loose { height: auto; min-height: 100vh; overflow: visible; }
+body.loose .level-main { grid-template-rows: none; grid-auto-rows: auto; }
+body.loose .level-top { flex-wrap: wrap; }
+body.loose .stage { display: grid; }
+body.loose .stage .field { position: static; grid-area: 1 / 1; height: min(100vw, 90vh); }
+body.loose .stage .result { position: relative; grid-area: 1 / 1; }
+body.loose .paged, body.loose .page-box { flex: none; }
+body.loose .level-bar > *, body.loose .tabs { flex-wrap: wrap; }

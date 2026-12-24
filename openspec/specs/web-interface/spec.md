@@ -554,65 +554,6 @@ where they are, so that what happened is visible rather than only its result.
 - **THEN** what is shown describes that turn
 - **AND** the previous turn's refusals are not shown with it
 
-### Requirement: Every Unit's Health Is Shown Against What It Was Built With
-
-The system SHALL show, for every unit it draws, the health that unit has left
-and the health its type was designed with, and SHALL do so on the board and in
-the orders tray rather than only where a pointer is held still.
-
-A unit a blow from destruction and a unit nobody has touched SHALL NOT be
-drawn alike.
-
-The health drawn on the board SHALL be coloured by **how much is left, not by
-whose the unit is**, in the same three bands and at the same boundaries as a
-unit's energy — green above two thirds, amber from a third to two thirds, red
-at a third or below — so that the two things drawn round a unit are read the
-same way and a player learns one scale rather than two.
-
-This SHALL hold for every unit drawn, an enemy's as well as the seat's own,
-so that a player can see which enemy is nearly finished. Whose a unit is SHALL
-still be said, by its ring and its glyph.
-
-Level SHALL NOT be told by colour alone: the length of the bar says it too,
-and the figures are given in the unit's description and in the tray.
-
-#### Scenario: A unit that has been fought
-
-- **WHEN** a unit has lost health
-- **THEN** what it has left and what it was built with are both shown
-- **AND** it is drawn differently from a unit at full health
-
-#### Scenario: On a device with no pointer
-
-- **WHEN** the interface is used on a touchscreen
-- **THEN** health is readable without hovering anything
-
-#### Scenario: Health read by colour
-
-- **WHEN** a unit has most of its health
-- **THEN** its health is drawn green
-- **AND** amber where a third to two thirds is left, and red at a third or
-  below
-
-#### Scenario: The same scale for health and energy
-
-- **WHEN** a unit's health and its energy are at the same share of what they
-  were built with
-- **THEN** both are drawn in the same colour
-
-#### Scenario: An enemy nearly finished
-
-- **WHEN** an enemy unit this seat can see is down to a third of its health
-- **THEN** its health is drawn red
-- **AND** the unit is still shown to be an enemy
-
-#### Scenario: A watched board
-
-- **WHEN** a watching session is drawing units coloured by player number
-- **THEN** health and energy are still drawn by how much is left
-- **AND** which player a unit belongs to is still said by its ring and its
-  glyph
-
 ### Requirement: A Setup Can Be Changed Until It Is Committed
 
 The system SHALL let the administrator size the board again, and add and
@@ -862,74 +803,6 @@ choosing a square.
 - **WHEN** a drag begins on a square none of the player's units stands on
 - **THEN** no unit is moved
 - **AND** no selection box is drawn, there being nothing to select a group for
-
-### Requirement: A Unit's Ring Shows The Energy It Has Left
-
-The system SHALL draw each unit's outer ring in proportion to the energy it
-has left against the energy its type was designed with, so that a spent unit
-can be told from a fresh one on the board itself rather than only in a table.
-
-A unit that cannot pay for what it wants to do is the thing a player most
-needs to see before ordering it, and the board is what they are looking at.
-
-The proportion SHALL be drawn **outside** the ring rather than over it. The
-ring is what says whose a unit is — its colour, and the dashed outline an
-enemy is given — and an arc painted along the same line hid that, worst on a
-unit with most of its energy left, which covers most of its own ring. The
-ring SHALL be drawn whole and uncovered whatever the proportion, and the arc
-SHALL stay within the unit's square.
-
-The arc SHALL be coloured by **how much is left, not by whose the unit is**:
-
-- above two thirds, green;
-- from a third to two thirds, amber;
-- at a third or below, red.
-
-The colours SHALL be distinguishable in both the light and the dark scheme,
-and level SHALL NOT be told by colour alone — the length of the arc says it
-too, and the exact figures are given in the unit's own description and in the
-orders tray.
-
-#### Scenario: A unit with all its energy
-
-- **WHEN** a unit has the energy its type was designed with
-- **THEN** its ring is drawn complete
-
-#### Scenario: A unit part spent
-
-- **WHEN** a unit has some of its energy left
-- **THEN** that share of its ring is drawn, and the rest is not
-
-#### Scenario: A spent unit
-
-- **WHEN** a unit has no energy left
-- **THEN** none of the proportion is drawn, and the unit is still drawn on its
-  square
-
-#### Scenario: A unit whose energy is not known
-
-- **WHEN** a unit's type is not known to this seat, so what it was designed
-  with cannot be said
-- **THEN** the ring is drawn plainly rather than as a proportion of nothing
-
-#### Scenario: The ring is not covered by the arc
-
-- **WHEN** a unit has most of its energy left
-- **THEN** its ring is drawn whole, in the colour that says whose it is
-- **AND** the arc is drawn outside the ring, covering none of it
-
-#### Scenario: Energy read by colour
-
-- **WHEN** a unit has most of its energy
-- **THEN** the arc is green
-- **AND** it is amber where a third to two thirds is left, and red at a third
-  or below
-
-#### Scenario: An enemy's energy is read the same way
-
-- **WHEN** an enemy unit this seat can see is low on energy
-- **THEN** its arc is red, as one of the seat's own would be
-- **AND** the unit is still shown to be an enemy by its ring and its glyph
 
 ### Requirement: What The Turn Did Is Told As A Feed
 
@@ -1316,3 +1189,1005 @@ it while it is folded.
 
 - **WHEN** a player edits a line and the server's check answers
 - **THEN** the open panel shows the machine code of the edited program
+
+### Requirement: The Interface Has One Dark Scheme
+
+The system SHALL draw every screen in one dark arcade scheme, whatever scheme
+the browser asks for. Text SHALL have a contrast of at least 4.5 to 1 with
+what is behind it, and sprites, blocks and icons at least 3 to 1.
+
+#### Scenario: A browser set to light
+
+- **WHEN** the interface is opened in a browser that prefers a light scheme
+- **THEN** it is drawn in the dark one
+
+#### Scenario: Contrast
+
+- **WHEN** the colours used for text, players and statistics are measured against the backgrounds they are drawn on
+- **THEN** each meets the contrast stated
+
+### Requirement: Headings Are Pixel-Drawn And Everything Else Is Plain
+
+The system SHALL draw screen headings in a pixel style, and SHALL keep
+programs, tables, forms and sentences in a plain readable face. A heading
+SHALL still be read out, and found by its text, as a heading.
+
+#### Scenario: A heading read out
+
+- **WHEN** a screen reader reaches a heading
+- **THEN** it reads the heading's words once, as a heading
+
+#### Scenario: A heading on a narrow screen
+
+- **WHEN** a heading is wider than the screen
+- **THEN** it wraps between words rather than pushing the page sideways
+
+### Requirement: A Unit Is Drawn As Its Sprite
+
+The system SHALL draw every unit as its sprite, in the sprite's own colours
+and the right way up, on the board, in the armoury and in the forces list. A mark that
+is not a sighting of a unit - a flag whose carrier is unmet, an enemy an army
+only remembers - SHALL NOT be drawn as a sprite.
+
+#### Scenario: Two types on the board
+
+- **WHEN** a Runner and a Keep are on the board
+- **THEN** each is drawn with its own type's sprite rather than a letter
+
+#### Scenario: A remembered enemy
+
+- **WHEN** the replay shows what an army knew and that army remembers an enemy
+- **THEN** the memory is drawn as a mark with its turn and not as a sprite
+
+#### Scenario: A unit read out
+
+- **WHEN** a unit is pointed at or read out
+- **THEN** its name, type, owner and statistics are given in words
+
+### Requirement: A Frame Says Whose A Unit Is
+
+The system SHALL frame each unit's square in its player's colour, the seat's
+own in an unbroken line and an enemy's in a broken one, and SHALL use a
+player's colour for nothing but ownership. In a game of three or more players,
+and to a watching session, each unit SHALL also carry its player's number. To
+a watching session every frame SHALL be unbroken.
+
+#### Scenario: Two players
+
+- **WHEN** a seat's board in a two-player game is drawn
+- **THEN** its own units have unbroken frames in one colour and the enemy's have broken frames in another
+
+#### Scenario: Without colour
+
+- **WHEN** a seat's board is seen with no colour at all
+- **THEN** its own units can still be told from the enemy's
+
+#### Scenario: Three players
+
+- **WHEN** a board holding three players' units is drawn
+- **THEN** each unit shows the number of the player it belongs to
+
+#### Scenario: Watching
+
+- **WHEN** the observer watches a game
+- **THEN** each unit shows the number of the player it belongs to
+
+### Requirement: Each Unit Is Drawn Apart And Numbered
+
+The system SHALL draw everything belonging to a unit within its own square,
+touching no neighbour, and SHALL show the unit's number among its type's units
+where the session is given it. Units of a type SHALL be numbered from 1 in
+name order, destroyed ones included, so that after the setup is committed a
+unit's number never changes.
+
+#### Scenario: Neighbouring units
+
+- **WHEN** units stand on squares beside one another
+- **THEN** there is a visible gap between what is drawn for each
+
+#### Scenario: Two of a type
+
+- **WHEN** a player has `runner1` and `runner2` on the board
+- **THEN** one is numbered 1 and the other 2
+
+#### Scenario: One of them destroyed
+
+- **WHEN** `runner1` is destroyed
+- **THEN** `runner2` is still numbered 2 on every later turn
+
+### Requirement: Every Point Is Its Own Block
+
+The system SHALL draw a statistic as separate blocks with a visible gap
+between each, one block to a point, and never as a continuous bar. A value of
+ten or more in energy SHALL be drawn as tens and ones, a ten's block differing
+from a one's in shape. Zero SHALL be drawn as a mark that is not a block.
+
+#### Scenario: A small value
+
+- **WHEN** a statistic of 4 is drawn
+- **THEN** four separate blocks are drawn
+
+#### Scenario: Energy in tens and ones
+
+- **WHEN** an energy of 34 is drawn
+- **THEN** three blocks worth ten and four worth one are drawn
+
+#### Scenario: Nothing left
+
+- **WHEN** a unit's energy is 0
+- **THEN** no block is drawn and a mark shows that it is nothing rather than unknown
+
+#### Scenario: The widest board on a phone
+
+- **WHEN** a board ten squares wide is drawn on a screen 360 pixels wide
+- **THEN** the blocks of a health of 10 can still be counted
+
+### Requirement: Each Statistic Has Its Own Icon, Colour And Row
+
+Attack, health, energy and compute SHALL each have an icon and a colour, the
+same on every screen, and SHALL each be drawn in a row apart from the others.
+Where there is no room for icons, as on the board, health SHALL always be
+above energy. Each icon SHALL have its statistic's name in words for a reader
+and on a touchscreen.
+
+#### Scenario: Reading a design
+
+- **WHEN** a type is listed in the armoury
+- **THEN** each of its four statistics has its own icon and row of blocks, with its figure beside it
+
+#### Scenario: On a touchscreen
+
+- **WHEN** the armoury or the forces list is used with no pointer
+- **THEN** what each icon stands for can be read
+
+#### Scenario: An enemy's compute
+
+- **WHEN** an enemy unit or design is listed for a seat
+- **THEN** its attack, health and energy are drawn and nothing is said of its compute
+
+### Requirement: Every Unit's Energy Is Shown On The Board
+
+The system SHALL draw, on the board, the energy each unit has left as blocks,
+for an enemy's unit the seat can see as well as for its own. What the unit was
+designed with SHALL be given in words in its description and in the forces
+list.
+
+#### Scenario: A unit that has spent energy
+
+- **WHEN** a unit designed with 10 energy has 7 left
+- **THEN** seven blocks are drawn for its energy
+- **AND** its description says 7 of 10
+
+#### Scenario: A unit whose energy is not known
+
+- **WHEN** a unit's energy is not known to the session
+- **THEN** neither blocks nor the mark for nothing are drawn for it
+
+### Requirement: The Budget Is Drawn In Blocks
+
+The system SHALL draw the point budget as separate blocks, each worth a whole
+number of points that is stated beside them, with the exact points spent, left
+and in all given as figures. A block SHALL be lit only if all its points are
+left.
+
+#### Scenario: Part of a block left
+
+- **WHEN** a player has 12 points left of 320 and a block is worth 10
+- **THEN** one block is lit
+- **AND** the figures say 12 left of 320 and that a block is worth 10
+
+### Requirement: A Sprite Is Chosen In The Armoury
+
+The system SHALL let a player pick a type's sprite from pictures of the whole
+set while designing it, by pointer or keyboard, showing which is picked by
+more than colour. Choosing none SHALL be allowed. The choice SHALL survive a
+redraw like the rest of a half-made design.
+
+#### Scenario: Picking a sprite
+
+- **WHEN** a player picks a sprite and defines the type
+- **THEN** the type is listed with that sprite and its units are drawn with it
+
+#### Scenario: Picking from the keyboard
+
+- **WHEN** a player reaches the sprites with the keyboard
+- **THEN** they can move among them, hear each one's name and pick one
+
+#### Scenario: A refused definition
+
+- **WHEN** a type's definition is refused
+- **THEN** the sprite that was picked is still picked
+
+### Requirement: Sprites Shuffle As The Turns Pass
+
+Each sprite SHALL have two frames, and the replay SHALL show one on even turns
+and the other on odd ones, so that a turn always looks the same however it was
+reached. Nothing SHALL animate while the turn being shown does not change. A
+reader who asks for reduced motion SHALL be shown the first frame throughout.
+
+#### Scenario: Stepping forward
+
+- **WHEN** the replay moves from turn 4 to turn 5
+- **THEN** every sprite is drawn in its other frame
+
+#### Scenario: Paused
+
+- **WHEN** the replay is paused
+- **THEN** no sprite moves
+
+#### Scenario: Reduced motion
+
+- **WHEN** the reader's system asks for reduced motion
+- **THEN** every turn is drawn with the first frame
+
+### Requirement: Every Unit's Health Is Drawn Point By Point
+
+The system SHALL draw, for every unit it draws on the board and in the forces
+list, one block for each point of health the unit was built with, lit for a
+point it still has and empty for one it has lost. Lit and empty SHALL differ
+in shape and not only in colour. This SHALL hold for an enemy's unit as for
+the seat's own. The figures SHALL be given in the unit's description and in
+the forces list.
+
+#### Scenario: A unit that has been fought
+
+- **WHEN** a unit has lost health
+- **THEN** what it has left and what it was built with are both shown
+- **AND** it is drawn differently from a unit at full health
+
+#### Scenario: On a device with no pointer
+
+- **WHEN** the interface is used on a touchscreen
+- **THEN** health is readable without hovering anything
+
+#### Scenario: Health read by counting
+
+- **WHEN** a unit built with 10 health has 7 left
+- **THEN** seven lit blocks and three empty ones are drawn
+
+#### Scenario: An enemy nearly finished
+
+- **WHEN** an enemy unit this seat can see has 1 health left of 4
+- **THEN** one lit block and three empty ones are drawn
+- **AND** the unit is still shown to be an enemy
+
+#### Scenario: A watched board
+
+- **WHEN** a watching session is drawing units coloured by player number
+- **THEN** health is drawn in blocks as it is for a seat
+- **AND** which player a unit belongs to is still said by its frame's colour and its player's number
+
+### Requirement: The Lobby Offers The Campaign
+
+The lobby SHALL offer the campaign to every account that may hold a seat,
+beside the games and not in place of them, saying how far up the ladder the
+account has got. It SHALL NOT offer it to the observer. The campaign SHALL
+have an address of its own, so that it can be returned to directly.
+
+#### Scenario: A player's lobby
+
+- **WHEN** a registered account opens the lobby
+- **THEN** the campaign is offered with the step the account has reached, and the games are listed as before
+
+#### Scenario: The observer's lobby
+
+- **WHEN** the observer opens the lobby
+- **THEN** no campaign is offered
+
+#### Scenario: Returning by address
+
+- **WHEN** the campaign's address is opened again
+- **THEN** the campaign is shown as it was left
+
+### Requirement: The C And The Machine Code Are Folded Beneath The Rules
+
+Beneath a rule program the interface SHALL offer the C the rules became and
+the machine code that C compiled to, each folded shut until the account
+opens it, and SHALL show nothing of either while it is folded. Neither SHALL
+be editable there.
+
+#### Scenario: Opening the C
+
+- **WHEN** an account opens the C beneath a rule program
+- **THEN** it reads the C program, each rule's words a comment beside the lines it became
+
+#### Scenario: Folded until asked
+
+- **WHEN** an account builds a rule program and reads its costs
+- **THEN** no C and no machine word is on the screen
+
+### Requirement: A Step's Formation Is Filled In And Can Be Changed
+
+For an open step the interface SHALL show the formation on the board as the
+campaign filled it in, with the points it costs against the step's budget
+and the types it uses against those the step allows. The account SHALL be
+able to place, move and take back units and choose the flag carrier, by
+dragging and by choosing a square. The squares it may not place on SHALL be
+greyed out.
+
+#### Scenario: A formation ready to fight
+
+- **WHEN** an account opens a step it has not arranged
+- **THEN** the board shows a formation already filled in from its types, and what it costs against the budget
+
+#### Scenario: Rearranging
+
+- **WHEN** an account drags a unit of the formation to another square of its half
+- **THEN** the unit stands there, and it is the same unit
+
+#### Scenario: Over the step's limits
+
+- **WHEN** a formation costs more than the step's budget or uses more types than it allows
+- **THEN** the interface says which and by how much, and does not offer to fight
+
+### Requirement: The Replay Shows What A Program Did
+
+Where a unit's trace is shown for a turn, the replay SHALL show the unit's
+program with what ran on that turn marked. In a campaign fight it SHALL show
+the rule list, each rule reading not reached, passed over, tried and passed
+on, acted on or halted here. In a multiplayer game it SHALL show the
+program's listing with the lines that ran marked. A mark SHALL be told by
+more than colour.
+
+#### Scenario: Why a campaign unit did what it did
+
+- **WHEN** an account chooses one of its units on a turn of a kept fight
+- **THEN** it reads the unit's rules, each saying what the turn did with it, beside the ticks and the order the trace already shows
+
+#### Scenario: Choosing an opposing unit
+
+- **WHEN** an account chooses an opposing unit on a turn of a kept fight
+- **THEN** it reads the unit's type, attack, health, energy and square, and is told its program and how it thinks are not shown
+
+#### Scenario: A C program in a multiplayer game
+
+- **WHEN** a seat chooses one of its units on a turn of a resolved game
+- **THEN** it reads the type's listing with the lines that ran on that turn marked
+
+#### Scenario: A halt is shown where it happened
+
+- **WHEN** a campaign unit's controller halted on the turn
+- **THEN** the rule it halted in reads halted here
+
+#### Scenario: Another seat's program
+
+- **WHEN** a seat chooses a unit that is not its own
+- **THEN** no program is shown, as no trace is
+
+#### Scenario: A game recorded before lines were kept
+
+- **WHEN** a seat chooses one of its units in a game resolved before lines were recorded
+- **THEN** the listing is shown unmarked, saying the game was recorded before lines were kept
+
+### Requirement: The Campaign Can Be Played From The Keyboard
+
+Everything the campaign offers by pointing SHALL be reachable from the
+keyboard alone: choosing a level, adding a type and setting its statistics,
+building and reordering its cards, arranging a formation, reading an enemy,
+fighting, skipping, and studying a fight. The keyboard SHALL stay where it was
+when a change redraws the screen, and SHALL be on the first thing offered when
+a fight has been shown. It SHALL NOT come to anything on a side or a page that
+is not shown.
+
+#### Scenario: A step from the keyboard
+
+- **WHEN** a player uses only the keyboard
+- **THEN** they can add a type, set its statistics, build its cards, change their order, place its units, choose the flag carrier, fight the level and step through the fight afterwards
+
+#### Scenario: Going round again
+
+- **WHEN** a fight ends while the player uses only the keyboard
+- **THEN** one press tries again or goes on, without moving to it first
+
+#### Scenario: Flipping and turning from the keyboard
+
+- **WHEN** a player in a narrow window flips the screen or turns a page from the keyboard
+- **THEN** the keyboard stays on the button that was pressed, and a reader is told what is now shown
+
+#### Scenario: A card moved past the end of its page
+
+- **WHEN** a player moves the last card of a page down from the keyboard
+- **THEN** the next page is shown with the card on it, and the keyboard is still on that card
+
+### Requirement: A Player Arrives In The Campaign
+
+A player who signs in, or opens the interface at no particular address, SHALL
+arrive at the furthest level of the campaign open to them. The observer and
+the administrator SHALL arrive in the lobby. An address that names a screen
+SHALL open that screen. The campaign SHALL offer the way to the lobby and the
+lobby the way to the campaign.
+
+#### Scenario: A new player
+
+- **WHEN** a player signs in for the first time
+- **THEN** the first level is shown
+
+#### Scenario: A returning player
+
+- **WHEN** a player who has won three levels signs in
+- **THEN** the fourth is shown
+
+#### Scenario: A player who has won them all
+
+- **WHEN** a player who has won the last level signs in
+- **THEN** the map is shown
+
+#### Scenario: The administrator and the observer
+
+- **WHEN** either signs in
+- **THEN** the lobby is shown
+
+#### Scenario: An address that names a game
+
+- **WHEN** a player signs in at the address of a seat they hold
+- **THEN** that seat is shown and not the campaign
+
+#### Scenario: Going to the lobby
+
+- **WHEN** a player chooses multiplayer from the campaign
+- **THEN** the lobby is shown and stays shown when the page is reloaded
+
+### Requirement: The Campaign Is A Map Of Levels
+
+The interface SHALL call a step of the campaign a level, and SHALL show the
+levels in order on one map, each with its number, its name and the stars it
+has, or a lock where it is not open. A locked level SHALL say which level opens
+it and offer nothing to do. Once the last is won the doctrines SHALL be shown
+after them, with no stars. Where the map does not fit the window a button at
+the bottom SHALL turn to the rest of it.
+
+#### Scenario: Reading the map
+
+- **WHEN** a player who has won two levels opens the map
+- **THEN** two levels show their stars, the third is offered to be played and the rest are locked
+
+#### Scenario: A locked level by its address
+
+- **WHEN** the address of a level that is not open is opened
+- **THEN** the interface says which level must be won first and offers no fight
+
+#### Scenario: Stars are told by more than colour
+
+- **WHEN** a level has two of its three stars
+- **THEN** the two are drawn whole and the third in outline, and a reader is told two of three
+
+#### Scenario: A map of more than one page
+
+- **WHEN** a player whose furthest level is on the map's second page opens the map
+- **THEN** the second page is shown, and a button at the bottom turns to the other
+
+### Requirement: A Level Is Played On One Screen
+
+An open level SHALL be one screen holding the board, a workshop for the
+player's types, and the button that starts the fight. In a window at least 900
+wide all three SHALL be in view together. In a narrower one the button SHALL
+always be in view, with the board or the workshop. The board SHALL keep its
+place and size while the level is prepared, fought and studied.
+
+#### Scenario: On a desktop
+
+- **WHEN** a level with five types is opened in a window of 1280 by 800
+- **THEN** the whole board, the chosen type's statistics and the fight button are visible without scrolling
+
+#### Scenario: On a phone
+
+- **WHEN** the last of a type's rules is reached in a window of 360 by 740
+- **THEN** the fight button is still visible, and one press shows the whole board
+
+#### Scenario: The board does not move
+
+- **WHEN** a fight is started, ends and is studied
+- **THEN** the board is where it was, and as large, throughout
+
+### Requirement: Nothing In The Campaign Scrolls
+
+In a window at least 360 wide and 640 high, or at least 900 wide and 480
+high, a level and the map of levels SHALL each fit the window, and neither the
+page nor any part of it SHALL scroll in either direction, whatever is open and
+however many types, cards or levels there are. In a smaller window, or where
+enlarged text does not fit, the page SHALL scroll as a whole and nothing SHALL
+be cut off.
+
+#### Scenario: A full army on a phone
+
+- **WHEN** a level with eight types, the chosen one with sixteen cards, is opened in a window of 360 by 640
+- **THEN** nothing on the screen scrolls, and every type, statistic and card can be reached with buttons
+
+#### Scenario: A low laptop window
+
+- **WHEN** a level is opened in a window of 1366 by 600
+- **THEN** nothing on the screen scrolls
+
+#### Scenario: Something is opened on a desktop
+
+- **WHEN** the hint, a card, or the C of a type is opened in a window of 1280 by 720
+- **THEN** nothing on the screen scrolls
+
+#### Scenario: Long lines
+
+- **WHEN** a line of the C or of the machine code is wider than the workshop
+- **THEN** it is carried on to the next line, and nothing scrolls sideways
+
+#### Scenario: A window too small
+
+- **WHEN** a level is opened in a window of 640 by 360
+- **THEN** the page scrolls as a whole, and everything on it can be reached
+
+### Requirement: A Narrow Level Has Two Sides
+
+In a window less than 900 wide a level SHALL show either the board or the
+workshop, and a button at the bottom of the screen SHALL flip it from one to
+the other and say which it leads to. The button and the one that starts the
+fight SHALL be in the same place on both sides. In a wider window both SHALL be
+shown and no such button.
+
+#### Scenario: Flipping
+
+- **WHEN** a player on the board's side presses the button at the bottom
+- **THEN** the workshop fills the screen in the board's place, and the same button now leads to the board
+
+#### Scenario: Everything is as it was left
+
+- **WHEN** a player opens the second page of a type's cards, flips to the board and flips back
+- **THEN** the same page of the same type is shown
+
+#### Scenario: Fighting from either side
+
+- **WHEN** a player on the workshop's side reads the button that starts the fight
+- **THEN** it is where it was on the board's side, and where the formation cannot be fought the reason is on the screen
+
+#### Scenario: The window is widened
+
+- **WHEN** a window showing the workshop's side is widened to 1280
+- **THEN** the board and the workshop are both shown, with the same type
+
+### Requirement: A Press Flips To What It Asks For
+
+In a narrow window the screen SHALL flip by itself where what was pressed is
+answered on the other side, and SHALL NOT flip otherwise.
+
+#### Scenario: Reading an enemy
+
+- **WHEN** a player presses an opposing unit on the board
+- **THEN** the workshop's side is shown with what may be read of it
+
+#### Scenario: Moving a unit
+
+- **WHEN** a player picks up one of their own units
+- **THEN** the board stays, so that a square can be chosen
+
+#### Scenario: Starting a fight
+
+- **WHEN** a player on the workshop's side starts the fight
+- **THEN** the board is shown and the fight plays on it
+
+#### Scenario: Trying again
+
+- **WHEN** a fight that was started from the workshop's side has been shown and the player tries again
+- **THEN** the workshop's side is shown, with the type and page it was left at
+
+#### Scenario: Studying a unit
+
+- **WHEN** a player studying a fight presses one of their units
+- **THEN** its cards and what the turn did with them are shown, and the turn can be stepped from there
+
+### Requirement: What Does Not Fit Is On Another Page
+
+Where the workshop holds more than its space shows, the rest SHALL be on
+further pages, and a button at its bottom SHALL turn to the next and from the
+last to the first, saying which page of how many is shown. There SHALL be no
+such button where there is one page. A page SHALL hold as much as fits, and
+nothing SHALL be divided between two.
+
+#### Scenario: More cards than fit
+
+- **WHEN** a type with sixteen cards is shown on a phone
+- **THEN** its statistics and first cards are on the first page, and the rest follow in order on the next
+
+#### Scenario: One page
+
+- **WHEN** everything of a type fits
+- **THEN** no button for turning a page is shown
+
+#### Scenario: The page follows what was done
+
+- **WHEN** a player adds a card and it is on a further page
+- **THEN** that page is the one shown once the card has been made
+
+#### Scenario: The window changes
+
+- **WHEN** the window is made higher or lower
+- **THEN** the pages are divided again and the thing that was being worked on is still in sight
+
+### Requirement: What Is Opened Takes The Workshop's Place
+
+The hint, a level's new icons, a card being changed, a type's looks, the
+choice of a sprite, the stock doctrines, the C and the machine code SHALL each
+fill the workshop while open, one at a time, with a button that closes it.
+Closing it SHALL show the workshop as it was.
+
+#### Scenario: Changing a card
+
+- **WHEN** a player presses a card
+- **THEN** the workshop shows that card, its sentence, the icons to choose from and what can be done with it, and no other card
+
+#### Scenario: Going back
+
+- **WHEN** the player closes it
+- **THEN** the page that card is on is shown again
+
+#### Scenario: The hint on a phone
+
+- **WHEN** a player on the board's side asks for the hint and then puts it away
+- **THEN** the hint fills the workshop's side, and the board's side is shown again afterwards
+
+### Requirement: The Board's Side Can Be Played From
+
+In a narrow window the board's side SHALL show the army's types to choose
+which is placed, and SHALL offer the hint, a kept fight to study, and the
+formation to be reset. All of it SHALL fit beneath the board.
+
+#### Scenario: Placing another type
+
+- **WHEN** a player chooses a type beneath the board and presses an empty square of their half
+- **THEN** a unit of that type is placed there without leaving the board
+
+### Requirement: The Campaign's Old Addresses Still Lead Somewhere
+
+An address of the campaign's earlier screens SHALL open what took their
+place: a step's and a kept fight's SHALL open that level, and the army's the
+level the player would arrive at.
+
+#### Scenario: A kept fight's old address
+
+- **WHEN** the earlier address of the latest fight of step three is opened
+- **THEN** level three is shown
+
+#### Scenario: The army's old address
+
+- **WHEN** the earlier address of the army is opened
+- **THEN** the furthest level open to the player is shown
+
+### Requirement: A Level Says Only What It Asks
+
+An open level SHALL show the one line saying what it asks and the points it
+gives. The longer statement of what it teaches and its three targets SHALL be
+shown when the player asks for a hint, and not before. The first time a level
+is opened it SHALL show the icons it unlocks, each with its words, until the
+player puts them away.
+
+#### Scenario: Opening a level
+
+- **WHEN** a player opens a level
+- **THEN** its one line is shown and its longer lesson is not
+
+#### Scenario: Asking for the hint
+
+- **WHEN** the player asks for the hint
+- **THEN** the lesson and the targets for points, turns and thinking are shown, and can be put away
+
+#### Scenario: New icons
+
+- **WHEN** a player opens for the first time a level that unlocks three entries
+- **THEN** three icons are shown with the words of each
+- **AND** they are not shown again the next time the level is opened in that browser
+
+### Requirement: The Opponent Is Read Off The Board
+
+An open level SHALL draw the opponent's units where they will stand, with
+their flag, and no table of them. Choosing one SHALL show its type's name,
+sprite, attack, health and energy in the workshop's place, as blocks with
+their figures, and SHALL say that how it thinks is not shown.
+
+#### Scenario: Choosing an enemy
+
+- **WHEN** a player chooses an opposing unit
+- **THEN** its attack, health and energy are shown as blocks and figures, and no compute and no rule
+
+#### Scenario: Going back to work
+
+- **WHEN** the player then chooses one of their own units
+- **THEN** the workshop shows that unit's type
+
+### Requirement: The Workshop Shows One Type At A Time
+
+The workshop SHALL show one type of the army: its sprite, name, statistics and
+rules, with every type's sprite to change between them. Choosing one of the
+player's units on the board SHALL show its type. A type SHALL be able to be
+renamed, given another sprite or symbol, and removed, the removal only once
+confirmed.
+
+#### Scenario: Changing between types
+
+- **WHEN** a player with two types chooses the other's sprite
+- **THEN** the workshop shows the other's statistics and rules
+
+#### Scenario: Removing a type is confirmed
+
+- **WHEN** a player asks to remove a type that formations use
+- **THEN** they are told its units will leave those formations, and it is removed only once they confirm
+
+### Requirement: A Type Begins With A Sprite
+
+Where the army has room the workshop SHALL offer to add a type, by choosing a
+sprite and nothing else. The type SHALL then be in the army with a name, a
+symbol and lawful statistics, and with no rules. Where the army is full it
+SHALL say which level makes room and offer no type to add.
+
+#### Scenario: The first type
+
+- **WHEN** a player whose army is empty opens the first level
+- **THEN** the workshop offers the sprites, and choosing one shows the new type with a unit of it on the board
+
+#### Scenario: A full army
+
+- **WHEN** the army holds as many types as it may
+- **THEN** the interface says which level makes room for another, and offers none to add
+
+### Requirement: A Statistic Is Set By Its Blocks
+
+Each statistic of the type shown SHALL be drawn as its blocks and its figure,
+and SHALL be raised and lowered by a press, with attack, health and compute
+also set by pressing the block wanted. What cannot be raised or lowered
+further SHALL say so before it is tried. The budget SHALL be drawn as blocks
+beside them, and SHALL follow every change.
+
+#### Scenario: Raising a statistic
+
+- **WHEN** a player presses to raise health from 4
+- **THEN** five blocks are lit, the figure reads 5, and the budget is less by a point for each unit of the type deployed
+
+#### Scenario: Pressing a block
+
+- **WHEN** a player presses the seventh block of a type's attack of 3
+- **THEN** its attack is 7
+
+#### Scenario: A change the rules refuse
+
+- **WHEN** a change would make a design no setup accepts, such as an attack with no energy
+- **THEN** the statistic stays as it was and the interface says why
+
+#### Scenario: Compute with rules to run
+
+- **WHEN** a player lowers the compute of a type that has rules to its last point
+- **THEN** it goes no lower, and the interface says the rules must be taken out first
+
+### Requirement: What Is Changed Is Kept At Once
+
+Every change made on a level's screen SHALL be kept as it is made, with
+nothing to press to save it. The fight SHALL be fought with what the screen
+shows: a fight asked for while a change is still being kept SHALL wait for it.
+Where a change cannot be kept the interface SHALL say so and SHALL show what is
+kept.
+
+#### Scenario: Fighting straight after a change
+
+- **WHEN** a player raises a statistic and starts the fight at once
+- **THEN** the fight is fought with the raised statistic
+
+#### Scenario: Leaving without saving
+
+- **WHEN** a player changes a rule, leaves the level and returns
+- **THEN** the rule is as they changed it
+
+#### Scenario: The server cannot be reached
+
+- **WHEN** a change is made and the server does not answer
+- **THEN** the interface says the change is not kept, and no fight is started without it
+
+### Requirement: A Rule Is A Card Of Icons
+
+A rule SHALL be drawn as a card holding the icon of its condition and the icon
+of its action, with the number or signal either has. Cards SHALL be added,
+changed, taken out and put in order. Each part SHALL be chosen from a tray of
+the icons the campaign has unlocked and no others. Nothing SHALL be typed as
+code.
+
+#### Scenario: Adding a card
+
+- **WHEN** a player adds a card and chooses the icon for low energy and the icon for sleep
+- **THEN** the card shows both, with a number for each that asks for one
+
+#### Scenario: Only what is unlocked is offered
+
+- **WHEN** a player opens the tray on the first level
+- **THEN** it holds two conditions and two actions
+
+#### Scenario: Putting cards in order
+
+- **WHEN** a player drags the third card above the first, or moves it there from the keyboard
+- **THEN** it is first, and is tried first in the next fight
+
+#### Scenario: Moving a card to another page
+
+- **WHEN** a player holds a dragged card over the button that turns the page
+- **THEN** the page turns with the card still held, and it can be let go among the cards there
+
+#### Scenario: Starting from a doctrine
+
+- **WHEN** a player starts a type's cards from a stock doctrine that is unlocked
+- **THEN** the cards are that doctrine's, and may be changed
+
+### Requirement: Every Icon Can Be Read In Words
+
+Every icon SHALL be told apart from every other without colour, and no icon
+SHALL be the only way to know what a rule is. The card under the pointer or
+the keyboard SHALL be said as a sentence, in the words `rule-programs` gives
+it, and a reader SHALL be told every card as its sentence. An icon in the tray
+SHALL show its words.
+
+#### Scenario: Reading a card
+
+- **WHEN** a player points at a card or moves the keyboard to it
+- **THEN** its sentence is shown, such as "when my energy is below a step and a strike, sleep 1 turn"
+
+#### Scenario: By a screen reader
+
+- **WHEN** a reader reaches a card
+- **THEN** it reads the rule's place in the order and its sentence
+
+### Requirement: A Forced Move Is Its Move With A Push
+
+A move that goes even onto a unit's own SHALL be drawn as the icon of the move
+it is the twin of, with a push mark that says so in a word. Where the twin is
+unlocked the mark SHALL be turned on and off on the card, and where it is not
+it SHALL not be offered.
+
+#### Scenario: Turning the push on
+
+- **WHEN** a player turns the push on for a card whose action is forward
+- **THEN** the card shows the same icon with the mark, and its sentence says "even onto my own"
+
+#### Scenario: Before it is unlocked
+
+- **WHEN** a player on the first level looks at a card whose action is forward
+- **THEN** no push is offered
+
+### Requirement: A Type's Thinking Is Shown On One Meter
+
+For a type with rules the workshop SHALL show one meter of the most its rules
+can use of what its compute buys in a turn, and SHALL say in words whether it
+fits. Where it does not it SHALL say what compute would carry it. What each
+rule's test and action cost SHALL be shown when asked for, as the server
+reports them.
+
+#### Scenario: Rules that fit
+
+- **WHEN** the most a type's rules can use is less than its compute buys
+- **THEN** the meter is part filled and the interface says the thinking fits
+
+#### Scenario: Too little compute
+
+- **WHEN** a player lowers compute until the rules can use more than it buys
+- **THEN** the interface says the unit can halt and what compute would carry the rules
+
+#### Scenario: Asking for the costs
+
+- **WHEN** a player asks for the costs
+- **THEN** each card shows the ticks its test and its action cost
+
+### Requirement: A Fight Plays At Once At One Pace
+
+Starting a fight SHALL show it on the level's own board from its first turn,
+with nothing more to press, at one pace of two turns a second. While it is
+shown for the first time nothing SHALL be offered but to skip to its end, and
+nothing of the army SHALL be able to be changed. A reader who asks for reduced
+motion SHALL be shown the same turns at the same pace with units placed and
+not slid.
+
+#### Scenario: Starting a fight
+
+- **WHEN** a player starts a fight
+- **THEN** its first turn is shown on the same board and each next turn follows half a second later
+
+#### Scenario: Skipping
+
+- **WHEN** the player skips
+- **THEN** the last turn worth showing is shown at once, with the result
+
+#### Scenario: A slow connection
+
+- **WHEN** the next turn has not arrived when it is due
+- **THEN** the turn being shown stays until it does, and no turn is left out
+
+#### Scenario: A formation that cannot be fought
+
+- **WHEN** a formation breaks one of its level's limits or has no flag carrier
+- **THEN** the interface says which and how to mend it, and starts no fight
+
+### Requirement: A Result Is Not Told Before It Is Seen
+
+Until the last turn worth showing has been shown, the interface SHALL tell
+nothing of how the fight ends: not on the screen, in the page's title, in what
+a screen reader is told, in the length left to run, or by a star, an opened
+level or new room in the army. When it has, the result SHALL be shown as YOU
+WIN, YOU LOSE, DRAW or STALEMATE with the reason in a few words.
+
+#### Scenario: While the fight is shown
+
+- **WHEN** a fight that will be won is on its fourth turn
+- **THEN** nothing on the page or said to a reader tells that it will be won or when
+
+#### Scenario: A win
+
+- **WHEN** the last turn of a won fight is shown
+- **THEN** the interface says the player wins, how, the stars the fight earned and what it scored
+
+#### Scenario: A loss
+
+- **WHEN** the last turn of a fight lost by the flag is shown
+- **THEN** the interface says the player loses and on which turn their flag fell
+
+### Requirement: A Stalemate Is Cut Short
+
+The showing of a fight SHALL stop at the last turn the server says is worth
+showing. A fight stopped undecided SHALL there be called a stalemate, saying
+why in a few words. Its remaining turns SHALL still be able to be studied.
+
+#### Scenario: Nothing more happens
+
+- **WHEN** a fight in which nothing happens after turn 12 is shown
+- **THEN** the showing stops at turn 15 and says STALEMATE
+- **AND** turn 40 can be reached when the fight is studied
+
+### Requirement: What Follows A Fight Is One Press
+
+When a fight has been shown the interface SHALL offer one thing first: after a
+win the next level, or the map after the last, and otherwise to try again.
+Trying again SHALL return to the workshop with the army, the formation and the
+type shown as they were left. Fighting again and studying the fight SHALL be
+offered beside it.
+
+#### Scenario: After a win
+
+- **WHEN** a player has won level two and presses the first thing offered
+- **THEN** level three is shown
+
+#### Scenario: After a loss
+
+- **WHEN** a player has lost and presses the first thing offered
+- **THEN** the level is shown ready to be changed, with everything as it was before the fight
+
+#### Scenario: Room for a new type
+
+- **WHEN** a win makes room for another type
+- **THEN** the level it opens shows that a type may be added
+
+### Requirement: A Fight Is Studied After It Is Shown
+
+A fight that has been shown, and the kept fights of a level, SHALL be able to
+be studied on the level's board: played, stopped, stepped forward and back,
+and moved to any turn. Choosing one of the player's units SHALL show the cards
+it was fought with, the one it acted on marked by more than colour, and what
+the turn did with each of the others in words.
+
+#### Scenario: Why a unit did what it did
+
+- **WHEN** a player studying turn 6 chooses one of their units
+- **THEN** its cards are shown, the one it acted on marked, and each other says it was passed over, tried or not reached
+
+#### Scenario: A unit that slept
+
+- **WHEN** the unit chosen slept through the turn
+- **THEN** no card is marked as acted on and the interface says it was asleep
+
+#### Scenario: Cards changed since
+
+- **WHEN** a player studies the first win of a level after changing the type's rules
+- **THEN** the cards shown are those it was fought with, and cannot be changed there
+
+### Requirement: Turns Are Shown In The Order They Are Asked For
+
+Wherever a record is replayed, a turn SHALL be shown only while it is the last
+one asked for: an answer that arrives after a later turn was asked for SHALL
+not replace it on the screen.
+
+#### Scenario: An answer that comes late
+
+- **WHEN** turn 5 is asked for, then turn 6, and the answer for turn 5 arrives last
+- **THEN** turn 6 is shown
+
+#### Scenario: Opening a replay and moving at once
+
+- **WHEN** a replay is opened at its final turn and the viewer goes to its first before the final turn arrives
+- **THEN** the first turn is shown and stays shown

@@ -1,0 +1,57 @@
+# Step eight: the whole stock army.
+#
+# The army every multiplayer seat is handed, sixteen units in the default
+# deployment, with the programs the catalogue gives it: the Runners, Lines
+# and Heavies hunt the enemy flag, the Pawns advance, the Scouts explore,
+# the Keeps hold until struck. Nothing new is unlocked; the step is every
+# lesson at once, at the budget every multiplayer army has. Winning it
+# opens the shipped doctrines as fights of their own.
+step: 8
+name: Flag Hunt
+asks: A full army. Use everything you have.
+lesson: >-
+  This is the army every player is handed, with the programs the game
+  gives it, at the full budget. Nothing new is unlocked: every rule you
+  have is the answer.
+budget: 320
+targets: {points: 313, turns: 17, ticks: 14000}
+types: 8
+unlocks: []
+opponent: flag_hunt
+reference:
+  types:
+    - name: Bastion
+      symbol: B
+      attack: 4
+      health: 10
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: fought}, do: {id: tell, value: alarm}}
+        - {when: {id: carry_flag}, do: {id: sleep_long}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 9
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: heard, value: alarm}, do: {id: to_my_flag}}
+        - {when: {id: enemy_within, value: 2}, do: {id: to_enemy}}
+        - {when: {id: number_of_type, value: 4}, do: {id: forward}}
+        - {when: {id: number_of_type, value: 5}, do: {id: forward}}
+        - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+    - [Lance, lance4, 5, 1]
+    - [Lance, lance5, 1, 1]
+    - [Lance, lance6, 6, 1]
+    - [Lance, lance7, 0, 1]
+    - [Lance, lance8, 7, 1]
+    - [Lance, lance9, 2, 0]
+  flag: bastion1

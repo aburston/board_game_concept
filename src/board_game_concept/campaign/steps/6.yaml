@@ -1,0 +1,70 @@
+# Step six: strength out of sight.
+#
+# A Keep that walks its own edge with the flag, away from the enemy; two
+# Heavies before it that sleep until an enemy comes within two squares and
+# then go at it; three Lines that hunt the enemy flag. The flag moves, and
+# the Heavies are nowhere near the Lines' road. What the step adds is the
+# map: units can explore, and a rule can ask about enemies known within so
+# many squares, and step towards or away from the nearest one - so an army
+# can fight what stands beside it before it walks on.
+step: 6
+name: Out of Sight
+asks: You cannot see what guards the flag. Look first.
+lesson: >-
+  Every unit knows where the enemy flag stands, but not what stands round
+  it. What one unit sees, its whole army knows. A rule can ask whether an
+  enemy or the enemy flag is known within so many squares, and a unit can
+  explore, step towards the nearest enemy, or step away from it - so an
+  army can deal with what it meets before it walks on.
+budget: 210
+targets: {points: 165, turns: 18, ticks: 7200}
+types: 6
+unlocks: [explore, force_explore, nothing_unknown, enemy_within, flag_within,
+          to_enemy, force_to_enemy, from_enemy, force_from_enemy]
+opponent:
+  name: Out of Sight
+  doctrine: a Keep that walks its own edge with the flag, away from the enemy, two Heavies that strike whatever comes within two squares, and three Lines that hunt the enemy flag
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/fugitive.c}
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.c}
+    - {name: Line, symbol: L, attack: 3, health: 6, energy: 12, compute: 4, program: programs/hunter5.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Heavy, heavy1, 2, 1]
+    - [Heavy, heavy2, 4, 1]
+    - [Line, line1, 1, 1]
+    - [Line, line2, 6, 1]
+    - [Line, line3, 5, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Bastion
+      symbol: B
+      attack: 4
+      health: 10
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: carry_flag}, do: {id: sleep_long}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 5
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: enemy_within, value: 2}, do: {id: to_enemy}}
+        - {when: {id: number_of_type, value: 4}, do: {id: forward}}
+        - {when: {id: number_of_type, value: 5}, do: {id: forward}}
+        - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+    - [Lance, lance4, 5, 1]
+    - [Lance, lance5, 1, 1]
+  flag: bastion1
