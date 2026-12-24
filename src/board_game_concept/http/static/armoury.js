@@ -27,7 +27,7 @@ export function renderArmoury() {
   wrap.append(element('h1', {},
     `Game ${game.gameno} — `,
     game.number === 0 ? 'setting up' : `seat ${game.number}`));
-  wrap.append(element('p', {}, link('← lobby', '#/')));
+  wrap.append(element('p', {}, link('← lobby', '#/lobby')));
 
   if (game.number === 0) {
     // the setup was committed: the board is published and the seats are
@@ -312,7 +312,7 @@ function renderCommittedAdminSetup(game) {
     + 'a setup of their own. Nothing is asked of you until then.'));
   card.append(element('p', {},
     link('Watch this game', `#/play/${encodeURIComponent(game.gameno)}/1000`),
-    ' · ', link('back to the lobby', '#/')));
+    ' · ', link('back to the lobby', '#/lobby')));
   return card;
 }
 

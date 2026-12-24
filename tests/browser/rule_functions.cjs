@@ -1,7 +1,7 @@
 // The rule editor's pure functions, run outside a browser.
 //
-// `rules.js` imports nothing, so it is copied to a module Node will load
-// and its functions are called with what is given on the standard input:
+// `rules.js` and the pictures it imports are copied to where Node will load
+// them as modules and its functions are called with what is given on the standard input:
 // the vocabulary as the server serves it and a list of rules. What comes
 // back is JSON for `tests/test_rule_editor.py` to hold against the server's
 // own words.
@@ -13,8 +13,12 @@ const { pathToFileURL } = require('url');
 
 (async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
-  const copy = path.join(folder, 'rules.mjs');
-  fs.copyFileSync(process.argv[2], copy);
+  const copy = path.join(folder, 'rules.js');
+  fs.writeFileSync(path.join(folder, 'package.json'), '{"type": "module"}');
+  for (const name of ['rules.js', 'sprites.js']) {
+    fs.copyFileSync(path.join(path.dirname(process.argv[2]), name),
+                    path.join(folder, name));
+  }
   const rules = await import(pathToFileURL(copy).href);
   const asked = JSON.parse(fs.readFileSync(0, 'utf8'));
   const { vocabulary } = asked;

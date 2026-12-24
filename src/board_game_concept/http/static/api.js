@@ -200,9 +200,6 @@ export const readTypeMachine = (name) => get(`${typePath(name)}/machine`);
 
 export const readVocabulary = () => get('/campaign/vocabulary');
 
-export const checkRules = (design, rules) =>
-  post('/campaign/rules/check', { design, rules });
-
 export const readBriefing = (key) => get(stepPath(key));
 
 export const readFormation = (key) => get(`${stepPath(key)}/formation`);
@@ -231,9 +228,6 @@ export const fightStep = (key) =>
 
 // a kept fight, read as a game's record is read
 export const readFight = (key, which) => get(fightPath(key, which));
-
-export const listFightTurns = (key, which) =>
-  get(`${fightPath(key, which)}/turns`);
 
 export const readFightTurn = (key, which, turn, known) =>
   get(`${fightPath(key, which)}/turns/${turn}${known ? '?known=1' : ''}`);

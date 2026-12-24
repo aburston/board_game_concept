@@ -577,7 +577,13 @@ it.
     the traces, and the chosen unit's program with the lines it ran that
     turn marked; it is handed a reader - an object that lists the turns,
     reads one and reads a type's listing - and knows nothing else of where
-    a record is kept), `style.css`.
+    a record is kept), `campaign.js` (where a player arrives, the campaign's
+    map, and giving the keyboard back after a redraw), `level.js` (a level's
+    one screen: its board, the queue that keeps every change in order, the
+    fight and how it ended, and studying it), `workshop.js` (what stands
+    beside the board: a type's sprite, statistics and cards, or a unit being
+    studied), `rules.js` (rules as cards of icons, and the meter of what they
+    cost), `style.css`.
 
 The interface reaches the game only through the contract every other client
 uses. That is the cheapest test that the contract is complete: anything the

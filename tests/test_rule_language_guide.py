@@ -27,14 +27,15 @@ def guide():
 
 
 def table():
-    """The vocabulary table's rows: (kind, entry, step, price, meaning)."""
+    """The vocabulary table's rows: (kind, entry, step, price, meaning), with
+    the icon beside each entry left to a test of its own."""
     rows = []
     for line in guide().splitlines():
         cells = [cell.strip() for cell in line.strip().strip('|').split('|')]
-        if len(cells) == 5 and cells[0] in (rules_of.CONDITION,
+        if len(cells) == 6 and cells[0] in (rules_of.CONDITION,
                                             rules_of.ACTION):
-            rows.append((cells[0], cells[1], int(cells[2]), int(cells[3]),
-                         cells[4]))
+            rows.append((cells[0], cells[2], int(cells[3]), int(cells[4]),
+                         cells[5]))
     return rows
 
 
@@ -70,6 +71,17 @@ def test_the_table_is_the_vocabulary_entry_for_entry_in_order():
     assert [(kind, entry, step) for kind, entry, step, _, _ in table()] == [
         (entry.kind, as_written(entry), entry.step)
         for entry in rules_of.VOCABULARY]
+
+
+def test_every_entry_stands_beside_its_icon():
+    """A move even onto a unit's own is the move it is the twin of with the
+    push on, in the guide as on a card."""
+    shown = [line.split('|')[2].strip() for line in guide().splitlines()
+             if re.match(r'\| (condition|action) \|', line)]
+    assert shown == [
+        f'![](art/rules/{twin or entry.id}.svg)' + (' PUSH' if twin else '')
+        for entry, twin in ((entry, rules_of.twin(entry))
+                            for entry in rules_of.VOCABULARY)]
 
 
 def test_every_price_in_the_table_is_what_the_game_charges():

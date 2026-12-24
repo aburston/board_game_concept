@@ -3,18 +3,19 @@
 // A campaign type's program is a list of rules, tried from the top each
 // turn: "when <condition>, <action>". The first rule whose condition holds
 // and whose action can be carried out settles the turn. Nothing is typed as
-// code: a rule is put together from two choosers and whatever number or
-// signal they ask for, and reads as a sentence.
+// code: a rule is a card of two icons, each chosen from a tray, with whatever
+// number or signal they ask for, and it reads as a sentence.
 //
 // What may be chosen is the server's to say - the vocabulary it serves is
 // what this campaign has unlocked and nothing else - and so is every price.
 // The C the rules become and the machine code that compiles to are read
 // only when somebody opens them.
 //
-// This module imports nothing. The functions at the top are pure, so that
-// they can be run and checked outside a browser; the builders beneath them
-// are handed `ui` - the page's `element` and `button` - by whoever draws
-// with them.
+// The functions at the top are pure, so that they can be run and checked
+// outside a browser; the builders beneath them are handed `ui` - the page's
+// `element` and `button` - by whoever draws with them.
+
+import { ruleIcon } from './sprites.js';
 
 // --- a rule as words
 
@@ -116,6 +117,57 @@ export function withPart(rules, index, side, part) {
                                                 : rule));
 }
 
+// --- a rule as pictures
+
+/** The entries of one side that have a picture of their own: every one but
+    the moves that are another move's twin. */
+export function faces(vocabulary, side) {
+  return ((vocabulary && vocabulary[LISTS[side]]) || [])
+    .filter((entry) => !entry.twin);
+}
+
+/** Which picture an entry is drawn with, and whether with a push. */
+export function faceOf(vocabulary, side, id) {
+  const entry = entryOf(vocabulary, side, id);
+  return entry && entry.twin ? { icon: entry.twin, push: true }
+    : { icon: id, push: false };
+}
+
+/** The move that is this one pushed, or this one's own unpushed: null where
+    it has no twin or its twin is not unlocked. */
+export function otherOf(vocabulary, id) {
+  const entry = entryOf(vocabulary, 'do', id);
+  if (entry && entry.twin) return entryOf(vocabulary, 'do', entry.twin);
+  return ((vocabulary && vocabulary.actions) || [])
+    .find((each) => each.twin === id) || null;
+}
+
+/** An argument as a card has room for it: `3`, `alarm`, `step + strike`. */
+export function brief(entry, value) {
+  const asks = entry && entry.asks;
+  if (!asks) return null;
+  const named = (asks.named || []).find((each) => each.value === value);
+  if (!named) return String(value);
+  return named.words.replace(/\ban? /g, '').replace(' and ', ' + ');
+}
+
+/** The value `by` steps from this one, through what is named and then the
+    numbers, or null where there is none. */
+export function stepped(entry, value, by) {
+  const asks = entry && entry.asks;
+  if (!asks || asks.choices) return null;
+  const named = (asks.named || []).map((each) => each.value);
+  const low = asks.low === null || asks.low === undefined ? 1 : asks.low;
+  const at = named.indexOf(value);
+  const place = at >= 0 ? at : named.length + (Number(value) - low);
+  const to = place + by;
+  if (to < 0) return null;
+  if (to < named.length) return named[to];
+  const number = low + (to - named.length);
+  return asks.high === null || asks.high === undefined || number <= asks.high
+    ? number : null;
+}
+
 // --- what a turn did with a rule
 //
 // Five statuses, each told by a sign and by its words as well as by a
@@ -137,217 +189,348 @@ export function statusMark(status) {
 // --- the builders
 
 /**
- * What a rule program costs, in words: the most a turn can cost against
- * the cap, and the warning when the one is more than the other.
+ * A rule as a card: the icon of its condition and the icon of its action,
+ * each with its number or signal. A reader is told its place and its
+ * sentence; `parts` is given each half to make it something to press.
  */
-export function renderPrice(ui, price, compute) {
+export function renderFace(ui, vocabulary, rule, parts) {
   const { element } = ui;
-  const box = element('div', { class: 'rule-price' });
-  if (!price) return box;
-  box.append(element('p', { class: 'small most-cost' },
-    'The most a turn can cost is ',
-    element('strong', { class: 'most' }, String(price.most)),
-    ' ticks; compute ', String(compute), ' buys ',
-    element('strong', { class: 'cap' }, String(price.cap)), ' a turn.'));
-  if (price.before) {
-    box.append(element('p', { class: 'small muted' },
-      `Listening for what was said costs up to ${price.before} ticks `
-      + 'before the first rule is tried.'));
-  }
-  if (!price.fits) {
-    box.append(element('p', { class: 'notice can-halt', role: 'alert' },
-      element('strong', {}, 'This program can halt. '),
-      `A turn that costs more than ${price.cap} ticks stops where it is and `
-      + 'gives no order. ',
-      price.compute_needed
-        ? `Compute ${price.compute_needed} would carry it.`
-        : 'No compute a type may have would carry it: it needs fewer rules.'));
-  }
-  return box;
+  const half = (side) => {
+    const entry = entryOf(vocabulary, side, rule[side].id);
+    const { icon, push } = faceOf(vocabulary, side, rule[side].id);
+    const value = brief(entry, rule[side].value);
+    const held = [ruleIcon(icon),
+      value === null ? null
+        : element('span', { class: Number.isFinite(Number(value))
+          ? 'rule-value' : 'rule-value word' }, value)];
+    return parts ? parts(side, held) : element('span', {
+      class: `card-half ${side}` }, ...held,
+      push ? element('span', { class: 'push on' }, 'PUSH') : null);
+  };
+  return [half('when'),
+    element('span', { class: 'then', 'aria-hidden': 'true' }, '▶'),
+    half('do')];
 }
 
-/**
- * The control an entry's argument is given with, or null for an entry that
- * asks for nothing. `onValue` is told the new value once it is one the
- * entry may hold.
- */
-function renderArgument(ui, entry, value, label, focus, onValue) {
-  const { element } = ui;
+/** The controls an entry's argument is given with, or null for one that asks
+    for nothing: four choices for a signal, and `-` and `+` for a number. */
+function renderValue(ui, entry, side, value, onValue) {
+  const { element, button } = ui;
   const asks = entry && entry.asks;
   if (!asks) return null;
-  const wrap = element('span', { class: 'rule-argument' });
-  const named = asks.named || [];
-  const isNamed = named.some((each) => each.value === value);
-
-  if (asks.choices || named.length) {
-    const chooser = element('select', { 'aria-label': label,
-                                        'data-focus': focus });
-    for (const choice of asks.choices || []) {
-      chooser.append(element('option', { value: choice }, choice));
+  const key = `rule/${side}`;
+  const row = element('div', { class: 'value-row', role: 'group',
+                               'aria-label': entry.words.replace('{}', '…') },
+                      ruleIcon(entry.twin || entry.id));
+  if (asks.choices) {
+    for (const choice of asks.choices) {
+      row.append(button(choice, () => onValue(choice, `${key}/${choice}`), {
+        class: 'small choice', 'data-focus': `${key}/${choice}`,
+        'aria-pressed': choice === value ? 'true' : 'false' }));
     }
-    for (const each of named) {
-      chooser.append(element('option', { value: each.value }, each.words));
-    }
-    if (named.length) {
-      chooser.append(element('option', { value: '#' }, 'a number'));
-    }
-    chooser.value = asks.choices || isNamed ? String(value) : '#';
-    chooser.addEventListener('change', () => {
-      onValue(chooser.value === '#'
-        ? (asks.low === null || asks.low === undefined ? 1 : asks.low)
-        : chooser.value, focus);
-    });
-    wrap.append(chooser);
-    if (asks.choices || isNamed) return wrap;
+    return row;
   }
-
-  const number = element('input', {
-    type: 'number', step: 1, class: 'rule-number',
-    min: asks.low, max: asks.high, 'aria-label': `${label}, a number`,
-    'data-focus': `${focus}/number`,
-  });
-  number.value = String(value);
-  number.addEventListener('change', () => {
-    const typed = Number(number.value);
-    if (suits(entry, typed)) onValue(typed, `${focus}/number`);
-    else number.value = String(value);
-  });
-  wrap.append(number);
-  if (asks.counts) {
-    wrap.append(element('span', { class: 'small muted' },
-                        ` ${asks.counts}${Number(value) === 1 ? '' : 's'}`));
-  }
-  return wrap;
+  const step = (by, sign, word) => {
+    const next = stepped(entry, value, by);
+    return button(sign, () => {
+      if (next !== null) onValue(next, `${key}/${word}`);
+    }, { class: 'small step', 'aria-label': `${word}: ${entry.label}`,
+         'aria-disabled': next === null ? 'true' : null,
+         title: next === null ? 'It goes no further' : null,
+         'data-focus': `${key}/${word}` });
+  };
+  row.append(step(-1, '−', 'less'),
+             element('strong', { class: 'value-now' }, shown(entry, value)),
+             step(1, '+', 'more'));
+  return row;
 }
 
 /**
- * The rule editor for one type.
+ * The cards of one type's rules, and the tray beneath the one that is open.
  *
- * `options` carries the vocabulary the campaign has unlocked, the type's
- * `rules`, the server's `price` of them, and `onChange(rules, focus)`,
- * which is told the whole new list each time it changes and which control
- * to return the keyboard to once the list is redrawn. `name` is the type's,
- * and keeps one type's controls apart from another's.
+ * `options` carries the `vocabulary` the campaign has unlocked, the type's
+ * `rules`, the server's `price` of them and whether to show it (`costs`),
+ * and what is `open`: null, or `{index, side}` with the side whose tray of
+ * icons is out, if either is. `onOpen(open, focus)` is told what to open, and
+ * `onChange(rules, focus, open)` the whole new list each time it changes;
+ * `onHold(held)` is told while a card is being dragged, when nothing may be
+ * drawn again under it.
  */
-export function renderRuleEditor(ui, options) {
+export function renderCards(ui, options) {
   const { element, button } = ui;
-  const { vocabulary, rules, price, name, onChange } = options;
+  const { vocabulary, rules, price, costs, open, onOpen, onChange } = options;
   const most = (vocabulary && vocabulary.most_rules) || 16;
-  const wrap = element('div', { class: 'rule-editor' });
-  const key = (rest) => `${name}/${rest}`;
+  const wrap = element('div', { class: 'cards' });
+  const saying = element('p', { class: 'saying', 'aria-hidden': 'true' });
+  // which card is pointed at is not worth drawing the page again for, so the
+  // sentence is written where it stands. Nothing else here is
+  const speak = (text) => {
+    saying.textContent = text;
+  };
 
-  wrap.append(element('p', { class: 'small muted' },
-    'Rules are tried from the top, every turn. The first whose condition '
-    + 'holds and whose action can be carried out settles the turn; a unit '
-    + 'no rule settles gives no order and holds.'));
-
-  if (!rules.length) {
-    wrap.append(element('p', { class: 'notice no-rules' },
-      `${name} has no rules yet, so its units will stand where they are put.`));
-  }
-
-  const list = element('ol', { class: 'rules' });
+  const list = element('ol', { class: 'card-list' });
   rules.forEach((rule, index) => {
-    const priced = price && price.rules && price.rules[index];
-    const item = element('li', { class: 'rule' });
-    item.append(element('p', { class: 'rule-sentence' },
-      element('strong', {}, sentence(vocabulary, rule)),
-      priced ? element('span', { class: 'small muted rule-ticks' },
-        ` — test ${priced.test} tick${priced.test === 1 ? '' : 's'}, `
-        + `action up to ${priced.act}`) : null));
-
-    const controls = element('p', { class: 'rule-controls' });
     const number = index + 1;
-    for (const side of ['when', 'do']) {
-      const entries = vocabulary[LISTS[side]] || [];
-      const said = side === 'when' ? 'condition' : 'action';
-      const chooser = element('select', {
-        'aria-label': `${said} of rule ${number}`,
-        'data-focus': key(`rule/${index}/${side}`),
-      });
-      for (const entry of entries) {
-        chooser.append(element('option', { value: entry.id }, entry.label));
-      }
-      chooser.value = rule[side].id;
-      chooser.addEventListener('change', () => {
-        const entry = entryOf(vocabulary, side, chooser.value);
-        onChange(withPart(rules, index, side,
-                          partFor(entry, rule[side].value)),
-                 key(`rule/${index}/${side}`));
-      });
-      controls.append(element('span', { class: 'small muted' },
-                              side === 'when' ? 'when ' : ' do '), chooser);
-      const argument = renderArgument(
-        ui, entryOf(vocabulary, side, rule[side].id), rule[side].value,
-        `${said} of rule ${number}: how much`,
-        key(`rule/${index}/${side}/value`),
-        (value, focus) => onChange(
-          withPart(rules, index, side, { id: rule[side].id, value }), focus));
-      if (argument) controls.append(' ', argument);
-    }
-    item.append(controls);
+    const text = sentence(vocabulary, rule);
+    const isOpen = Boolean(open) && open.index === index;
+    const card = `card/${index}`;
+    const put = (next, focus, side) => onChange(
+      withPart(rules, index, side, next), focus, { index, side: null });
+    const move = (by) => {
+      const to = index + by;
+      if (to < 0 || to >= rules.length) return;
+      onChange(moved(rules, index, by), `card/${to}`,
+               isOpen ? { index: to, side: null } : null);
+    };
+    const remove = () => onChange(
+      without(rules, index),
+      rules.length > 1 ? `card/${Math.min(index, rules.length - 2)}`
+                       : 'card/add', null);
 
-    const after = (to) => (to === 0 ? key(`rule/${to}/down`)
-                                    : key(`rule/${to}/up`));
-    item.append(element('p', { class: 'rule-buttons' },
-      button('move up', () => onChange(moved(rules, index, -1),
-                                       after(index - 1)),
-             { class: 'small', disabled: index === 0,
-               'aria-label': `move rule ${number} up`,
-               'data-focus': key(`rule/${index}/up`) }),
-      ' ',
-      button('move down', () => onChange(
-        moved(rules, index, 1),
-        index + 1 === rules.length - 1 ? key(`rule/${index + 1}/up`)
-                                       : key(`rule/${index + 1}/down`)),
-             { class: 'small', disabled: index === rules.length - 1,
-               'aria-label': `move rule ${number} down`,
-               'data-focus': key(`rule/${index}/down`) }),
-      ' ',
-      button('remove', () => onChange(without(rules, index), key('add')),
-             { class: 'small danger',
-               'aria-label': `remove rule ${number}`,
-               'data-focus': key(`rule/${index}/remove`) })));
+    const item = element('li', {});
+    const face = element('div', {
+      class: `rule-card${isOpen ? ' open' : ''}`, tabindex: '0',
+      role: 'group', 'data-focus': card, 'data-card': index,
+      'aria-label': `rule ${number} of ${rules.length}: ${text}`,
+      'aria-keyshortcuts': 'Enter Alt+ArrowUp Alt+ArrowDown Delete',
+    });
+    const grip = element('span', { class: 'grip', 'aria-hidden': 'true',
+                                   title: 'drag to change the order' }, '⋮⋮');
+    grip.addEventListener('pointerdown', (event) => drag(
+      event, face, index, (by) => move(by), options.onHold));
+    face.append(grip, ...renderFace(ui, vocabulary, rule, (side, held) => {
+      const out = isOpen && open.side === side;
+      return button(held, () => onOpen(
+        out ? { index, side: null } : { index, side }, card), {
+        class: `card-half ${side}${out ? ' out' : ''}`, tabindex: '-1',
+        'aria-label': `change the ${side === 'when' ? 'condition' : 'action'}`
+          + ` of rule ${number}` });
+    }));
+    const other = otherOf(vocabulary, rule.do.id);
+    if (other) {
+      const { push } = faceOf(vocabulary, 'do', rule.do.id);
+      face.append(button('PUSH', () => onChange(
+        withPart(rules, index, 'do', partFor(other)), card, open), {
+        class: `push${push ? ' on' : ''}`, tabindex: '-1',
+        'aria-pressed': push ? 'true' : 'false',
+        'aria-label': `push: go even onto my own, rule ${number}`,
+        title: push ? 'It goes even onto your own'
+                    : 'Press to go even onto your own' }));
+    }
+    const priced = costs && price && price.rules && price.rules[index];
+    if (priced) {
+      face.append(element('span', { class: 'rule-ticks small muted' },
+        `${priced.test} + ${priced.act}`));
+    }
+    face.addEventListener('click', (event) => {
+      if (event.target.closest('button') || event.target.closest('.grip')) {
+        return;
+      }
+      onOpen(isOpen ? null : { index, side: null }, card);
+    });
+    face.addEventListener('keydown', (event) => {
+      if (event.target !== face) return;
+      const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+      if (event.altKey && by) move(by);
+      else if (event.key === 'Enter' || event.key === ' ') {
+        onOpen(isOpen ? null : { index, side: null }, card);
+      } else if (event.key === 'Delete') remove();
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    // an open card has its sentence beneath it already
+    const said = isOpen ? '' : text;
+    face.addEventListener('pointerenter', () => speak(said));
+    face.addEventListener('focus', () => speak(said));
+    item.append(face);
+    if (isOpen) {
+      item.append(renderOpen(ui, { vocabulary, rule, number, open, text,
+        rules, put, move, remove, onOpen, card, other,
+        onPush: () => onChange(withPart(rules, index, 'do', partFor(other)),
+                               'rule/push', open) }));
+    }
     list.append(item);
   });
   wrap.append(list);
 
   const fresh = firstRule(vocabulary);
-  const row = element('p', { class: 'rule-add' });
-  row.append(button('Add a rule', () => onChange(
-    rules.concat([fresh]), key(`rule/${rules.length}/when`)),
-    { 'data-focus': key('add'),
-      disabled: !fresh || rules.length >= most }));
-  if (rules.length >= most) {
-    row.append(element('span', { class: 'small muted' },
-                       ` A program holds at most ${most} rules.`));
-  }
-  wrap.append(row);
-
-  const doctrines = (vocabulary && vocabulary.doctrines) || [];
-  if (doctrines.length) {
-    const chooser = element('select', {
-      'aria-label': `a doctrine for ${name} to start from`,
-      'data-focus': key('doctrine'),
-    });
-    for (const doctrine of doctrines) {
-      chooser.append(element('option', { value: doctrine.name },
-                             `${doctrine.name}: ${doctrine.says}`));
-    }
-    wrap.append(element('p', { class: 'rule-doctrines' },
-      element('span', { class: 'small muted' }, 'Or start from a doctrine: '),
-      chooser, ' ',
-      button('Use its rules', () => {
-        const chosen = doctrines.find((each) => each.name === chooser.value);
-        if (chosen) onChange(chosen.rules.map((rule) => ({ ...rule })),
-                             key('add'));
-      }, { class: 'small', 'data-focus': key('doctrine/use') })));
-  }
-
-  const priceBox = renderPrice(ui, price, options.compute);
-  priceBox.dataset.price = name;
-  wrap.append(priceBox);
+  const full = rules.length >= most;
+  wrap.append(element('p', { class: 'card-add' },
+    button('+ CARD', () => onChange(
+      rules.concat([fresh]), `card/${rules.length}`,
+      { index: rules.length, side: 'when', fresh: true }),
+      { 'data-focus': 'card/add', disabled: !fresh || full }),
+    full ? element('span', { class: 'small muted' },
+                   ` ${most} cards are the most there may be.`) : null,
+    options.more || null));
+  wrap.append(saying);
   return wrap;
+}
+
+/** What is beneath an open card: its sentence, the tray of whichever half
+    was chosen, its numbers, and what else may be done with it. */
+function renderOpen(ui, held) {
+  const { element, button } = ui;
+  const { vocabulary, rule, number, rules, open, put, onOpen, card } = held;
+  const box = element('div', { class: 'card-open' });
+  box.append(element('p', { class: 'card-sentence' }, held.text));
+  const halves = element('p', { class: 'card-halves' });
+  for (const [side, word] of [['when', 'WHEN'], ['do', 'DO']]) {
+    const out = open.side === side;
+    halves.append(button(`${word} ${out ? '▴' : '▾'}`, () => onOpen(
+      { index: open.index, side: out ? null : side }, `rule/${side}`),
+      { class: 'small', 'aria-expanded': out ? 'true' : 'false',
+        'aria-label': `${side === 'when' ? 'conditions' : 'actions'} for `
+          + `rule ${number}`,
+        'data-focus': `rule/${side}` }), ' ');
+  }
+  box.append(halves);
+
+  if (open.side) {
+    const { side } = open;
+    const tray = element('div', { class: 'tray', role: 'group',
+      'aria-label': side === 'when' ? 'conditions' : 'actions' });
+    const now = faceOf(vocabulary, side, rule[side].id).icon;
+    for (const entry of faces(vocabulary, side)) {
+      const next = partFor(entry, rule[side].value);
+      tray.append(button([ruleIcon(entry.id), element('span', {},
+        words(vocabulary, side, next))], () => {
+        // a card just added goes on from its condition to its action
+        if (open.fresh && side === 'when') {
+          held.put(next, 'rule/do', side);
+          onOpen({ index: open.index, side: 'do' },
+                 `tray/${faceOf(vocabulary, 'do', rule.do.id).icon}`);
+        } else put(next, next.value === undefined ? card
+                                                  : `rule/${side}/more`, side);
+      }, { class: 'tray-icon', 'data-icon': entry.id,
+           'aria-pressed': entry.id === now ? 'true' : 'false',
+           'data-focus': `tray/${entry.id}` }));
+    }
+    box.append(tray);
+  }
+
+  for (const side of ['when', 'do']) {
+    const row = renderValue(ui, entryOf(vocabulary, side, rule[side].id),
+      side, rule[side].value,
+      (value, focus) => put({ id: rule[side].id, value }, focus, side));
+    if (row) box.append(row);
+  }
+
+  const last = rules.length - 1;
+  const row = element('p', { class: 'card-buttons' });
+  if (held.other) {
+    const { push } = faceOf(vocabulary, 'do', rule.do.id);
+    row.append(button('PUSH', held.onPush, {
+      class: `small push${push ? ' on' : ''}`, 'data-focus': 'rule/push',
+      'aria-pressed': push ? 'true' : 'false',
+      'aria-label': 'push: go even onto my own' }), ' ');
+  }
+  row.append(
+    button('▲', () => held.move(-1), { class: 'small',
+      disabled: open.index === 0, 'aria-label': `move rule ${number} up`,
+      'data-focus': 'rule/up' }), ' ',
+    button('▼', () => held.move(1), { class: 'small',
+      disabled: open.index === last, 'aria-label': `move rule ${number} down`,
+      'data-focus': 'rule/down' }), ' ',
+    button('TAKE OUT', held.remove, { class: 'small danger',
+      'aria-label': `take out rule ${number}`,
+      'data-focus': 'rule/remove' }));
+  box.append(row);
+  return box;
+}
+
+// how near its edge a list begins to scroll under a card being dragged
+const EDGE = 28;
+
+/**
+ * Drag a card to its place by its handle: pointer events, so that a finger
+ * does it as a mouse does. The card follows the pointer without the page
+ * being drawn again; where it is let go is what is changed.
+ */
+function drag(event, face, index, onMove, onHold) {
+  if (event.button) return;
+  event.preventDefault();
+  const item = face.parentNode;
+  const cards = [...item.parentNode.querySelectorAll('.rule-card')];
+  const middles = cards.map((card) => {
+    const box = card.getBoundingClientRect();
+    return box.top + box.height / 2;
+  });
+  const scroller = item.closest('.shop');
+  const from = { y: event.clientY,
+                 scroll: scroller ? scroller.scrollTop : 0 };
+  let to = index;
+  if (onHold) onHold(true);
+  face.classList.add('dragging');
+  const follow = (moving) => {
+    if (moving.pointerId !== event.pointerId) return;
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      if (moving.clientY < box.top + EDGE) scroller.scrollTop -= EDGE / 3;
+      if (moving.clientY > box.bottom - EDGE) scroller.scrollTop += EDGE / 3;
+    }
+    const gone = moving.clientY - from.y
+      + (scroller ? scroller.scrollTop - from.scroll : 0);
+    face.style.transform = `translateY(${gone}px)`;
+    const here = middles[index] + gone;
+    to = middles.filter((middle, at) => (at === index ? false
+                                                      : middle < here)).length;
+    cards.forEach((card, at) => {
+      card.classList.toggle('before', to < index && at === to);
+      card.classList.toggle('after', to > index && at === to);
+    });
+  };
+  const end = (over) => {
+    if (over.pointerId !== event.pointerId) return;
+    window.removeEventListener('pointermove', follow);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    face.classList.remove('dragging');
+    face.style.transform = '';
+    for (const card of cards) card.classList.remove('before', 'after');
+    if (onHold) onHold(false);
+    if (over.type === 'pointerup' && to !== index) onMove(to - index);
+  };
+  window.addEventListener('pointermove', follow);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+// how many parts the meter is in
+const PARTS = 20;
+
+/**
+ * The one meter: the most the rules can use of what the compute buys, and in
+ * words whether it fits. The ticks themselves are said only with `costs`.
+ */
+export function renderMeter(ui, price, costs) {
+  const { element } = ui;
+  const box = element('div', { class: 'thinking' });
+  if (!price) return box;
+  const lit = Math.min(PARTS, Math.ceil((price.most / price.cap) * PARTS));
+  const meter = element('span', { class: `meter${price.fits ? '' : ' over'}`,
+                                  'aria-hidden': 'true' });
+  for (let part = 0; part < PARTS; part += 1) {
+    meter.append(element('i', { class: part < lit ? 'on' : null }));
+  }
+  box.append(element('p', { class: 'meter-row' }, meter,
+    element('span', { class: 'small meter-says' },
+            price.fits ? 'thinking fits' : 'too much thinking')));
+  if (!price.fits) {
+    box.append(element('p', { class: 'notice can-halt small' },
+      'A turn can stop half way, with no order given. ',
+      price.compute_needed
+        ? `Compute ${price.compute_needed} would carry these cards.`
+        : 'No compute would carry these cards: take some out.'));
+  }
+  if (costs) {
+    box.append(element('p', { class: 'small muted most-cost' },
+      `${price.most} of ${price.cap} ticks at most`
+      + (price.before ? `, ${price.before} of them to listen first` : '')
+      + '. On each card: its test + its action.'));
+  }
+  return box;
 }
 
 /**
@@ -403,33 +586,34 @@ export function renderFolds(ui, name, folds, onToggle) {
   return wrap;
 }
 
+// what a status is called on a card, where it is not its own words
+const DID = { 'acted on': 'did this', 'tried and passed on': 'tried',
+              'halted here': 'stopped here' };
+
 /**
- * What a turn did with each rule of the program a unit ran: the rules in
- * order, each with a sign and its status in words.
+ * The cards a unit fought with and what a turn did with each. `rules` are the
+ * rules it was fought with and `trace` what the turn recorded of the unit,
+ * or null where it did not think. Nothing here can be changed.
  */
-export function renderRuleRun(ui, trace, turn) {
+export function renderCardsRun(ui, vocabulary, rules, trace) {
   const { element } = ui;
-  const box = element('div', { class: 'rule-run' });
-  box.append(element('h3', {},
-    `${trace.type || trace.unit}'s rules on turn ${turn}`));
-  const rules = trace.rules || [];
-  if (trace.slept) {
-    box.append(element('p', { class: 'small muted' },
-      'It was asleep this turn, so none of its rules was tried.'));
-  } else if (!rules.length) {
-    box.append(element('p', { class: 'small muted' },
-      'It has no rules, so it gave no order.'));
-  }
-  const list = element('ol', { class: 'rule-statuses' });
-  for (const rule of rules) {
-    const mark = statusMark(rule.status);
-    list.append(element('li', { class: `rule-status ${mark.css}` },
-      element('span', { class: 'sign', 'aria-hidden': 'true' }, mark.sign),
-      ' ',
-      element('span', { class: 'rule-said' }, rule.sentence),
-      ' — ',
-      element('strong', { class: 'status-words' }, rule.status)));
-  }
+  const box = element('div', { class: 'cards run' });
+  const list = element('ol', { class: 'card-list' });
+  rules.forEach((rule, index) => {
+    const ran = trace && !trace.slept && trace.rules && trace.rules[index];
+    const mark = ran ? statusMark(ran.status) : null;
+    const text = (trace && trace.rules && trace.rules[index]
+      && trace.rules[index].sentence) || sentence(vocabulary, rule);
+    const said = ran ? DID[ran.status] || ran.status : '';
+    list.append(element('li', {}, element('div', {
+      class: `rule-card${mark ? ` ${mark.css}` : ''}`, title: text },
+      element('span', { class: 'said' },
+              `rule ${index + 1} of ${rules.length}: ${text}`),
+      ...renderFace(ui, vocabulary, rule),
+      ran ? element('span', { class: 'did small' },
+        element('span', { class: 'sign', 'aria-hidden': 'true' }, mark.sign),
+        ` ${said}`) : null)));
+  });
   box.append(list);
   return box;
 }

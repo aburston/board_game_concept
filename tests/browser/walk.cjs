@@ -27,6 +27,7 @@ function walk(steps) {
     const args = JSON.parse(process.argv[2] || '{}');
     const browser = await chromium.launch();
     const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     try {

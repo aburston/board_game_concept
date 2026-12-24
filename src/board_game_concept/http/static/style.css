@@ -285,7 +285,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .speech-bubble .bubble-close { font-size: 1.25rem; line-height: 1; }
 /* small, so that it leaves most of the board in sight */
 .speech-bubble { font-size: 0.875rem; }
-.speech-bubble h3, .speech-bubble .rule-run h3 { margin: 0.4rem 0 0.2rem; font-size: 0.9rem; }
+.speech-bubble h3 { margin: 0.4rem 0 0.2rem; font-size: 0.9rem; }
 .speech-bubble p { margin: 0.25rem 0; }
 /* what the controller thought and ordered, a plain line under the rules */
 .speech-bubble .trace-detail {
@@ -295,8 +295,6 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   border: none;
   color: var(--ink-soft);
 }
-.speech-bubble .rule-run h3:first-child { margin-top: 0.25rem; }
-.speech-bubble .rule-statuses { margin: 0.2rem 0; }
 
 
 /* a unit moves by a change of transform; the transition is the animation */
@@ -603,44 +601,218 @@ button.link { background: none; border: none; color: var(--accent); text-decorat
 
 /* --- the campaign --- */
 
-/* the ladder: each step a card, saying in a word whether it is won, open or
-   not yet open; a step not yet open is faded as well as said to be */
-.ladder { list-style: none; padding: 0; margin: 0; }
-.ladder .rung h2 { margin-top: 0; }
-.ladder .rung.not-yet-open { opacity: 0.7; }
-.ladder .rung.won { box-shadow: inset 4px 0 0 var(--accent); }
 .campaign-entry h2 { margin-top: 0; }
-.formation-cost strong.over { color: var(--warn); }
-.formation-units select, .place-unit select { width: auto; display: inline-block; }
-.compare tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
-.compare tr.theirs td:first-child { box-shadow: inset 3px 0 0 var(--theirs); }
-.unlocks { margin-top: 0.25rem; }
-.fight-result h2 { margin-top: 0; }
-.fight-result.won { box-shadow: inset 4px 0 0 var(--accent); }
-.fight-result.lost { box-shadow: inset 4px 0 0 var(--danger); }
 
-/* the rule editor: a rule is a sentence, with the two choosers that make it
-   and the buttons that move it beneath */
-.rule-editor .rules { padding-left: 1.5rem; }
-.rule-editor .rule { margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
-.rule-editor .rule p { margin: 0.2rem 0; }
-.rule-editor select, .rule-editor input.rule-number { width: auto; display: inline-block; }
-.rule-editor input.rule-number { max-width: 5rem; }
+/* the rules' pictures and the stars. A player's own colour and the enemy's
+   mean here what they mean on the board, and each flag has its own shape */
+.rule-icon { width: 34px; height: 34px; flex: none; }
+.rule-icon .ink { fill: var(--ink); }
+.rule-icon .own { fill: var(--mine); }
+.rule-icon .enemy { fill: var(--theirs); }
+.rule-icon .health { fill: var(--health); }
+.rule-icon .energy { fill: var(--energy); }
+.rule-icon .accent { fill: var(--accent); }
+.mark-picture { width: 18px; height: 18px; flex: none; vertical-align: -3px; fill: var(--edge); }
+.mark-picture.star { fill: var(--warn); }
+.stars { display: inline-flex; gap: 4px; }
+
+/* the map: a place to a level, with its number, its stars or its lock */
+.map { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.8rem; }
+.place { display: flex; }
+.place-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.8rem 0.5rem; text-align: center; color: var(--ink); text-decoration: none; border: 2px solid var(--line); background: var(--card); }
+a.place-card:hover { border-color: var(--ink); }
+.place.open .place-card { border-color: var(--accent); background: var(--accent-soft); }
+.place.not-yet-open .place-card { color: var(--ink-soft); border-style: dashed; }
+.place-number { font-family: var(--mono); font-size: 1.3rem; line-height: 1; }
+.place-card .sprite-picture { width: 60px; height: 40px; }
+.place-card .lock { width: 32px; height: 32px; margin: 4px; }
+.place-name { font-size: 0.9rem; }
+.place-says { color: var(--accent); font-weight: 700; }
+
+/* a level is one screen: it fills the window, which does not scroll, and has
+   a heading of its own in place of the page's */
+body.playing { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.playing > #chrome { display: none; }
+/* what is said is said over the heading, where nothing is waiting to be
+   pressed */
+body.playing > .say { inset-block: 0.3rem auto; pointer-events: none; }
+body.playing > main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
+.level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.level > .notice, .level > .waiting { margin: 1rem; }
+.level-top { flex: none; display: flex; align-items: center; gap: 0.9rem; padding: 0.45rem 1rem; border-bottom: 2px solid var(--line); background: var(--card); white-space: nowrap; }
+.level-top h1 { margin: 0; --pixel: 2px; flex-wrap: nowrap; }
+.level-top .level-name { overflow: hidden; text-overflow: ellipsis; }
+.to-map { font-weight: 700; text-decoration: none; font-size: 0.9rem; }
+.level-who { margin-left: auto; color: var(--ink-soft); }
+.level-who a, .level-who button.link { color: var(--ink-soft); }
+
+/* the board takes the height that is left, and the workshop scrolls inside
+   itself beside it */
+.level-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 27rem; gap: 1rem; padding: 0.75rem 1rem; }
+.level-left { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.stage { flex: 1; min-height: 0; position: relative; }
+.stage .field { position: absolute; inset: 0; }
+.stage .board { display: block; width: 100%; height: 100%; max-height: none; }
+/* where the keyboard is on the board is drawn only while it is there */
+.stage .board .cursor { display: none; }
+.stage .field:focus-visible .board .cursor { display: inline; }
+
+/* one height, whatever is in it, so that nothing in it moves the board */
+.level-bar { flex: none; height: 3.4rem; display: flex; align-items: center; gap: 1rem; }
+.level-bar .line { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 0.5rem; line-height: 1.25; }
+.level-bar .asks { font-size: 1.05rem; }
+.level-bar .refusal { color: var(--warn); }
+.level-bar .refusal::before { content: "!"; font-weight: 700; border: 2px solid; padding: 0 0.4rem; }
+.level-bar .bar-buttons { flex: none; margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.level-bar button { min-height: 0; white-space: nowrap; }
+.level-bar .fight { font-size: 1.15rem; padding: 0.5rem 1.6rem; }
+.level-bar .scrubber { flex: 1; min-width: 4rem; padding: 0; accent-color: var(--accent); }
+.level-bar .turn-now { white-space: nowrap; font-size: 1.05rem; }
+button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+button[aria-disabled="true"] { opacity: 0.45; }
+
+/* how a fight ended, over the board it ended on */
+.result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center; background: rgba(5, 6, 13, 0.82); overflow: auto; padding: 0.4rem; }
+.result h2 { margin: 0; --pixel: 7px; justify-content: center; }
+.result p { margin: 0; }
+.result .earned { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.6rem; }
+.result .earned li { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.9rem; }
+.result .earned .mark-picture { width: 44px; height: 44px; }
+.result .after { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.onward { font-size: 1.1rem; font-weight: 700; padding: 0.5rem 1.2rem; background: var(--accent); border: 2px solid var(--accent); color: var(--page); text-decoration: none; }
+
+/* the workshop */
+.shop { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; border: 2px solid var(--line); background: var(--card); padding: 0.7rem 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.shop > * { flex: none; }
+.shop p { margin: 0; }
+.shop[inert] { opacity: 0.55; }
+.shop button { min-height: 0; }
+.shop .panel { border: 2px solid var(--accent); padding: 0.6rem 0.7rem; display: grid; gap: 0.55rem; justify-items: start; }
+.shop .panel h2 { margin: 0; }
+.shop .panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.new-icons li { display: flex; align-items: center; gap: 0.5rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.tab { padding: 0.3rem 0.35rem; border-color: var(--line); background: var(--page); }
+.tab.on { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.tab .sprite-picture { width: 39px; height: 26px; display: block; }
+.tab.add { height: 2.55rem; color: var(--accent); border-color: var(--accent); border-style: dashed; font-weight: 700; font-size: 0.85rem; }
+.sprites { display: flex; flex-wrap: wrap; gap: 5px; }
+.sprite-choice { padding: 0.35rem 0.4rem; border-color: var(--line); background: var(--page); }
+.sprite-choice .sprite-picture { width: 48px; height: 32px; display: block; }
+.sprite-choice[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.type-name { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.type-name .name { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; }
+.type-name > button { margin-left: auto; }
+.shop .enemy { display: grid; gap: 0.7rem; }
+.looks form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.looks form input { margin-bottom: 0; }
+.looks label.symbol input { width: 3rem; }
+
+/* a statistic: what it is, its blocks, its figure, and a button either way */
+.stats { display: grid; gap: 0.3rem; }
+.stat { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) 1.9rem auto auto; align-items: center; gap: 0.45rem; }
+.stat .icon { width: 1.2rem; height: 1.2rem; }
+.stat .figure { text-align: right; font-variant-numeric: tabular-nums; }
+.pips { display: flex; flex-wrap: wrap; gap: 3px; }
+.pip { width: 17px; height: 17px; border: 2px solid var(--edge); }
+.pip[data-point] { cursor: pointer; }
+.stat.energy .pip { width: 7px; }
+.stat.energy .pip.ten { width: 17px; }
+.stat.attack .on { background: var(--attack); border-color: var(--attack); }
+.stat.health .on { background: var(--health); border-color: var(--health); }
+.stat.energy .on { background: var(--energy); border-color: var(--energy); }
+.stat.compute .on { background: var(--compute); border-color: var(--compute); }
+.step { width: 2rem; padding: 0.15rem 0; font-weight: 700; line-height: 1.3; }
+.budget { display: grid; gap: 0.25rem; }
+.budget .budget-blocks > span { width: 10px; height: 12px; }
+.budget .budget-blocks { gap: 2px; }
+.budget.over strong { color: var(--warn); }
+
+/* a rule is a card of two icons */
+.cards { display: grid; gap: 0.45rem; }
+.card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.rule-card { position: relative; display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.4rem; border: 2px solid var(--line); background: var(--page); cursor: pointer; }
+.rule-card:hover { border-color: var(--edge); }
+.rule-card.open { border-color: var(--accent); }
+.rule-card.dragging { z-index: 3; opacity: 0.9; border-color: var(--focus); }
+.rule-card.before { box-shadow: 0 -5px 0 var(--focus); }
+.rule-card.after { box-shadow: 0 5px 0 var(--focus); }
+.grip { align-self: stretch; display: grid; place-items: center; width: 1.5rem; margin-left: -0.3rem; color: var(--ink-soft); letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.card-half { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.2rem; border: 2px solid transparent; background: none; }
+.card-half.out { border-color: var(--accent); }
+.rule-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rule-value.word { font-size: 0.8rem; line-height: 1.1; max-width: 3.6rem; text-align: left; }
+.then { color: var(--ink-soft); font-size: 0.8rem; }
+.push { padding: 0 0.25rem; font-size: 0.7rem; font-weight: 700; line-height: 1.5; border: 2px dashed var(--edge); color: var(--ink-soft); background: none; }
+.push.on { border: 2px solid var(--accent); color: var(--page); background: var(--accent); }
+.rule-ticks { margin-left: auto; white-space: nowrap; }
+.card-open { border: 2px solid var(--accent); border-top: 0; padding: 0.5rem 0.6rem; display: grid; gap: 0.5rem; }
+.card-open .card-sentence { font-size: 0.9rem; }
+.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 5px; }
+.tray-icon { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.2rem; font-size: 0.72rem; line-height: 1.15; border-color: var(--line); background: var(--page); }
+.tray-icon .rule-icon { width: 44px; height: 44px; }
+.tray-icon[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.value-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.value-row .rule-icon { width: 24px; height: 24px; }
+.value-now { min-width: 2rem; text-align: center; }
+.card-add { display: flex; align-items: center; gap: 0.5rem; }
+.card-tools { margin-left: auto; display: inline-flex; gap: 0.4rem; }
+.saying { min-height: 2.6rem; font-size: 0.86rem; line-height: 1.5; color: var(--ink-soft); }
+.stock .doctrine { display: grid; gap: 0.15rem; text-align: left; width: 100%; }
+
+/* the one meter: how much of its thinking a type's cards can use */
+.thinking { display: grid; gap: 0.4rem; }
+.meter-row { display: flex; align-items: center; gap: 0.6rem; }
+.meter { display: flex; flex: 1; gap: 2px; }
+.meter i { flex: 1; height: 12px; border: 1px solid var(--edge); }
+.meter .on { background: var(--compute); border-color: var(--compute); }
+.meter.over .on { background: var(--warn); border-color: var(--warn); }
 .rule-folds .listing { font-size: 0.86rem; }
 .rule-folds .listing code { font-family: var(--mono); white-space: pre; }
 .rule-folds pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; max-height: 20rem; }
 .rule-folds .fold > div { max-height: 28rem; overflow: auto; }
 
-/* what a turn did with each rule. Every status has a sign and its words as
-   well as a tint, so that none is told by colour alone */
-.rule-run h3 { margin-top: 0.75rem; }
-.rule-statuses { padding-left: 1.5rem; }
-.rule-status { padding: 0.15rem 0.4rem; }
-.rule-status .sign { display: inline-block; width: 1.2rem; font-weight: 700; }
-.rule-status.acted-on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
-.rule-status.acted-on .status-words { color: var(--accent); }
-.rule-status.passed-on { box-shadow: inset 3px 0 0 var(--edge); }
-.rule-status.passed-over { color: var(--ink-soft); }
-.rule-status.not-reached { color: var(--ink-soft); }
-.rule-status.not-reached .status-words, .rule-status.passed-over .status-words { font-weight: 400; }
-.rule-status.halted-here { background: var(--warn-soft); color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+/* the cards of a unit being studied. The one it acted on has a thick edge
+   and an arrow as well as a tint, and each of the rest says what became of it
+   in words */
+.run .rule-card { cursor: default; }
+.did { margin-left: auto; text-align: right; }
+.did .sign { font-weight: 700; }
+.rule-card.acted-on { border: 4px solid var(--accent); background: var(--accent-soft); }
+.rule-card.acted-on .did { font-weight: 700; }
+.rule-card.passed-over, .rule-card.not-reached { color: var(--ink-soft); }
+.rule-card.halted-here { border-color: var(--warn); background: var(--warn-soft); }
+.rule-card.halted-here .did { color: var(--warn); font-weight: 700; }
+
+@media (max-width: 899px) {
+  /* the board and the button stay at the top, and the workshop scrolls under
+     them */
+  .level-top { padding: 0.35rem 0.6rem; gap: 0.6rem; }
+  .level-top .level-name { display: none; }
+  .level-main { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem; }
+  .level-left { flex: none; gap: 0.25rem; }
+  .stage { flex: none; height: min(100vw - 0.7rem, 55vh); height: min(100vw - 0.7rem, 55dvh); }
+  .shop { flex: 1; padding: 0.5rem; }
+}
+@media (max-width: 599px) {
+  .level-who { display: none; }
+  .level-bar { height: 5.2rem; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.3rem; }
+  .level-bar .line { flex: none; height: 2.3rem; font-size: 0.86rem; }
+  .level-bar .asks { font-size: 0.95rem; }
+  .level-bar .bar-buttons { justify-content: flex-end; }
+  .level-bar .bar-buttons .primary, .level-bar .skip { margin-left: auto; }
+  .result { gap: 0.55rem; }
+  .result h2 { --pixel: 4px; }
+  .result .earned { gap: 0.4rem 0.9rem; }
+  .result .earned .mark-picture { width: 32px; height: 32px; }
+  .pip { width: 12px; height: 15px; }
+  .stat.energy .pip { width: 5px; }
+  .stat.energy .pip.ten { width: 12px; }
+  .map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .shop .step, .shop .small, .shop .tab { padding: 0.5rem 0.7rem; }
+  .shop .step { width: 2.6rem; }
+  .level-bar .small { padding: 0.5rem 0.6rem; }
+}

@@ -388,51 +388,53 @@ TLS, as below.
 
 # The campaign
 
-The campaign is the game for one person, against the game itself. It is
-reached from the lobby: every account that may hold a seat is offered it
-there, beside the games, with the step it has reached; the observer, which
-is shared, has none. Its address is `#/campaign`, so it can be come back to
-directly.
+The campaign is the game for one person, against the game itself, and it is
+where a player who signs in arrives: at the furthest level they have reached,
+ready to play. The lobby, and with it the games played against people, is
+behind the **Multiplayer** link. The administrator and the observer arrive in
+the lobby; the observer, which is shared, has no campaign.
 
-You build one army a type at a time and fight your way up a ladder of eight
-steps with it, from a single unit walking at a flag post to the whole stock
-army at the full 320 points; once the eighth is won, the other shipped
-doctrines are offered as fights of their own. Each step is a fight on the
-full 8×8 board against an opponent you can read before you meet it:
+There are eight levels, from a single unit walking at a flag post to the whole
+stock army at the full 320 points, each on the full 8×8 board. Designing your
+units is the game, and a level is one screen to do it on:
 
-* **the briefing** says what the step teaches, the points you may spend, how
-  many types you may use, and what it unlocks for your rules; it draws the
-  opponent's units where they will stand, with its flag, and lists each
-  opposing type's attack, health and energy beside your own. How an
-  opponent thinks is never shown, as it is not shown of any opponent.
-* **the army** is where a type is designed - its four numbers, with the cost
-  moving as you choose them - and where its program is built: a list of
-  rules, each a condition and an action chosen from what you have unlocked,
-  read as a sentence such as "when my energy is below a step and a strike,
-  sleep 1 turn". Every rule shows what it costs in ticks, and the program
-  shows the most a turn can cost against what the type's compute buys,
-  saying so when it could halt. The C the rules become, and the machine code
-  that C compiles to, are folded beneath them for whoever wants to read
-  them. Nothing is typed as code. `RULE_LANGUAGE.md` lists every condition
-  and action, what it costs and which step unlocks it.
-* **the formation** is filled in for you from your army, against the step's
-  budget, and you can change it: drag a unit, or choose it and then a
-  square, place more, take units back and choose who carries the flag -
-  all of it from the keyboard as well.
-* **the fight** is played to its end at once, by your rules and the
-  opponent's programs, as any game is; you are told how it ended and what it
-  opened, and it opens in the replay, where choosing one of your units shows
-  each of its rules saying what that turn did with it: not reached, passed
-  over, tried and passed on, acted on, or halted here.
+* **the board** shows the opponent where it will stand and your own units
+  where you have put them. Press a unit and then a square to move it, or drag
+  it; press an empty square to put another of the chosen type there; press a
+  unit to give it the flag or take it back. Press one of the opponent's to read
+  its attack, health and energy. How it thinks is never shown.
+* **the workshop**, beside the board, holds one type at a time, with a tab for
+  each. A type begins as a sprite you choose. Its attack, health, energy and
+  compute are blocks you press or raise and lower, and beneath them are the
+  points you have left. Everything is kept as you change it.
+* **its cards** are its program. Each has two icons: when, and what to do. A
+  unit does the first of its cards that it can, so their order is the program:
+  drag a card by its handle, or press `Alt` with `↑` or `↓`. **+ CARD** opens
+  the tray of icons you have unlocked, and a card pointed at is read out as a
+  sentence. One meter shows how much of its thinking the type is using, and
+  says when it is too much. **Costs** shows what each card costs, **Stock**
+  starts from one of the game's own doctrines, and the C the cards become is
+  folded beneath them. `RULE_LANGUAGE.md` lists every icon, what it means and
+  what it costs.
+* **Hint** says what the level teaches, and what its stars ask.
 
-One win opens the next step for good, gives your army room for one more
-type and unlocks more to build rules from; a loss locks nothing. Every step
-you have opened can be fought again, with whatever you have changed since,
-and the fight that first won it and the latest fight are kept to be watched.
-Each win is scored in points spent, turns taken and ticks of thinking, and
-the best of each is kept. Once the last step is won the army may hold as
-many types as you like, and the other armies the game ships are offered as
-open fights at the full budget.
+**FIGHT** plays it out and shows it at once on the same board, two turns a
+second; how it ends is told when it ends. **SKIP** goes to the end. A win opens
+the next level and its new icons and, for most levels, makes room for another
+type; it earns up to three stars, for points spent, turns taken and thinking
+done, and a star once earned is kept. Losing costs nothing: **TRY AGAIN** puts
+everything back as you left it. **Study it** goes through the fight turn by
+turn: choose any of your units to see which of its cards it acted on and what
+became of the others. The latest fight and the first win of every level are
+kept to be studied.
+
+**◀ MAP** shows every level with its stars, and which are still locked. Any
+level you have opened can be played again. After the eighth, the other armies
+the game ships are offered on the map as open fights at the full budget, and
+your army may hold as many types as you like.
+
+Each level has an address, `#/campaign/level/<number>`, and the map is
+`#/campaign`.
 
 ## The campaign over HTTP
 

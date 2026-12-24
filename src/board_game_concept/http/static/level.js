@@ -1,0 +1,982 @@
+// One level of the campaign, on one screen: the board, the workshop beside it
+// and the button that fights.
+//
+// The screen is in one of four states, and stays where it is through them
+// all: `building`, while the army and its formation are being changed;
+// `showing`, from the press of Fight to the last turn worth showing;
+// `shown`, with the result over the board; and `studying`, going through a
+// kept fight turn by turn. The address says which level this is and nothing
+// finer.
+//
+// Two things are held here and nowhere else. Every change goes through one
+// queue, in the order it was made, and a fight waits for the end of it. And
+// what the server answers of a fight is `withheld` until its last turn is on
+// the screen: nothing that draws may look there.
+
+import * as api from './api.js';
+import { state, set, say, tell, lost, element, button, link, signOutButton,
+         freshReplay } from './app.js';
+import { renderBoard, describeUnit } from './board.js';
+import { unitsOf, flagsOf, marksFrom } from './play.js';
+import { markPicture, ruleIcon } from './sprites.js';
+import { faceOf } from './rules.js';
+import { forgetTurns, pause, play, showThrough, showTurn, stepTurn,
+         watchThrough } from './turns.js';
+import { readFolds, renderWorkshop } from './workshop.js';
+
+// how long a turn is shown, in thousandths of a second, and as the speed a
+// studied fight plays at
+const BEAT = 500;
+
+const OURS = 2;
+const THEIRS = 1;
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** A level nobody has touched yet. */
+export function freshLevel() {
+  return {
+    key: null,
+    phase: 'building',
+    type: null,         // the type in the workshop
+    reading: null,      // the opposing type being read in its place
+    picked: null,       // the unit of the formation that is picked up
+    cursor: { x: 3, y: 6 },
+    open: null,         // the card that is open, as `renderCards` has it
+    adding: false,      // whether a sprite is being chosen for a new type
+    looks: null,        // a type's name and symbol as they are being typed
+    removing: false,    // whether its removal is waiting to be confirmed
+    hint: false,        // whether the hint is out
+    fresh: false,       // whether the level's new icons are being introduced
+    stock: false,       // whether the stock doctrines are out
+    costs: false,       // whether what thinking costs is shown
+    folds: {},          // by type: the C and the machine code, where opened
+    record: null,       // the turn being shown for the first time
+    withheld: null,     // how the fight being shown ends: not to be drawn
+    result: null,       // how the fight just shown ended
+    fight: null,        // the kept fight being shown or studied
+    studied: null,      // the unit being studied, as `player/name`
+    studiedType: null,  // and its type, for when it is gone from the board
+    making: false,      // whether a new type has been asked for
+  };
+}
+
+const here = () => state.campaign.level;
+
+/** The level's screen, if it is the one that is up. */
+function isUp(key) {
+  return state.route.name === 'campaign' && state.route.view === 'level'
+    && state.route.key === key;
+}
+
+// --- what the server last said is kept, and what is shown of it
+//
+// A change is on the screen before it is kept. What is kept is held apart, so
+// that a change that is refused, or never answered, can be taken off again.
+
+let kept = { army: null, formation: null };
+
+function hold(army, formation) {
+  const held = state.campaign;
+  kept = { army, formation };
+  held.army = structuredClone(army);
+  held.formation = structuredClone(formation);
+  const level = here();
+  const names = army.types.map((type) => type.name);
+  if (!names.includes(level.type)) {
+    const [first] = (formation && formation.units) || [];
+    level.type = (first && first.type) || names[0] || null;
+  }
+  const units = (formation && formation.units) || [];
+  if (!units.some((unit) => unit.name === level.picked)) level.picked = null;
+}
+
+async function readAgain(at) {
+  const { key } = here();
+  const [army, formation] = await Promise.all(
+    [api.readArmy(), api.readFormation(key)]);
+  await letGo();
+  // something was changed while this was being read: it is read again later
+  if (at !== changes || here().key !== key) return;
+  hold(army.army, formation.formation);
+  await readFolds();
+}
+
+// while something is being dragged nothing is drawn again under it
+let holding = null;
+
+export function dragging(on) {
+  if (on) {
+    if (holding) return;
+    let release;
+    const released = new Promise((done) => { release = done; });
+    holding = { released, release };
+  } else if (holding) {
+    holding.release();
+    holding = null;
+  }
+}
+
+const letGo = () => (holding ? holding.released : Promise.resolve());
+
+// --- the queue
+
+const waiting = [];
+let running = null;
+let sending = false;
+let changes = 0;
+
+/**
+ * Change something: `show` puts it on the screen now, and `send` has it kept
+ * when its turn comes. A change of the same `key` as the last one waiting
+ * takes its place, so that holding a button down asks once.
+ */
+export function change(key, send, show, focus) {
+  if (show) show();
+  changes += 1;
+  const last = waiting[waiting.length - 1];
+  if (key && last && last.key === key) last.send = send;
+  else waiting.push({ key, send });
+  if (!running) running = keepAll().finally(() => { running = null; });
+  if (focus) state.campaign.focus = focus;
+  set({});
+}
+
+/** Whether everything that was changed is kept, once it is known. */
+export const settled = () => running || Promise.resolve(true);
+
+async function keepAll() {
+  let all = true;
+  do {
+    sending = true;
+    while (waiting.length) {
+      const next = waiting.shift();
+      try {
+        await next.send();
+      } catch (error) {
+        // what was to come after it was built on it
+        waiting.length = 0;
+        all = false;
+        notKept(error);
+      }
+    }
+    sending = false;
+    try {
+      await readAgain(changes);
+    } catch (error) {
+      if (!waiting.length) {
+        all = false;
+        hold(kept.army, kept.formation);
+        notKept(error);
+      }
+    }
+    // letting go may itself be a change
+    await letGo();
+  } while (waiting.length);
+  set({});
+  return all;
+}
+
+function notKept(error) {
+  if (error.unreachable) {
+    say('That change is not kept: the server did not answer.');
+    lost();
+  } else {
+    say(error.message);
+  }
+}
+
+window.addEventListener('beforeunload', (event) => {
+  if (sending || waiting.length) event.preventDefault();
+});
+
+// --- opening a level, and leaving it
+
+const SEEN = 'board-game/icons-seen';
+
+function seen() {
+  try {
+    return JSON.parse(window.localStorage.getItem(SEEN)) || {};
+  } catch {
+    return {};
+  }
+}
+
+/** Say the icons a level unlocks have been shown to this account here. */
+function markSeen(key) {
+  const held = seen();
+  held[state.account.username] = [
+    ...new Set((held[state.account.username] || []).concat([key]))];
+  try {
+    window.localStorage.setItem(SEEN, JSON.stringify(held));
+  } catch {
+    // a browser that keeps nothing shows them again
+  }
+}
+
+export async function loadLevel(key) {
+  const held = state.campaign;
+  // what was changed on the level before is kept before anything is read
+  await settled();
+  endFight();
+  const was = held.level;
+  held.level = was.key === key ? { ...was, phase: 'building', result: null }
+    : { ...freshLevel(), key, type: was.type };
+  const [{ campaign: overview }, { briefing }] = await Promise.all(
+    [api.readCampaign(), api.readBriefing(key)]);
+  let read = null;
+  if (briefing.state !== 'not yet open') {
+    read = await Promise.all([api.readArmy(), api.readFormation(key),
+                              api.readVocabulary()]);
+  }
+  if (!isUp(key)) return;
+  held.overview = overview;
+  held.briefing = briefing;
+  held.formation = null;
+  if (!read) return;
+  const [army, formation, vocabulary] = read;
+  held.vocabulary = vocabulary.vocabulary;
+  hold(army.army, formation.formation);
+  held.level.fresh = briefing.unlocks.length > 0
+    && !(seen()[state.account.username] || []).includes(key);
+}
+
+export function putIconsAway() {
+  const level = here();
+  markSeen(level.key);
+  level.fresh = false;
+  state.campaign.focus = 'tab';
+  set({});
+}
+
+/** Leave the level: nothing it was showing goes on. */
+export function leaveLevel() {
+  endFight();
+  here().phase = 'building';
+  here().result = null;
+}
+
+// --- the fight
+
+let visit = 0;       // which fight, or which look at one, is wanted
+let showing = null;
+let theirSpeed = null;
+
+/** End whatever is being fought, shown or studied. */
+function endFight() {
+  visit += 1;
+  if (showing) showing.stop();
+  showing = null;
+  forgetTurns();
+  watchThrough(null);
+  if (theirSpeed !== null) {
+    state.replay = freshReplay([], theirSpeed);
+    theirSpeed = null;
+  }
+  const level = here();
+  level.record = null;
+  level.withheld = null;
+  level.fight = null;
+  level.studied = null;
+}
+
+/** Back to the workshop, with everything as it was left. */
+export function build(focus) {
+  endFight();
+  const level = here();
+  level.phase = 'building';
+  level.result = null;
+  tell('');
+  state.campaign.focus = focus || 'fight';
+  set({});
+}
+
+function giveUp(error) {
+  build();
+  if (error.unreachable) {
+    say('The server did not answer.');
+    lost();
+  } else say(error.message);
+}
+
+// a fight's record opens on the empty board, before anybody is on it: what is
+// shown and studied begins with both armies in their places
+const played = (fought) => fought.turns.filter((turn) => turn > 0);
+
+export async function fight() {
+  const held = state.campaign;
+  const level = here();
+  const { key } = level;
+  endFight();
+  const mine = visit;
+  level.phase = 'showing';
+  level.result = null;
+  level.picked = null;
+  level.reading = null;
+  held.focus = 'skip';
+  tell('The fight has begun.');
+  set({});
+  try {
+    const all = await settled();
+    if (mine !== visit) return;
+    if (!all) {
+      build();
+      return;
+    }
+    if (held.formation.refusal) {
+      build();
+      say(`This cannot be fought yet: ${held.formation.refusal}.`);
+      return;
+    }
+    const answer = (await api.fightStep(key)).fight;
+    if (mine !== visit) return;
+    const fought = (await api.readFight(key, 'latest')).fight;
+    if (mine !== visit) return;
+    level.withheld = { result: answer, fight: fought };
+    showing = showThrough({
+      read: (turn) => api.readFightTurn(key, 'latest', turn, false),
+      turns: played(fought),
+      until: answer.shown_until,
+      beat: BEAT,
+      show: (record) => {
+        level.record = record;
+        set({});
+      },
+      done: tellResult,
+      failed: giveUp,
+    });
+    set({});
+  } catch (error) {
+    if (mine === visit) giveUp(error);
+  }
+}
+
+/** The last turn is on the screen: say how it ended. */
+async function tellResult() {
+  const held = state.campaign;
+  const level = here();
+  level.result = level.withheld.result;
+  level.fight = level.withheld.fight;
+  level.withheld = null;
+  level.phase = 'shown';
+  showing = null;
+  held.focus = 'onward';
+  const { word, why } = verdict(level.result, level.record);
+  tell(`${word}. ${why}.`);
+  set({});
+  // the level's stars, and whatever a win opened, now that it is told
+  try {
+    const { key } = level;
+    const [overview, briefing, vocabulary, army, formation] =
+      await Promise.all([api.readCampaign(), api.readBriefing(key),
+                         api.readVocabulary(), api.readArmy(),
+                         api.readFormation(key)]);
+    // a fight begun since is not to be told by what is read here
+    if (!isUp(key) || here().phase === 'showing') return;
+    held.overview = overview.campaign;
+    held.briefing = briefing.briefing;
+    held.vocabulary = vocabulary.vocabulary;
+    if (!waiting.length && !sending) hold(army.army, formation.formation);
+    set({});
+  } catch (error) {
+    say(error.message);
+  }
+}
+
+/** How a fight ended: a word for it, and why in a few more. */
+export function verdict(result, record) {
+  const outcome = result.outcome || {};
+  const on = `on turn ${outcome.turn}`;
+  if (result.result === 'won') {
+    const stands = ((record && record.units) || []).some(
+      (unit) => unit.player === THEIRS && unit.flag && unit.health > 0);
+    return { word: 'You win', why: stands
+      ? `They could not go on ${on}` : `Their flag fell ${on}` };
+  }
+  if (result.result === 'lost') {
+    return { word: 'You lose', why: result.flag_fell
+      ? `Your flag fell ${on}` : `Your army could not go on ${on}` };
+  }
+  if (result.result === 'drawn') {
+    return { word: 'Draw', why: `Both were out ${on}` };
+  }
+  const why = {
+    quiet: 'Nothing more was going to happen',
+    repeated: 'It was going round and round',
+    cap: `Nobody had won by turn ${outcome.turn}`,
+  }[outcome.reason] || 'Nobody could go on';
+  return { word: 'Stalemate', why };
+}
+
+// --- studying a fight
+
+export async function study(which, from) {
+  const held = state.campaign;
+  const level = here();
+  const { key } = level;
+  endFight();
+  const mine = visit;
+  try {
+    const fought = (await api.readFight(key, which)).fight;
+    if (mine !== visit) return;
+    level.phase = 'studying';
+    level.result = null;
+    level.fight = fought;
+    level.picked = null;
+    theirSpeed = state.replay.speed;
+    state.replay = freshReplay(played(fought), 1000 / BEAT);
+    const game = { number: OURS };
+    watchThrough(game, {
+      readTurn: (turn, known) => api.readFightTurn(key, which, turn, known),
+      readListing: (type) => api.readFightProgram(key, which, type),
+    });
+    held.focus = 'study/play';
+    await showTurn(game, from === undefined ? played(fought)[0] : from);
+    if (mine !== visit) return;
+    studyFirst();
+  } catch (error) {
+    if (mine === visit) giveUp(error);
+  }
+}
+
+/** Begin with a unit of the type that was in the workshop. */
+function studyFirst() {
+  const level = here();
+  const { record } = state.replay;
+  if (!record) return;
+  const ours = record.units.filter((unit) => unit.player === OURS);
+  const unit = ours.find((each) => each.type === level.type) || ours[0];
+  if (unit && !level.studied) level.studied = `${unit.player}/${unit.name}`;
+  set({});
+}
+
+const turnBounds = () => {
+  const { turns } = state.replay;
+  return [turns[0], turns[turns.length - 1]];
+};
+
+const study_ = { number: OURS };
+const goTo = (turn) => { pause(); showTurn(study_, turn); };
+const step = (by) => { pause(); stepTurn(study_, by); };
+const playOrStop = () => (state.replay.playing ? pause() : play(study_));
+
+window.addEventListener('keydown', (event) => {
+  if (state.route.name !== 'campaign' || state.route.view !== 'level') return;
+  const target = event.target || {};
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const level = here();
+  if (level.phase !== 'studying') return;
+  const pressing = ['BUTTON', 'A'].includes(target.tagName);
+  if (event.key === 'ArrowLeft') step(-1);
+  else if (event.key === 'ArrowRight') step(1);
+  else if (event.key === 'Home') goTo(turnBounds()[0]);
+  else if (event.key === 'End') goTo(turnBounds()[1]);
+  else if (event.key === ' ' && !pressing) playOrStop();
+  else return;
+  event.preventDefault();
+});
+
+// --- the formation, on the board
+
+const changeFormation = (send, show, focus) => {
+  const { key } = here();
+  change(null, () => send(key), show, focus);
+};
+
+const unitOf = (name) => state.campaign.formation.units.find(
+  (unit) => unit.name === name);
+
+function moveTo(name, x, y) {
+  const { formation } = state.campaign;
+  if (!formation.rows.includes(y) || x < 0 || x >= formation.size_x) {
+    say('That half of the board is the opponent\'s.');
+    return;
+  }
+  changeFormation((key) => api.moveUnit(key, name, x, y), () => {
+    here().picked = null;
+    const unit = unitOf(name);
+    // two on one square are the server's to refuse, and are not drawn
+    if (formation.units.some((each) => each.x === x && each.y === y)) return;
+    unit.x = x;
+    unit.y = y;
+  });
+}
+
+export function giveFlag(name) {
+  changeFormation((key) => api.chooseFlag(key, name), () => {
+    for (const unit of state.campaign.formation.units) {
+      unit.flag = unit.name === name;
+    }
+    state.campaign.formation.flag = name;
+  }, 'board');
+}
+
+export function takeBack(name) {
+  const { formation } = state.campaign;
+  changeFormation((key) => api.takeBackUnit(key, name), () => {
+    const unit = unitOf(name);
+    formation.units = formation.units.filter((each) => each !== unit);
+    formation.cost -= unit.cost;
+    here().picked = null;
+  }, 'board');
+}
+
+/** Choose a square of the board, however it was chosen. */
+function press(x, y) {
+  const level = here();
+  const { briefing, formation } = state.campaign;
+  level.cursor = { x, y };
+  const at = (units) => units.find((unit) => unit.x === x && unit.y === y);
+  if (level.phase === 'studying') {
+    const unit = at(((state.replay.record || {}).units) || []);
+    if (unit) level.studied = `${unit.player}/${unit.name}`;
+    set({});
+    return;
+  }
+  const own = at(formation.units);
+  const enemy = at(briefing.opponent.units);
+  if (enemy) {
+    level.picked = null;
+    level.reading = enemy.type;
+    level.adding = false;
+    set({});
+  } else if (own) {
+    level.picked = level.picked === own.name ? null : own.name;
+    if (level.type !== own.type) {
+      level.open = null;
+      level.looks = null;
+      level.removing = false;
+    }
+    level.type = own.type;
+    level.stock = false;
+    level.reading = null;
+    level.adding = false;
+    set({});
+  } else if (level.picked) {
+    moveTo(level.picked, x, y);
+  } else if (!formation.rows.includes(y)) {
+    say('That half of the board is the opponent\'s.');
+  } else if (level.reading) {
+    level.reading = null;
+    set({});
+  } else if (level.type) {
+    changeFormation((key) => api.placeUnit(key, level.type, x, y));
+  } else {
+    say('Choose a sprite first: that makes your first type.');
+  }
+}
+
+function onBoardKey(event) {
+  const level = here();
+  const { briefing, formation } = state.campaign;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const studying = level.phase === 'studying';
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const by = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0],
+               // the arrows go through the turns of a fight being studied
+               ...(studying ? {} : {
+                 ArrowUp: [0, -1], ArrowLeft: [-1, 0],
+                 ArrowDown: [0, 1], ArrowRight: [1, 0] }) }[key];
+  if (by) {
+    const { x, y } = level.cursor;
+    level.cursor = {
+      x: Math.min(Math.max(x + by[0], 0), briefing.size_x - 1),
+      y: Math.min(Math.max(y + by[1], 0), briefing.size_y - 1) };
+    tell(sayAt(level.cursor));
+    set({});
+  } else if (key === 'Enter' || (key === ' ' && !studying)) {
+    press(level.cursor.x, level.cursor.y);
+    tell(sayAt(level.cursor));
+  } else if (!studying && level.picked && key === 'f') giveFlag(level.picked);
+  else if (!studying && level.picked && key === 'Delete') {
+    takeBack(level.picked);
+  } else if (!studying && key === 'Escape' && (level.picked || level.reading)) {
+    level.picked = null;
+    level.reading = null;
+    set({});
+  } else return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/** What stands on a square, in words. */
+function sayAt({ x, y }) {
+  const unit = onTheBoard().units.find((each) => each.x === x && each.y === y);
+  const { formation } = state.campaign;
+  const half = !unit && here().phase === 'building' && formation
+    && !formation.rows.includes(y) ? ', the opponent\'s half' : '';
+  return `(${x}, ${y}): ${unit
+    ? describeUnit(unit, unit.player === OURS)
+      + (unit.flag ? ', carrying the flag' : '')
+      + (here().picked === unit.name ? ', picked up' : '')
+    : `empty${half}`}`;
+}
+
+// --- the screen
+
+/** A level's three stars, whole for each it has. */
+export function renderStars(held) {
+  const box = element('span', { class: 'stars', role: 'img',
+                                'aria-label': `${held} of 3 stars` });
+  for (let star = 0; star < 3; star += 1) {
+    box.append(markPicture(star < held ? 'star' : 'hollowStar'));
+  }
+  return box;
+}
+
+export function renderLevel() {
+  const held = state.campaign;
+  const level = held.level;
+  const brief = held.briefing;
+  const { key } = state.route;
+  const wrap = element('div', { class: 'level' });
+  if (!brief || brief.key !== key) {
+    wrap.append(renderTop(null), element('p', {
+      class: state.busy ? 'waiting' : 'notice' },
+    state.busy ? 'Loading' : 'There is no such level.'));
+    return wrap;
+  }
+  wrap.append(renderTop(brief));
+  if (brief.state === 'not yet open') {
+    wrap.append(element('p', { class: 'notice not-open' },
+      brief.step
+        ? `Level ${brief.step} is locked: win level ${brief.step - 1} first.`
+        : `${brief.name} is offered once the last level is won.`));
+    return wrap;
+  }
+  if (!held.formation || !held.army) {
+    wrap.append(element('p', { class: 'waiting' }, 'Loading'));
+    return wrap;
+  }
+  wrap.dataset.phase = level.phase;
+  const scrolled = document.querySelector('.level .shop');
+  const top = scrolled ? scrolled.scrollTop : 0;
+  const shop = renderWorkshop();
+  wrap.append(element('div', { class: 'level-main' },
+    element('div', { class: 'level-left' }, renderStage(brief),
+            renderBar(brief)), shop));
+  // the page is drawn again at every change, and the workshop is left where
+  // it was scrolled to
+  queueMicrotask(() => { shop.scrollTop = top; });
+  return wrap;
+}
+
+function renderTop(brief) {
+  const top = element('div', { class: 'level-top' });
+  top.append(link('◀ MAP', '#/campaign', { class: 'to-map',
+                                           'data-focus': 'map' }));
+  if (brief) {
+    top.append(element('h1', {}, brief.step ? `Level ${brief.step}`
+                                            : brief.name));
+    if (brief.targets) top.append(renderStars(brief.stars.length));
+    if (brief.step) {
+      top.append(element('span', { class: 'level-name muted' }, brief.name));
+    }
+  }
+  top.append(element('span', { class: 'level-who small' },
+    link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ',
+    state.account.username, ' · ', signOutButton()));
+  return top;
+}
+
+/** What is on the board, whatever the level is doing. */
+function onTheBoard() {
+  const level = here();
+  const { briefing, formation, army } = state.campaign;
+  const record = level.phase === 'studying' ? state.replay.record
+    : level.record;
+  if (record) {
+    const units = unitsOf(record);
+    const ours = new Set(units.filter((unit) => unit.player === OURS)
+      .map((unit) => unit.name));
+    return { units, turn: record.turn, flags: flagsOf(record, units),
+             marks: marksFrom(record.events, (name) => ours.has(name)) };
+  }
+  const drawn = (types, player) => (unit) => {
+    const type = types.find((each) => each.name === unit.type) || {};
+    return { ...unit, player, sprite: type.sprite || unit.sprite,
+             attack: type.attack, health: type.health, energy: type.energy };
+  };
+  const units = briefing.opponent.units
+    .map(drawn(briefing.opponent.types, THEIRS))
+    .concat(formation.units.map(drawn(army.types, OURS)));
+  return { units, turn: 0, marks: new Map(), flags: flagsOf({}, units) };
+}
+
+function renderStage(brief) {
+  const level = here();
+  const { formation } = state.campaign;
+  const building = level.phase === 'building';
+  const studying = level.phase === 'studying';
+  const { units, turn, flags, marks } = onTheBoard();
+  const chosen = studying ? level.studied
+    : building && level.picked && `${OURS}/${level.picked}`;
+  const drawn = renderBoard({
+    size_x: brief.size_x, size_y: brief.size_y, empty: '.',
+    rows: Array.from({ length: brief.size_y },
+                     () => Array(brief.size_x).fill('.')),
+  }, units, {
+    mine: OURS, turn, flags, marks,
+    selected: chosen ? [chosen] : [],
+    placeable: building ? formation.rows : undefined,
+    anyUnit: true,
+    cursor: building || studying ? level.cursor : null,
+    onUnit: building || studying ? (unit) => press(unit.x, unit.y) : null,
+    onSquare: building ? press : null,
+    onDrop: building ? (unit, x, y) => moveTo(unit.name, x, y) : null,
+  });
+  const stage = element('div', { class: 'stage' });
+  const field = element('div', {
+    class: 'field', 'data-focus': 'board',
+    tabindex: building || studying ? '0' : null,
+    role: 'application',
+    'aria-label': building
+      ? 'The board. Arrow keys move about it, Enter picks a unit up, puts it '
+        + 'down or places one, F gives it the flag and Delete takes it back'
+      : studying ? 'The board. W A S D move about it and Enter chooses a '
+        + 'unit; the arrow keys go through the turns' : 'The board' }, drawn);
+  if (building || studying) field.addEventListener('keydown', onBoardKey);
+  // a unit picked up with the pointer is still being drawn from here. Heard
+  // on the way down, since the board lets no press on a unit come back up
+  if (building) {
+    field.addEventListener('pointerdown', () => {
+      dragging(true);
+      const up = () => {
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        dragging(false);
+      };
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    }, { capture: true });
+  }
+  stage.append(field);
+  if (level.phase === 'shown') stage.append(renderResult(brief));
+  return stage;
+}
+
+const MEASURES = [['points', 'points'], ['turns', 'turns'],
+                  ['ticks', 'thinking']];
+
+function renderResult(brief) {
+  const level = here();
+  const { result } = level;
+  const won = result.result === 'won';
+  const { word, why } = verdict(result, level.record);
+  const box = element('div', { class: `result ${result.result}` });
+  box.append(element('h2', { class: 'verdict' }, word),
+             element('p', { class: 'why' }, why));
+  if (won && brief.targets) {
+    const row = element('ul', { class: 'earned' });
+    for (const [measure, name] of MEASURES) {
+      const met = result.met.includes(measure);
+      row.append(element('li', { class: met ? 'met' : null },
+        markPicture(met ? 'star' : 'hollowStar'),
+        element('span', { class: 'said' }, met ? 'star for ' : 'no star for '),
+        element('span', {}, `${result.score[measure]} ${name}`),
+        result.new_stars.includes(measure)
+          ? element('span', { class: 'tag good' }, 'NEW') : null));
+    }
+    box.append(row);
+  } else if (won) {
+    box.append(element('p', { class: 'small' }, MEASURES.map(
+      ([measure, name]) => `${result.score[measure]} ${name}`).join(' · ')));
+  }
+  const next = won && result.step && !(result.finished
+    && result.step === state.campaign.overview.steps.length)
+    ? result.step + 1 : null;
+  const row = element('p', { class: 'after' });
+  if (next) {
+    row.append(link('NEXT LEVEL ▶', `#/campaign/level/${next}`,
+                    { class: 'onward', 'data-focus': 'onward' }));
+  } else if (won) {
+    row.append(link('TO THE MAP ▶', '#/campaign',
+                    { class: 'onward', 'data-focus': 'onward' }));
+  } else {
+    row.append(button('TRY AGAIN', () => build(),
+                      { class: 'primary onward', 'data-focus': 'onward' }));
+  }
+  row.append(button('Fight again', fight, { 'data-focus': 'again' }),
+    button('Study it', () => study('latest', level.record.turn),
+           { 'data-focus': 'study' }));
+  if (won) {
+    row.append(button('Workshop', () => build(),
+                      { 'data-focus': 'workshop' }));
+  }
+  box.append(row);
+  return box;
+}
+
+/** What is under the board: always the same height, so that nothing in it
+    moves the board. */
+function renderBar(brief) {
+  const { phase } = here();
+  const draw = { building: renderBuilding, showing: renderShowing,
+                 studying: renderStudying }[phase];
+  return element('div', { class: `level-bar ${phase}` },
+                 ...(draw ? draw(brief) : []));
+}
+
+/** Why the formation cannot be fought and how to mend it, or null. */
+export function trouble(formation) {
+  const over = formation.cost - formation.budget;
+  if (over > 0) {
+    return `${plural(over, 'point')} over this level's ${formation.budget}: `
+      + 'lower a statistic, or take a unit back.';
+  }
+  if (formation.types_allowed
+      && formation.types_used.length > formation.types_allowed) {
+    return `${plural(formation.types_used.length, 'type')} where this level `
+      + `allows ${formation.types_allowed}: take back every unit of one.`;
+  }
+  if (!formation.units.length) {
+    return state.campaign.army.types.length
+      ? 'No unit is on the board: choose a square of your half to place one.'
+      : 'Choose a sprite to make your first type.';
+  }
+  if (!formation.units.some((unit) => unit.flag)) {
+    return 'Nobody carries your flag: choose a unit and give it the flag.';
+  }
+  return null;
+}
+
+function renderBuilding(brief) {
+  const level = here();
+  const { formation } = state.campaign;
+  const unit = level.picked && unitOf(level.picked);
+  const wrong = trouble(formation);
+  // what the server says of it, while nothing is on its way to change that
+  const refused = !sending && !waiting.length && formation.refusal;
+  let line;
+  if (unit) {
+    line = element('p', { class: 'line picked' },
+      element('span', {}, `${unit.type} ${unit.number}${
+        unit.flag ? ' has the flag' : ''}: choose a square, or `),
+      unit.flag ? null
+        : button('⚑ flag', () => giveFlag(unit.name),
+                 { class: 'small', 'data-focus': 'unit/flag',
+                   'aria-label': `give ${unit.type} ${unit.number} the flag` }),
+      button('take back', () => takeBack(unit.name),
+             { class: 'small', 'data-focus': 'unit/back',
+               'aria-label': `take back ${unit.type} ${unit.number}` }));
+  } else if (wrong || refused) {
+    line = element('p', { class: 'line refusal' },
+                   wrong || `This cannot be fought yet: ${refused}.`);
+  } else line = element('p', { class: 'line asks' }, brief.asks);
+  const row = element('p', { class: 'bar-buttons' });
+  row.append(button('Hint', () => {
+    level.hint = !level.hint;
+    state.campaign.focus = level.hint ? 'hint/away' : 'hint';
+    set({});
+  }, { class: 'small', 'data-focus': 'hint',
+       'aria-expanded': level.hint ? 'true' : 'false' }));
+  if (brief.kept.length) {
+    row.append(button('Study', () => study('latest'),
+      { class: 'small', 'data-focus': 'study',
+        'aria-label': 'study the latest fight' }));
+  }
+  if (formation.arranged) {
+    row.append(button('Reset', () => changeFormation(
+      (key) => api.proposeFormation(key), () => { level.picked = null; }),
+    { class: 'small', 'data-focus': 'reset',
+      title: 'Fill the formation in again from your army',
+      'aria-label': 'fill the formation in again from your army' }));
+  }
+  row.append(button('▶ FIGHT', fight, { class: 'primary fight',
+    'data-focus': 'fight', disabled: Boolean(wrong || refused) }));
+  return [line, row];
+}
+
+function renderShowing() {
+  const { record } = here();
+  return [
+    element('p', { class: 'line' },
+      element('strong', { class: 'turn-now' },
+              record ? `Turn ${record.turn}` : 'Get ready')),
+    element('p', { class: 'bar-buttons' },
+      button('SKIP ▶▶', () => { if (showing) showing.skip(); },
+             { 'data-focus': 'skip', class: 'skip' }))];
+}
+
+const WHICH = { latest: 'Latest', first_win: 'First win' };
+
+function renderStudying(brief) {
+  const level = here();
+  const { replay } = state;
+  const [first, last] = turnBounds();
+  const now = replay.turn === null ? first : replay.turn;
+  const range = element('input', {
+    type: 'range', min: first, max: last, step: 1, value: now,
+    class: 'scrubber', 'aria-label': 'turn', 'data-focus': 'study/turn',
+    'aria-valuetext': `turn ${now} of ${last}` });
+  range.addEventListener('input', () => goTo(Number(range.value)));
+  const line = element('p', { class: 'line' },
+    element('strong', { class: 'turn-now' }, `Turn ${now}`),
+    element('span', { class: 'muted' }, `of ${last}`), range);
+  if (brief.kept.length > 1) {
+    for (const which of brief.kept.slice().reverse()) {
+      line.append(button(WHICH[which] || which, () => study(which), {
+        class: 'small', 'data-focus': `study/${which}`,
+        'aria-pressed': level.fight.fight === which ? 'true' : 'false' }));
+    }
+  }
+  return [line, element('p', { class: 'bar-buttons' },
+    button('◀', () => step(-1), { 'aria-label': 'previous turn',
+      'data-focus': 'study/back', disabled: now <= first }),
+    button(replay.playing ? '❚❚' : '▶', playOrStop, {
+      'aria-label': replay.playing ? 'stop' : 'play',
+      'data-focus': 'study/play' }),
+    button('▶|', () => step(1), { 'aria-label': 'next turn',
+      'data-focus': 'study/next', disabled: now >= last }),
+    button('TRY AGAIN', () => build(), { class: 'primary',
+                                         'data-focus': 'try' }))];
+}
+
+// --- what the workshop's place holds before and beside a type
+
+/** The level's hint: what it teaches, and what its stars are for. */
+export function renderHint() {
+  const { briefing, level } = state.campaign;
+  const box = element('section', { class: 'panel hint',
+                                   'aria-label': 'hint' });
+  box.append(element('p', { class: 'lesson' }, briefing.lesson));
+  if (briefing.targets) {
+    const list = element('ul', { class: 'targets' });
+    for (const [measure, name] of MEASURES) {
+      const met = briefing.stars.includes(measure);
+      const best = briefing.best[measure];
+      list.append(element('li', {},
+        markPicture(met ? 'star' : 'hollowStar'),
+        ` win with ${briefing.targets[measure]} ${name} or fewer`,
+        best === undefined ? null
+          : element('span', { class: 'small muted' }, ` · best ${best}`)));
+    }
+    box.append(list);
+  }
+  box.append(button('Put away', () => {
+    level.hint = false;
+    state.campaign.focus = 'hint';
+    set({});
+  }, { class: 'small', 'data-focus': 'hint/away' }));
+  return box;
+}
+
+/** The icons a level unlocks, the first time it is opened. */
+export function renderNewIcons() {
+  const { briefing, vocabulary } = state.campaign;
+  const box = element('section', { class: 'panel new-icons',
+                                   'aria-label': 'new icons' });
+  box.append(element('h2', {}, 'New'));
+  const list = element('ul', {});
+  for (const entry of briefing.unlocks) {
+    const side = entry.kind === 'action' ? 'do' : 'when';
+    const { icon, push } = faceOf(vocabulary, side, entry.id);
+    list.append(element('li', {}, ruleIcon(icon),
+      push ? element('span', { class: 'push on' }, 'PUSH') : null,
+      element('span', { class: 'small' }, entry.words)));
+  }
+  box.append(list, button('GOT IT', putIconsAway,
+                          { class: 'primary', 'data-focus': 'icons/away' }));
+  return box;
+}

@@ -24,6 +24,7 @@ STATIC = os.path.join(
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
+           'level.js', 'workshop.js',
            'turns.js']
 
 NODE = shutil.which('node')
@@ -921,7 +922,9 @@ def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
     # a replay drawn on one campaign screen is not driven from another
     assert "`${state.route.name}/${state.route.view || ''}`" in \
         _function(turns, 'where')
-    assert "'play'" not in timer and "'play'" not in keys
+    assert "'play'" not in timer
+    # but for a campaign's level, whose screen has keys of its own
+    assert "if (state.route.name !== 'play') return;" in keys
 
 
 def test_a_chosen_unit_s_program_is_shown_with_what_ran_marked():
@@ -933,7 +936,6 @@ def test_a_chosen_unit_s_program_is_shown_with_what_ran_marked():
     # and what the unit did, with its rules, in a bubble on the board
     bubble = _function(play, 'renderBubble')
     assert 'renderTraceDetail(trace)' in bubble
-    assert 'renderRuleRun(' in bubble
     assert 'renderBubble(game, record)' in _function(play, 'renderReplayBoard')
     assert '.speech-bubble .bubble-tail' in sheet
     run = _function(play, 'renderProgramRun')

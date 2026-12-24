@@ -1,153 +1,164 @@
-// A step's formation is filled in, and changed by dragging and by choosing.
+// A formation is arranged on the level's own board, and an enemy read there.
 //
-// An account with one type opens step one: the formation is already filled
-// in, with what it costs against the budget, and the opponent's half is
-// greyed. It drags its unit to another square and it is the same unit;
-// places a second from the keyboard and reads that the formation is over
-// budget, by how much, with no fight offered; moves that one from the
-// keyboard; chooses who carries the flag; takes a unit back; places one by
-// choosing a square; and puts the proposal back.
+// It is filled in when the level is opened, with its cost and the opponent's
+// half greyed. A unit is dragged, picked up and put down, taken back and
+// placed by choosing a square; the flag is given to another; a formation over
+// its points or with nobody carrying the flag says so, says how to mend it
+// and offers no fight. An enemy that is chosen shows its attack, health and
+// energy and nothing of how it thinks.
 
-const { walk, check, signIn, said, focused } = require('./walk.cjs');
+const { walk, check, signIn, said } = require('./walk.cjs');
+const { formation, hand, openLevel, until } = require('./level.cjs');
 
-async function centre(page, x, y) {
-  const box = await page.locator(
-    `.board rect.square[data-x="${x}"][data-y="${y}"]`).boundingBox();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-walk(async (page, { base, username, password }) => {
-  // tall enough that the whole board is on the screen at once: a drag is
-  // made with the mouse, which does not scroll
-  await page.setViewportSize({ width: 1000, height: 2400 });
+walk(async (page, { base, username, password, enemies }) => {
   await signIn(page, base, username, password);
-  await page.goto(`${base}/#/campaign/step/1`);
-  const formation = page.locator('.formation');
-  await formation.waitFor();
-  const at = (name, x, y) => page.locator(
-    `.board [data-key="2/${name}"][data-x="${x}"][data-y="${y}"]`);
+  await openLevel(page, base, 1);
+  const { press, square, control } = hand(page);
+  const line = page.locator('.level-bar .line');
+  const mine = (x, y) => page.locator(
+    `.board .unit.mine[data-x="${x}"][data-y="${y}"]`);
+  const fight = page.locator('.fight');
 
-  // --- ready to fight: filled in, costed, the other half greyed
-  await at('runner1', 3, 7).waitFor();
-  check(await formation.locator('.proposed').count() === 1,
-        'a formation not yet arranged is not said to be filled in');
-  check((await said(formation.locator('.formation-cost')))
-        === 'Costs 17 of 20 points · uses 1 of 1 type',
-        `the cost reads "${await said(formation.locator('.formation-cost'))}"`);
-  check(await page.locator('.board rect.square.out-of-play').count() === 32,
-        'the half that may not be placed on is not greyed');
+  // --- as it was filled in
+  await mine(3, 7).waitFor();
+  check((await said(page.locator('.budget p'))) === '3 left of 20 points',
+        `the budget reads "${await said(page.locator('.budget p'))}"`);
+  check(await page.locator('.board .square.out-of-play').count() === 32,
+        'the opponent\'s half is not greyed');
   check(await page.locator('.board .unit.mine .standard').count() === 1,
-        'the proposed formation has no flag carrier drawn');
-  check(await page.locator('.fight-button').count() === 1,
-        'a formation ready to fight offers no fight');
+        'nobody carries the flag');
+  check((await said(line)) === 'Walk up to their flag and destroy it.',
+        `the line reads "${await said(line)}"`);
+  check(await control('reset').count() === 0, 'nothing is arranged yet');
 
-  // --- rearranging by dragging: the same unit, on another square
-  const from = await centre(page, 3, 7);
-  const to = await centre(page, 5, 6);
-  await page.mouse.move(from.x, from.y);
+  // --- the opponent, where it will stand, and what is told of it
+  for (const unit of enemies) {
+    check(await page.locator(`.board .unit.theirs[data-x="${unit.x}"]`
+      + `[data-y="${unit.y}"]`).count() === 1, `${unit.name} is not drawn`);
+  }
+  await square(enemies[0].x, enemies[0].y);
+  const enemy = page.locator('.enemy');
+  await enemy.waitFor();
+  const told = await said(enemy);
+  check(told.includes('Post') && told.includes('How it thinks is not shown'),
+        `the enemy reads "${told}"`);
+  check(await enemy.locator('.statistic').count() === 3
+    && await enemy.locator('.blocks').count() === 3
+    && !/compute|rule/i.test(told) && await enemy.locator('.compute').count()
+      === 0, `more than three statistics are told: "${told}"`);
+  check(await page.locator('.shop .rule-card').count() === 0,
+        'cards are shown for an enemy');
+  await square(3, 7);
+  await page.locator('.type-name .name', { hasText: 'Runner' }).waitFor();
+  check(await enemy.count() === 0, 'choosing one\'s own keeps the enemy up');
+
+  // --- picked up, and put down
+  check((await said(line)).startsWith('Runner 1 has the flag: choose a square'),
+        `a unit picked up reads "${await said(line)}"`);
+  await square(5, 5);
+  await mine(5, 5).waitFor();
+  await until(async () => (await formation(page, 1)).units[0].x === 5,
+              'the move being kept');
+
+  // --- dragged: the same unit, elsewhere
+  const middle = async (x, y) => {
+    const box = await until(() => page.locator(
+      `.board .square[data-x="${x}"][data-y="${y}"]`).boundingBox(),
+                            'the square');
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...await middle(5, 5));
   await page.mouse.down();
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
-  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.move(...await middle(4, 6), { steps: 5 });
+  await page.mouse.move(...await middle(2, 6), { steps: 5 });
   await page.mouse.up();
-  await at('runner1', 5, 6).waitFor();
-  check(await page.locator('.board [data-key^="2/"]').count() === 1,
-        'dragging a unit made another');
-  check(await said(page.locator(
-    '.formation-units tr[data-unit="runner1"] .unit-square')) === '(5, 6)',
-        'the unit\'s square is not said where it was dropped');
-  check(await formation.locator('.proposed').count() === 0,
-        'a formation that was changed is still said to be proposed');
-
-  // a drop on the opponent's half is refused, and the unit stays
-  const far = await centre(page, 5, 1);
-  await page.mouse.move(to.x, to.y);
+  await mine(2, 6).waitFor();
+  await until(async () => {
+    const { units } = await formation(page, 1);
+    return units.length === 1 && units[0].name === 'runner1'
+      && units[0].x === 2 && units[0].y === 6;
+  }, 'the drag being kept, of the same unit');
+  // dragged while the last move is still being kept, which draws the board
+  // again: not under the unit that is held
+  const slow = async (route) => {
+    await new Promise((go) => { setTimeout(go, 250); });
+    await route.continue().catch(() => {});
+  };
+  await page.route('**/campaign/**', slow);
+  await press('health/raise');
+  await page.mouse.move(...await middle(2, 6));
   await page.mouse.down();
-  await page.mouse.move(far.x, far.y, { steps: 6 });
+  await page.mouse.move(...await middle(3, 6), { steps: 3 });
+  await page.waitForTimeout(900);
+  await page.mouse.move(...await middle(2, 5), { steps: 3 });
   await page.mouse.up();
-  await page.locator('#say:not([hidden])').waitFor();
-  await at('runner1', 5, 6).waitFor();
+  await mine(2, 5).waitFor();
+  await until(async () => (await formation(page, 1)).units[0].y === 5,
+              'a unit dragged while something was being kept');
+  await page.unroute('**/campaign/**', slow);
+  await press('health/lower');
+  await square(2, 5);
+  await square(2, 6);
+  await until(async () => (await formation(page, 1)).units[0].y === 6,
+              'it put back');
+  // and not onto the other half
+  await page.mouse.move(...await middle(2, 6));
+  await page.mouse.down();
+  await page.mouse.move(...await middle(2, 1), { steps: 5 });
+  await page.mouse.up();
+  await until(async () => (await said(page.locator('#say')))
+    .includes('opponent'), 'the other half being refused');
+  check(await mine(2, 6).count() === 1, 'it was dropped on the other half');
 
-  // --- placing a second unit from the keyboard: over the budget
-  await page.getByLabel('column to place on').focus();
-  await page.keyboard.type('1');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('7');
-  await page.keyboard.press('Tab');
-  check(await focused(page) === 'place/add',
-        'Tab does not go from the row to the button that places');
-  await page.keyboard.press('Enter');
-  await at('runner2', 1, 7).waitFor();
-  const refusal = page.locator('.fighting .refusal');
-  await refusal.waitFor();
-  check((await said(refusal)) === 'This formation cannot be fought yet: the '
-        + 'formation costs 34 points, 14 more than the 20 this fight allows.',
-        `over budget reads "${await said(refusal)}"`);
-  check(await page.locator('.fight-button').count() === 0,
-        'a formation over its budget offers a fight');
-  check((await said(formation.locator('.formation-cost'))).startsWith(
-    'Costs 34 of 20 points'), 'the cost did not move with the formation');
+  // --- a second, by choosing a square: over the points
+  await square(4, 7);
+  await mine(4, 7).waitFor();
+  await until(async () => (await said(line)).startsWith(
+    '14 points over this level\'s 20:'), 'how far over it is');
+  check((await said(line)).includes('take a unit back'),
+        'it is not said how to mend it');
+  check(await fight.isDisabled(), 'a fight is offered over the points');
+  check((await said(page.locator('.budget p'))).startsWith('14 over'),
+        'the budget does not say it is over');
 
-  // --- moving that one from the keyboard
-  await page.getByLabel('column for runner2').focus();
-  await page.keyboard.type('6');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('4');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
-  await at('runner2', 6, 4).waitFor();
-  check(await focused(page) === 'runner2/move',
-        `after a move the keyboard is on "${await focused(page)}"`);
+  // --- the flag to the other, and that one taken back
+  await square(4, 7);
+  await press('unit/flag');
+  await until(async () => (await formation(page, 1)).flag === 'runner2',
+              'the flag given');
+  check(await mine(4, 7).locator('.standard').count() === 1
+    && await mine(2, 6).locator('.standard').count() === 0,
+        'the flag is not drawn on whoever has it');
+  await press('unit/back');
+  await mine(4, 7).waitFor({ state: 'detached' });
+  await until(async () => (await said(line)).startsWith('Nobody carries'),
+              'nobody carrying the flag being said');
+  check(await fight.isDisabled(), 'a fight is offered with no flag');
 
-  // a square that is taken is refused, in words
-  await page.getByLabel('column for runner2').selectOption('5');
-  await page.getByLabel('row for runner2').selectOption('6');
-  await page.getByRole('button', { name: 'move runner2' }).click();
-  const told = page.locator('#say:not([hidden])',
-                            { hasText: 'runner1 stands there' });
-  await told.waitFor();
-  await at('runner2', 6, 4).waitFor();
+  // --- filled in again
+  await press('reset');
+  await mine(3, 7).waitFor();
+  await control('reset').waitFor({ state: 'detached' });
+  check(!(await fight.isDisabled()), 'it cannot be fought as it was filled in');
 
-  // --- choosing the flag carrier
-  await page.getByRole('button', { name: 'runner2 carries the flag' }).click();
-  await page.locator('.formation-units tr[data-unit="runner2"] .carries')
-    .waitFor();
-  check(await page.locator('.formation-units .carries').count() === 1,
-        'two units carry the flag');
-  const flag = page.locator('.board .unit.mine .standard');
-  check(await flag.count() === 1, 'the flag is not drawn on its new carrier');
-
-  // --- taking back the carrier leaves none, and that is said
-  await page.getByRole('button', { name: 'take back runner2' }).click();
-  await at('runner2', 6, 4).waitFor({ state: 'detached' });
-  await refusal.waitFor();
-  check((await said(refusal)).includes('a unit must carry the flag'),
-        `with no carrier the screen says "${await said(refusal)}"`);
-  await page.getByRole('button', { name: 'runner1 carries the flag' }).click();
-  await page.locator('.fight-button').waitFor();
-
-  // --- placing by choosing a square, and picking a unit up to move it
-  await page.locator('.board rect.square[data-x="0"][data-y="7"]').click();
-  await at('runner2', 0, 7).waitFor();
-  await page.locator('.board [data-key="2/runner2"]').click();
-  await page.locator('.board [data-key="2/runner2"] .selected').waitFor();
-  await page.locator('.board rect.square[data-x="2"][data-y="5"]').click();
-  await at('runner2', 2, 5).waitFor();
-  await page.getByRole('button', { name: 'take back runner2' }).click();
-  await at('runner2', 2, 5).waitFor({ state: 'detached' });
-
-  // --- the proposal, put back
-  await page.getByRole('button', { name: 'Use the proposed formation instead' })
-    .click();
-  await at('runner1', 3, 7).waitFor();
-  check(await formation.locator('.proposed').count() === 1,
-        'the proposal put back is not said to be proposed');
-
-  // --- kept as it was left: arranged, left and come back to
-  await page.getByLabel('column for runner1').selectOption('2');
-  await page.getByRole('button', { name: 'move runner1' }).click();
-  await at('runner1', 2, 7).waitFor();
+  // --- and as it was left, when it is come back to
+  await square(3, 7);
+  await square(0, 4);
+  await until(async () => (await formation(page, 1)).units[0].x === 0,
+              'the last move being kept');
   await page.goto(`${base}/#/campaign`);
-  await page.locator('.ladder').waitFor();
-  await page.goto(`${base}/#/campaign/step/1`);
-  await at('runner1', 2, 7).waitFor();
+  await page.locator('.map').waitFor();
+  await openLevel(page, base, 1);
+  await mine(0, 4).waitFor();
+
+  // --- the hint: not before it is asked for
+  check(await page.locator('.lesson').count() === 0, 'the lesson is shown');
+  await press('hint');
+  check((await said(page.locator('.lesson'))).startsWith(
+    'A unit is four numbers and its rules.'), 'the hint is not the lesson');
+  const targets = await said(page.locator('.targets'));
+  check(/17 points .* 12 turns .* 700 thinking/.test(targets),
+        `the targets read "${targets}"`);
+  await press('hint/away');
+  await page.locator('.lesson').waitFor({ state: 'detached' });
 });

@@ -38,13 +38,13 @@ function renderCampaignEntry() {
   const card = element('div', { class: 'card campaign-entry' });
   card.append(element('h2', {}, 'Campaign'));
   const overview = state.campaign.overview;
-  let reached = 'Build an army a type at a time, up a ladder of fights.';
+  let reached = 'Design an army a type at a time, a level at a time.';
   if (overview) {
     const steps = overview.steps.length;
     const won = overview.steps.filter((step) => step.state === 'won').length;
     reached = overview.finished
-      ? `You have won all ${steps} steps of the ladder.`
-      : `You have reached step ${overview.furthest} of ${steps}`
+      ? `You have won all ${steps} levels.`
+      : `You have reached level ${overview.furthest} of ${steps}`
         + (won ? `, with ${won} won.` : '.');
   }
   card.append(element('p', { class: 'campaign-reached' }, reached));

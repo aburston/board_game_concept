@@ -13,6 +13,7 @@ import subprocess
 
 import pytest
 
+from board_game_concept.domain import rule_program
 from board_game_concept.domain.sprites import SPRITES
 
 STATIC = os.path.join(
@@ -165,3 +166,77 @@ def test_everything_on_the_board_stays_inside_its_frame(run):
     assert place['health'] + place['down'] + place['height'] < place['energy']
     assert tens['bottom'] + tens['size'] < place['health']
     assert tens['across'] > tens['size'] and tens['up'] > tens['size']
+
+
+# --- the rules' icons
+
+ART = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   'art', 'rules')
+
+# what each ink is drawn in, by its name in the stylesheet
+INKS = {'#': '--ink', 'm': '--mine', 'e': '--theirs', 'h': '--health',
+        'y': '--energy', 'o': '--accent'}
+
+
+@pytest.fixture(name='icons', scope='module')
+def _icons(run):
+    return run('sprites.ICONS')
+
+
+def _sheet_colour(name):
+    with open(os.path.join(STATIC, 'style.css'), encoding='utf-8') as file:
+        return re.search(rf'^\s*{name}:\s*(#\w+)', file.read(), re.M).group(1)
+
+
+def as_svg(rows):
+    """An icon as `RULE_LANGUAGE.md` shows it: on the interface's own dark,
+    since a guide is read on white and most of an icon is all but white."""
+    drawn = ''.join(
+        f'<path fill="{_sheet_colour(INKS[ink])}" d="' + ''.join(
+            f'M{x} {y}h1v1h-1z' for y, row in enumerate(rows)
+            for x, cell in enumerate(row) if cell == ink) + '"/>'
+        for ink in INKS if any(ink in row for row in rows))
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" '
+            'viewBox="-1 -1 14 14" shape-rendering="crispEdges">'
+            f'<path fill="{_sheet_colour("--page")}" d="M-1 -1h14v14h-14z"/>'
+            f'{drawn}</svg>\n')
+
+
+def test_every_rule_has_an_icon_and_every_pushed_move_its_twins(icons):
+    drawn = {entry.id for entry in rule_program.VOCABULARY
+             if not rule_program.twin(entry)}
+    assert set(icons) == drawn
+    assert len(drawn) == 25
+    for entry in rule_program.VOCABULARY:
+        if rule_program.twin(entry):
+            assert rule_program.twin(entry) in icons
+
+
+def test_an_icon_is_twelve_squares_each_way_in_inks_there_are(icons):
+    for name, rows in icons.items():
+        assert len(rows) == 12, name
+        assert all(len(row) == 12 for row in rows), name
+        assert set(''.join(rows)) <= set(INKS) | {'.'}, name
+
+
+def test_no_two_icons_are_alike_in_one_colour(icons):
+    shapes = {}
+    for name, rows in icons.items():
+        shape = re.sub(r'[^.\n]', '#', '\n'.join(rows))
+        assert shape not in shapes, f'{name} is {shapes.get(shape)}'
+        shapes[shape] = name
+    # nor so nearly alike that they would be taken for each other
+    names = list(shapes.items())
+    for index, (one, name) in enumerate(names):
+        for other, its in names[index + 1:]:
+            apart = sum(a != b for a, b in zip(one, other))
+            assert apart >= 8, f'{name} and {its} are {apart} squares apart'
+
+
+def test_the_guides_icons_are_the_interfaces(icons):
+    """`RULE_LANGUAGE.md` shows each icon from a file under `art/rules`,
+    which is the icon the interface draws."""
+    assert {name[:-4] for name in os.listdir(ART)} == set(icons)
+    for name, rows in icons.items():
+        with open(os.path.join(ART, f'{name}.svg'), encoding='utf-8') as file:
+            assert file.read() == as_svg(rows), name

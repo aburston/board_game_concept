@@ -26,7 +26,6 @@ import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
-import { renderRuleRun } from './rules.js';
 import { gameWatched, pause, play, readerWatched, showTurn, stepTurn,
          watchThrough } from './turns.js';
 
@@ -67,7 +66,7 @@ export function renderPlay() {
   wrap.append(element('h1', {},
     `Game ${game.gameno} — `,
     watching ? 'watching' : `seat ${game.number}`));
-  wrap.append(element('p', {}, link('← lobby', '#/')));
+  wrap.append(element('p', {}, link('← lobby', '#/lobby')));
 
   if (!game.outcome) {
     // the game is not resolved: either this seat has still to commit, or
@@ -84,7 +83,7 @@ export function renderPlay() {
   }
 
   wrap.append(renderReplay(game, seatReader(game),
-                          () => [link('← lobby', '#/')]));
+                          () => [link('← lobby', '#/lobby')]));
   return wrap;
 }
 
@@ -532,17 +531,14 @@ function chosenUnderBoard() {
 
 /**
  * The program of the unit chosen on the board or in the traces, with what
- * ran marked: always for a program written in C, and for a campaign unit's
- * rules when its player asks for the C they became. Nothing otherwise.
+ * ran marked. Nothing for a unit that has none to show.
  */
 function renderChosen(game, record) {
   const chosen = state.selected[0] || null;
   if (!chosen) return null;
   const trace = (record.traces || []).find(
     (each) => `${each.player}/${each.unit}` === chosen);
-  if (!trace || (Array.isArray(trace.rules) && !state.replay.showC)) {
-    return null;
-  }
+  if (!trace) return null;
   return element('div', { class: 'chosen-unit' },
                  renderProgramRun(record, trace));
 }
@@ -551,8 +547,7 @@ function renderChosen(game, record) {
 
 /**
  * What the chosen unit did this turn, in a bubble pointing at it: what its
- * controller thought and ordered and, for a campaign unit, each of its
- * rules with what the turn did with it. A unit whose thinking is not this
+ * controller thought and ordered. A unit whose thinking is not this
  * seat's to see, or that did not think, says so.
  */
 function renderBubble(game, record) {
@@ -589,22 +584,7 @@ function renderBubble(game, record) {
         : `${name} did not think this turn.`));
     return bubble;
   }
-  if (!Array.isArray(trace.rules)) {
-    body.append(renderTraceDetail(trace));
-  } else {
-    // a campaign unit runs a rule list, and what the turn did with each
-    // rule is what its player reads, first. What its controller thought and
-    // ordered follows; the C the rules became is there for whoever asks,
-    // marked the same way, beside the board
-    body.append(renderRuleRun({ element, button }, trace, record.turn));
-    body.append(renderTraceDetail(trace));
-    const open = Boolean(state.replay.showC);
-    body.append(element('p', {}, button(
-      `${open ? '▾' : '▸'} The C these rules became, with what ran`,
-      () => set({ replay: { ...state.replay, showC: !open } }),
-      { class: 'link fold-toggle',
-        'aria-expanded': open ? 'true' : 'false' })));
-  }
+  body.append(renderTraceDetail(trace));
   return bubble;
 }
 
@@ -692,7 +672,7 @@ function describeSaid(trace) {
   return parts.join(' — ');
 }
 
-function renderTraceDetail(trace) {
+export function renderTraceDetail(trace) {
   const box = element('div', { class: 'trace-detail notice' });
   const said = [];
   if (trace.slept) {
@@ -745,7 +725,7 @@ function listingKey(record, trace) {
  * trace's own `ran`, kept by the machine as it ran them; nothing here works
  * out where a run went.
  */
-function renderProgramRun(record, trace) {
+export function renderProgramRun(record, trace) {
   const box = element('div', { class: 'program-run' });
   const which = listingKey(record, trace);
   if (!which) return box;
@@ -1148,7 +1128,8 @@ function renderKeys(watching) {
 }
 
 export function handleKey(event) {
-  // the replay on the screen, whichever screen drew it
+  // a campaign fight is studied on its level's screen, which has its own
+  if (state.route.name !== 'play') return;
   const game = gameWatched();
   if (!game || !game.outcome) return;
   if (event.target && ['INPUT', 'SELECT', 'TEXTAREA']

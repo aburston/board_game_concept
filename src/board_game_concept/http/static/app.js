@@ -16,7 +16,8 @@ import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
 import { forgetTurns } from './turns.js';
-import { renderCampaign, loadCampaign, freshCampaign } from './campaign.js';
+import { renderCampaign, loadCampaign, freshCampaign, furthest,
+         leaveCampaign } from './campaign.js';
 
 // --- the state
 //
@@ -73,6 +74,7 @@ export const state = {
   // half-done on its screens; `campaign.js` says what each part is
   campaign: freshCampaign(),
   message: null,
+  told: '',            // what a reader of the campaign is told
   busy: false,
 };
 
@@ -90,16 +92,32 @@ export function say(message) {
   }
 }
 
+/** Tell somebody who is read the page something, and draw nothing of it. A
+    campaign's screens are drawn again far too often to be read out whole. */
+export function tell(words) {
+  state.told = words;
+}
+
+/** Say the server has stopped answering, and go on asking for it. */
+export function lost() {
+  state.offline = true;
+  retryLoad();
+  render();
+}
+
 // --- the address is the route
 //
-// `#/` the lobby, `#/setup/<gameno>/<number>` the armoury, and
-// `#/play/<gameno>/<number>` a seat at the board. `#/campaign` is the
-// account's campaign: the ladder, with `/army` the army, `/step/<key>` a
-// step and `/step/<key>/fight/<which>` one of its kept fights.
+// `#/` is nowhere in particular: a player is sent on to the furthest level of
+// their campaign and anybody else to the lobby. `#/lobby` is the lobby,
+// `#/setup/<gameno>/<number>` the armoury, and `#/play/<gameno>/<number>` a
+// seat at the board. `#/campaign` is the map of the account's campaign and
+// `#/campaign/level/<key>` one of its levels. The campaign's pages used to be
+// `/step/<key>`, `/step/<key>/fight/<which>` and `/army`: an address of one
+// still leads to what took its place.
 
 export function parseRoute(hash) {
   const parts = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (parts.length === 0) return { name: 'lobby' };
+  if (parts.length === 0) return { name: 'home' };
   if (parts[0] === 'setup' && parts.length === 3) {
     return { name: 'setup', gameno: decodeURIComponent(parts[1]),
              number: Number(parts[2]) };
@@ -109,17 +127,12 @@ export function parseRoute(hash) {
              number: Number(parts[2]) };
   }
   if (parts[0] === 'campaign') {
-    const route = { name: 'campaign', view: 'ladder' };
-    if (parts[1] === 'army' && parts.length === 2) route.view = 'army';
-    if (parts[1] === 'step' && parts.length >= 3) {
-      route.view = 'step';
-      route.key = decodeURIComponent(parts[2]);
-      if (parts[3] === 'fight' && parts.length === 5) {
-        route.view = 'fight';
-        route.which = decodeURIComponent(parts[4]);
-      }
+    if (parts[1] === 'army') return { name: 'home' };
+    if (['level', 'step'].includes(parts[1]) && parts.length >= 3) {
+      return { name: 'campaign', view: 'level',
+               key: decodeURIComponent(parts[2]) };
     }
-    return route;
+    return { name: 'campaign', view: 'map' };
   }
   if (parts[0] === 'password') return { name: 'password' };
   return { name: 'lobby' };
@@ -135,8 +148,18 @@ export function go(hash) {
 
 // --- loading what the route needs
 
+/** Put another address in place of this one, with nothing to go back to. */
+function replaceAddress(hash) {
+  window.history.replaceState(null, '', hash);
+  state.route = parseRoute(hash);
+  return state.route;
+}
+
 export async function load() {
-  const route = parseRoute(window.location.hash);
+  let route = parseRoute(window.location.hash);
+  if (window.location.hash.startsWith('#/campaign/step/')) {
+    route = replaceAddress(`#/campaign/level/${encodeURIComponent(route.key)}`);
+  }
   state.route = route;
   state.busy = true;
   render();          // draws `loading` until `whoami` says who is asking
@@ -171,6 +194,13 @@ export async function load() {
   }
 
   try {
+    if (route.name === 'home') {
+      // the observer has no campaign, and the administrator is here for games
+      const to = ['admin', 'observer'].includes(state.account.kind)
+        ? '#/lobby' : await furthest();
+      if (state.route !== route) return undefined;
+      route = replaceAddress(to);
+    }
     if (route.name === 'lobby') {
       state.games = (await api.listGames()).games;
       state.game = null;
@@ -295,8 +325,11 @@ export function freshReplay(turns, speed) {
 // One function. Every screen returns a node, and the whole main element is
 // replaced by it.
 
+const loading = () => element('p', { class: 'waiting' }, 'Loading');
+
 const screens = {
-  loading: () => element('p', { class: 'waiting' }, 'Loading'),
+  loading,
+  home: loading,
   signIn: renderSignIn,
   password: renderPassword,
   lobby: renderLobby,
@@ -317,11 +350,17 @@ export function render() {
     whoami.append(
       element('span', {}, `${state.account.username} (${state.account.kind})`),
       ' · ',
-      button('sign out', async () => {
-        await api.signOut();
-        set({ account: null, route: { name: 'signIn' } });
-      }, { class: 'link' }));
+      signOutButton());
   }
+  // a level fills the window and has a heading of its own; the rest are pages
+  const level = state.route.name === 'campaign'
+    && state.route.view === 'level' && Boolean(state.account)
+    && state.account.kind !== 'observer';
+  document.body.classList.toggle('playing', level);
+  main.setAttribute('aria-live',
+                    state.route.name === 'campaign' ? 'off' : 'polite');
+  const told = document.getElementById('told');
+  if (told.textContent !== state.told) told.textContent = state.told;
 
   say_.hidden = !state.message;
   say_.textContent = state.message || '';
@@ -341,6 +380,18 @@ export function render() {
   if (state.offline) main.prepend(renderOffline());
 }
 
+/** The way out of an account, for whichever heading is up. Whoever signs in
+    next is not left where this one was. */
+export function signOutButton() {
+  return button('sign out', async () => {
+    await api.signOut();
+    leaving();
+    window.history.replaceState(null, '', '#/');
+    set({ account: null, route: { name: 'signIn' },
+          campaign: freshCampaign() });
+  }, { class: 'link', 'data-focus': 'sign-out' });
+}
+
 /**
  * Said while the server is not answering.
  *
@@ -356,6 +407,14 @@ function renderOffline() {
 }
 
 // --- the two screens that belong to nobody else
+
+/** Open what the address names, for an account that has just been let in. */
+function arrive() {
+  if (parseRoute(window.location.hash).name === 'password') {
+    window.history.replaceState(null, '', '#/');
+  }
+  return load();
+}
 
 function renderSignIn() {
   const wrap = element('div', { class: 'card' });
@@ -375,8 +434,7 @@ function renderSignIn() {
     event.preventDefault();
     try {
       await api.signIn(username.input.value, password.input.value);
-      go('#/');
-      await load();
+      await arrive();
     } catch (error) {
       say(error.message);
     }
@@ -396,8 +454,7 @@ function renderSignIn() {
       try {
         await api.register(rName.input.value, rPass.input.value);
         await api.signIn(rName.input.value, rPass.input.value);
-        go('#/');
-        await load();
+        await arrive();
       } catch (error) {
         say(error.message);
       }
@@ -430,8 +487,7 @@ function renderPassword() {
     event.preventDefault();
     try {
       await api.changePassword(current.input.value, next.input.value);
-      go('#/');
-      await load();
+      await arrive();
     } catch (error) {
       say(error.message);
     }
@@ -497,7 +553,8 @@ export function leaving() {
   forgetTurns();
   state.replay = freshReplay([], state.replay.speed);
   state.selected = [];
-  state.campaign.fight = null;
+  state.told = '';
+  leaveCampaign();
   window.scrollTo(0, 0);
 }
 

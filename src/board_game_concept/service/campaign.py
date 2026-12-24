@@ -39,7 +39,7 @@ from .. import campaign as content
 from ..cli import session as session_module
 from ..domain import Player, UnitType, army, placement, rule_program
 from ..domain.events import players_in
-from ..domain.program import ProgramError, cap
+from ..domain.program import ProgramError
 from ..domain.sprites import SPRITES, numbers_among_types, sprite_for
 from . import commands, games, replay
 from .errors import GameError, NoSuchGame, NotAuthorised
@@ -543,7 +543,8 @@ class Campaign:
                 offered.append({
                     'key': doctrine.key, 'name': doctrine.name,
                     'lesson': doctrine.lesson, 'budget': doctrine.budget,
-                    'types': None, **self._tally(document, doctrine.key)})
+                    'types': None, 'sprite': _first_sprite(doctrine),
+                    **self._tally(document, doctrine.key)})
         room = self.room(document)
         return {
             'steps': steps,
