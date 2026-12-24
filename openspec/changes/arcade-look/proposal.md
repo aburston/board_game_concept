@@ -31,15 +31,17 @@ what is made here.
   turn. A reader who asks for reduced motion sees one still frame.
 - **Every point is its own block.** Health, energy, attack and compute are
   drawn as rows of separate blocks with a gap between each, never as a
-  continuous bar. One block is one point; energy above ten is drawn as large
-  blocks worth ten followed by small ones worth one, so 34 is three large and
-  four small. Points lost from health are left as empty blocks.
+  continuous bar. One block is one point; energy of ten or more is drawn as
+  tens and ones, a ten being a block of a different shape, so 34 is three tens
+  and four ones. Points lost from health are left as empty blocks.
 - **Each statistic has its own icon, colour and row**, the same wherever it
   appears. The board shows health and energy; the armoury and the forces list
-  show all four, with the figure beside the blocks. The point budget is drawn
+  show all four, with the figure beside the blocks, except that an enemy's
+  compute stays undisclosed as it is today. The point budget is drawn
   in blocks too, each worth a stated number of points, beside its figure.
-- **Colour on a unit says whose it is and nothing else.** The energy ring and
-  the red, amber and green levels are removed: how many blocks are lit says
+- **A sprite's colour says whose the unit is and nothing else.** No
+  statistic's colour is ever a player's. The energy ring and the red, amber
+  and green levels are removed: how many blocks are lit says
   how much is left. In a two-player game the two armies also face each other,
   and with more players or to a watcher each unit carries its player's
   number, so ownership never rests on colour alone.
@@ -87,13 +89,12 @@ Non-goals:
   catalogue. Turn resolution is untouched, and so is the determinism
   invariant.
 - `service/` and `storage/`: the sprite passes through the add-type command,
-  the published views, the replay and both backends. SQLite has no migration
-  mechanism today, so opening an older game needs deciding in the design.
+  the published views, the replay and both backends. SQLite adds the
+  missing column to an older game when it is opened.
 - HTTP API: an optional `sprite` when a type is added, and a `sprite` beside
   `symbol` in views. A client that sends none is still accepted.
 - CLI: `add type` is unchanged; a type defined there gets the default sprite.
 - Tests that assert on the ring, the bands, the light scheme or the list of
   static files, and the documents that describe the web interface.
-- Risk: on a phone, a ten-wide board leaves about 36 pixels a square, so ten
-  separate blocks have about 3 pixels each. The design has to settle how
-  blocks wrap before the sprites are drawn to a size.
+- On a phone a ten-wide board leaves about 36 pixels a square. Blocks are
+  therefore drawn in rows of five, which was tried at that size and reads.
