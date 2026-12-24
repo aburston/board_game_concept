@@ -68,7 +68,8 @@ walk(async (page, { base, username, password }) => {
       }
       await send('touchEnd');
     };
-    await touch.locator('.rule-card').nth(1).scrollIntoViewIfNeeded();
+    await until(() => touch.locator('.rule-card').nth(1)
+      .scrollIntoViewIfNeeded().then(() => true, () => false), 'the card');
     from = await middle(touch, 1, '.grip');
     to = await middle(touch, 0, '.rule-card');
     await swipe(from, to.y - 6);

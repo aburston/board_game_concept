@@ -338,7 +338,40 @@ const screens = {
   campaign: renderCampaign,
 };
 
+// A button that is replaced between being pressed and being let go is never
+// told it was pressed, and a campaign's screens are drawn again whenever a
+// change is kept or a turn is shown. So nothing of them is drawn while
+// something is held down: what is owed is drawn when it is let go.
+let pressed = false;
+let owed = false;
+
+function letGo() {
+  if (!pressed) return;
+  pressed = false;
+  if (owed) render();
+}
+
+window.addEventListener('pointerdown', () => { pressed = true; }, true);
+// a press that has been told is over, and what it did is drawn at once
+window.addEventListener('click', letGo);
+for (const up of ['pointerup', 'pointercancel']) {
+  // and one that comes to nothing, a finger's a little after it is lifted
+  window.addEventListener(up, (event) => window.setTimeout(
+    letGo, event.pointerType === 'mouse' ? 0 : 60), true);
+}
+// let go outside the window, where nothing says so
+window.addEventListener('pointermove', (event) => {
+  if (!event.buttons) letGo();
+}, true);
+window.addEventListener('blur', letGo);
+window.addEventListener('keydown', (event) => {
+  if (event.key === ' ') pressed = true;
+}, true);
+window.addEventListener('keyup', () => window.setTimeout(letGo, 0), true);
+
 export function render() {
+  owed = pressed && state.route.name === 'campaign';
+  if (owed) return;
   const main = document.getElementById('screen');
   const chrome = document.getElementById('chrome');
   const whoami = document.getElementById('whoami');

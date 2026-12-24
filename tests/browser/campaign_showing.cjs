@@ -46,7 +46,11 @@ const TELLS = /you win|you lose|\bdraw\b|stalemate|\bwon\b|\blost\b|turn \d+ of|
 
 /** Watch the fight being shown to its end, and say what was written down. */
 async function watched(page, patience = 25000) {
-  await page.locator('.result').waitFor({ timeout: patience });
+  await page.locator('.result').waitFor({ timeout: patience })
+    .catch(async () => check(false, `no end was shown, after ${
+      JSON.stringify(await page.evaluate(() => window.shown.map(
+        (each) => [each.turn, Math.round(each.at)])))}: ${
+      await said(page.locator('body'))}`));
   const shown = await page.evaluate(() => window.shown);
   const turns = shown.filter((each) => typeof each.turn === 'number');
   check(turns.map((each) => each.turn).join()
@@ -138,6 +142,14 @@ walk(async (page, { base, username, loser, password }) => {
   await press('fight');
   await page.locator('.skip').waitFor();
   check(await focused(page) === 'skip', 'the keyboard is not on skip');
+  // a press that lasts across a turn being drawn is a press all the same
+  const skip = await page.locator('.skip').boundingBox();
+  await page.mouse.move(skip.x + skip.width / 2, skip.y + skip.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  await page.locator('.result').waitFor({ timeout: 1500 }).catch(() => check(
+    false, 'a press of skip was lost to a turn being drawn'));
   check((await skipped(page)) === 'Stalemate', 'a quiet fight is no stalemate');
   check((await said(why)) === 'Nothing more was going to happen',
         `a stalemate's reason is "${await said(why)}"`);

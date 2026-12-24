@@ -103,14 +103,19 @@ class SqliteGameRepository(GameRepository):
         # isolation_level=None puts the connection in autocommit mode and
         # lets `held()` open the transaction it wants; the default would open
         # one implicitly on the first data statement and get in the way
+        #
+        # The last connection to close holds the whole file while it tidies
+        # up, so opening one waits for that; once open it holds the file
+        # itself, and `_begin` does whatever waiting there is after
         self._connection = sqlite3.connect(self.db_path, isolation_level=None,
-                                           timeout=0)
+                                           timeout=TIMEOUT)
         self._connection.row_factory = sqlite3.Row
         # WAL so a reader does not block a writer, foreign keys so the schema
         # is trustworthy
         self._connection.execute('PRAGMA journal_mode=WAL')
         self._connection.execute('PRAGMA foreign_keys=ON')
         self._add_missing_columns()
+        self._connection.execute('PRAGMA busy_timeout=0')
 
     def _missing_columns(self):
         """What an older database's tables lack, as (table, column) pairs. A
@@ -165,7 +170,7 @@ class SqliteGameRepository(GameRepository):
     def _begin(self, read):
         """Open the transaction, waiting for it as the file lock does.
 
-        The connection is opened with `timeout=0`, so SQLite gives up on a
+        The connection is left with no wait of its own, so SQLite gives up on a
         held lock at once. That is right for the statement level and wrong
         here: the YAML backend's lock waits up to `TIMEOUT` before it calls a
         game busy, and two backends that disagree about how long "in use"

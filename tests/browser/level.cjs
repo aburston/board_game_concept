@@ -39,8 +39,12 @@ function hand(page, keys = false) {
         return node.click({ position: { x: width - 14, y: 14 } });
       }
       // one that says why it cannot is there to be pressed all the same
-      return node.click({
-        force: await node.getAttribute('aria-disabled') === 'true' });
+      if (await node.getAttribute('aria-disabled') !== 'true') {
+        return node.click();
+      }
+      // pressed again if the page was being drawn again just then
+      return until(() => node.click({ force: true }).then(() => true,
+                                                          () => false), focus);
     }
     await tabTo(page, control(focus), focus);
     return page.keyboard.press('Enter');
