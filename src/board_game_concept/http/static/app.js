@@ -11,6 +11,8 @@
 // are two seats, and a shared current-seat would make them fight.
 
 import * as api from './api.js';
+import { play as playSound } from './sound.js';
+import { inPanel, putSoundAway } from './sound-control.js';
 import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
@@ -90,6 +92,13 @@ export function say(message) {
     window.clearTimeout(say._timer);
     say._timer = window.setTimeout(() => set({ message: null }), 6000);
   }
+}
+
+/** Say that something asked for will not be done, and why. It is heard as well
+    unless it is the server that did not answer, which refuses nothing. */
+export function refuse(why) {
+  if (!why.unreachable) playSound('refused');
+  say(why.message || why);
 }
 
 /** Tell somebody who is read the page something, and draw nothing of it. A
@@ -352,7 +361,10 @@ function letGo() {
   if (owed) render();
 }
 
-window.addEventListener('pointerdown', () => { pressed = true; }, true);
+window.addEventListener('pointerdown', (event) => {
+  // the volume is on no screen, and holding it holds none of them up
+  if (!inPanel(event.target)) pressed = true;
+}, true);
 // a press that has been told is over, and what it did is drawn at once
 window.addEventListener('click', letGo);
 for (const up of ['pointerup', 'pointercancel']) {
@@ -366,7 +378,7 @@ window.addEventListener('pointermove', (event) => {
 }, true);
 window.addEventListener('blur', letGo);
 window.addEventListener('keydown', (event) => {
-  if (event.key === ' ') pressed = true;
+  if (event.key === ' ' && !inPanel(event.target)) pressed = true;
 }, true);
 window.addEventListener('keyup', () => window.setTimeout(letGo, 0), true);
 
@@ -588,6 +600,7 @@ export function link(text, hash, attributes) {
 // and a game's replay the turn last looked at, so a fight opened again from
 // elsewhere came up partway down, at an old turn, its way back out of sight
 export function leaving() {
+  putSoundAway();
   forgetTurns();
   state.replay = freshReplay([], state.replay.speed);
   state.selected = [];

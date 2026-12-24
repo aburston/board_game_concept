@@ -25,7 +25,8 @@ STATIC = os.path.join(
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
            'level.js', 'workshop.js', 'pages.js',
-           'turns.js', 'beat.js']
+           'turns.js', 'beat.js', 'voices.js', 'sounds.js', 'sound.js',
+           'sound-control.js']
 
 NODE = shutil.which('node')
 
@@ -87,7 +88,7 @@ def test_every_module_the_page_imports_exists(client):
     for name in MODULES + ['index.html']:
         with open(os.path.join(STATIC, name), encoding='utf-8') as file:
             source = file.read()
-        for imported in re.findall(r"""from\s+'\./([\w.]+)'""", source):
+        for imported in re.findall(r"""from\s+'\./([\w.-]+)'""", source):
             assert client.get(f'/static/{imported}').status_code == 200, (
                 f'{name} imports {imported}')
         for src in re.findall(r'src="(/static/[\w./]+)"', source):

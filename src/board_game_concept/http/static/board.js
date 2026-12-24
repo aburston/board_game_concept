@@ -23,6 +23,7 @@
 
 import { HALF } from './beat.js';
 import { drawOnBoard } from './blocks.js';
+import { play } from './sound.js';
 import { MARKS, drawNumber, drawPicture, drawSprite } from './sprites.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -526,6 +527,7 @@ function makeDraggable(root, group, unit, settings) {
     const dx = here.x - gesture.from.x;
     const dy = here.y - gesture.from.y;
     if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!gesture.moved) play('lift');
     gesture.moved = true;
     group.classList.add('dragging');
     group.setAttribute('transform',

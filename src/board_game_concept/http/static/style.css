@@ -646,6 +646,15 @@ body.mapping > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-d
 body.playing > #chrome { display: none; }
 /* what is said is said over the heading, where nothing is waiting to be
    pressed */
+/* the volume: over whatever is on the screen, and taking no room from it */
+.speaker { flex: none; display: grid; place-items: center; width: 2.2rem; min-width: 2.2rem; height: 2rem; padding: 0; background: none; border-color: var(--line); }
+.speaker .mark-picture { width: 22px; height: 18px; fill: var(--accent); }
+.speaker .speakerOff { fill: var(--ink-soft); }
+#sound-panel { position: fixed; right: 0.6rem; z-index: 40; width: 15rem; max-width: calc(100vw - 1.2rem); padding: 0.75rem; background: var(--card); border: 2px solid var(--accent); }
+#sound-panel:not([hidden]) { display: grid; gap: 0.6rem; }
+#sound-panel label { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 0.5rem; margin: 0; }
+#sound-panel input { width: 100%; min-width: 0; margin: 0; }
+#sound-panel p { margin: 0; }
 body.playing > .say { inset-block: 0.3rem auto; pointer-events: none; }
 body.playing > main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
@@ -839,6 +848,7 @@ button[aria-disabled="true"] { opacity: 0.45; }
 @keyframes turn-in { from { transform: scaleX(0); } }
 @media (max-width: 599px) {
   .level-who { display: none; }
+  .level-top .speaker { margin-left: auto; }
   .level-main { grid-template: "stage" minmax(0, 1fr) "place" 2.75rem "tools" 2.75rem "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
   .level[data-side="shop"] .level-main { grid-template: "shop" minmax(0, 1fr) "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
   .level-bar .line { font-size: 0.86rem; }

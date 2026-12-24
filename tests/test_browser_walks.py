@@ -124,6 +124,56 @@ def test_units_slide_and_turns_keep_the_beat(served, part):
              password=PLAYER_PASSWORD, seat=2, part=part)
 
 
+MARCH = '#include <unit.h>\nint main(void) {{ move({}); return 0; }}\n'
+
+
+def a_game_of_three(base_path, gameno):
+    """Players 1 and 3 walk into one another a long way from player 2, who is
+    told nothing of it. Answers the turn they meet on."""
+    harness = GameHarness(base_path, gameno=gameno)
+    harness.create(6, 6, [1, 2, 3], budget=200)
+    for number, (x, y), way in ((1, (0, 0), 'EAST'), (3, (4, 0), 'WEST')):
+        harness.publish_setup(
+            number, [('Walker', 'W', 1, 9, 20, 2, MARCH.format(way))],
+            [('Walker', f'walker{number}', x, y)])
+    harness.publish_setup(2, [('Post', 'P', 0, 9, 9)], [('Post', 'post', 5, 5)])
+    harness.play()
+    repository = harness.repository()
+    return next(turn for turn in repository.turn_numbers() if any(
+        event['kind'] == 'attacked'
+        for event in repository.read_turn(turn).get('events') or []))
+
+
+@pytest.mark.parametrize('part', ['press', 'none', 'fighting', 'told',
+                                  'result', 'units', 'control',
+                                  'control on a phone'])
+def test_what_is_heard_and_how_it_is_turned_down(served, part):
+    app, base, base_path = served
+    part, _, phone = part.partition(' on a ')
+    quiet = None
+    if part == 'told':
+        quiet = a_game_of_three(base_path, 'three')
+        authorise(app, 'three', 2, username='listener')
+    elif part in ('press', 'none', 'fighting', 'control'):
+        a_stock_game(base_path, 'stock')
+        authorise(app, 'stock', 2, username='listener')
+    if part in ('result', 'units', 'control'):
+        a_campaign(app, base_path, 'listener').add_type(RUNNER, [FORWARD])
+        loser = having_said(a_campaign(app, base_path, 'loser'), 1)
+        loser.add_type(RUNNER, [FORWARD])
+        loser.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    run_walk('sounds', base=base, username='listener', loser='loser',
+             password=PLAYER_PASSWORD, seat=2, part=part, quiet=quiet,
+             phone='keys' if phone else None)
+
+
+def test_a_crowd_of_sounds_is_not_distorted(served):
+    app, base, _base_path = served
+    make_player(app, 'listener')
+    run_walk('limits', base=base, username='listener',
+             password=PLAYER_PASSWORD)
+
+
 def test_rows_are_divided_into_pages_by_what_fits(served):
     _app, base, _base_path = served
     run_walk('pages', base=base)

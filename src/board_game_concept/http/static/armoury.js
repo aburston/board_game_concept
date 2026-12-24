@@ -12,8 +12,9 @@
 // the same screen, because it is the same phase and the same commands.
 
 import * as api from './api.js';
-import { state, set, say, go, load, loadSeat, element, button, field,
-         link } from './app.js';
+import { state, set, say, refuse, go, load, loadSeat, element, button,
+         field, link } from './app.js';
+import { play as playSound } from './sound.js';
 import { renderBoard } from './board.js';
 import { budgetBlock, budgetBlocks, namedSprite, statisticKey,
          statisticRows } from './blocks.js';
@@ -106,7 +107,7 @@ function renderDeployed(game) {
           await loadSeat(game.gameno, game.number);
           say(`${unit.name} taken back.`);
         } catch (error) {
-          say(error.message);
+          refuse(error);
         }
         set({});
       }, { class: 'danger small' }))));
@@ -161,7 +162,7 @@ async function clearBoard(game, mine) {
   } catch (error) {
     say(error.message);
   }
-  say(refusal
+  (refusal ? refuse : say)(refusal
     || `${taken} ${taken === 1 ? 'unit' : 'units'} taken back. Your whole `
        + 'budget is yours to spend again.');
   set({});
@@ -209,7 +210,7 @@ function renderFlag(game) {
         await loadSeat(game.gameno, game.number);
         say(`${unit.name} carries your flag.`);
       } catch (error) {
-        say(error.message);
+        refuse(error);
       }
       set({});
     }, { class: holds ? 'primary' : '' }), ' ');
@@ -384,7 +385,7 @@ function renderAdminSetup(game) {
             await loadSeat(game.gameno, game.number);
             say(`Seat ${player.player} removed.`);
           } catch (error) {
-            say(error.message);
+            refuse(error);
           }
           set({});
         }, { class: 'danger small' }))));
@@ -437,7 +438,7 @@ function renderAdminSetup(game) {
       await load();
       say('Setup committed.');
     } catch (error) {
-      say(error.message);
+      refuse(error);
     }
   }, { class: 'primary', disabled: !game.board }));
   return card;
@@ -840,7 +841,7 @@ function renderProgramEditor(game) {
         await loadSeat(game.gameno, game.number);
         say(`${chosen.name} carries this program.`);
       } catch (error) {
-        say(error.message);
+        refuse(error);
         const found = /line (\d+): (.*)$/.exec(error.message);
         if (found) {
           state.programCheck = {
@@ -1002,9 +1003,10 @@ function renderDeploy(game) {
     try {
       await api.perform(game.gameno, game.number, api.removeUnit(unit.name));
       await loadSeat(game.gameno, game.number);
+      playSound('lift');
       say(`${unit.name} taken back from (${unit.x}, ${unit.y}).`);
     } catch (error) {
-      say(error.message);
+      refuse(error);
     }
   };
 
@@ -1025,20 +1027,20 @@ function renderDeploy(game) {
       return;
     }
     if (placeable && !placeable.includes(y)) {
-      say(`You may not deploy in row ${y}.`);
+      refuse(`You may not deploy in row ${y}.`);
       return;
     }
     if (x === unit.x && y === unit.y) return;
     const held = (game.units || []).find(
       (each) => each.x === x && each.y === y);
     if (held) {
-      say(`${held.name} is already on (${x}, ${y}).`);
+      refuse(`${held.name} is already on (${x}, ${y}).`);
       return;
     }
     try {
       await api.perform(game.gameno, game.number, api.removeUnit(unit.name));
     } catch (error) {
-      say(error.message);
+      refuse(error);
       return;
     }
     try {
@@ -1047,6 +1049,7 @@ function renderDeploy(game) {
       if (unit.flag) {
         await api.perform(game.gameno, game.number, api.setFlag(unit.name));
       }
+      playSound('drop');
       say(`${unit.name} moved to (${x}, ${y}).`);
     } catch (error) {
       try {
@@ -1055,11 +1058,11 @@ function renderDeploy(game) {
         if (unit.flag) {
           await api.perform(game.gameno, game.number, api.setFlag(unit.name));
         }
-        say(error.message);
+        refuse(error);
       } catch (lost) {
         // both refused: the unit is off the board and saying nothing would
         // leave the player to notice a missing unit for themselves
-        say(`${unit.name} could not be moved to (${x}, ${y}) — `
+        refuse(`${unit.name} could not be moved to (${x}, ${y}) — `
           + `${error.message} — and is no longer deployed: ${lost.message}`);
       }
     }
@@ -1089,9 +1092,10 @@ function renderDeploy(game) {
                           api.addUnit(chooser.value, name, x, y));
         state.unitName = '';
         await loadSeat(game.gameno, game.number);
+        playSound('drop');
         say(`${name} deployed at (${x}, ${y}).`);
       } catch (error) {
-        say(error.message);
+        refuse(error);
       }
     },
   }));
@@ -1124,7 +1128,7 @@ function renderCommit(game) {
       go(`#/play/${encodeURIComponent(game.gameno)}/${game.number}`);
       await load();
     } catch (error) {
-      say(error.message);
+      refuse(error);
     }
   }, { class: 'primary', disabled: !carrier }));
   return card;
@@ -1141,7 +1145,7 @@ function send(game, build, accepted) {
       await loadSeat(game.gameno, game.number);
       say(null);
     } catch (error) {
-      say(error.message);
+      refuse(error);
     }
     // the whole screen is redrawn from state, never patched in place
     set({});

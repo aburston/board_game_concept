@@ -102,6 +102,8 @@ function hand(page, keys = false, finger = false) {
   /** Choose a square of the board. */
   async function square(x, y) {
     await reach('board');
+    // a unit still on its way to its square is not there to be pressed
+    await page.locator('.board.arriving').waitFor({ state: 'detached' });
     if (keys) {
       await tabTo(page, control('board'), 'the board');
       const go = async (key, times) => {

@@ -13,7 +13,11 @@
 // depend on how long an answer takes.
 
 import { state, set, say } from './app.js';
-import { BEAT, begin, dueAfter, halfFrom, isLed, timeOf } from './beat.js';
+import { wantsStillness } from './board.js';
+import { marksFrom } from './play.js';
+import { play as playSound } from './sound.js';
+import { soundsOf } from './sounds.js';
+import { BEAT, HALF, arrival, begin, dueAfter, halfFrom, isLed, timeOf } from './beat.js';
 
 // --- the last thing asked for
 
@@ -33,6 +37,24 @@ export function forgetTurns() {
 
 /** The turn a replay is at: the one last asked for, come or not, or null. */
 export const turnWanted = () => (coming === null ? state.replay.turn : coming);
+
+// --- a turn is heard
+
+/**
+ * Sound what a turn fought, as its units arrive and it is marked.
+ *
+ * Only a turn come to from the one before it, by playing or by stepping, is
+ * heard: this is called by what goes forward and never by a render, so a turn
+ * drawn again is not heard again.
+ */
+function hear(record, from, length) {
+  if (from === null || record.turn !== from + 1) return;
+  const at = shown + (wantsStillness() ? 0 : length);
+  for (const { name, after, shift } of soundsOf(marksFrom(record.events),
+                                                record.events)) {
+    playSound(name, { at: at + after, shift });
+  }
+}
 
 // --- a replay
 //
@@ -69,9 +91,10 @@ export function readerWatched() {
  * The board the replay draws is the record's, whole; `known` asks for the
  * board as an army knew it, and `seat` says whose army when the viewer has
  * none of its own. Nothing is kept but the one turn being shown: the record
- * is the server's, and a turn is cheap to read again.
+ * is the server's, and a turn is cheap to read again. One `stepped` to is
+ * heard, if it is the next.
  */
-export async function showTurn(game, turn) {
+export async function showTurn(game, turn, stepped = false) {
   const replay = state.replay;
   const turns = replay.turns || [];
   if (!turns.length || !watched) return;
@@ -87,6 +110,7 @@ export async function showTurn(game, turn) {
     record.known = Boolean(replay.known);
     record.seat = seat;
     shown = performance.now();
+    if (stepped) hear(record, state.replay.turn, HALF);
     set({ replay: { ...state.replay, turn: wanted, record },
           cursor: state.cursor });
   } catch (error) {
@@ -107,7 +131,7 @@ export function stepTurn(game, by) {
     if (replay.playing) set({ replay: { ...replay, playing: false } });
     return;
   }
-  showTurn(game, next);
+  showTurn(game, next, true);
 }
 
 // --- going forward on the beat
@@ -259,6 +283,7 @@ export function play(game) {
       forgetTurns();
       record.known = Boolean(state.replay.known);
       record.seat = state.replay.seat || null;
+      hear(record, state.replay.turn, arrival(beatsAt(state.replay.speed)));
       set({ replay: { ...state.replay, turn: record.turn, record },
             cursor: state.cursor });
     },
@@ -281,17 +306,24 @@ export function pause() {
 /**
  * Show a record once, each turn `beats` long, from its first turn to `until`.
  *
- * `show(record)` draws a turn, `done()` is told when the last has been shown
- * and `failed(error)` when one cannot be read.
+ * `show(record)` draws a turn, `done(skipped)` is told when the last has been
+ * shown and `failed(error)` when one cannot be read.
  *
  * Answers `{skip, stop}`: `skip` goes to the last turn at once, `stop` ends
  * the showing without a word to anybody.
  */
 export function showThrough({ read, turns, until, beats, show, done, failed }) {
   const all = turns.filter((turn) => turn <= until);
-  const once = { read, asking: () => '', beats: () => beats, show, done,
-                 failed };
-  let stop = march({ ...once, turns: all });
+  let last = null;
+  let stop = march({
+    turns: all, read, asking: () => '', beats: () => beats, failed,
+    show: (record) => {
+      hear(record, last, arrival(beats));
+      last = record.turn;
+      show(record);
+    },
+    done: () => done(false),
+  });
   let skipped = false;
   return {
     skip: () => {
@@ -304,7 +336,7 @@ export function showThrough({ read, turns, until, beats, show, done, failed }) {
         if (over) return;
         shown = performance.now();
         show(answer.turn);
-        done();
+        done(true);
       }, (error) => { if (!over) failed(error); });
     },
     stop: () => stop(),

@@ -16,14 +16,16 @@
 // the screen: nothing that draws may look there.
 
 import * as api from './api.js';
-import { state, set, say, tell, lost, element, button, link, signOutButton,
+import { state, set, refuse, say, tell, lost, element, button, link, signOutButton,
          freshReplay } from './app.js';
-import { BEAT } from './beat.js';
+import { BEAT, HALF } from './beat.js';
 import { renderBoard, describeUnit } from './board.js';
 import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { faceOf } from './rules.js';
 import { dividePages } from './pages.js';
+import { play as playSound } from './sound.js';
+import { speakerButton } from './sound-control.js';
 import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
          stepTurn, turnWanted, watchThrough } from './turns.js';
 import { choose, readListing, renderOver, renderWorkshop,
@@ -202,7 +204,7 @@ function notKept(error) {
     say('That change is not kept: the server did not answer.');
     lost();
   } else {
-    say(error.message);
+    refuse(error);
   }
 }
 
@@ -403,7 +405,7 @@ export async function fight() {
     }
     if (held.formation.refusal) {
       build();
-      say(`This cannot be fought yet: ${held.formation.refusal}.`);
+      refuse(`This cannot be fought yet: ${held.formation.refusal}.`);
       return;
     }
     const answer = (await api.fightStep(key)).fight;
@@ -431,13 +433,16 @@ export async function fight() {
 }
 
 /** The last turn is on the screen: say how it ended. */
-async function tellResult() {
+async function tellResult(skipped) {
   const held = state.campaign;
   const level = here();
   level.result = level.withheld.result;
   level.fight = level.withheld.fight;
   level.withheld = null;
   level.phase = 'shown';
+  // after the last turn's own fighting, which a skip does not sound
+  playSound(tuneOf(level.result), { at: skipped ? undefined
+    : shownAt() + 2 * HALF });
   showing = null;
   held.focus = 'onward';
   const { word, why } = verdict(level.result, level.record);
@@ -461,6 +466,10 @@ async function tellResult() {
     say(error.message);
   }
 }
+
+/** The tune a fight's end is told with. */
+const tuneOf = ({ result }) => (['won', 'lost', 'drawn'].includes(result)
+  ? result : 'stalemate');
 
 /** How a fight ended: a word for it, and why in a few more. */
 export function verdict(result, record) {
@@ -569,9 +578,10 @@ const unitOf = (name) => state.campaign.formation.units.find(
 function moveTo(name, x, y) {
   const { formation } = state.campaign;
   if (!formation.rows.includes(y) || x < 0 || x >= formation.size_x) {
-    say('That half of the board is the opponent\'s.');
+    refuse('That half of the board is the opponent\'s.');
     return;
   }
+  playSound('drop');
   changeFormation((key) => api.moveUnit(key, name, x, y), () => {
     here().picked = null;
     const unit = unitOf(name);
@@ -610,6 +620,7 @@ function press(x, y) {
   if (level.phase === 'studying') {
     const unit = at(((state.replay.record || {}).units) || []);
     if (unit) {
+      playSound('choose');
       level.studied = `${unit.player}/${unit.name}`;
       level.side = 'shop';
     }
@@ -619,12 +630,14 @@ function press(x, y) {
   const own = at(formation.units);
   const enemy = at(briefing.opponent.units);
   if (enemy) {
+    playSound('choose');
     closeOver();
     level.picked = null;
     level.reading = enemy.type;
     level.side = 'shop';
     set({});
   } else if (own) {
+    playSound(level.picked === own.name ? 'drop' : 'lift');
     level.picked = level.picked === own.name ? null : own.name;
     // what is open of this very type may stay so
     if (level.type !== own.type
@@ -636,14 +649,15 @@ function press(x, y) {
   } else if (level.picked) {
     moveTo(level.picked, x, y);
   } else if (!formation.rows.includes(y)) {
-    say('That half of the board is the opponent\'s.');
+    refuse('That half of the board is the opponent\'s.');
   } else if (level.reading) {
     level.reading = null;
     set({});
   } else if (level.type) {
+    playSound('drop');
     changeFormation((key) => api.placeUnit(key, level.type, x, y));
   } else {
-    say('Choose a sprite first: that makes your first type.');
+    refuse('Choose a sprite first: that makes your first type.');
   }
 }
 
@@ -668,8 +682,11 @@ function onBoardKey(event) {
   } else if (key === 'Enter' || (key === ' ' && !studying)) {
     press(level.cursor.x, level.cursor.y);
     tell(sayAt(level.cursor));
-  } else if (!studying && level.picked && key === 'f') giveFlag(level.picked);
-  else if (!studying && level.picked && key === 'Delete') {
+  } else if (!studying && level.picked && key === 'f') {
+    playSound('choose');
+    giveFlag(level.picked);
+  } else if (!studying && level.picked && key === 'Delete') {
+    playSound('lift');
     takeBack(level.picked);
   } else if (!studying && key === 'Escape' && (level.picked || level.reading)) {
     level.picked = null;
@@ -755,7 +772,7 @@ function renderTop(brief) {
   }
   top.append(element('span', { class: 'level-who small' },
     link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ',
-    state.account.username, ' · ', signOutButton()));
+    state.account.username, ' · ', signOutButton()), speakerButton());
   return top;
 }
 

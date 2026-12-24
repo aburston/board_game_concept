@@ -87,8 +87,8 @@ It is called by whatever shows the next turn, `showTurn` and the showing in
 
 One listener on the document hears `click` on any button or link, which a key
 raises as well, and `change` on a list or a tick box. A control that means
-something else says so with `data-sound`; `none` makes it silent, as on the
-play buttons, where the fighting is what is to be heard. The board's keys, and
+something else says so with `data-sound`; `none` makes it silent, as on the switch that
+turns the sound off. The board's keys, and
 its picking up and putting down, raise no click and ask for their own.
 
 Only what a person did is heard as a refusal: a message about the connection
