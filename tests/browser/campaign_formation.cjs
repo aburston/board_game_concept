@@ -8,7 +8,7 @@
 // energy and nothing of how it thinks.
 
 const { walk, check, signIn, said } = require('./walk.cjs');
-const { formation, hand, openLevel, until } = require('./level.cjs');
+const { army, formation, hand, openLevel, until } = require('./level.cjs');
 
 walk(async (page, { base, username, password, enemies }) => {
   await signIn(page, base, username, password);
@@ -150,6 +150,49 @@ walk(async (page, { base, username, password, enemies }) => {
   await page.locator('.map').waitFor();
   await openLevel(page, base, 1);
   await mine(0, 4).waitFor();
+
+  // --- what is pressed while a level come back to is still being read
+  await page.goto(`${base}/#/campaign`);
+  await page.locator('.map').waitFor();
+  await page.route('**/campaign/**', slow);
+  await page.goto(`${base}/#/campaign/level/1`);
+  await control('hint').waitFor();
+  // the same button all through, as under a hand that is on its way to it
+  const drawn = await control('hint').elementHandle();
+  await page.waitForTimeout(120);
+  if (await drawn.evaluate((node) => node.isConnected)) await drawn.click();
+  else await press('hint');
+  await page.locator('.lesson').waitFor({ timeout: 4000 }).catch(() => check(
+    false, 'a press was lost while the level was being read'));
+  await page.unroute('**/campaign/**', slow);
+  await press('hint/away');
+  await page.locator('.lesson').waitFor({ state: 'detached' });
+  // and a change made then is not taken off again by what was read before it
+  await page.goto(`${base}/#/campaign`);
+  await page.locator('.map').waitFor();
+  const late = async (route) => {
+    const answer = await route.fetch();
+    const reads = route.request().method() === 'GET';
+    await new Promise((go) => { setTimeout(go, reads ? 700 : 0); });
+    await route.fulfill({ response: answer }).catch(() => {});
+  };
+  await page.route('**/campaign/army', late);
+  const asked = page.waitForRequest('**/campaign/army');
+  await page.goto(`${base}/#/campaign/level/1`);
+  await asked;
+  await page.waitForTimeout(150);
+  const health = () => page.locator('.stat.health .figure').innerText();
+  const before = Number(await health());
+  await press('health/raise');
+  for (const from = Date.now(); Date.now() - from < 2600;) {
+    const now = Number(await health().catch(() => before + 1));
+    check(now === before + 1, `a change was taken off again: ${now}`);
+    await page.waitForTimeout(20);
+  }
+  await page.unroute('**/campaign/army', late);
+  await press('health/lower');
+  await until(async () => (await army(page)).types[0].health === before,
+              'the change put back');
 
   // --- the hint: not before it is asked for
   check(await page.locator('.lesson').count() === 0, 'the lesson is shown');

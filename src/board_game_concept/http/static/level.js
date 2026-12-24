@@ -220,20 +220,33 @@ export async function loadLevel(key) {
   await settled();
   endFight();
   const was = held.level;
-  held.level = was.key === key ? { ...was, phase: 'building', result: null }
-    : { ...freshLevel(), key, type: was.type };
+  if (was.key === key) {
+    // the very same level and not a copy of it: it is on the screen already,
+    // and what is pressed there while it is read is pressed on this
+    was.phase = 'building';
+    was.result = null;
+  } else held.level = { ...freshLevel(), key, type: was.type };
   const [{ campaign: overview }, { briefing }] = await Promise.all(
     [api.readCampaign(), api.readBriefing(key)]);
   let read = null;
   if (briefing.state !== 'not yet open') {
-    read = await Promise.all([api.readArmy(), api.readFormation(key),
-                              api.readVocabulary()]);
+    let at;
+    do {
+      // changed while it was being read: read again, once that is kept
+      await settled();
+      at = changes;
+      read = await Promise.all([api.readArmy(), api.readFormation(key),
+                                api.readVocabulary()]);
+      await letGo();
+    } while (at !== changes && isUp(key));
   }
   if (!isUp(key)) return;
   held.overview = overview;
   held.briefing = briefing;
-  held.formation = null;
-  if (!read) return;
+  if (!read) {
+    held.formation = null;
+    return;
+  }
   const [army, formation, vocabulary] = read;
   held.vocabulary = vocabulary.vocabulary;
   hold(army.army, formation.formation);
