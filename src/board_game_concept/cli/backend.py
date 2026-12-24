@@ -211,7 +211,10 @@ class LocalSession(Session):
                 self._game.getBoard(),
                 flags=self._game.repository.read_flags())
         if subject == 'units':
-            return views_module.units_view(self._game.getBoard())
+            return views_module.units_view(
+                self._game.getBoard(),
+                seat=(None if self._game.sees_everything
+                      else self._game.player_number))
         if subject == 'types':
             return views_module.types_view(self._game.getPlayers())
         if subject == 'players':
@@ -460,6 +463,7 @@ class HttpSession(Session):
                 types_by_player.setdefault(entry['player'], {})[
                     entry['name']] = {
                         'name': entry['name'], 'symbol': entry['symbol'],
+                        'sprite': entry.get('sprite'),
                         'attack': entry['attack'],
                         'health': entry['health'],
                         'energy': entry['energy']}

@@ -90,6 +90,10 @@ touching the parts that do not care.
   and the sixteen-unit stock array, described by depth from the player's own
   edge: a front rank whose programs all leave it, and a back rank that
   follows, with the Walls beside the Keeps.
+- **`sprites.py`** - the names of the sprites a type may be drawn with, the
+  rule for a type that names none, and a unit's number among its type's.
+  Decoration only: nothing that resolves a turn reads it. The pictures are in
+  `http/static/sprites.js`, and a test holds the two lists to one another.
 - **`placement.py`** - where a player may deploy during setup: the two
   halves of a two-player board, the neutral row of an odd one, and the whole
   board for any other count.
@@ -227,7 +231,15 @@ not know how it is drawn.
   the machine code, or the refusal with its line; the browser's editor draws
   nothing but that answer, so it cannot disagree with the server. Writes: `POST /games/<gameno>/players/<n>/commands` takes the
   record `commands.as_record` produces, decodes with `from_record`, holds
-  the game for writing, and runs `games.perform`. Commit: `POST
+  the game for writing, and runs `games.perform`. An `add_type` record may
+  carry a `sprite`, one of the names in `domain/sprites.py`, as in
+  `{"kind": "add_type", "name": "Raider", "symbol": "R", "attack": 4,
+  "health": 3, "energy": 12, "compute": 4, "sprite": "squid"}`; one that
+  carries none is given one, and one that names another is refused. The
+  `types`, `designs`, `units` and `pending` views and a turn's units give the
+  `sprite` beside the `symbol`, and those that list units give each one's
+  `number` among its type's, counted from 1 - null for an enemy's until the
+  game is resolved. Commit: `POST
   /games/<gameno>/players/<n>/commit` publishes and, when the barrier is
   met, resolves the whole game inline - 200 with `resolved: true` when the
   request itself resolved it, 202 with `waiting_on: [n, ...]` when it left

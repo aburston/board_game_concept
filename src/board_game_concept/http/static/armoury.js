@@ -627,7 +627,7 @@ function renderTypes(game) {
                    { class: 'small' }))),
       element('td', { class: 'number' }, String(cost)),
       element('td', {}, affordable
-        ? element('span', { class: 'tag mine' }, 'affordable')
+        ? element('span', { class: 'tag good' }, 'affordable')
         : element('span', { class: 'tag warn' }, 'too dear'))));
   }
   table.append(body);

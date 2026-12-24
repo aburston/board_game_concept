@@ -43,7 +43,9 @@ POLL_INTERVAL = 0.2
 VIEW_BUILDERS = {
     'board': lambda data: views_module.board_view(
         data.getBoard(), flags=data.repository.read_flags()),
-    'units': lambda data: views_module.units_view(data.getBoard()),
+    'units': lambda data: views_module.units_view(
+        data.getBoard(), seat=(None if data.sees_everything
+                               else data.player_number)),
     'types': lambda data: views_module.types_view(data.getPlayers()),
     'players': lambda data: views_module.players_view(
         data.getPlayers(), data.getEliminated(), data.getBoard()),

@@ -95,7 +95,7 @@ def test_what_is_kept_says_nothing_about_where(tmp_path):
         assert 'x' not in entry and 'y' not in entry
         assert 'unit' not in entry
         assert set(entry) == {'owner', 'name', 'symbol', 'attack', 'health',
-                              'energy', 'first_seen', 'last_seen'}
+                              'energy', 'sprite', 'first_seen', 'last_seen'}
 
 
 def test_the_turn_it_was_met_on_is_kept(tmp_path):

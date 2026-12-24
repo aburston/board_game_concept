@@ -23,7 +23,7 @@ STATIC = os.path.join(
     'src', 'board_game_concept', 'http', 'static')
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
-           'play.js']
+           'play.js', 'sprites.js', 'blocks.js']
 
 NODE = shutil.which('node')
 

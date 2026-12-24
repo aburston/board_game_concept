@@ -62,6 +62,9 @@ CREATE TABLE IF NOT EXISTS unit_types (
     -- migrated either: a database without it was written before programs
     -- were C, and its programs would not compile
     machine       TEXT,
+    -- what a unit is drawn as. An older database is given this column when it
+    -- is opened, and a null in it reads as a type that names no sprite
+    sprite        TEXT,
     PRIMARY KEY (player_number, name)
 );
 
@@ -95,7 +98,8 @@ CREATE TABLE IF NOT EXISTS units (
     type_compute  INTEGER,
     meter         INTEGER,
     asleep        INTEGER,
-    controller    TEXT
+    controller    TEXT,
+    sprite        TEXT
 );
 
 -- one player's orders for the open turn. Present rows mean "not consumed
@@ -124,6 +128,7 @@ CREATE TABLE IF NOT EXISTS orders (
     meter         INTEGER,
     asleep        INTEGER,
     controller    TEXT,
+    sprite        TEXT,
     PRIMARY KEY (player_number, id)
 );
 
@@ -201,6 +206,7 @@ CREATE TABLE IF NOT EXISTS known_types (
     energy        INTEGER NOT NULL,
     first_seen    INTEGER,
     last_seen     INTEGER,
+    sprite        TEXT,
     PRIMARY KEY (player_number, owner, name)
 );
 

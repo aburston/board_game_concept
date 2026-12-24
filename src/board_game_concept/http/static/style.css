@@ -4,60 +4,55 @@
    outline first. */
 
 :root {
-  color-scheme: light dark;
+  /* one scheme, whatever the browser asks for */
+  color-scheme: dark;
 
-  --ink: #16181d;
-  --ink-soft: #5a6472;
-  --page: #f6f7f9;
-  --card: #ffffff;
-  --line: #d8dde5;
-  --edge: #b9c2ce;
+  --ink: #e8ecfa;
+  --ink-soft: #a3acca;
+  --page: #05060d;
+  --card: #0b0e1a;
+  --line: #232a42;
+  --edge: #66719a;
 
-  --mine: #2f6f4f;
-  --mine-soft: #e6f2ec;
-  --theirs: #8a3324;
-  --theirs-soft: #f7e9e6;
-  --warn: #8a6d1f;
-  --warn-soft: #fbf3dd;
+  /* the players, and nothing else: a colour here says whose a thing is. The
+     first two are a seat's own and its enemy's to a seat, and players 1 and 2
+     to a session that watches */
+  --mine: #3dff8b;
+  --mine-soft: #0c2419;
+  --theirs: #ff5ad1;
+  --theirs-soft: #2a0f25;
+  --third: #9fe8ff;
+  --fourth: #d8ff5a;
 
-  --focus: #1b62c9;
+  /* the four statistics, wherever one is drawn */
+  --attack: #ff9a3c;
+  --health: #ff4d4d;
+  --energy: #ffe14d;
+  --compute: #a99bff;
+
+  /* what may be pressed or has been chosen, what wants attention, and what
+     has gone wrong. None of them is a player's */
+  --accent: #5b9dff;
+  --accent-soft: #101d38;
+  --warn: #f2c14e;
+  --warn-soft: #251d0a;
+  --danger: #ff8a7a;
+  --danger-soft: #2c1210;
+  --focus: #ffffff;
 
   /* how much of something is left, drawn round a unit: its energy and its
-     health. Not `--mine` / `--warn` / `--theirs`, which say whose a thing is
-     and whether it wants attention - a level is not an owner, and reusing
-     those would make a healthy enemy's bar the same green as one of yours */
-  --level-full: #4c9f5a;
-  --level-low: #c98a15;
-  --level-spent: #c1272d;
+     health. Not a player's colour - a level is not an owner */
+  --level-full: #6fc584;
+  --level-low: #e2b04a;
+  --level-spent: #ff6b6b;
 
   --square: 3.25rem;
-  --radius: 0.5rem;
+  --radius: 0;
   --gap: 1rem;
 
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
           "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e8ebf0;
-    --ink-soft: #9aa5b4;
-    --page: #14161a;
-    --card: #1c1f25;
-    --line: #2c313a;
-    --edge: #3a414c;
-    --mine: #7fd0a4;
-    --mine-soft: #1b2b23;
-    --theirs: #e79a8c;
-    --theirs-soft: #2c1f1c;
-    --warn: #e2c069;
-    --warn-soft: #2a2417;
-    --focus: #7fb2ff;
-    --level-full: #6fc584;
-    --level-low: #e2b04a;
-    --level-spent: #ff6b6b;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -68,6 +63,16 @@ body {
   color: var(--ink);
   background: var(--page);
   line-height: 1.5;
+}
+
+/* there for whoever reads or searches the page, and not drawn */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :focus-visible {
@@ -81,23 +86,52 @@ header {
   justify-content: space-between;
   gap: var(--gap);
   padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 2px solid var(--line);
   background: var(--card);
   flex-wrap: wrap;
 }
 
-.brand { font-weight: 600; color: inherit; text-decoration: none; }
+.brand {
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: inherit;
+  text-decoration: none;
+}
+a { color: var(--accent); }
 nav { color: var(--ink-soft); font-size: 0.9rem; }
 nav a { color: inherit; }
 
 main { padding: 1.25rem; max-width: 62rem; margin: 0 auto; }
 
-h1 { font-size: 1.35rem; margin: 0 0 1rem; }
-h2 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+h1 { font-size: 1.35rem; margin: 0 0 1rem; --pixel: 3px; }
+h2 { font-size: 1.05rem; margin: 1.5rem 0 0.7rem; --pixel: 2px; }
+h3 { --pixel: 2px; color: var(--ink-soft); }
+.card > h1:first-child, .card > h2:first-child { margin-top: 0.2rem; }
+
+/* a heading in pixel letters: a picture a word, wrapping where words do. A
+   heading with a character there is no letter for has no `pixel` class and is
+   the bold text it would otherwise be */
+.pixel {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--pixel) * 3) calc(var(--pixel) * 4);
+}
+.pixel > svg {
+  width: calc(var(--letters) * var(--pixel));
+  max-width: 100%;
+  height: auto;
+  fill: currentColor;
+  /* whole pixels: a letter drawn across a fraction of one loses a stroke */
+  flex: none;
+}
 
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   padding: 1rem 1.1rem;
   margin-bottom: var(--gap);
@@ -111,16 +145,25 @@ label { display: block; font-size: 0.85rem; color: var(--ink-soft); }
 input, select, button {
   font: inherit;
   color: inherit;
-  border-radius: 0.35rem;
-  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  border: 2px solid var(--edge);
   padding: 0.4rem 0.6rem;
-  background: var(--card);
+  background: var(--page);
 }
 
-button { cursor: pointer; }
+/* a field sits under its name, clear of the one before it */
+label > input:not([type="checkbox"]), label > select {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0.2rem 0 0.7rem;
+}
+
+button { cursor: pointer; background: var(--card); }
+button:hover:not(:disabled) { border-color: var(--ink); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
-button.primary { background: var(--mine); border-color: var(--mine); color: var(--card); font-weight: 600; }
-button.danger { border-color: var(--theirs); color: var(--theirs); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--page); font-weight: 700; }
+button.danger { border-color: var(--danger); color: var(--danger); }
 
 table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
@@ -133,18 +176,19 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .tag {
   display: inline-block;
   border: 1px solid var(--edge);
-  border-radius: 999px;
-  padding: 0 0.55rem;
+  border-radius: var(--radius);
+  padding: 0 0.45rem;
   font-size: 0.78rem;
 }
 .tag.mine { border-color: var(--mine); color: var(--mine); background: var(--mine-soft); }
+.tag.good { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .tag.open { border-color: var(--edge); }
 .tag.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
 
 /* the budget meter: a number as well as a bar, because a bar alone is not
    a number and a player is spending points rather than a proportion */
-.meter { height: 0.5rem; background: var(--line); border-radius: 999px; overflow: hidden; }
-.meter > span { display: block; height: 100%; background: var(--mine); }
+.meter { height: 0.5rem; background: var(--line); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); }
 
 /* the board takes the width it is given rather than the width its squares
    happen to add up to: a 6x6 board is 276px of a pane three times that, and
@@ -160,7 +204,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   max-height: calc(100vh - 12rem);
 }
 .board .square { fill: var(--card); stroke: var(--line); stroke-width: 1; }
-.board .square.reachable { fill: var(--mine-soft); }
+.board .square.reachable { fill: var(--accent-soft); }
 /* a square this seat may not deploy in, while it is placing units: greyed and
    not clickable, so the limit guides the hand instead of refusing it after */
 .board .square.out-of-play {
@@ -170,7 +214,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 }
 .board .square:focus-visible { outline: none; }
 .board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; }
-.board .selected { fill: none; stroke: var(--mine); stroke-width: 3; stroke-dasharray: 4 3; }
+.board .selected { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; }
 
 
 /* a unit moves by a change of transform; the transition is the animation */
@@ -221,8 +265,8 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .orders tr.rest td { color: var(--ink-soft); }
 .orders tr.unaffordable td.fare { color: var(--warn); font-weight: 600; }
 
-.notice { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 0.5rem 0.75rem; border-radius: 0.25rem; }
-.lost { border-left: 3px solid var(--theirs); background: var(--theirs-soft); padding: 0.5rem 0.75rem; border-radius: 0.25rem; }
+.notice { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 0.5rem 0.75rem; }
+.lost { border-left: 3px solid var(--danger); background: var(--danger-soft); padding: 0.5rem 0.75rem; }
 
 .say {
   position: fixed;
@@ -231,11 +275,10 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   margin-inline: auto;
   max-width: 34rem;
   background: var(--card);
-  border: 1px solid var(--edge);
-  border-left: 3px solid var(--theirs);
+  border: 2px solid var(--edge);
+  border-left: 4px solid var(--danger);
   border-radius: var(--radius);
   padding: 0.6rem 0.9rem;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
 }
 
 .waiting::after {
@@ -286,7 +329,7 @@ kbd {
      1.1rem of card padding, a 10x10 board had only 298 of 375 pixels */
   main { padding: 0.75rem; }
   .card { padding: 0.75rem; }
-  h1 { font-size: 1.2rem; }
+  h1 { font-size: 1.2rem; --pixel: 2.5px; }
   table { font-size: 0.86rem; }
   th, td { padding: 0.3rem 0.35rem; }
 }
@@ -321,8 +364,8 @@ kbd {
 /* a unit's row in the tray chooses it, which on a phone is the target a
    finger can actually hit */
 .orders tbody tr { cursor: pointer; }
-.orders tbody tr.chosen td { background: var(--mine-soft); }
-.orders tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
+.orders tbody tr.chosen td { background: var(--accent-soft); }
+.orders tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .orders tbody tr:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 
 @media (pointer: coarse) {
@@ -358,7 +401,7 @@ kbd {
 
 /* the same number in the tray, for anybody reading rows rather than squares */
 .health.hurt { color: var(--warn); }
-.health.critical { color: var(--theirs); font-weight: 600; }
+.health.critical { color: var(--danger); font-weight: 600; }
 
 /* and energy the same way: the ring on the board says it as a proportion,
    the tray says it as the pair of numbers the proportion is drawn from */
@@ -373,9 +416,9 @@ ul.feed li {
   border-left: 3px solid var(--line);
   margin-bottom: 0.15rem;
 }
-ul.feed li.fought { border-left-color: var(--theirs); background: var(--theirs-soft); }
+ul.feed li.fought { border-left-color: var(--danger); background: var(--danger-soft); }
 ul.feed li.destroyed { font-weight: 600; }
-ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: var(--mine); }
+ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: var(--accent); }
 .clash-key { color: var(--warn); font-weight: 600; }
 
 /* turns before the last one, once somebody asks for them */
@@ -384,7 +427,7 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 /* damage this seat took is its own colour: what it cost you and what you
    cost them are different questions and used to be one number */
 .board .clash .damage { fill: var(--ink-soft); }
-.board .clash .damage.mine { fill: var(--theirs); font-weight: 600; }
+.board .clash .damage.mine { fill: var(--danger); font-weight: 600; }
 
 
 /* the roster: what you have and what you have met, side by side with the
@@ -405,10 +448,10 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .board.watching .unit.player-1 text { fill: var(--mine); }
 .board.watching .unit.player-2 .ring { stroke: var(--theirs); fill: none; }
 .board.watching .unit.player-2 text { fill: var(--theirs); }
-.board.watching .unit.player-3 .ring { stroke: var(--focus); fill: none; }
-.board.watching .unit.player-3 text { fill: var(--focus); }
-.board.watching .unit.player-4 .ring { stroke: var(--warn); fill: none; }
-.board.watching .unit.player-4 text { fill: var(--warn); }
+.board.watching .unit.player-3 .ring { stroke: var(--third); fill: none; }
+.board.watching .unit.player-3 text { fill: var(--third); }
+.board.watching .unit.player-4 .ring { stroke: var(--fourth); fill: none; }
+.board.watching .unit.player-4 text { fill: var(--fourth); }
 
 /* a unit that has been committed and not yet placed. Drawn where it was
    deployed, faintly, because it is not on the board until the turn resolves
@@ -434,10 +477,10 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .replay-controls { margin-top: 0.6rem; }
 .replay-controls .scrub-row { display: flex; align-items: center; gap: 0.75rem; margin: 0.3rem 0; }
 .replay-controls .turn-label { white-space: nowrap; min-width: 7rem; }
-.replay-controls .scrubber { flex: 1 1 auto; min-width: 8rem; accent-color: var(--mine); }
+.replay-controls .scrubber { flex: 1 1 auto; min-width: 8rem; accent-color: var(--accent); }
 .replay-controls .replay-buttons { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.3rem 0; }
 .replay-controls .control { min-width: 2.6rem; }
-.replay-controls .control[aria-pressed="true"] { outline: 2px solid var(--mine); outline-offset: 1px; }
+.replay-controls .control[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .replay-controls label.inline { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; color: var(--ink); }
 .replay-controls .known-row { margin: 0.3rem 0; }
 
@@ -452,8 +495,8 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 /* a controller's trace: the chosen unit's row is marked as the board's
    chosen unit is, by an inset bar and not by colour alone */
 .traces tbody tr { cursor: pointer; }
-.traces tbody tr.chosen td { background: var(--mine-soft); }
-.traces tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
+.traces tbody tr.chosen td { background: var(--accent-soft); }
+.traces tbody tr.chosen td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .traces tbody tr.halted td { color: var(--warn); }
 .traces tbody tr:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .trace-detail { margin-top: 0.5rem; }
@@ -468,10 +511,10 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
   font-family: var(--mono);
   font-size: 0.9rem;
   line-height: 1.45;
-  border: 1px solid var(--edge);
-  border-radius: 0.35rem;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius);
   padding: 0.5rem;
-  background: var(--card);
+  background: var(--page);
   color: var(--ink);
   resize: vertical;
 }
@@ -480,11 +523,11 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .program-editor .listing tr.bad td { background: var(--warn-soft); }
 .program-editor .listing tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .program-editor .listing .tag { margin-left: 0.5rem; }
-.program-editor .listing tr.function td { color: var(--muted); padding-top: 0; padding-bottom: 0; }
+.program-editor .listing tr.function td { color: var(--ink-soft); padding-top: 0; padding-bottom: 0; }
 .program-editor .listing.stale { opacity: 0.6; }
 .program-editor details.cost-table, .program-editor details.machine-code { margin-top: 0.75rem; }
 .program-editor details.cost-table summary, .program-editor details.machine-code summary { cursor: pointer; }
 .program-editor .costs { font-size: 0.86rem; margin-top: 0.5rem; }
 .program-editor .costs code { font-family: var(--mono); white-space: pre; }
 .program-editor pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; margin: 0.5rem 0 0; }
-button.link { background: none; border: none; color: var(--focus); text-decoration: underline; padding: 0; }
+button.link { background: none; border: none; color: var(--accent); text-decoration: underline; padding: 0; }

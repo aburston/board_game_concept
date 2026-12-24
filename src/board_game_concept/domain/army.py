@@ -34,6 +34,7 @@ start further back.
 """
 
 from . import placement
+from .sprites import CATALOGUE_SPRITES
 from .unit import UnitType
 
 
@@ -393,8 +394,9 @@ def types():
             'energy': energy,
             'compute': compute,
             'program': program,
+            'sprite': CATALOGUE_SPRITES[name],
             'obj': UnitType(name, symbol, attack, health, energy, compute,
-                            program),
+                            program, sprite=CATALOGUE_SPRITES[name]),
         }
         for name, symbol, attack, health, energy, compute, program
         in CATALOGUE

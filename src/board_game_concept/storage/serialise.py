@@ -101,6 +101,7 @@ def _unit_record(unit, private=True):
         'type': unit.type_name,
         'name': unit.name,
         'symbol': unit.symbol,
+        'sprite': unit.sprite,
         'attack': unit.attack,
         'health': unit.health,
         'energy': unit.energy,

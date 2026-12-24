@@ -11,6 +11,7 @@
 // are two seats, and a shared current-seat would make them fight.
 
 import * as api from './api.js';
+import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
@@ -406,10 +407,14 @@ export function element(tag, attributes, ...children) {
     if (name === 'hidden' || name === 'disabled') node[name] = Boolean(value);
     else node.setAttribute(name, value);
   }
-  for (const child of children.flat()) {
-    if (child === null || child === undefined || child === false) continue;
-    node.append(child);
+  const held = children.flat().filter(
+    (child) => child !== null && child !== undefined && child !== false);
+  // every heading is made here, so every one is drawn alike
+  if (/^h[1-3]$/.test(tag) && held.every((child) => !(child instanceof Node))) {
+    fillHeading(node, held.join(''));
+    return node;
   }
+  node.append(...held);
   return node;
 }
 

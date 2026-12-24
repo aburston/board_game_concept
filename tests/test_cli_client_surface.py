@@ -505,7 +505,8 @@ class ClientDisplayCommands(ClientTestCase):
         assert document['units'] == [{
             'player': 1, 'name': 'x1', 'type': 'Cross', 'symbol': 'X',
             'attack': 1, 'health': 1, 'energy': 10, 'x': 0, 'y': 0,
-            'state': 'holding', 'direction': None, 'flag': False}]
+            'state': 'holding', 'direction': None, 'flag': False,
+            'sprite': 'fighter', 'number': 1}]
 
     def test_the_json_holds_no_storage_field(self):
         client = self.with_a_unit()

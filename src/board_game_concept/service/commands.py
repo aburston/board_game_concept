@@ -145,12 +145,14 @@ class AddType(Node):
     # or a request written without them still reads as the command it was: a
     # type with no compute has no controller and carries no program
     fields = ('name', 'symbol', 'attack', 'health', 'energy', 'compute',
-              'program')
+              'program', 'sprite')
 
     def __init__(self, **values):
         if values.get('compute') is None:
             values['compute'] = 0
         values.setdefault('program', None)
+        # a type that names no sprite is given one when it is defined
+        values.setdefault('sprite', None)
         super().__init__(**values)
 
 

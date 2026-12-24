@@ -119,13 +119,10 @@ def test_the_arc_is_stroked_at_three():
 
 # --- what the colours mean
 
-def test_the_level_tokens_are_defined_in_both_schemes():
+def test_the_level_tokens_are_defined():
     sheet = _static('style.css')
-    dark = sheet[sheet.index('@media (prefers-color-scheme: dark)'):]
-    light = sheet[:sheet.index('@media (prefers-color-scheme: dark)')]
     for token in ('--level-full', '--level-low', '--level-spent'):
-        assert token in light, f'{token} missing from the light scheme'
-        assert token in dark, f'{token} missing from the dark scheme'
+        assert f'{token}:' in sheet, f'{token} missing'
 
 
 def test_a_level_is_not_an_owner():

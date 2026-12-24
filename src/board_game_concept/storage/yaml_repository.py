@@ -479,6 +479,9 @@ def _unit_line(unit):
         f'type: "{unit.get("type")}", '
         f'name: "{unit.get("name")}", '
         f'symbol: "{unit.get("symbol")}", '
+        # left out where there is none to write, so that a reader sees a
+        # record with no sprite rather than one called "None"
+        + (f'sprite: "{unit["sprite"]}", ' if unit.get('sprite') else '') +
         f"attack: {unit.get('attack')}, "
         f"health: {unit.get('health')}, "
         f"energy: {unit.get('energy')}, "

@@ -3,6 +3,7 @@ from .events import Event, owners
 from .player import Player
 from .compiler import compile as compile_program
 from .program import Program
+from .sprites import SPRITES, sprite_for
 
 
 # Unit
@@ -34,7 +35,7 @@ class UnitType:
     REST_GAIN = 2
 
     def __init__(self, name, symbol, attack, health, energy, compute=0,
-                 program=None, machine=None):
+                 program=None, machine=None, sprite=None):
         self.name = name
         self.type_name = name
 
@@ -49,6 +50,16 @@ class UnitType:
         # character is a player's to choose, `#` among them: the board's own
         # drawing reserves none of them
         assert (not str(symbol).isspace()), "symbol must not be whitespace"
+
+        # what the web interface draws the unit as. Decoration: nothing in the
+        # rules reads it. A type that names none is given one here, so that
+        # everything after this has a name to draw rather than a gap
+        if sprite is None:
+            sprite = sprite_for(name, attack, energy)
+        assert sprite in SPRITES, (
+            f"there is no sprite called {sprite}: choose one of "
+            f"{', '.join(SPRITES)}")
+        self.sprite = sprite
 
         self.attack = attack
         assert isinstance(attack, int), "attack must be an integer value"

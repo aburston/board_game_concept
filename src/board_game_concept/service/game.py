@@ -496,7 +496,11 @@ class Game:
                         int(unit_type['energy']),
                         int(unit_type.get('compute') or 0),
                         unit_type.get('program') or None,
-                        unit_type.get('machine') or None)
+                        unit_type.get('machine') or None,
+                        sprite=unit_type.get('sprite') or None)
+                    # a record from before there were sprites names none, and
+                    # is given the one a type that names none is given
+                    unit_type['sprite'] = unit_type['obj'].sprite
                     if unit_type.get('program'):
                         # a record from before the machine code was stored
                         # compiles afresh, and keeps what it compiled to
@@ -602,7 +606,7 @@ class Game:
             # unit as a fresh one
             energy = max(energy, (health + 3) // 4)
         unit_type = UnitType(unit['type'], unit['symbol'], attack, health,
-                             energy, 0)
+                             energy, 0, sprite=unit.get('sprite') or None)
         types[unit['type']] = {
             'name': unit['type'],
             'symbol': unit['symbol'],
@@ -612,6 +616,7 @@ class Game:
             'compute': 0,
             'program': None,
             'machine': None,
+            'sprite': unit_type.sprite,
             'obj': unit_type,
         }
         return unit_type
