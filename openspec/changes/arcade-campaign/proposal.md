@@ -26,9 +26,9 @@ screens, and programs built from icons.
   no campaign, and the administrator, who is there to run games, still arrive
   in the lobby, where the administrator is offered the campaign as now. An
   address that names a screen still opens that screen.
-- The ladder of cards becomes a **map of eight levels** in a row, each with
+- The ladder of cards becomes a **map of eight levels** in order, each with
   its number and stars, or a lock. What the interface called a step it calls
-  a level. After the last, the doctrines are a second row.
+  a level. After the last, the doctrines follow.
 
 **One screen for a level**
 
@@ -72,7 +72,7 @@ screens, and programs built from icons.
   about ten seconds.
 - **The result is not told before it is seen**: not in a heading, the page's
   title or anything said to a screen reader. It arrives when the last turn
-  does - WIN, LOSE, DRAW or STALEMATE - with the reason in a few words.
+  does - YOU WIN, YOU LOSE, DRAW or STALEMATE - with the reason in a few words.
 - **A stalemate is cut short.** The rules wait fifty turns in which nothing
   happens before they stop a game. The showing stops shortly after the last
   thing that happens and says STALEMATE. The game's rules and its record do
@@ -92,7 +92,9 @@ screens, and programs built from icons.
 - Each level has **three stars**: one for winning within a number of points,
   one within a number of turns and one within an amount of thinking. Each
   level publishes its three targets, and the army that proves a level can be
-  won earns all three.
+  won earns all three. The army that proves level 5 spends its whole budget
+  today, which would make a star of any win; it gives up one unit it turns
+  out not to need.
 - A star is earned on its own, by any win, and is kept. They are worked out
   from the bests already recorded, so an existing campaign has its stars from
   the start. As with those bests, nothing is unlocked by a star.
