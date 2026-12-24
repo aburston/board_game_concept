@@ -44,6 +44,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'src'))
+from board_game_concept import campaign  # noqa: E402
 from board_game_concept.service import registry  # noqa: E402
 LOGS = ROOT / 'matches' / 'logs'
 PACKAGE = 'board_game_concept.cli'
@@ -158,8 +159,12 @@ class Doctrine:
 
 
 def load_doctrine(path):
-    """A doctrine from its file."""
+    """A doctrine from its file, or one the game ships by its name: the
+    doctrines live in the package, under `campaign/doctrines`, and
+    `flag_hunt` names the one in `flag_hunt.yaml` there."""
     path = Path(path)
+    if not path.exists() and path.name == str(path) and not path.suffix:
+        path = campaign.doctrine_path(path.name)
     with open(path, encoding='utf-8') as file:
         data = yaml.safe_load(file)
     return Doctrine(data, path.parent)
@@ -695,7 +700,9 @@ def main():
         description='play one game between two doctrines on the default '
                     'board')
     parser.add_argument('--game', type=int, required=True)
-    parser.add_argument('--p1', required=True)
+    parser.add_argument('--p1', required=True,
+                        help='a doctrine file, or the name of one the game '
+                             'ships: ' + ', '.join(campaign.doctrine_names()))
     parser.add_argument('--p2', required=True)
     args = parser.parse_args()
 

@@ -386,6 +386,93 @@ server thread for the length of the long-poll budget, so a host serving more
 than a few people wants `gunicorn` or `uwsgi` in front of the same app — and
 TLS, as below.
 
+# The campaign
+
+The campaign is the game for one person, against the game itself. It is
+reached from the lobby: every account that may hold a seat is offered it
+there, beside the games, with the step it has reached; the observer, which
+is shared, has none. Its address is `#/campaign`, so it can be come back to
+directly.
+
+You build one army a type at a time and fight your way up a ladder of eight
+steps with it, from a single unit walking at a flag post to the whole stock
+army at the full 320 points; once the eighth is won, the other shipped
+doctrines are offered as fights of their own. Each step is a fight on the
+full 8×8 board against an opponent you can read before you meet it:
+
+* **the briefing** says what the step teaches, the points you may spend, how
+  many types you may use, and what it unlocks for your rules; it draws the
+  opponent's units where they will stand, with its flag, and lists each
+  opposing type's attack, health and energy beside your own. How an
+  opponent thinks is never shown, as it is not shown of any opponent.
+* **the army** is where a type is designed - its four numbers, with the cost
+  moving as you choose them - and where its program is built: a list of
+  rules, each a condition and an action chosen from what you have unlocked,
+  read as a sentence such as "when my energy is below a step and a strike,
+  sleep 1 turn". Every rule shows what it costs in ticks, and the program
+  shows the most a turn can cost against what the type's compute buys,
+  saying so when it could halt. The C the rules become, and the machine code
+  that C compiles to, are folded beneath them for whoever wants to read
+  them. Nothing is typed as code. `RULE_LANGUAGE.md` lists every condition
+  and action, what it costs and which step unlocks it.
+* **the formation** is filled in for you from your army, against the step's
+  budget, and you can change it: drag a unit, or choose it and then a
+  square, place more, take units back and choose who carries the flag -
+  all of it from the keyboard as well.
+* **the fight** is played to its end at once, by your rules and the
+  opponent's programs, as any game is; you are told how it ended and what it
+  opened, and it opens in the replay, where choosing one of your units shows
+  each of its rules saying what that turn did with it: not reached, passed
+  over, tried and passed on, acted on, or halted here.
+
+One win opens the next step for good, gives your army room for one more
+type and unlocks more to build rules from; a loss locks nothing. Every step
+you have opened can be fought again, with whatever you have changed since,
+and the fight that first won it and the latest fight are kept to be watched.
+Each win is scored in points spent, turns taken and ticks of thinking, and
+the best of each is kept. Once the last step is won the army may hold as
+many types as you like, and the other armies the game ships are offered as
+open fights at the full budget.
+
+## The campaign over HTTP
+
+The campaign is served under `/campaign`, to the account a request's token
+proves. No route names a game or an account: an account reads and changes
+its own campaign and cannot name another's. The observer, which is shared
+between people, has none and is answered 403. A refusal is `{"error": ...}`:
+401 with no token, 404 for a step or a kept fight that does not exist, 400
+for anything the campaign or the game refuses.
+
+| route | what it answers |
+| --- | --- |
+| `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won and the best points, turns and ticks; what is unlocked; how many types the army holds and may hold |
+| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps whose formations use it |
+| `POST /campaign/army` | add a type: `name`, `symbol`, `attack`, `health`, `energy`, `compute` and `rules` |
+| `PUT /campaign/army/<name>` | change a type's symbol, statistics or rules; what the body does not name is left as it was |
+| `DELETE /campaign/army/<name>` | remove a type, and its units from every formation; `left` names the steps they left |
+| `GET /campaign/army/<name>/c` | the C the type's rules became, line by line with its ticks and the lines each rule stands on |
+| `GET /campaign/army/<name>/machine` | the machine code that C compiled to |
+| `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for, and the stock doctrines it may start from |
+| `POST /campaign/rules/check` | what `rules` would cost a type of this `design`: each rule's sentence and ticks, the most a turn can cost, the cap, and the compute that would carry it. Nothing is kept |
+| `GET /campaign/steps/<key>` | a step's briefing: its lesson, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program |
+| `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
+| `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
+| `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
+| `POST /campaign/steps/<key>/formation/units` | place a unit: `type`, `x`, `y` |
+| `PUT /campaign/steps/<key>/formation/units/<unit>` | move a unit: `x`, `y` |
+| `DELETE /campaign/steps/<key>/formation/units/<unit>` | take a unit back |
+| `PUT /campaign/steps/<key>/formation/flag` | choose the flag carrier: `unit` |
+| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, and the step it opened |
+| `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score and its turns |
+| `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
+| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it |
+| `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on |
+
+`<key>` is a step's number, or `doctrine-<name>` for one of the doctrines
+offered once the last step is won. A fight is a real game, resolved by the
+code that resolves any game, but it is not one of the server's games: it is
+kept in the campaign's own tree and no `/games` route lists or reads it.
+
 # Accounts
 
 The three CLI roles talk to a game by naming a number. A **server** does not
@@ -609,6 +696,11 @@ BOARD_GAME_BACKEND=sqlite pytest   # same suite over SQLite
 pytest tests/test_basic.py      # or one file
 ```
 
+`tests/test_browser_walks.py` serves a deployment on a local port and
+walks the web interface in a real browser, with the scripts under
+`tests/browser/`. It needs Node with Playwright and its browser installed,
+and is skipped, saying so, where they are not.
+
 The suite runs the installed commands when they are on your path and falls
 back to the module files when they are not, so it passes either way — but
 `tests/test_cli_installation.py` skips unless you have installed the package,
@@ -627,7 +719,7 @@ looks exactly like passing. `pip install -e` points them at `src/`.
 `bgcserver` that registers the seats and commits, one `bgcclient` per seat
 that sets its army up and commits, and the record read back through the
 same client once the game has resolved. A doctrine is a file under
-`matches/bots/`: the types it fields with their four statistics, the
+`src/board_game_concept/campaign/doctrines/` (the campaign fights the same files): the types it fields with their four statistics, the
 program each type's units run, where its units stand and which carries the
 flag - or nothing but programs, for a doctrine that keeps the stock army
 and only tells it how to think. Once both seats have committed there is
@@ -637,8 +729,8 @@ game's own defaults: nothing names a board size or a budget, so it is the
 8 x 8 board, 320 points a seat, and the stock army each seat opens with.
 
 ```
-python matches/arena.py --game 221 --p1 matches/bots/flag_hunt.yaml \
-                        --p2 matches/bots/lancers.yaml   # one game
+python matches/arena.py --game 221 --p1 flag_hunt --p2 lancers   # one game; a shipped
+                        # doctrine by name, or a path to a file
 matches/series.sh                                        # games 221-240
 PARALLEL=4 matches/series.sh 225 226                     # some, at once
 ```

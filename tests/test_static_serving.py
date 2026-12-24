@@ -23,7 +23,7 @@ STATIC = os.path.join(
     'src', 'board_game_concept', 'http', 'static')
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
-           'play.js', 'sprites.js', 'blocks.js']
+           'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js']
 
 NODE = shutil.which('node')
 
@@ -540,7 +540,12 @@ def test_the_play_screen_is_a_replay():
 
 def test_the_board_is_drawn_from_the_record():
     play = _module('play.js')
-    assert 'api.readTurn(game.gameno, game.number, wanted,' in play
+    # read through the reader the replay was handed, which for a game's
+    # seat is the seat's own turn route
+    assert 'reader.readTurn(wanted, replay.known, seat)' in _function(
+        play, 'showTurn')
+    assert 'api.readTurn(game.gameno, game.number, turn, known, seat)' in (
+        _function(play, 'seatReader'))
     board_card = _function(play, 'renderReplayBoard')
     assert 'renderBoard(record.board, units' in board_card
     # and every unit on it: the record shows every seat the whole board
@@ -558,7 +563,9 @@ def test_a_unit_keeps_its_element_so_a_turn_is_seen_as_movement():
 
 def test_the_replay_opens_at_the_final_turn_with_the_result():
     play = _module('play.js')
-    screen = _function(play, 'renderPlay')
+    assert 'renderReplay(game, seatReader(game),' in _function(
+        play, 'renderPlay')
+    screen = _function(play, 'renderReplay')
     assert 'const wanted = replay.turn === null ? last : replay.turn;' in screen
     assert 'renderOutcome(game, record)' in screen
     outcome = _function(play, 'outcomeText')
@@ -630,7 +637,7 @@ def test_waiting_says_whose_setups_are_to_come_and_moves_on_by_itself():
 
 def test_the_eliminated_player_is_told_when_the_replay_reaches_that_turn():
     play = _module('play.js')
-    assert 'isOutAt(record, game.number)' in _function(play, 'renderPlay')
+    assert 'isOutAt(record, game.number)' in _function(play, 'renderReplay')
     out = _function(play, 'renderOut')
     assert 'Your flag has fallen by this turn' in out
     assert 'still yours to watch' in out
@@ -884,3 +891,65 @@ def test_the_selection_is_visible_by_more_than_colour():
     assert re.search(r"class: 'selected',\s*d: ", board)
     assert re.search(r'\.board \.cursor \{[^}]*stroke-width: 3', sheet)
     assert '.traces tbody tr.chosen td:first-child { box-shadow' in sheet
+
+
+# --- the replay is handed its reader, and marks what a program ran
+
+
+def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
+    """The viewer is handed a reader that lists turns, reads one and reads a
+    listing. Below `seatReader` nothing in it names a seat's routes for the
+    record, so a record kept elsewhere is watched by handing it another."""
+    play = _module('play.js')
+    reader = _function(play, 'seatReader')
+    for method in ('listTurns:', 'readTurn:', 'readListing:'):
+        assert method in reader
+    rest = play.replace(reader, '')
+    assert 'api.readTurn(' not in rest
+    assert 'api.readProgram(' not in rest
+    assert 'export function renderReplay(game, reader, ways)' in play
+    # the keyboard and the play timer drive whichever replay is on the
+    # screen, on whichever route drew it
+    keys = _function(play, 'handleKey')
+    assert 'where() !== watched.route' in keys
+    timer = _function(play, 'play')
+    assert 'where() !== watched.route' in timer
+    # a screen is its route and, where a route has several, which of them:
+    # a replay drawn on one campaign screen is not driven from another
+    assert "`${state.route.name}/${state.route.view || ''}`" in \
+        _function(play, 'where')
+    assert "'play'" not in timer and "'play'" not in keys
+
+
+def test_a_chosen_unit_s_program_is_shown_with_what_ran_marked():
+    play, sheet = _module('play.js'), _stylesheet()
+    assert 'renderProgramRun(record, trace)' in _function(play, 'renderChosen')
+    # beside the board in the traces, or under it where only one is shown
+    assert 'renderChosen(game, record)' in _function(play, 'renderTraces')
+    assert 'renderChosen(game, record)' in _function(play, 'renderReplayBoard')
+    # and what the unit did, with its rules, in a bubble on the board
+    bubble = _function(play, 'renderBubble')
+    assert 'renderTraceDetail(trace)' in bubble
+    assert 'renderRuleRun(' in bubble
+    assert 'renderBubble(game, record)' in _function(play, 'renderReplayBoard')
+    assert '.speech-bubble .bubble-tail' in sheet
+    run = _function(play, 'renderProgramRun')
+    assert 'reader.readListing(which.type, which.player)' in run
+    marked = _function(play, 'renderMarkedListing')
+    # a sign and a word, and the colour only on top of them
+    assert "'aria-hidden': 'true' }, shown.sign" in marked
+    assert 'shown.words' in marked
+    for words in ("words: 'ran'", "words: 'not run'", "words: 'halted here'"):
+        assert words in play
+    assert '.ran-listing tr.ran td' in sheet
+    # a record from before the lines were kept is shown, and says so
+    assert 'recorded before the lines a controller ran were kept' in marked
+    assert 'shown unmarked' in marked
+
+
+def test_a_replay_starts_again_for_another_game():
+    """A turn or a listing read for one game is never shown as another's."""
+    app = _module('app.js')
+    assert 'freshReplay((turns && turns.turns) || [], state.replay.speed)' in app
+    fresh = _function(app, 'freshReplay')
+    assert 'record: null' in fresh and 'listings: {}' in fresh

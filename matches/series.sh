@@ -28,7 +28,7 @@ set -u
 cd "$(dirname "$0")/.."
 PYTHON="${PYTHON:-$(command -v python3)}"
 if [ -x venv/bin/python ]; then PYTHON=venv/bin/python; fi
-BOTS=matches/bots
+BOTS=src/board_game_concept/campaign/doctrines
 PARALLEL="${PARALLEL:-1}"
 
 # game number, player 1, player 2

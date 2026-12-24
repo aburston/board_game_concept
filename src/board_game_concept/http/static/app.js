@@ -15,6 +15,7 @@ import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
+import { renderCampaign, loadCampaign, freshCampaign } from './campaign.js';
 
 // --- the state
 //
@@ -46,8 +47,9 @@ export const state = {
   // where the replay is: the turn being shown, whether it is playing and at
   // what speed, whether the board is drawn as an army knew it and whose,
   // the turns the record holds, and the unit whose trace is open
+  // the listings are the programs read for it so far, by owner and type
   replay: { turn: null, playing: false, speed: 1, known: false, seat: null,
-            turns: [], record: null, trace: null },
+            turns: [], record: null, trace: null, listings: {} },
   unitName: '',
   deployType: '',      // the type being deployed, kept across placements
   boardSize: { x: '', y: '' },   // a size typed and not yet sent
@@ -66,6 +68,9 @@ export const state = {
   showHistory: false,  // whether the feed is showing turns before the last
   barrier: null,       // {met, waiting_on}: who this turn is still waiting on
   offline: false,      // whether the server has stopped answering
+  // the account's campaign as the server last described it, and what is
+  // half-done on its screens; `campaign.js` says what each part is
+  campaign: freshCampaign(),
   message: null,
   busy: false,
 };
@@ -87,7 +92,9 @@ export function say(message) {
 // --- the address is the route
 //
 // `#/` the lobby, `#/setup/<gameno>/<number>` the armoury, and
-// `#/play/<gameno>/<number>` a seat at the board.
+// `#/play/<gameno>/<number>` a seat at the board. `#/campaign` is the
+// account's campaign: the ladder, with `/army` the army, `/step/<key>` a
+// step and `/step/<key>/fight/<which>` one of its kept fights.
 
 export function parseRoute(hash) {
   const parts = (hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -99,6 +106,19 @@ export function parseRoute(hash) {
   if (parts[0] === 'play' && parts.length === 3) {
     return { name: 'play', gameno: decodeURIComponent(parts[1]),
              number: Number(parts[2]) };
+  }
+  if (parts[0] === 'campaign') {
+    const route = { name: 'campaign', view: 'ladder' };
+    if (parts[1] === 'army' && parts.length === 2) route.view = 'army';
+    if (parts[1] === 'step' && parts.length >= 3) {
+      route.view = 'step';
+      route.key = decodeURIComponent(parts[2]);
+      if (parts[3] === 'fight' && parts.length === 5) {
+        route.view = 'fight';
+        route.which = decodeURIComponent(parts[4]);
+      }
+    }
+    return route;
   }
   if (parts[0] === 'password') return { name: 'password' };
   return { name: 'lobby' };
@@ -154,6 +174,14 @@ export async function load() {
       state.games = (await api.listGames()).games;
       state.game = null;
       state.previous = null;
+      // how far up the ladder the account has got, for the lobby's entry
+      // to the campaign. The observer has none, and is not asked; a lobby
+      // that cannot read it still lists its games
+      state.campaign.overview = state.account.kind === 'observer' ? null
+        : await api.readCampaign().then((answer) => answer.campaign,
+                                        () => null);
+    } else if (route.name === 'campaign') {
+      await loadCampaign(route);
     } else if (route.name === 'setup' || route.name === 'play') {
       await loadSeat(route.gameno, route.number);
     }
@@ -233,7 +261,12 @@ export async function loadSeat(gameno, number) {
   state.previous = previous;
   state.events = (events && events.events) || [];
   state.barrier = barrier || null;
-  state.replay = { ...state.replay, turns: (turns && turns.turns) || [] };
+  // a replay is of one game as one seat: opening another starts it again,
+  // so that a turn or a listing read from the last is never shown as this
+  // one's. The speed is the viewer's and is kept
+  state.replay = previous
+    ? { ...state.replay, turns: (turns && turns.turns) || [] }
+    : freshReplay((turns && turns.turns) || [], state.replay.speed);
   state.game = {
     gameno,
     number,
@@ -249,6 +282,13 @@ export async function loadSeat(gameno, number) {
   };
 }
 
+/** A replay nobody has moved yet, over these turns. */
+export function freshReplay(turns, speed) {
+  return { turn: null, playing: false, speed: speed || 1, known: false,
+           seat: null, turns: turns || [], record: null, trace: null,
+           listings: {} };
+}
+
 // --- rendering
 //
 // One function. Every screen returns a node, and the whole main element is
@@ -261,6 +301,7 @@ const screens = {
   lobby: renderLobby,
   setup: renderArmoury,
   play: renderPlay,
+  campaign: renderCampaign,
 };
 
 export function render() {
@@ -447,6 +488,17 @@ export function link(text, hash, attributes) {
 
 // --- start
 
-window.addEventListener('hashchange', () => { load(); });
+// A new address is a new screen: it opens at its top, and a replay it shows
+// opens at its final turn. The page used to keep where it was scrolled to,
+// and a game's replay the turn last looked at, so a fight opened again from
+// elsewhere came up partway down, at an old turn, its way back out of sight
+export function leaving() {
+  state.replay = freshReplay([], state.replay.speed);
+  state.selected = [];
+  state.campaign.fight = null;
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', () => { leaving(); load(); });
 window.addEventListener('DOMContentLoaded', () => { load(); });
 if (document.readyState !== 'loading') load();

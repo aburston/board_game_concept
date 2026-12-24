@@ -76,7 +76,8 @@ def test_what_is_drawn_can_be_seen(drawn, behind):
 def test_every_colour_a_rule_names_is_defined():
     used = set(re.findall(r'var\((--[\w-]+)', SHEET))
     # set on the element that uses them rather than in the theme
-    assert used - set(re.findall(r'(--[\w-]+):', SHEET)) <= {'--letters'}
+    assert used - set(re.findall(r'(--[\w-]+):', SHEET)) <= {'--letters',
+                                                               '--tail'}
 
 
 def test_a_players_colour_means_ownership_and_nothing_else():

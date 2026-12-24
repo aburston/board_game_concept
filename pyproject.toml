@@ -35,6 +35,11 @@ include = ["board_game_concept", "board_game_concept.*"]
 # they have to be in the wheel: without them `bgcapiserver` starts, says
 # where it put your games, and answers the front page with a 500
 "board_game_concept.http" = ["static/*"]
+# the campaign's ladder and the doctrines, with the programs the doctrines'
+# types run: content the campaign fights and `matches/arena.py` plays
+"board_game_concept.campaign" = [
+  "steps/*.yaml", "doctrines/*.yaml", "doctrines/programs/*.c",
+]
 
 [project.scripts]
 bgcclient = "board_game_concept.cli.bgcclient:main"

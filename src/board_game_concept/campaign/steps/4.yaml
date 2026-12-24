@@ -1,0 +1,57 @@
+# Step four: raiders come for your flag.
+#
+# Three Runners that hunt the enemy flag by the shortest way round, and a
+# Keep at home carrying their own. Until now nothing came for the player's
+# flag; an army that sends its carrier forward with the rest loses it. The
+# step asks for a carrier with a rule of its own - stay home, asleep, and
+# strike back when struck - while the others go.
+step: 4
+name: The Raid
+lesson: >-
+  An army whose flag falls is out, whatever else it holds. The flag is
+  carried by a unit like any other, and a carrier that walks off with the
+  rest is a carrier the enemy finds. Give it a rule of its own above the
+  others: when I carry the flag, sleep as long as I may - it wakes when it
+  is struck, and strikes back.
+budget: 110
+types: 4
+unlocks: [carry_flag, fought, sleep_long, to_my_flag, force_to_my_flag]
+opponent:
+  name: The Raiders
+  doctrine: three Runners that hunt the enemy flag, and a Keep at home carrying their own
+  rebuild: true
+  types:
+    - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Runner, runner1, 2, 1]
+    - [Runner, runner2, 4, 1]
+    - [Runner, runner3, 6, 1]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+reference:
+  types:
+    - name: Bastion
+      symbol: B
+      attack: 4
+      health: 10
+      energy: 10
+      compute: 1
+      rules:
+        - {when: {id: carry_flag}, do: {id: sleep_long}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 6
+      energy: 12
+      compute: 2
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: sleep, value: 1}}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+  flag: bastion1

@@ -14,7 +14,7 @@ in ticks - which is what the ticks a point of compute buys was to be set by.
 ## What was played
 
 **The code.** Branch `ccr-ab4868e2-ax1gla` with the change applied, at
-commit `abf90ec`. Nothing under `src/` or `matches/bots/` was changed to play
+commit `abf90ec`. Nothing under `src/` or the doctrine files was changed to play
 these games.
 
 **The board and the seats.** As in every series since the seventh:

@@ -86,7 +86,7 @@ program through `Program`, every army inside its half and its budget, and
 every doctrine played against the Garrison in process with its traces read
 for a controller stopped at its cap.
 
-**The doctrines.** Ten, in two families, each a file under `matches/bots/`
+**The doctrines.** Ten, in two families, each a file now under `src/board_game_concept/campaign/doctrines/`
 and each a translation of the doctrine of the same name in the last series
 into programs. Four keep the stock army as handed and differ only in what
 they tell it to think:
@@ -109,7 +109,7 @@ Six take the whole army back and deploy their own within the 320 points:
 | **Executioner** | 294 | 9 x Exec (a10 h4 e12 c4, a type of its own) + Keep with the flag; every Exec hunts |
 | **Fugitive** | 285 | the flag on a Runner whose program walks it along the back row, turning at the edge and away from an enemy its map shows near + 11 x Lance that hunt |
 
-The programs are eleven files under `matches/bots/programs/`, and four of
+The programs are eleven files now under `src/board_game_concept/campaign/doctrines/programs/`, and four of
 them are the game's own hunter written out for a given fare and attack.
 Every rebuilt doctrine deploys on the two rows nearest the frontier, as
 before, so the two armies' front rows are adjacent; the stock array stands

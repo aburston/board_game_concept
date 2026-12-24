@@ -238,6 +238,66 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; pointer-events: none; }
 .board .selected { fill: var(--focus); }
 
+/* what the chosen unit did, said in a bubble beside it on the board. The
+   script puts it below or above the unit's square and its tail at the
+   square's middle; it is hidden until it has been put there */
+.board-stage { position: relative; }
+.speech-bubble {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  width: min(100%, 24rem);
+  box-sizing: border-box;
+  background: var(--card);
+  border: 2px solid var(--accent);
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  visibility: hidden;
+}
+.speech-bubble.placed { visibility: visible; }
+.speech-bubble .bubble-body {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  overflow: auto;
+}
+.speech-bubble .bubble-tail {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: calc(var(--tail, 50%) - 9px);
+  background: var(--card);
+  border: 2px solid var(--accent);
+  transform: rotate(45deg);
+}
+.speech-bubble.below .bubble-tail { top: -9px; }
+.speech-bubble.above .bubble-tail { bottom: -9px; }
+.speech-bubble.adrift .bubble-tail { display: none; }
+.speech-bubble .bubble-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.speech-bubble .bubble-close { font-size: 1.25rem; line-height: 1; }
+/* small, so that it leaves most of the board in sight */
+.speech-bubble { font-size: 0.875rem; }
+.speech-bubble h3, .speech-bubble .rule-run h3 { margin: 0.4rem 0 0.2rem; font-size: 0.9rem; }
+.speech-bubble p { margin: 0.25rem 0; }
+/* what the controller thought and ordered, a plain line under the rules */
+.speech-bubble .trace-detail {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+}
+.speech-bubble .rule-run h3:first-child { margin-top: 0.25rem; }
+.speech-bubble .rule-statuses { margin: 0.2rem 0; }
+
 
 /* a unit moves by a change of transform; the transition is the animation */
 .board .unit { transition: transform 320ms ease; }
@@ -525,3 +585,62 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .program-editor .costs code { font-family: var(--mono); white-space: pre; }
 .program-editor pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; margin: 0.5rem 0 0; }
 button.link { background: none; border: none; color: var(--accent); text-decoration: underline; padding: 0; }
+
+/* a program with a turn's run marked on it. A line that ran carries a sign
+   and a word as well as a tint, and one that did not is greyed and says so,
+   so that neither is told by colour alone */
+.program-run h3 { margin-top: 0.75rem; }
+.marked-listing { max-height: 24rem; overflow: auto; }
+.ran-listing { font-size: 0.86rem; }
+.ran-listing code { font-family: var(--mono); white-space: pre; }
+.ran-listing td.mark { white-space: nowrap; color: var(--ink-soft); }
+.ran-listing tr.ran td { background: var(--accent-soft); }
+.ran-listing tr.ran td.mark { color: var(--accent); font-weight: 600; }
+.ran-listing tr.ran td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.ran-listing tr.not-run td { color: var(--ink-soft); }
+.ran-listing tr.halted td { background: var(--warn-soft); color: var(--warn); }
+.ran-listing tr.halted td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+
+/* --- the campaign --- */
+
+/* the ladder: each step a card, saying in a word whether it is won, open or
+   not yet open; a step not yet open is faded as well as said to be */
+.ladder { list-style: none; padding: 0; margin: 0; }
+.ladder .rung h2 { margin-top: 0; }
+.ladder .rung.not-yet-open { opacity: 0.7; }
+.ladder .rung.won { box-shadow: inset 4px 0 0 var(--accent); }
+.campaign-entry h2 { margin-top: 0; }
+.formation-cost strong.over { color: var(--warn); }
+.formation-units select, .place-unit select { width: auto; display: inline-block; }
+.compare tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
+.compare tr.theirs td:first-child { box-shadow: inset 3px 0 0 var(--theirs); }
+.unlocks { margin-top: 0.25rem; }
+.fight-result h2 { margin-top: 0; }
+.fight-result.won { box-shadow: inset 4px 0 0 var(--accent); }
+.fight-result.lost { box-shadow: inset 4px 0 0 var(--danger); }
+
+/* the rule editor: a rule is a sentence, with the two choosers that make it
+   and the buttons that move it beneath */
+.rule-editor .rules { padding-left: 1.5rem; }
+.rule-editor .rule { margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+.rule-editor .rule p { margin: 0.2rem 0; }
+.rule-editor select, .rule-editor input.rule-number { width: auto; display: inline-block; }
+.rule-editor input.rule-number { max-width: 5rem; }
+.rule-folds .listing { font-size: 0.86rem; }
+.rule-folds .listing code { font-family: var(--mono); white-space: pre; }
+.rule-folds pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; max-height: 20rem; }
+.rule-folds .fold > div { max-height: 28rem; overflow: auto; }
+
+/* what a turn did with each rule. Every status has a sign and its words as
+   well as a tint, so that none is told by colour alone */
+.rule-run h3 { margin-top: 0.75rem; }
+.rule-statuses { padding-left: 1.5rem; }
+.rule-status { padding: 0.15rem 0.4rem; }
+.rule-status .sign { display: inline-block; width: 1.2rem; font-weight: 700; }
+.rule-status.acted-on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.rule-status.acted-on .status-words { color: var(--accent); }
+.rule-status.passed-on { box-shadow: inset 3px 0 0 var(--edge); }
+.rule-status.passed-over { color: var(--ink-soft); }
+.rule-status.not-reached { color: var(--ink-soft); }
+.rule-status.not-reached .status-words, .rule-status.passed-over .status-words { font-weight: 400; }
+.rule-status.halted-here { background: var(--warn-soft); color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
