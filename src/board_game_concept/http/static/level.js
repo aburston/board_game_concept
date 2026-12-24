@@ -260,6 +260,7 @@ export function leaveLevel() {
 
 let visit = 0;       // which fight, or which look at one, is wanted
 let showing = null;
+let skipping = false; // skip was pressed before there was anything to show
 let theirSpeed = null;
 
 /** End whatever is being fought, shown or studied. */
@@ -267,6 +268,7 @@ function endFight() {
   visit += 1;
   if (showing) showing.stop();
   showing = null;
+  skipping = false;
   forgetTurns();
   watchThrough(null);
   if (theirSpeed !== null) {
@@ -345,6 +347,7 @@ export async function fight() {
       done: tellResult,
       failed: giveUp,
     });
+    if (skipping) showing.skip();
     set({});
   } catch (error) {
     if (mine === visit) giveUp(error);
@@ -895,7 +898,10 @@ function renderShowing() {
       element('strong', { class: 'turn-now' },
               record ? `Turn ${record.turn}` : 'Get ready')),
     element('p', { class: 'bar-buttons' },
-      button('SKIP ▶▶', () => { if (showing) showing.skip(); },
+      button('SKIP ▶▶', () => {
+        if (showing) showing.skip();
+        else skipping = true;
+      },
              { 'data-focus': 'skip', class: 'skip' }))];
 }
 

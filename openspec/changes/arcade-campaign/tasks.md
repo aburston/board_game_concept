@@ -25,43 +25,43 @@
 
 ## 4. The way in and the map
 
-- [ ] 4.1 Move the lobby to `#/lobby` and every link to it, and send `#/` on by who is signed in; verify by browser tests for a new player, a returning one, one who has finished, the administrator, the observer, a seat's address and a reload of the lobby
-- [ ] 4.2 Draw the map with stars, locks and the doctrines after the last level; verify by a browser test, and that a reader is told stars and locks in words
-- [ ] 4.3 Lead the old step, fight and army addresses to the level, and a locked level to what opens it; verify each, and that the back button leaves
+- [x] 4.1 Move the lobby to `#/lobby` and every link to it, and send `#/` on by who is signed in; verify by browser tests for a new player, a returning one, one who has finished, the administrator, the observer, a seat's address and a reload of the lobby
+- [x] 4.2 Draw the map with stars, locks and the doctrines after the last level; verify by a browser test, and that a reader is told stars and locks in words
+- [x] 4.3 Lead the old step, fight and army addresses to the level, and a locked level to what opens it; verify each, and that the back button leaves
 
 ## 5. Icons and cards
 
-- [ ] 5.1 Add the 25 icons of `art/icons.md` to `sprites.js`; verify by a test that holds them to the vocabulary, and that no two are alike in one colour
-- [ ] 5.2 Rewrite `rules.js` as cards with a tray, numbers, signals, the push mark, the sentence, and starting from a doctrine; verify by browser tests of building every kind of rule, only unlocked icons offered, and the push only where unlocked
-- [ ] 5.3 Order cards by dragging, by touch, and from the keyboard; verify by a browser test of each
-- [ ] 5.4 Draw the one meter, with prices, C and machine code behind buttons; verify by tests of rules that fit, rules that do not, and nothing shown until asked
-- [ ] 5.5 Show the icons beside their words in `RULE_LANGUAGE.md`; verify a test holds its table to the vocabulary
+- [x] 5.1 Add the 25 icons of `art/icons.md` to `sprites.js`; verify by a test that holds them to the vocabulary, and that no two are alike in one colour
+- [x] 5.2 Rewrite `rules.js` as cards with a tray, numbers, signals, the push mark, the sentence, and starting from a doctrine; verify by browser tests of building every kind of rule, only unlocked icons offered, and the push only where unlocked
+- [x] 5.3 Order cards by dragging, by touch, and from the keyboard; verify by a browser test of each
+- [x] 5.4 Draw the one meter, with prices, C and machine code behind buttons; verify by tests of rules that fit, rules that do not, and nothing shown until asked
+- [x] 5.5 Show the icons beside their words in `RULE_LANGUAGE.md`; verify a test holds its table to the vocabulary
 
 ## 6. The level's screen
 
-- [ ] 6.1 Build `level.js` with the board, the line, the hint and Fight, laid out as in design decision 13; verify by a browser test of what is in view at 1280 by 800 and 360 by 740, with one type and with eight, and that no page scrolls sideways
-- [ ] 6.2 Build `workshop.js`: tabs, a new type from a sprite, blocks that are pressed, the budget, renaming and removing; verify by browser tests including a full army, an over-budget formation and a refused statistic
-- [ ] 6.3 Keep changes through one queue that Fight joins; verify by browser tests of fighting straight after a change with a slow server, an unreachable server, and leaving at once
-- [ ] 6.4 Arrange the formation on the level's board, choosing the flag carrier there, and read an enemy in the workshop's place; verify by browser tests that no compute or rule of the enemy is shown
-- [ ] 6.5 Show a level's new icons the first time it is opened; verify they are shown once
-- [ ] 6.6 Add both modules to those served and to `MODULE_DESCRIPTION.md`; verify `test_static_serving.py` passes
+- [x] 6.1 Build `level.js` with the board, the line, the hint and Fight, laid out as in design decision 13; verify by a browser test of what is in view at 1280 by 800 and 360 by 740, with one type and with eight, and that no page scrolls sideways
+- [x] 6.2 Build `workshop.js`: tabs, a new type from a sprite, blocks that are pressed, the budget, renaming and removing; verify by browser tests including a full army, an over-budget formation and a refused statistic
+- [x] 6.3 Keep changes through one queue that Fight joins; verify by browser tests of fighting straight after a change with a slow server, an unreachable server, and leaving at once
+- [x] 6.4 Arrange the formation on the level's board, choosing the flag carrier there, and read an enemy in the workshop's place; verify by browser tests that no compute or rule of the enemy is shown
+- [x] 6.5 Show a level's new icons the first time it is opened; verify they are shown once
+- [x] 6.6 Add both modules to those served and to `MODULE_DESCRIPTION.md`; verify `test_static_serving.py` passes
 
 ## 7. The fight, its result and studying it
 
-- [ ] 7.1 Play a fight at once at two turns a second, reading ahead, with only skip; verify by browser tests of the pace, a slow turn, no turn left out, and reduced motion
-- [ ] 7.2 Withhold the result as in design decision 5; verify by a browser test that reads the page's text, title, labels and live region on every turn of a win and of a loss
-- [ ] 7.3 Show YOU WIN, YOU LOSE, DRAW or STALEMATE with its reason, stars and scores, stopping at `shown_until`; verify each of the four by a browser test
-- [ ] 7.4 Offer the next level or another try first, with the keyboard on it and everything as it was left; verify by a browser test of winning, losing, and winning the last level
-- [ ] 7.5 Study a fight on the same board, with the chosen unit's cards and what the turn did with each; verify by browser tests of the latest fight, a first win after its rules were changed, and a unit asleep
-- [ ] 7.6 Remove the ladder, briefing, army, formation and fight pages, their styles and their walks, after matching each check of an old walk to a new one; verify nothing refers to them
+- [x] 7.1 Play a fight at once at two turns a second, reading ahead, with only skip; verify by browser tests of the pace, a slow turn, no turn left out, and reduced motion
+- [x] 7.2 Withhold the result as in design decision 5; verify by a browser test that reads the page's text, title, labels and live region on every turn of a win and of a loss
+- [x] 7.3 Show YOU WIN, YOU LOSE, DRAW or STALEMATE with its reason, stars and scores, stopping at `shown_until`; verify each of the four by a browser test
+- [x] 7.4 Offer the next level or another try first, with the keyboard on it and everything as it was left; verify by a browser test of winning, losing, and winning the last level
+- [x] 7.5 Study a fight on the same board, with the chosen unit's cards and what the turn did with each; verify by browser tests of the latest fight, a first win after its rules were changed, and a unit asleep
+- [x] 7.6 Remove the ladder, briefing, army, formation and fight pages, their styles and their walks, after matching each check of an old walk to a new one; verify nothing refers to them
 
 ## 8. The whole game
 
-- [ ] 8.1 Play levels 1 to 8 through the interface from a new account with the reference armies, and once from the keyboard alone; verify each is won with three stars
-- [ ] 8.2 Look at every state at 1280, 768 and 360 wide, and under simulated colour blindness; verify icons, stars and the acted-on card are still told apart
-- [ ] 8.3 Rewrite the campaign part of `README.md`; verify every step it describes by following it
-- [ ] 8.4 Run both backends' full suites and flake8; verify nothing fails that did not before, and report anything that does
-- [ ] 8.5 Run `openspec validate arcade-campaign --strict`; verify it passes
+- [x] 8.1 Play levels 1 to 8 through the interface from a new account with the reference armies, and once from the keyboard alone; verify each is won with three stars
+- [x] 8.2 Look at every state at 1280, 768 and 360 wide, and under simulated colour blindness; verify icons, stars and the acted-on card are still told apart
+- [x] 8.3 Rewrite the campaign part of `README.md`; verify every step it describes by following it
+- [x] 8.4 Run both backends' full suites and flake8; verify nothing fails that did not before, and report anything that does
+- [x] 8.5 Run `openspec validate arcade-campaign --strict`; verify it passes
 
 ## Workflow follow-up
 

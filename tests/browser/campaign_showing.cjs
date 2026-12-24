@@ -142,18 +142,25 @@ walk(async (page, { base, username, loser, password }) => {
   await press('fight');
   await page.locator('.skip').waitFor();
   check(await focused(page) === 'skip', 'the keyboard is not on skip');
-  // a press that lasts across a turn being drawn is a press all the same
+  // a press that lasts across a turn being drawn is a press all the same:
+  // with it the turns between are left out, however long the last is coming
+  await watch(page);
+  await page.locator('.turn-now', { hasText: /^Turn/ })
+    .waitFor({ timeout: 60000 });
   const skip = await page.locator('.skip').boundingBox();
   await page.mouse.move(skip.x + skip.width / 2, skip.y + skip.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(800);
   await page.mouse.up();
-  await page.locator('.result').waitFor({ timeout: 1500 }).catch(() => check(
-    false, 'a press of skip was lost to a turn being drawn'));
+  await page.locator('.result').waitFor({ timeout: 25000 });
+  const reached = Math.max(...await page.evaluate(() => window.shown
+    .map((each) => each.turn).filter((turn) => typeof turn === 'number')));
   check((await skipped(page)) === 'Stalemate', 'a quiet fight is no stalemate');
   check((await said(why)) === 'Nothing more was going to happen',
         `a stalemate's reason is "${await said(why)}"`);
   const { fight } = await kept(page, '/campaign/steps/1/fights/latest');
+  check(reached < fight.shown_until - 1,
+        'a press of skip was lost to a turn being drawn');
   check(fight.shown_until < fight.turns[fight.turns.length - 1],
         'the stalemate was not worth cutting short');
   check(await page.locator('.earned').count() === 0, 'a stalemate has stars');
@@ -163,6 +170,23 @@ walk(async (page, { base, username, loser, password }) => {
   await page.keyboard.press('End');
   await page.locator('.turn-now', { hasText:
     `Turn ${fight.turns[fight.turns.length - 1]}` }).waitFor();
+
+  // --- skip pressed before the fight is answered is not forgotten
+  await press('try');
+  await page.route('**/campaign/steps/1/fight', async (route) => {
+    await new Promise((go) => { setTimeout(go, 700); });
+    await route.continue();
+  });
+  await watch(page);
+  await press('fight');
+  await page.locator('.turn-now', { hasText: 'Get ready' }).waitFor();
+  await press('skip');
+  await page.locator('.result').waitFor({ timeout: 25000 });
+  check(await page.evaluate(() => window.shown.every((each) => typeof each.turn
+    !== 'number' || each.turn <= 2)), 'a skip pressed early was forgotten');
+  await page.unroute('**/campaign/steps/1/fight');
+  await press('study');
+  await page.locator('.scrubber').waitFor();
 
   // --- trying again finds everything as it was left
   await press('try');
