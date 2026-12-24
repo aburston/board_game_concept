@@ -66,6 +66,12 @@ walk(async (page, { base, username, password }) => {
   await press('energy/lower');
   await until(() => let_, 'the change being sent');
   check(await asks(), 'leaving is not asked about with a change waiting');
+  // what is kept is read again after it, and here that takes its time: what
+  // fails next is put back to what was kept, and not to what was read last
+  await page.route('**/campaign/army', async (route) => {
+    await new Promise((go) => { setTimeout(go, 700); });
+    await route.continue().catch(() => {});
+  });
   let_();
   await until(async () => !(await asks()), 'the change being kept');
   await page.unroute('**/campaign/army/**', stuck);

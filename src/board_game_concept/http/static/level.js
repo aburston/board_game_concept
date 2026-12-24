@@ -153,6 +153,11 @@ async function keepAll() {
       const next = waiting.shift();
       try {
         await next.send();
+        // with nothing after it, what is on the screen is what is kept
+        if (!waiting.length) {
+          const { army, formation } = state.campaign;
+          kept = structuredClone({ army, formation });
+        }
       } catch (error) {
         // what was to come after it was built on it
         waiting.length = 0;
@@ -165,9 +170,11 @@ async function keepAll() {
       await readAgain(changes);
     } catch (error) {
       if (!waiting.length) {
-        all = false;
         hold(kept.army, kept.formation);
-        notKept(error);
+        // where every change was kept, only the reading of it was not
+        if (all && error.unreachable) lost();
+        else notKept(error);
+        all = false;
       }
     }
     // letting go may itself be a change
