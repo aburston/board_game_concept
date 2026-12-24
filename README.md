@@ -701,7 +701,8 @@ pytest tests/test_basic.py      # or one file
 `tests/test_browser_walks.py` serves a deployment on a local port and
 walks the web interface in a real browser, with the scripts under
 `tests/browser/`. It needs Node with Playwright and its browser installed,
-and is skipped, saying so, where they are not.
+and is skipped, saying so, where they are not. The GitHub builds install both
+and fail if the browser does not open.
 
 The suite runs the installed commands when they are on your path and falls
 back to the module files when they are not, so it passes either way — but
