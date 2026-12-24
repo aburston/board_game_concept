@@ -25,7 +25,7 @@ STATIC = os.path.join(
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
            'level.js', 'workshop.js', 'pages.js',
-           'turns.js']
+           'turns.js', 'beat.js']
 
 NODE = shutil.which('node')
 
@@ -555,13 +555,16 @@ def test_the_board_is_drawn_from_the_record():
     assert 'unitsOf(record)' in board_card
 
 
-def test_a_unit_keeps_its_element_so_a_turn_is_seen_as_movement():
-    """A change of transform is the animation; the key is what lets the
-    browser know which unit moved where."""
+def test_a_unit_is_known_by_its_key_so_a_turn_is_seen_as_movement():
+    """The key is what a slide knows a unit by from one turn to the next.
+
+    That units are seen to move is held by the walk `movement.cjs`: this once
+    looked for a transition in the stylesheet, which was there and never ran.
+    """
     board, sheet = _module('board.js'), _stylesheet()
     assert 'group.dataset.key = `${unit.player}/${unit.name}`' in board
-    assert re.search(r'\.board \.unit \{ transition: transform', sheet)
-    assert 'prefers-reduced-motion' in sheet
+    assert 'wantsStillness()' in _function(board, 'slideInto')
+    assert not re.search(r'\.board \.unit[^{]*\{[^}]*transition', sheet)
 
 
 def test_the_replay_opens_at_the_final_turn_with_the_result():
@@ -708,8 +711,6 @@ def test_a_finger_dragging_a_unit_does_not_scroll_the_page():
     assert re.search(r'\.board \.unit\.draggable\s*\{[^}]*touch-action:\s*none',
                      sheet)
     assert re.search(r'\.board \.unit\.draggable\s*\{[^}]*user-select:\s*none',
-                     sheet)
-    assert re.search(r'\.board \.unit\.dragging\s*\{[^}]*transition:\s*none',
                      sheet)
 
 

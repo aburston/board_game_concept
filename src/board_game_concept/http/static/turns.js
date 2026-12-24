@@ -8,15 +8,21 @@
 // There are two ways to go through a record. A replay is driven by whoever
 // watches it - forwards, backwards, to any turn - and keeps where it is in
 // `state.replay`. A showing goes through once, from the first turn, at one
-// pace and with nothing to be driven; it reads a few turns ahead, so that its
-// pace does not depend on how long an answer takes.
+// pace and with nothing to be driven. Both go forward by `march`, which shows
+// each turn on the beat and reads a few ahead, so that the pace does not
+// depend on how long an answer takes.
 
 import { state, set, say } from './app.js';
+import { BEAT, begin, dueAfter, halfFrom, isLed, timeOf } from './beat.js';
 
 // --- the last thing asked for
 
 let asked = 0;
 let coming = null;   // the turn asked for that has not come, or null
+let shown = 0;       // when the turn on the screen was, or should have been
+
+/** When the turn on the screen was shown: what a slide into it began at. */
+export const shownAt = () => shown;
 
 /** Show nothing that has been asked for and has not come: the screen it was
     for is gone. */
@@ -80,6 +86,7 @@ export async function showTurn(game, turn) {
     const record = answer.turn;
     record.known = Boolean(replay.known);
     record.seat = seat;
+    shown = performance.now();
     set({ replay: { ...state.replay, turn: wanted, record },
           cursor: state.cursor });
   } catch (error) {
@@ -103,109 +110,203 @@ export function stepTurn(game, by) {
   showTurn(game, next);
 }
 
+// --- going forward on the beat
+
+// how many turns are read before they are due: more where they are short
+const AHEAD = 2;
+const AHEAD_AT_SPEED = 4;
+
+// the longest it is before a wait looks again at what it is waiting for, so
+// that a change of speed is taken up on the next beat
+const LOOK = 200;
+
+const sleep = (time) => new Promise((wake) => {
+  window.setTimeout(wake, Math.min(Math.max(time, 0), LOOK));
+});
+
+/** Until the page is one somebody can see. */
+const seen = () => new Promise((wake) => {
+  if (!document.hidden) { wake(); return; }
+  document.addEventListener('visibilitychange', () => wake(seen()),
+                            { once: true });
+});
+
+/**
+ * Show turns one after another, each on its beat.
+ *
+ * `turns` are their numbers and `beats()` how long one is, asked again as each
+ * is waited for. `read(turn)` promises one, `asking()` says in what way it is
+ * asked for, and what was read ahead in another way is read again. A turn that
+ * has not come when it is due is waited for with the one before it left up,
+ * and is shown on the next beat: none is left out.
+ *
+ * The first is shown at once where nothing else keeps time and `at` is not
+ * given, and otherwise on the first beat after `at`.
+ *
+ * Answers a function that stops it without a word to anybody.
+ */
+function march({ turns, beats, read, asking, at, show, done, failed }) {
+  let over = false;
+  let held = new Map();
+  let way = asking();
+  const ask = (index) => {
+    if (asking() !== way) {
+      held = new Map();
+      way = asking();
+    }
+    if (index < turns.length && !held.has(index)) {
+      const answer = read(turns[index]);
+      // looked at when its turn comes, and not before
+      answer.catch(() => {});
+      held.set(index, answer);
+    }
+    return held.get(index);
+  };
+  /** Wait for the beat this turn is due on, and answer which it was. */
+  const due = async (last) => {
+    for (;;) {
+      await seen();
+      if (over) return null;
+      const time = performance.now();
+      let half;
+      if (last !== null) half = dueAfter(last, beats(), time);
+      else if (at !== undefined) half = halfFrom(Math.max(at, time), 2);
+      else if (isLed()) half = halfFrom(time, 2);
+      else {
+        begin(time);
+        return 0;
+      }
+      if (timeOf(half) <= time + 1) return half;
+      // the first beat is settled once: it is not put off by looking again
+      if (last === null) {
+        while (!over && performance.now() < timeOf(half) - 1) {
+          await sleep(timeOf(half) - performance.now());
+        }
+        await seen();
+        return half;
+      }
+      await sleep(timeOf(half) - time);
+    }
+  };
+  (async () => {
+    let last = null;
+    for (let index = 0; index < turns.length; index += 1) {
+      let answer;
+      for (;;) {
+        const ahead = beats() < 1 ? AHEAD_AT_SPEED : AHEAD;
+        for (let near = index; near <= index + ahead; near += 1) ask(near);
+        const asked_ = way;
+        try {
+          answer = await ask(index);
+        } catch (error) {
+          if (!over) failed(error);
+          over = true;
+          return;
+        }
+        if (over) return;
+        const half = await due(last);
+        if (over) return;
+        // asked for in another way since: it is read again, and is late
+        if (asking() === asked_) {
+          last = half;
+          break;
+        }
+      }
+      held.delete(index);
+      shown = timeOf(last);
+      show(answer.turn);
+      if (over) return;
+    }
+    over = true;
+    done();
+  })();
+  return () => { over = true; };
+}
+
+/** How many beats a turn is, at a speed in turns a second. */
+export const beatsAt = (speed) => 1000 / (speed || 1) / BEAT;
+
+let halt = () => {};
+
 /**
  * Play the record on from the turn being shown, at the chosen speed, until
- * it is paused or runs out. One timer, re-armed after each turn is drawn, so
- * a slow read never piles turns up.
+ * it is paused or runs out. A turn is as many beats as the speed makes it.
  */
 export function play(game) {
-  const replay = state.replay;
-  const turns = replay.turns || [];
+  halt();
+  const turns = state.replay.turns || [];
   const last = turns.length ? turns[turns.length - 1] : null;
   // playing from the end starts again from the beginning: a player who
   // presses play on the final turn wants to see the game, not nothing
   const at = turnWanted();
-  const from = at === last ? turns[0] : at;
-  set({ replay: { ...replay, playing: true } });
-  const again = () => {
-    window.clearTimeout(play._timer);
-    play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-  };
-  const tick = async () => {
-    const now = state.replay;
-    if (!now.playing || !gameWatched()) return;
-    const turnsNow = now.turns || [];
-    const end = turnsNow[turnsNow.length - 1];
-    if (now.turn >= end) {
-      set({ replay: { ...now, playing: false } });
-      return;
-    }
-    await showTurn(game, now.turn + 1);
-    again();
-  };
-  window.clearTimeout(play._timer);
-  if (from !== replay.turn) showTurn(game, from).then(again);
-  else again();
+  const rest = turns.filter((turn) => at === last || turn > at);
+  if (!watched || !rest.length) return;
+  begin();
+  halt = march({
+    turns: rest,
+    // the first comes on the next beat, and not on this one
+    at: performance.now() + 1,
+    beats: () => beatsAt(state.replay.speed),
+    read: async (turn) => watched.reader.readTurn(
+      turn, state.replay.known, state.replay.seat || null),
+    asking: () => `${Boolean(state.replay.known)}/${state.replay.seat || ''}`,
+    show: (record) => {
+      // it was stopped, or its screen is gone
+      if (!state.replay.playing || !gameWatched()) {
+        halt();
+        return;
+      }
+      forgetTurns();
+      record.known = Boolean(state.replay.known);
+      record.seat = state.replay.seat || null;
+      set({ replay: { ...state.replay, turn: record.turn, record },
+            cursor: state.cursor });
+    },
+    done: () => set({ replay: { ...state.replay, playing: false } }),
+    failed: (error) => {
+      say(error.message);
+      set({ replay: { ...state.replay, playing: false } });
+    },
+  });
+  set({ replay: { ...state.replay, playing: true } });
 }
 
 export function pause() {
-  window.clearTimeout(play._timer);
+  halt();
   set({ replay: { ...state.replay, playing: false } });
 }
 
 // --- a showing
 
-// how many turns a showing reads before they are due
-const AHEAD = 4;
-
 /**
- * Show a record once, a turn to a beat, from its first turn to `until`.
+ * Show a record once, each turn `beats` long, from its first turn to `until`.
  *
  * `show(record)` draws a turn, `done()` is told when the last has been shown
- * and `failed(error)` when one cannot be read. A turn that has not come when
- * it is due is waited for, with the one before it left on the screen, and the
- * beat is counted from when it is shown: none is left out.
+ * and `failed(error)` when one cannot be read.
  *
  * Answers `{skip, stop}`: `skip` goes to the last turn at once, `stop` ends
  * the showing without a word to anybody.
  */
-export function showThrough({ read, turns, until, beat, show, done, failed }) {
+export function showThrough({ read, turns, until, beats, show, done, failed }) {
   const all = turns.filter((turn) => turn <= until);
-  const held = new Map();
-  let over = false;
-  let timer = null;
-  const ask = (at) => {
-    if (at < all.length && !held.has(at)) {
-      const answer = read(all[at]);
-      // looked at when its turn comes, and not before
-      answer.catch(() => {});
-      held.set(at, answer);
-    }
-    return held.get(at);
-  };
-  const end = (tell, what) => {
-    if (over) return;
-    over = true;
-    window.clearTimeout(timer);
-    tell(what);
-  };
-  const go = async (at) => {
-    for (let near = at; near <= at + AHEAD; near += 1) ask(near);
-    let record;
-    try {
-      record = (await ask(at)).turn;
-    } catch (error) {
-      end(failed, error);
-      return;
-    }
-    if (over || at < reached) return;
-    held.delete(at - 1);
-    show(record);
-    if (at === all.length - 1) end(done);
-    else timer = window.setTimeout(() => go(at + 1), beat);
-  };
-  // the turn the showing has got to: one before it is not shown after a skip
-  let reached = 0;
-  go(0);
+  const once = { read, asking: () => '', beats: () => beats, show, done,
+                 failed };
+  let stop = march({ ...once, turns: all });
+  let skipped = false;
   return {
     skip: () => {
-      window.clearTimeout(timer);
-      reached = all.length - 1;
-      if (!over) go(reached);
+      if (skipped) return;
+      skipped = true;
+      stop();
+      let over = false;
+      stop = () => { over = true; };
+      read(all[all.length - 1]).then((answer) => {
+        if (over) return;
+        shown = performance.now();
+        show(answer.turn);
+        done();
+      }, (error) => { if (!over) failed(error); });
     },
-    stop: () => {
-      over = true;
-      window.clearTimeout(timer);
-    },
+    stop: () => stop(),
   };
 }

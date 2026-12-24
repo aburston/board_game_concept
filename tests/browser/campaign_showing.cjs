@@ -125,10 +125,6 @@ walk(async (page, { base, username, loser, password }) => {
         'the turn before a slow one did not stay up');
   check(turns.slice(3).every(([, at], index) => at - turns[index + 2][1]
     >= 450), 'the turns after a slow one were hurried');
-  const slide = await page.evaluate(() => window.getComputedStyle(
-    document.querySelector('.board .unit')).transitionDuration);
-  check(slide === '0s',
-        `units slide for ${slide} for a reader who asked for stillness`);
   await page.unroute('**/turns/3');
   await page.emulateMedia({ reducedMotion: null });
 

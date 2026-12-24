@@ -18,19 +18,21 @@
 import * as api from './api.js';
 import { state, set, say, tell, lost, element, button, link, signOutButton,
          freshReplay } from './app.js';
+import { BEAT } from './beat.js';
 import { renderBoard, describeUnit } from './board.js';
 import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { faceOf } from './rules.js';
 import { dividePages } from './pages.js';
-import { forgetTurns, pause, play, showThrough, showTurn, stepTurn,
-         turnWanted, watchThrough } from './turns.js';
+import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
+         stepTurn, turnWanted, watchThrough } from './turns.js';
 import { choose, readListing, renderOver, renderWorkshop,
          typesInReach } from './workshop.js';
 
-// how long a turn is shown, in thousandths of a second, and as the speed a
-// studied fight plays at
-const BEAT = 500;
+// how many beats a turn of a fight is, and that as the speed one plays at when
+// it is studied
+const BEATS = 1;
+const SPEED = 1000 / (BEATS * BEAT);
 
 const OURS = 2;
 const THEIRS = 1;
@@ -413,7 +415,7 @@ export async function fight() {
       read: (turn) => api.readFightTurn(key, 'latest', turn, false),
       turns: played(fought),
       until: answer.shown_until,
-      beat: BEAT,
+      beats: BEATS,
       show: (record) => {
         level.record = record;
         set({});
@@ -502,7 +504,7 @@ export async function study(which, from) {
     level.fight = fought;
     level.picked = null;
     theirSpeed = state.replay.speed;
-    state.replay = freshReplay(played(fought), 1000 / BEAT);
+    state.replay = freshReplay(played(fought), SPEED);
     const game = { number: OURS };
     watchThrough(game, {
       readTurn: async (turn, known) => {
@@ -795,6 +797,9 @@ function renderStage(brief) {
                      () => Array(brief.size_x).fill('.')),
   }, units, {
     mine: OURS, turn, flags, marks,
+    // a fight being shown or studied, whose units come into each turn
+    record: building ? null : level.fight || (level.withheld || {}).fight,
+    began: shownAt(),
     selected: chosen ? [chosen] : [],
     placeable: building ? formation.rows : undefined,
     anyUnit: true,

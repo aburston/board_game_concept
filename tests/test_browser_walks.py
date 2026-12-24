@@ -113,6 +113,17 @@ def test_turns_are_shown_in_the_order_they_are_asked_for(served):
              password=PLAYER_PASSWORD, seat=2)
 
 
+@pytest.mark.parametrize('part', ['fight', 'slides', 'pace', 'speeds',
+                                  'known', 'hidden'])
+def test_units_slide_and_turns_keep_the_beat(served, part):
+    app, base, base_path = served
+    a_stock_game(base_path, 'stock')
+    a_campaign(app, base_path, 'walker').add_type(RUNNER, [FORWARD])
+    authorise(app, 'stock', 2, username='walker')
+    run_walk('movement', base=base, username='walker',
+             password=PLAYER_PASSWORD, seat=2, part=part)
+
+
 def test_rows_are_divided_into_pages_by_what_fits(served):
     _app, base, _base_path = served
     run_walk('pages', base=base)

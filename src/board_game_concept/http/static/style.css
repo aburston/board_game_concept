@@ -297,13 +297,6 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 }
 
 
-/* a unit moves by a change of transform; the transition is the animation */
-.board .unit { transition: transform 320ms ease; }
-@media (prefers-reduced-motion: reduce) {
-  .board .unit { transition: none; }
-}
-
-
 /* a unit that can be picked up and put down. `touch-action: none` is on the
    unit rather than the whole board on purpose: a finger dragging a piece must
    not scroll the page, and a finger dragging anywhere else on a board that
@@ -316,9 +309,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   user-select: none;
   -webkit-user-select: none;
 }
-/* while it is being dragged it follows the pointer, so the transition that
-   animates a turn's moves would make it lag a hand by a third of a second */
-.board .unit.dragging { transition: none; cursor: grabbing; }
+.board .unit.dragging { cursor: grabbing; }
 
 /* whose a unit is, said by the frame round its square and by nothing else: a
    seat's own unbroken and an enemy's broken, so it does not depend on colour.
@@ -465,8 +456,10 @@ kbd {
 /* a square that was fought on. Tinted rather than outlined: the outline is
    the cursor's and the dashes are the enemy's, and a third stroke on a 32px
    square is a square nobody can read */
-.board .square.fought { fill: var(--warn-soft); stroke: var(--warn); }
+.board:not(.arriving) .square.fought { fill: var(--warn-soft); stroke: var(--warn); }
 .board .clash { pointer-events: none; }
+/* the units are still on their way to it */
+.board.arriving .clash { visibility: hidden; }
 .board .clash .plate { fill: var(--page); }
 .board .clash .blades, .board .clash .skull { fill: var(--warn); }
 

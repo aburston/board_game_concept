@@ -26,8 +26,9 @@ import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
-import { gameWatched, pause, play, readerWatched, showTurn, stepTurn,
-         watchThrough } from './turns.js';
+import { arrival } from './beat.js';
+import { beatsAt, gameWatched, pause, play, readerWatched, showTurn, shownAt,
+         stepTurn, watchThrough } from './turns.js';
 
 const WAIT_BUDGET = 25;
 
@@ -171,6 +172,11 @@ function renderReplayBoard(game, record) {
     showPlayers: watching || (game.players || []).length > 2,
     // which of its two pictures a sprite is drawn with
     turn: record.turn,
+    // and how its units come into it
+    record: `${game.gameno}/${game.number}`,
+    began: shownAt(),
+    arrival: state.replay.playing ? arrival(beatsAt(state.replay.speed))
+      : undefined,
     // a click on any unit opens its trace, where this seat is entitled to
     // one, and otherwise says what the unit is
     onUnit: (unit) => {

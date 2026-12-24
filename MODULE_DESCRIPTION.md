@@ -566,7 +566,9 @@ it.
     the routing), `api.js` (every call the page makes, in one file),
     `turns.js` (reading a record's turns and showing them in the order asked
     for: a replay that is driven, and a showing that plays once),
-    `board.js` (the SVG board), `sprites.js` (every picture, as rows of
+    `beat.js` (when they are shown: a steady 120 beats to the minute, counted
+    from one origin), `board.js` (the SVG board, and the slide of its units
+    from one turn into the next), `sprites.js` (every picture, as rows of
     characters: the sprites, digits, icons, marks and heading letters),
     `blocks.js` (a number as countable blocks, for the board and the lists),
     `lobby.js`, `armoury.js` (designing types
