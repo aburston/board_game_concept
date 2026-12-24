@@ -187,9 +187,12 @@ export const addPlayer = (number, budget) => (
 export const removePlayer = (number) =>
   ({ kind: 'remove_player', number });
 
-export const addType = (name, symbol, attack, health, energy, compute) =>
+export const addType = (name, symbol, attack, health, energy, compute,
+                        sprite) =>
   ({ kind: 'add_type', name, symbol, attack, health, energy,
-     compute: compute === undefined ? 0 : compute });
+     compute: compute === undefined ? 0 : compute,
+     // left out when none was picked, and the server gives the type one
+     ...(sprite ? { sprite } : {}) });
 
 export const setProgram = (typeName, program) =>
   ({ kind: 'set_program', type_name: typeName, program });

@@ -44,14 +44,14 @@
 
 ## 6. The armoury and the forces
 
-- [ ] 6.1 Show each type and unit with its sprite and rows of icon, blocks and figure, in the armoury and the forces list; verify that an enemy has no compute row and that the icons' names can be read without hovering
-- [ ] 6.2 Add the sprite picker to the designer; verify picking by pointer and by keyboard, picking none, and that the choice survives a refusal and a redraw
-- [ ] 6.3 Draw the budget in blocks with what one is worth, choosing the smallest of 1, 2, 5, 10, 20 or 50 that needs no more than 32 blocks; verify for budgets of 1, 320 and 1000, and for 12 left of 320
-- [ ] 6.4 Update the README's description of the web interface; verify every statement in it against the running page
+- [x] 6.1 Show each type and unit with its sprite and rows of icon, blocks and figure, in the armoury and the forces list; verify that an enemy has no compute row and that the icons' names can be read without hovering
+- [x] 6.2 Add the sprite picker to the designer; verify picking by pointer and by keyboard, picking none, and that the choice survives a refusal and a redraw
+- [x] 6.3 Draw the budget in blocks with what one is worth, choosing the smallest of 1, 2, 5, 10, 20 or 50 that needs no more than 32 blocks; verify for budgets of 1, 320 and 1000, and for 12 left of 320
+- [x] 6.4 Update the README's description of the web interface; verify every statement in it against the running page
 
 ## 7. The whole of it
 
-- [ ] 7.1 Run the full test suite on both backends and the linter; verify all pass
-- [ ] 7.2 Play a default two-player game from setup to replay in a browser at 360 and 1280 pixels, with pointer and with keyboard alone; verify with screenshots, including a check with colour vision deficiency simulated
-- [ ] 7.3 Install the wheel in a clean environment and open the page; verify the two new modules are served
-- [ ] 7.4 Open games saved by the previous version on both backends, then open them again with that version; verify both directions work
+- [x] 7.1 Run the full test suite on both backends and the linter; verify all pass
+- [x] 7.2 Play a default two-player game from setup to replay in a browser at 360 and 1280 pixels, with pointer and with keyboard alone; verify with screenshots, including a check with colour vision deficiency simulated
+- [x] 7.3 Install the wheel in a clean environment and open the page; verify the two new modules are served
+- [x] 7.4 Open games saved by the previous version on both backends, then open them again with that version; verify both directions work

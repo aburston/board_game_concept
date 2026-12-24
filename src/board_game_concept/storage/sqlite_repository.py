@@ -50,6 +50,7 @@ _ADDED_COLUMNS = {
     'units': ('sprite',),
     'orders': ('sprite',),
     'known_types': ('sprite',),
+    'drafts': ('sprites',),
 }
 
 
@@ -500,27 +501,33 @@ class SqliteGameRepository(GameRepository):
         if not self._db_ready():
             return None
         row = self._get(
-            'SELECT turn_no, commands FROM drafts WHERE player_number=?',
+            'SELECT turn_no, commands, sprites FROM drafts WHERE player_number=?',
             (int(number),)).fetchone()
         if row is None:
             return None
         try:
             commands = json.loads(row['commands'])
+            sprites = json.loads(row['sprites'] or 'null')
         except (TypeError, ValueError) as error:
             raise UnreadableGame(
                 f"the draft held by session {number} could not be read: "
                 f"{error}") from error
-        return {'turn': row['turn_no'], 'commands': commands}
+        draft = {'turn': row['turn_no'], 'commands': commands}
+        if sprites:
+            draft['sprites'] = sprites
+        return draft
 
     def write_draft(self, number, draft):
         self.ensure()
         connection = self._get()
         connection.execute(
-            'INSERT INTO drafts (player_number, turn_no, commands) '
-            'VALUES (?, ?, ?) ON CONFLICT(player_number) DO UPDATE SET '
-            'turn_no=excluded.turn_no, commands=excluded.commands',
+            'INSERT INTO drafts (player_number, turn_no, commands, sprites) '
+            'VALUES (?, ?, ?, ?) ON CONFLICT(player_number) DO UPDATE SET '
+            'turn_no=excluded.turn_no, commands=excluded.commands, '
+            'sprites=excluded.sprites',
             (int(number), int(draft.get('turn', 0)),
-             json.dumps(draft.get('commands') or [])))
+             json.dumps(draft.get('commands') or []),
+             json.dumps(draft['sprites']) if draft.get('sprites') else None))
 
     def clear_draft(self, number):
         connection = self._get()

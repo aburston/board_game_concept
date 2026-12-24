@@ -20,6 +20,7 @@
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
+import { namedSprite, statisticKey, statisticRows } from './blocks.js';
 
 const WAIT_BUDGET = 25;
 
@@ -582,6 +583,7 @@ function renderForces(game, record) {
   card.append(element('h2', {}, 'Forces'));
   const units = record.units || [];
   const players = seatsIn(record);
+  if (players.length) card.append(statisticKey(false));
   for (const player of players) {
     card.append(element('h3', {},
       player === game.number ? 'Yours' : `Player ${player}`));
@@ -597,20 +599,21 @@ function rosterTable(units) {
   const table = element('table', { class: 'roster' });
   table.append(element('thead', {}, element('tr', {},
     element('th', {}, 'Unit'),
-    element('th', {}, 'Type'),
-    element('th', { class: 'number' }, 'Atk'),
-    element('th', { class: 'number' }, 'Health'),
-    element('th', { class: 'number' }, 'Energy'),
+    element('th', {}, 'Statistics'),
     element('th', {}, 'Where'))));
   const body = element('tbody', {});
   for (const unit of units) {
     body.append(element('tr', {},
-      element('td', {}, unit.name,
-              unit.flag ? element('span', { class: 'flag-key' }, ' ⚑') : null),
-      element('td', {}, unit.type),
-      element('td', { class: 'number' }, String(unit.attack)),
-      element('td', { class: 'number' }, String(Math.max(0, unit.health))),
-      element('td', { class: 'number' }, String(Math.max(0, unit.energy))),
+      element('td', {}, namedSprite(unit.sprite,
+        element('strong', {}, unit.name),
+        unit.flag ? element('span', { title: 'carries the flag' }, ' ⚑') : null,
+        element('div', { class: 'small muted' },
+                unit.number ? `${unit.type} ${unit.number}` : unit.type))),
+      // against what it was built with. The record holds no compute for a
+      // unit, so there is none here to tell
+      element('td', {}, statisticRows(
+        { attack: unit.attack, health: unit.health, energy: unit.energy },
+        { health: unit.type_health, energy: unit.type_energy })),
       element('td', { class: 'small' },
         unit.x === null || unit.y === null
           ? element('span', { class: 'muted' }, 'not on the board')

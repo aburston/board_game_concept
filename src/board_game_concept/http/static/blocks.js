@@ -4,7 +4,7 @@
 // the rest puts it on the page. The board and the lists both draw from it, so
 // a value cannot look like one thing on a unit and another in a table.
 
-import { STATISTICS, statisticIcon } from './sprites.js';
+import { STATISTICS, spritePicture, statisticIcon } from './sprites.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -46,12 +46,13 @@ function svg(tag, attributes) {
 // a lost point is an outline, drawn inside the edge a lit one fills, so that
 // the two differ in shape and take the same room
 const EDGE = 0.7;
+const LIST_EDGE = 1.5;
 
-function block(x, y, width, height, kind) {
+function block(x, y, width, height, kind, edge = EDGE) {
   if (kind !== 'empty') return svg('rect', { class: kind, x, y, width, height });
   return svg('rect', {
-    class: 'empty', x: x + EDGE / 2, y: y + EDGE / 2,
-    width: width - EDGE, height: height - EDGE, 'stroke-width': EDGE,
+    class: 'empty', x: x + edge / 2, y: y + edge / 2,
+    width: width - edge, height: height - edge, 'stroke-width': edge,
   });
 }
 
@@ -101,7 +102,7 @@ export function drawInList(statistic, value, full) {
   let x = 0;
   const put = (count, width, kind) => {
     for (let index = 0; index < count; index += 1) {
-      root.append(block(x, 0, width, LIST.height, kind(index)));
+      root.append(block(x, 0, width, LIST.height, kind(index), LIST_EDGE));
       x += width + LIST.gap;
       if (index % ROW === ROW - 1) x += LIST.gap;
     }
@@ -149,6 +150,49 @@ export function statisticRow(statistic, value, full) {
   said.className = 'figure';
   said.textContent = figure;
   row.append(said);
+  return row;
+}
+
+/**
+ * A thing's statistics, a row to each, attack above health above energy above
+ * compute. `built` is the design it is measured against, where it has one.
+ *
+ * One that is not known is left out rather than drawn as nothing: an enemy's
+ * compute is not told to anybody, so nothing is said of it.
+ */
+export function statisticRows(thing, built) {
+  const rows = document.createElement('div');
+  rows.className = 'statistics';
+  for (const statistic of Object.keys(STATISTICS)) {
+    const value = thing[statistic];
+    if (value === null || value === undefined) continue;
+    // attack is what a thing was built with, and never less
+    const full = built && statistic !== 'attack' ? built[statistic] : null;
+    rows.append(statisticRow(statistic, Math.max(0, value), full));
+  }
+  return rows;
+}
+
+/** What each icon stands for, in words, for a list to be read against. */
+export function statisticKey(withCompute) {
+  const key = document.createElement('p');
+  key.className = 'statistic-key small muted';
+  for (const [statistic, { word }] of Object.entries(STATISTICS)) {
+    if (statistic === 'compute' && !withCompute) continue;
+    const entry = document.createElement('span');
+    entry.append(statisticIcon(statistic), ` ${word}`);
+    key.append(entry, ' ');
+  }
+  return key;
+}
+
+/** A sprite beside whatever names the thing it is of. */
+export function namedSprite(sprite, ...said) {
+  const row = document.createElement('div');
+  row.className = 'named-sprite';
+  const words = document.createElement('div');
+  words.append(...said.filter(Boolean));
+  row.append(spritePicture(sprite), words);
   return row;
 }
 

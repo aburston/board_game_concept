@@ -37,7 +37,7 @@ export const state = {
   // form rebuilt from nothing would throw away the design somebody was in
   // the middle of - which is the moment they are most likely to give up
   design: { name: '', symbol: '', attack: '1', health: '1', energy: '1',
-            compute: '0' },
+            compute: '0', sprite: '' },
   // the program being written in the armoury: which type's, and the text as
   // it stands. `text: null` is a stored program not yet read into the editor
   program: null,

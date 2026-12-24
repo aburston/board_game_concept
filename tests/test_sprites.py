@@ -274,7 +274,9 @@ def _strip_yaml(root):
             path = os.path.join(folder, name)
             with open(path, encoding='utf-8') as file:
                 text = file.read()
-            stripped = re.sub(r'sprite: "\w+", ', '', text)
+            # the ones chosen for drafted commands, kept beside them
+            stripped = re.sub(r'(?m)^sprites:\n(?:[- ].*\n)*', '', text)
+            stripped = re.sub(r'sprite: "\w+", ', '', stripped)
             stripped = re.sub(r'"sprite": ?"\w+", ?', '', stripped)
             stripped = re.sub(r'(?m)^\s*sprite: \w+\n', '', stripped)
             with open(path, 'w', encoding='utf-8') as file:
@@ -286,6 +288,7 @@ def _strip_sqlite(root):
     """Make a database what the schema before sprites would have written."""
     path = os.path.join(root, 'game.sqlite3')
     connection = sqlite3.connect(path)
+    connection.execute('ALTER TABLE drafts DROP COLUMN sprites')
     for table in ('unit_types', 'units', 'orders', 'known_types'):
         connection.execute(f'ALTER TABLE {table} DROP COLUMN sprite')
     for turn, record in connection.execute(

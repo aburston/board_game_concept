@@ -307,18 +307,31 @@ def test_compute_is_chosen_beside_the_other_three_statistics():
     assert 'attack + health + energy + compute' in designer
     # and the four are sent
     assert re.search(r'api\.addType\(\s*name\.input\.value\.trim\(\),'
-                     r'[\s\S]*?Number\(compute\.input\.value \|\| 0\)\)',
-                     designer)
+                     r'[\s\S]*?Number\(compute\.input\.value \|\| 0\),'
+                     r'\s*state\.design\.sprite\)', designer)
     assert re.search(r'function costOf\(type\) \{\s*\n\s*return '
                      r'Number\(type\.attack\) \+ Number\(type\.health\) '
                      r'\+ Number\(type\.energy\)\s*\n\s*\+ '
                      r'Number\(type\.compute \|\| 0\);', armoury)
 
 
+def test_a_sprite_is_picked_with_radio_buttons_kept_in_the_state():
+    armoury = _module('armoury.js')
+    picker = _function(armoury, 'renderSpritePicker')
+    assert "type: 'radio'" in picker and "'aria-label': name" in picker
+    assert 'input.checked = state.design.sprite === name' in picker
+    assert 'state.design.sprite = name' in picker
+    assert "sprite: ''" in _module('app.js')
+    # picked is told by a mark as well as by a colour
+    assert re.search(r'input:checked \+ \.tile::after \{ content:',
+                     _stylesheet())
+
+
 def test_the_types_table_shows_compute_and_whether_there_is_a_program():
     armoury = _module('armoury.js')
     types = _function(armoury, 'renderTypes')
-    assert "'Compute'" in types and "'Program'" in types
+    assert 'compute: brain' in types and "'Program'" in types
+    assert 'statisticKey(true)' in types, 'the icons are named in words'
     # a type with no compute is said to have no controller, rather than
     # shown as a type that forgot its program
     assert "'no controller'" in types

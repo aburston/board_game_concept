@@ -199,5 +199,9 @@ first.
 
 Nothing for a user to do; older games gain the column as they are opened. To
 roll back, install the previous version: it names its columns when reading and
-writing, so an extra nullable one is ignored, and extra YAML keys are too.
+writing, so an extra nullable one is ignored, and extra YAML keys are too. A
+drafted command is the exception: that version refuses one with a field it does
+not know, and the whole draft with it. So a draft keeps its commands as they
+were and the sprites chosen beside them - a nullable `sprites` column on
+`drafts`, or a key in the YAML document.
 A task checks that claim against the previous version before release.

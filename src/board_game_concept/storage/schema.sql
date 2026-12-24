@@ -140,11 +140,13 @@ CREATE TABLE IF NOT EXISTS commits (
     turn_no       INTEGER
 );
 
--- a session's uncommitted work. `commands` is JSON.
+-- a session's uncommitted work. `commands` is JSON, and `sprites` the ones
+-- chosen, kept apart so that a version without them can read the commands.
 CREATE TABLE IF NOT EXISTS drafts (
     player_number INTEGER PRIMARY KEY,
     turn_no       INTEGER NOT NULL,
-    commands      TEXT NOT NULL
+    commands      TEXT NOT NULL,
+    sprites       TEXT
 );
 
 -- refused orders. Written every turn, so the row set describes the turn

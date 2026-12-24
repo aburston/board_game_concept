@@ -36,7 +36,8 @@ class Made {
   append(...held) { this.children.push(...held); }
   addEventListener(name) { this.heard.push(name); }
 }
-globalThis.document = { createElementNS: (space, tag) => new Made(tag) };
+globalThis.document = { createElementNS: (space, tag) => new Made(tag),
+                        createElement: (tag) => new Made(tag) };
 globalThis.window = { matchMedia: () => ({ matches: STILL }) };
 """
 
@@ -62,6 +63,7 @@ def _draw(tmp_path_factory):
         (folder / 'ask.js').write_text(
             PAGE.replace('STILL', json.dumps(still))
             + "const board = await import('./board.js');\n"
+            + "const blocks = await import('./blocks.js');\n"
             + f'console.log(JSON.stringify({expression}));\n')
         done = subprocess.run([NODE, str(folder / 'ask.js')],
                               capture_output=True, text=True, check=False)
@@ -80,12 +82,14 @@ def _unit(**more):
 def _all(node):
     yield node
     for child in node['children']:
-        yield from _all(child)
+        if isinstance(child, dict):
+            yield from _all(child)
 
 
 def _classed(root, name):
     return [node for node in _all(root)
-            if name in str(node['attributes'].get('class', '')).split()]
+            if name in str(node.get('className')
+                           or node['attributes'].get('class', '')).split()]
 
 
 def _box(node):
@@ -308,3 +312,48 @@ def test_a_unit_whose_design_is_not_known_says_only_what_is_left(draw):
     said = _said(draw, unit, own=False)
     assert "player 2's" in said
     assert said.endswith('health 7, energy 7')
+
+
+# --- the same blocks in a list
+
+def _rows(draw, thing, built=None):
+    return draw(call=f'blocks.statisticRows({json.dumps(thing)}, '
+                     f'{json.dumps(built)})')
+
+
+def _words(node):
+    return ''.join(each.get('textContent', '') for each in _all(node))
+
+
+def test_a_design_has_a_row_for_each_statistic(draw):
+    rows = _rows(draw, {'attack': 2, 'health': 4, 'energy': 34, 'compute': 0})
+    said = [_words(row) for row in rows['children']]
+    assert said == ['Attack 2', 'Health 4', 'Energy 34', 'Compute 0']
+    counted = [len(_classed(row, 'lit')) + len(_classed(row, 'ten'))
+               for row in rows['children']]
+    assert counted == [2, 4, 7, 0]
+    assert len(_classed(rows['children'][3], 'nothing')) == 1
+    assert all(len(_classed(row, 'icon')) == 1 for row in rows['children'])
+
+
+def test_nothing_is_said_of_a_compute_that_is_not_known(draw):
+    rows = _rows(draw, {'attack': 2, 'health': 4, 'energy': 3})
+    assert 'Compute' not in _words(rows) and not _classed(rows, 'compute')
+
+
+def test_a_unit_in_a_list_is_measured_against_its_design(draw):
+    rows = _rows(draw, {'attack': 2, 'health': 1, 'energy': 7},
+                 {'health': 4, 'energy': 10})
+    assert [_words(row) for row in rows['children']] == [
+        'Attack 2', 'Health 1 of 4', 'Energy 7 of 10']
+    assert len(_classed(rows['children'][1], 'empty')) == 3
+
+
+@pytest.mark.parametrize('points, left, blocks, lit', [
+    (320, 12, 32, 1), (320, 9, 32, 0), (320, 320, 32, 32), (1, 1, 1, 1),
+    (1000, 999, 20, 19), (30, 0, 30, 0)])
+def test_a_block_of_the_budget_is_lit_only_if_all_of_it_is_left(
+        draw, points, left, blocks, lit):
+    row = draw(call=f'blocks.budgetBlocks({points}, {left})')
+    assert len(row['children']) == blocks
+    assert len(_classed(row, 'lit')) == lit

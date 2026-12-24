@@ -151,9 +151,20 @@ written: the board is one `<svg>` and a unit moves by a change of `transform`,
 so the animation is a CSS transition rather than a library. The repository
 stays one language with one toolchain.
 
+Every type is drawn as a **sprite**, a small picture in its own colours, on the
+board and wherever it is listed. You pick one of sixteen when you design a
+type, or leave it to be chosen for you; it has no effect on play. Whose a unit
+is is said by the frame round its square: unbroken for yours, broken for an
+enemy's. Numbers are drawn as blocks you can count, one to a point — orange
+for attack, red for health, yellow for energy, violet for compute — and energy
+of ten or more as square tens and flat ones. On the board that is a unit's
+health with its energy under it; a thin line is none left. The small figure is
+the unit's number among its type's.
+
 The armoury is where a game is played. A type is designed with four
 statistics — attack, health, energy and compute — and its cost is shown as
-you type them. A type with compute has a controller, and the armoury has an
+you type them. Your budget is a row of blocks too, with what one is worth and
+the exact points beneath it. A type with compute has a controller, and the armoury has an
 editor for the program it runs: every line is priced in ticks as it is
 written, from the same tariff the server charges, and the total is held
 against the per-turn cap the type's compute buys, so a program that does not
@@ -168,8 +179,9 @@ what the unit does; the cost table and the machine code a program compiled
 to fold open beneath the editor, for whoever asks.
 
 The record tells you what every turn did. Every unit is drawn with the
-health it has left against the health its type was built with, so a unit a
-blow from destruction does not look like a fresh one. Under the board is an
+health it has left against the health its type was built with, a lost point
+being an empty outline, so a unit a blow from destruction does not look like a
+fresh one. Under the board is an
 account of the turn in the order it happened — who engaged whom, every
 attack and the damage it dealt, and every unit destroyed — and, for your own
 units, what their controllers thought: the order each gave, the ticks it
@@ -197,7 +209,8 @@ the first is offered a setup screen.
 
 Committing a setup is the last thing a player does. The page then says which
 seats are still being waited for, and the moment the last of them commits
-the whole game is resolved and the replay opens at its first turn. The lobby
+the whole game is resolved and the replay opens at its final turn, with the
+result. The lobby
 sends a seat that has committed to the replay rather than back to its
 armoury, and the armoury says the setup is committed rather than offering
 forms whose every answer would be refused.
@@ -213,13 +226,11 @@ is playing a different game from everybody else at the table. A game set up
 before flags, or before controllers, existed cannot be opened, so finish one
 by starting it again.
 
-Beside the board is a roster: your own units with what each has left against
-what it was built with, and every enemy design you have met with the
-statistics its owner built it with. That memory outlives the contact that
-taught it, and it is also what your army's map keeps: a square your units
-have stood on, and an enemy they fought where they fought it, each stamped
-with the turn. Only the design and the square: nothing of how an enemy
-thinks. The watching observer gets the same roster for every player.
+Beside the board the forces are listed: every player's units at that turn, with
+what each has left against what it was built with. The watching observer gets
+the same list. What your army remembered is kept too, as its map: a square your
+units have stood on, and an enemy they fought where they fought it, each
+stamped with the turn, and nothing of how an enemy thinks.
 
 The replay draws the whole board after every turn, because a replay is
 watched once the game is over and nothing on it can still be acted on. What
@@ -229,7 +240,9 @@ and the observer's. Press `K` and the board is drawn instead as your army
 knew it after that turn — the squares your units had stood on, the enemies
 they had fought where they fought them, and everything else unknown — which
 is the board your controllers were actually reading. Hovering a unit gives
-its statistics, yours or an enemy's.
+its statistics, yours or an enemy's. A sprite has two pictures and shows one on
+even turns and the other on odd ones, unless your system asks for reduced
+motion.
 
 It is watched from the keyboard: `←` and `→` step a turn, `Space` plays
 and pauses, `+` and `-` change the speed, `Home` and `End` go to the first

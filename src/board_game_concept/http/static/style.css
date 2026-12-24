@@ -146,7 +146,7 @@ input, select, button {
 }
 
 /* a field sits under its name, clear of the one before it */
-label > input:not([type="checkbox"]), label > select {
+label > input:not([type="checkbox"]):not([type="radio"]), label > select {
   display: block;
   width: 100%;
   max-width: 20rem;
@@ -179,10 +179,38 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .tag.open { border-color: var(--edge); }
 .tag.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
 
-/* the budget meter: a number as well as a bar, because a bar alone is not
-   a number and a player is spending points rather than a proportion */
-.meter { height: 0.5rem; background: var(--line); overflow: hidden; }
-.meter > span { display: block; height: 100%; background: var(--accent); }
+/* the budget: a block to so many points, lit for the ones that are left. The
+   figures under it are exact, because a player spends points */
+.budget-blocks { display: flex; flex-wrap: wrap; gap: 4px; }
+.budget-blocks > span { width: 18px; height: 18px; border: 2px solid var(--edge); }
+.budget-blocks > .lit { background: var(--accent); border-color: var(--accent); }
+
+/* a statistic in a list: its icon, its blocks and its figure */
+.icon { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
+.icon.attack { fill: var(--attack); }
+.icon.health { fill: var(--health); }
+.icon.energy { fill: var(--energy); }
+.icon.compute { fill: var(--compute); }
+.statistics { display: grid; gap: 5px; }
+.statistic { display: flex; align-items: center; gap: 8px; }
+.statistic .blocks { flex: 0 1 auto; min-width: 0; }
+.statistic .figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.statistic-key > span { display: inline-block; margin-right: 0.8rem; white-space: nowrap; }
+
+.sprite-picture { width: 48px; height: 32px; flex: none; }
+.named-sprite { display: flex; align-items: center; gap: 0.7rem; }
+
+/* the sprites to pick from. The radio button is there for the keyboard and
+   for a reader, and what is drawn is the tile beside it: the picked one has a
+   thick edge and a mark in its corner, so it is not told by colour */
+.sprite-picker { border: 2px solid var(--line); margin: 0.4rem 0 0.8rem; padding: 0.5rem 0.7rem; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sprite-picker legend { font-size: 0.85rem; color: var(--ink-soft); padding: 0 0.3rem; }
+.sprite-picker label { position: relative; cursor: pointer; }
+.sprite-picker input { position: absolute; opacity: 0; width: 100%; height: 100%; min-height: 0; margin: 0; cursor: pointer; }
+.sprite-picker .tile { position: relative; display: grid; place-items: center; width: 64px; height: 48px; border: 2px solid var(--line); background: var(--page); }
+.sprite-picker input:checked + .tile { border: 4px solid var(--accent); }
+.sprite-picker input:checked + .tile::after { content: "✓"; position: absolute; right: 0; bottom: 0; padding: 0 3px; font-size: 0.75rem; line-height: 1.2; font-weight: 700; color: var(--page); background: var(--accent); }
+.sprite-picker input:focus-visible + .tile { outline: 3px solid var(--focus); outline-offset: 1px; }
 
 /* the board takes the width it is given rather than the width its squares
    happen to add up to: a 6x6 board is 276px of a pane three times that, and
@@ -328,6 +356,10 @@ kbd {
   .card { padding: 0.75rem; }
   h1 { font-size: 1.2rem; --pixel: 2.5px; }
   table { font-size: 0.86rem; }
+  /* the picture over the name, which leaves the width to the blocks */
+  .named-sprite { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+  .sprite-picture { width: 36px; height: 24px; }
+  .statistic { gap: 5px; }
   th, td { padding: 0.3rem 0.35rem; }
 }
 
@@ -431,7 +463,6 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 
 /* a flag, on the square it stands on. Drawn for every player whatever they
    have met: where a flag is, is the one thing shown without contact */
-.flag-key { color: var(--theirs); font-weight: 600; }
 
 /* --- the replay -------------------------------------------------------- */
 

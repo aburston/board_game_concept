@@ -24,11 +24,22 @@ def serialise_draft(commands, turn):
     found under a turn the game has moved past is work left behind by a session
     that ended while the turn was being resolved, and is discarded rather than
     replayed into a turn it was never meant for.
+
+    The sprites chosen are kept beside the commands rather than in them. A
+    version from before there were any refuses a command with a field it does
+    not know, and with it the whole draft; a key it does not know it ignores.
     """
-    return {
-        'turn': turn,
-        'commands': [as_record(command) for command in commands],
-    }
+    records = [as_record(command) for command in commands]
+    sprites = []
+    for index, record in enumerate(records):
+        sprite = record.pop('sprite', None)
+        if sprite is not None:
+            sprites.append({'command': index, 'name': record['name'],
+                            'sprite': sprite})
+    document = {'turn': turn, 'commands': records}
+    if sprites:
+        document['sprites'] = sprites
+    return document
 
 
 def restore_draft(draft, turn):
@@ -39,8 +50,17 @@ def restore_draft(draft, turn):
     """
     if not draft or draft.get('turn') != turn:
         return []
-    records = draft.get('commands') or []
+    records = [dict(record) if isinstance(record, dict) else record
+               for record in draft.get('commands') or []]
+    for chosen in draft.get('sprites') or []:
+        # held to the name as well as the place: an older version may have
+        # rewritten the commands and left the sprites as they were
+        index = chosen['command']
+        if (index < len(records) and records[index].get('kind') == 'add_type'
+                and records[index].get('name') == chosen['name']):
+            records[index]['sprite'] = chosen['sprite']
     return [from_record(record) for record in records]
+
 
 def units_document(board, player=None, in_play_only=False, turn=None):
     """The plain-data document a units file holds.
