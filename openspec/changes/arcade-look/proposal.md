@@ -39,12 +39,15 @@ what is made here.
   show all four, with the figure beside the blocks, except that an enemy's
   compute stays undisclosed as it is today. The point budget is drawn
   in blocks too, each worth a stated number of points, beside its figure.
-- **A sprite's colour says whose the unit is and nothing else.** No
-  statistic's colour is ever a player's. The energy ring and the red, amber
-  and green levels are removed: how many blocks are lit says
-  how much is left. In a two-player game the two armies also face each other,
-  and with more players or to a watcher each unit carries its player's
-  number, so ownership never rests on colour alone.
+- **Sprites are many-coloured.** Each has a palette of its own, so a type is
+  told by its colours as well as its shape. Both armies' units of a type look
+  the same, and every sprite is drawn the right way up.
+- **A frame says whose a unit is.** Its square is framed and tinted in its
+  player's colour: a seat's own in a solid line, an enemy's in a broken one.
+  With more than two players, or to a watcher, each unit also carries its
+  player's number. A player's colour is used for nothing but ownership.
+- **Levels are counted, not coloured.** The energy ring and the red, amber and
+  green levels are removed: how many blocks are lit says how much is left.
 - **Each unit stands apart.** It is drawn within its own square, touching no
   neighbour, with a small number telling it from others of its type. The
   number stays the same for the whole game.
@@ -68,7 +71,7 @@ Non-goals:
 
 - `web-interface`: health and energy are shown as countable blocks in place
   of a proportional bar and ring, and the level colours go; ownership is told
-  by colour together with facing or number; the armoury offers a sprite; the
+  by a frame's colour and line, and by number where that is not enough; the armoury offers a sprite; the
   interface has one dark scheme.
 - `unit-types`: a type's definition may name a sprite, checked against the
   set when the type is defined.

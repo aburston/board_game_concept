@@ -22,10 +22,10 @@
 ## 3. The drawing modules
 
 - [ ] 3.1 Add `blocks.js` with the pure function from a value to its blocks, and its drawing; verify through `node` for 0, 4, 7 of 10, 10, 34, 100 and an unknown value, and add the file to the list in `tests/test_static_serving.py`
-- [ ] 3.2 Add `sprites.js` with the picture-to-path drawing, the digits, the four statistic icons and the heading letters; verify through `node` that a known picture gives the expected path, and that the file parses and is served
-- [ ] 3.3 Draw the eight catalogue sprites, two frames each; verify on a contact sheet at phone and desktop size, both ways up, sent to the user for approval
+- [ ] 3.2 Add `sprites.js` with the drawing of a picture as one path a colour, the digits, the four statistic icons and the heading letters; verify through `node` that a known picture gives the expected paths, and that the file parses and is served
+- [ ] 3.3 Draw the eight catalogue sprites, two frames each, with a palette for each; verify on a contact sheet in colour and greyscale at phone and desktop size, sent to the user for approval
 - [ ] 3.4 Draw the eight spare sprites; verify on the same contact sheet, with the user's approval
-- [ ] 3.5 Test that the names match `domain/sprites.py`, no two pictures are alike and none equals its own flip; verify the tests fail when a sprite is duplicated
+- [ ] 3.5 Test that the names match `domain/sprites.py`, no two pictures are alike in shape, and no two palettes are alike or use a player's colour; verify the tests fail when a sprite is duplicated
 
 ## 4. The dark theme
 
@@ -36,7 +36,7 @@
 ## 5. The board
 
 - [ ] 5.1 Draw units as sprites with number, flag, health and energy as the design lays them out, removing the ring, arc and bar; replace `tests/test_unit_levels.py` with tests of the new geometry, including that nothing leaves its square and that drag, click and keyboard targets still cover it
-- [ ] 5.2 Colour sprites by owner, face the two armies and show player numbers for three or more players and for watchers; verify for a seat, an observer and a three-player game
+- [ ] 5.2 Frame and tint each unit's square by owner, solid for the seat's own and broken for an enemy's, and show player numbers for three or more players and for watchers; verify for a seat, an observer and a three-player game, and that ownership can be read in greyscale
 - [ ] 5.3 Move the fight marks clear of the blocks; verify with a replayed fight that a survivor's blocks are uncovered and an empty square shows its loss
 - [ ] 5.4 Choose the frame from the turn's parity, and the first for reduced motion; verify stepping forward and back gives the same picture, and that reduced motion holds one frame
 - [ ] 5.5 Keep remembered enemies, unmet flags, pending units, the cursor and the selection distinct from units; verify with the known-board view and the committed-setup board

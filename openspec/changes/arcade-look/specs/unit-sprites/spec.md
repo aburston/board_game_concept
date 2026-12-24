@@ -26,19 +26,30 @@ add, draw or upload another.
 
 ### Requirement: Sprites Can Be Told Apart Without Colour
 
-No two sprites in the set SHALL have the same picture, in either of their
-frames, and no sprite SHALL look the same turned upside down as it does the
-right way up.
+No two sprites in the set SHALL have the same shape, in either of their
+frames, so that types can be told apart by a player who cannot tell their
+colours.
 
 #### Scenario: Two sprites compared
 
 - **WHEN** any two sprites of the set are compared in one colour
 - **THEN** their pictures differ
 
-#### Scenario: A sprite turned over
+### Requirement: Each Sprite Has Colours Of Its Own
 
-- **WHEN** any sprite's frame is compared with that frame turned upside down
-- **THEN** the two differ, so which way it faces can be seen
+Each sprite SHALL be drawn in at least two colours, and no two sprites SHALL
+have the same set of colours. A sprite SHALL NOT use a colour that says whose
+a unit is, and SHALL look the same whichever player's unit it is drawn for.
+
+#### Scenario: Two types side by side
+
+- **WHEN** units of two catalogue types stand beside one another
+- **THEN** they are drawn in different colours as well as different shapes
+
+#### Scenario: The same type in two armies
+
+- **WHEN** both players have a unit of the default `Runner`
+- **THEN** both are drawn with the same picture, colours and way up
 
 ### Requirement: A Type May Name Its Sprite
 

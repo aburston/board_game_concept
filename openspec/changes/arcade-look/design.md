@@ -39,18 +39,19 @@ block. The layout, from a square's top-left corner:
 
 | Part | Where | Size |
 |---|---|---|
-| Unit number, player number before it where shown | 2.5, 3 | pixel digits 1.6 a pixel |
-| Flag | 3, 14 | 6 x 8 |
-| Sprite | 10, 3 | 12 x 9 pixels at 2 each |
-| Energy tens | 35 to 41.5, up from 22 | 3.2 square, two columns of five |
-| Health | 2.5, 24.5 | rows of five, 6.5 x 3, gap 1.5 |
-| Energy ones | 2.5, 34.5 | the same |
+| Frame and tint | 1.4 to 42.6 | line 1.3 |
+| Unit number, player number before it where shown | 4, 4 | pixel digits 1.5 a pixel |
+| Flag | 4, 14 | 5 x 7.5 |
+| Sprite | 10, 4.5 | 12 x 8 pixels at 2 each |
+| Energy tens | 34.6 to 41, up from 20.8 | 2.8 square, two columns of five, pitch 3.6 by 3.8 |
+| Health | 4, 23 | rows of five, 6 x 3, pitch 7.5 by 4.5 |
+| Energy ones | 4, 33 | the same |
 
-Everything lies between 2 and 42.5, which leaves the gap between neighbours. A
-ten is square and a one is wide, so they differ by shape as well as place.
-Energy is at most 100, so ten tens is the most there can be. A design with 5
-health or less leaves its second row blank rather than moving energy up: a
-statistic is always in the same place.
+Nothing but the frame lies outside 4 to 41, and the frames of two neighbours
+have a gap between them. A ten is square and a one is wide, so they differ by
+shape as well as place. Energy is at most 100, so ten tens is the most there
+can be. A design with 5 health or less leaves its second row blank rather than
+moving energy up: a statistic is always in the same place.
 
 Zero is a short thin line where the first block would be. Energy has no empty
 blocks, since "of 12" does not divide into tens and ones; the forces list and
@@ -63,8 +64,9 @@ the board is precise but is the reading the user asked to replace.
 
 The marks at the foot of a square would now cover the blocks. On a square
 nobody holds, the skull and the damage are drawn larger in the middle. On one
-that is held, the square keeps its fought-over border and the damage is a
-figure on a solid plate over the sprite's lower edge, clear of every block.
+that is held, the frame goes on saying whose the unit is, and the fight is told
+by crossed blades and the damage on a solid plate over the sprite's lower
+edge, clear of every block.
 
 ### Two new modules: `sprites.js` and `blocks.js`
 
@@ -74,11 +76,11 @@ holds a pure function from a value to what is drawn - lit, empty, tens, ones,
 nothing - and draws it for the board or for a page. The pure part is what the
 tests call through `node`.
 
-Each picture is one `path` rather than a `rect` a pixel: a hundred units would
+Each picture is one `path` for each of its colours rather than a `rect` a pixel: a hundred units would
 otherwise be thousands of elements, with hairlines between them when scaled.
 
 *Alternatives:* image files need a directory the wheel does not ship and
-cannot take a player's colour; a web font is a binary to license and serve.
+split the art from the names it is tested against; a web font is a binary to license and serve.
 
 ### The art is ours
 
@@ -136,10 +138,10 @@ done for budgets and compute, would lose a game over its decoration.
 
 | Use | Colour |
 |---|---|
-| Seat's own, or player 1 when watching | green `#3dff8b` |
-| The enemy, or player 2 | magenta `#ff5ad1` |
-| Player 3 | cyan `#35d7ff` |
-| Player 4 | lime-white `#d8ffb0` |
+| Frame: seat's own, or player 1 when watching | green `#3dff8b` |
+| Frame: the enemy, or player 2 | magenta `#ff5ad1` |
+| Frame: player 3 | ice `#9fe8ff` |
+| Frame: player 4 | lime `#d8ff5a` |
 | Attack | orange `#ff9a3c` |
 | Health | red `#ff4d4d` |
 | Energy | yellow `#ffe14d` |
@@ -147,8 +149,10 @@ done for budgets and compute, would lose a game over its decoration.
 
 Players beyond the fourth take a neutral colour and are told by number. To a
 seat in a game of three or more, every enemy is drawn in the enemy colour with
-its number. The values are tokens, and a test computes their contrast. The
-light tokens and the level tokens are deleted, and `color-scheme` is `dark`.
+its number. The values are tokens, and a test computes their contrast. A
+sprite's palette is two to four colours kept beside its picture, chosen away
+from the players' colours; it may come near a statistic's, since a sprite and
+a block are never in the same place. The light tokens and the level tokens are deleted, and `color-scheme` is `dark`.
 
 ### Headings
 
@@ -156,25 +160,32 @@ A heading keeps its real text, hidden visually, beside `aria-hidden` SVG words
 that wrap as words do. A character with no pixel letter makes the whole heading
 fall back to plain bold text, so a name in another script is never dropped.
 
-### Facing and frames
+### Ownership: a frame, not the sprite
 
-The sprites are drawn facing down the board; the higher-numbered player's in a
-two-player game are flipped vertically. Facing goes by player number, as the
-halves of the board do, and not by which seat is looking.
+Many-coloured sprites cannot also carry an owner's colour, so the square does:
+a frame and a faint tint, solid for the seat's own and broken for an enemy's.
+The cursor stays a thicker white outline outside it, and the selection fills
+in the square's corners, so neither is mistaken for a frame.
 
-The frame is the turn's parity. There is no timer, so a paused board is still
+*Alternatives:* flipping one army was rejected by the user, who wants every
+sprite upright; recolouring sprites by owner gives up the colour of a type.
+
+### Animation frames
+
+Which of a sprite's two pictures is shown is the turn's parity. There is no timer, so a paused board is still
 and a turn looks the same reached from either side. Setup screens use the
-first frame.
+first.
 
 ## Risks / Trade-offs
 
 - [Sixteen sprites with two frames are a lot of art to get right] → The spare
   eight are their own task, and every sprite is judged in a contact sheet at
   phone size before it is used.
-- [Upside-down sprites may read badly] → A test requires each to differ from
-  its flip, and the contact sheet shows both ways up.
-- [Red health near a magenta army] → They differ in shape and place, and the
-  screenshots are checked with colour vision deficiency simulated.
+- [Two armies' units look alike but for the frame] → The frame differs by
+  colour, tint and line, and screenshots are checked in greyscale and with
+  colour vision deficiency simulated.
+- [Many colours in one square become noise] → Blocks, frames and numbers keep
+  to one colour each, and only the sprite is many-coloured.
 - [Losing green, amber and red loses a quick warning] → A nearly finished unit
   is mostly empty outlines. If that proves too quiet, emphasis can come later.
 - [Numbering follows string order, so `runner10` comes before `runner2`] →

@@ -36,8 +36,8 @@ SHALL still be read out, and found by its text, as a heading.
 
 ### Requirement: A Unit Is Drawn As Its Sprite
 
-The system SHALL draw every unit as its sprite, in the colour of the player it
-belongs to, on the board, in the armoury and in the forces list. A mark that
+The system SHALL draw every unit as its sprite, in the sprite's own colours
+and the right way up, on the board, in the armoury and in the forces list. A mark that
 is not a sighting of a unit - a flag whose carrier is unmet, an enemy an army
 only remembers - SHALL NOT be drawn as a sprite.
 
@@ -56,18 +56,23 @@ only remembers - SHALL NOT be drawn as a sprite.
 - **WHEN** a unit is pointed at or read out
 - **THEN** its name, type, owner and statistics are given in words
 
-### Requirement: Whose A Unit Is Does Not Rest On Colour Alone
+### Requirement: A Frame Says Whose A Unit Is
 
-A sprite's colour SHALL say whose the unit is and nothing else, and no
-statistic SHALL be drawn in a player's colour. In a two-player game the
-lower-numbered player's sprites SHALL face down the board and the other's up
-it. In any other game, and to a watching session, each unit SHALL also carry
-its player's number.
+The system SHALL frame each unit's square in its player's colour, the seat's
+own in an unbroken line and an enemy's in a broken one, and SHALL use a
+player's colour for nothing but ownership. In a game of three or more players,
+and to a watching session, each unit SHALL also carry its player's number. To
+a watching session every frame SHALL be unbroken.
 
 #### Scenario: Two players
 
-- **WHEN** a two-player game's board is drawn
-- **THEN** the two armies are in different colours and face each other
+- **WHEN** a seat's board in a two-player game is drawn
+- **THEN** its own units have unbroken frames in one colour and the enemy's have broken frames in another
+
+#### Scenario: Without colour
+
+- **WHEN** a seat's board is seen with no colour at all
+- **THEN** its own units can still be told from the enemy's
 
 #### Scenario: Three players
 
@@ -262,7 +267,7 @@ the forces list.
 
 - **WHEN** a watching session is drawing units coloured by player number
 - **THEN** health is drawn in blocks as it is for a seat
-- **AND** which player a unit belongs to is still said by its sprite's colour and its player's number
+- **AND** which player a unit belongs to is still said by its frame's colour and its player's number
 
 ## REMOVED Requirements
 
