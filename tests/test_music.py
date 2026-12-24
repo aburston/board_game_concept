@@ -166,6 +166,74 @@ def test_the_music_is_told_nothing_of_what_is_to_come():
     assert said < turns.index('show(answer.turn)') < said + 200
 
 
+def test_two_fights_alike_so_far_sound_alike_so_far(tmp_path):
+    """The same ten turns, and then one that ends and one that goes on to
+    more fighting: what is played in the ten is the same in both."""
+    shutil.copy(os.path.join(STATIC, 'soundtrack.js'), tmp_path)
+    (tmp_path / 'sound.js').write_text("""
+      const param = () => ({ value: 0, setTargetAtTime() {},
+        cancelScheduledValues() {}, setValueAtTime() {},
+        linearRampToValueAtTime() {} });
+      const node = () => ({ gain: param(), Q: param(), frequency: param(),
+                            connect() {} });
+      export const context = { state: 'running', currentTime: 0,
+        createGain: node, createBiquadFilter: node };
+      export const volumes = { off: false, music: 1, effects: 1 };
+      export const audio = () => ({ context, into: { music: {} } });
+      export const audioTime = (at) => at / 1000;
+      export const pageTime = (at) => at * 1000;
+      export const whenSounded = () => {};""")
+    (tmp_path / 'voices.js').write_text("""
+      export const played = [];
+      export const sound = (context, way, time, { part, note, gain }) =>
+        played.push([Math.round(time * 1000), part, note, gain]);""")
+    one, other, whole = ask(tmp_path, """
+      let time = 0;
+      let look = null;
+      Object.defineProperty(globalThis, 'performance', { value: {
+        now: () => time, mark() {} } });
+      globalThis.window = { setInterval: (call) => { look = call; return 1; },
+                            clearInterval: () => { look = null; } };
+      const { context } = await import('./sound.js');
+      const { played } = await import('./voices.js');
+      const track = await import('./soundtrack.js');
+      const run = (fought) => {
+        time = 0;
+        context.currentTime = 0;
+        played.length = 0;
+        beat.unled();
+        beat.begin(0);
+        track.musicFrom(given);
+        track.wantMusic(true);
+        for (; time < 20000; time += 25) {
+          context.currentTime = time / 1000;
+          if (look) look();
+          const turn = (time - 1000) / 500;
+          if (turn === 0) track.turnsPlay(time);
+          if (turn >= 0 && turn < fought.length && turn % 1 === 0) {
+            track.turnPlayed(fought[turn]);
+          }
+          if (turn === fought.length) track.turnsStop();
+        }
+        // fade it out, for the next to begin from nothing
+        track.wantMusic(false);
+        context.currentTime = 60;
+        look();
+        return played.slice();
+      };
+      const ten = [0, 0, 1, 0, 0, 0, 0, 0, 1, 0].map(Boolean);
+      const short = run(ten);
+      const long = run([...ten, ...Array(20).fill(true)]);
+      // to the end of the tenth, less what is placed ahead of it
+      const early = (list) => list.filter(([at]) => at < 5950);
+      return [early(short), early(long),
+              JSON.stringify(short) === JSON.stringify(long)];""",
+                            standing(STEPS[1]))
+    assert len(one) > 50
+    assert one == other
+    assert not whole
+
+
 def test_two_clocks_that_run_apart_are_kept_together(tmp_path):
     """Ten minutes, one clock a ten-thousandth fast, and each reading of it
     out by up to six milliseconds."""

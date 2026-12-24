@@ -37,7 +37,8 @@ class Made {
   addEventListener(name) { this.heard.push(name); }
 }
 globalThis.document = { createElementNS: (space, tag) => new Made(tag),
-                        createElement: (tag) => new Made(tag) };
+                        createElement: (tag) => new Made(tag),
+                        addEventListener() {} };
 globalThis.window = { matchMedia: () => ({ matches: STILL }) };
 """
 
@@ -45,7 +46,8 @@ globalThis.window = { matchMedia: () => ({ matches: STILL }) };
 @pytest.fixture(name='draw', scope='module')
 def _draw(tmp_path_factory):
     folder = tmp_path_factory.mktemp('js')
-    for name in ('sprites.js', 'blocks.js', 'board.js'):
+    for name in ('sprites.js', 'blocks.js', 'board.js', 'beat.js',
+                 'sound.js', 'sounds.js', 'voices.js'):
         shutil.copy(os.path.join(STATIC, name), folder / name)
     (folder / 'package.json').write_text('{"type": "module"}')
 

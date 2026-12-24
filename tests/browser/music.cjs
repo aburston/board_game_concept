@@ -28,7 +28,7 @@ const watch = (page) => page.evaluate(() => {
 const marks = (page, start) => page.evaluate((wanted) => performance
   .getEntriesByType('mark').filter((each) => each.name.startsWith(wanted))
   .map((each) => each.startTime), start);
-const passed = (page, turn, timeout = 40000) => page.waitForFunction(
+const passed = (page, turn, timeout = 60000) => page.waitForFunction(
   (wanted) => window.seen.some((each) => each.turn >= wanted), turn,
   { polling: 20, timeout });
 const off = (time, beats, length = 500) => {
@@ -100,6 +100,9 @@ walk(async (page, { base, username, password, seat, part }) => {
     await page.waitForTimeout(700);
     await watch(page);
     await hand(page).press('fight');
+    // the volume open over it is nothing to the turns
+    await page.locator('.skip').waitFor();
+    await page.locator('.speaker:visible').click();
     await page.locator('.result').waitFor({ timeout: 25000 });
     await page.waitForTimeout(2300);
     const { turns, kicks } = await together(page, 'a fight', { skip: 0 });
@@ -122,7 +125,10 @@ walk(async (page, { base, username, password, seat, part }) => {
     await watch(page);
     await play();
     await passed(page, 70);
-    const { kicks } = await together(page, 'seventy turns');
+    const { turns, kicks } = await together(page, 'seventy turns');
+    // a turn that is late under a busy machine is a beat late, and no more
+    const took = turns[69].at - turns[0].at;
+    check(took < 40000, `seventy turns took ${Math.round(took)} ms`);
     const falls = (await marks(page, 'sound:explosion')).length;
     const dips = await page.evaluate(
       () => window.dips.filter((to) => to === 0.55).length);

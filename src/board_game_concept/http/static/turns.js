@@ -140,6 +140,8 @@ export function stepTurn(game, by) {
 // how many turns are read before they are due: more where they are short
 const AHEAD = 2;
 const AHEAD_AT_SPEED = 4;
+// and how long before its first beat the music is told, in milliseconds
+const NOTICE = 100;
 
 // the longest it is before a wait looks again at what it is waiting for, so
 // that a change of speed is taken up on the next beat
@@ -203,8 +205,9 @@ function march({ turns, beats, read, asking, at, show, done, failed }) {
       const time = performance.now();
       let half;
       if (last !== null) half = dueAfter(last, beats(), time);
+      // music needs a moment's notice, for what comes in on the first beat
+      else if (isLed()) half = halfFrom(Math.max(at || 0, time + NOTICE), 2);
       else if (at !== undefined) half = halfFrom(Math.max(at, time), 2);
-      else if (isLed()) half = halfFrom(time, 2);
       else {
         begin(time);
         turnsPlay(time);

@@ -74,11 +74,15 @@ export function steady() {
  * The half beat a turn is due at: `beats` after the one the last was shown at,
  * or if that has gone by, the next there is. Whole beats only, unless a turn
  * is shorter than one.
+ *
+ * The next is as good a little late as the first was. Whoever waits for it
+ * wakes just after it, and would otherwise be sent on to the one after that,
+ * and from there to the next, for ever.
  */
 export function dueAfter(last, beats, at = now()) {
   const step = beats < 1 ? 1 : 2;
   const due = Math.ceil((last + beats * 2) / step) * step;
-  return at <= timeOf(due) + LATE ? due : halfFrom(at, step);
+  return at <= timeOf(due) + LATE ? due : halfFrom(at - LATE, step);
 }
 
 /** How long units take to arrive, where a turn is `beats` long. */

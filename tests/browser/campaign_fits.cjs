@@ -74,6 +74,15 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await openLevel(page, base, 8);
     await control('fight').waitFor();
     await fits('the level');
+    // the volume, over it
+    await page.locator('.speaker:visible').click();
+    const box = await page.locator('#sound-panel').boundingBox();
+    check(box.x >= 0 && box.y >= 0 && box.x + box.width <= width
+      && box.y + box.height <= height,
+          `at ${size} the volume is at ${JSON.stringify(box)}`);
+    check(await page.evaluate(() => document.documentElement.scrollHeight
+      <= window.innerHeight), `at ${size} the volume makes the page scroll`);
+    await page.keyboard.press('Escape');
     const cards = await page.locator('.rule-card').count();
     check(cards === 16, `there are ${cards} cards`);
     if (short) {

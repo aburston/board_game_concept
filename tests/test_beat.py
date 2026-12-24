@@ -67,6 +67,17 @@ def test_a_turn_that_is_late_waits_for_the_next_beat(tmp_path):
     assert times == [500, 2500, 3000, 3500]
 
 
+def test_who_waits_for_the_next_beat_and_wakes_after_it_has_it(tmp_path):
+    """A timer never wakes early. Sent on to the beat after for that, a turn
+    that was once late would wait for ever."""
+    assert beat(tmp_path, """
+      clock.at = 0;
+      beat.begin();
+      const first = beat.dueAfter(0, 1, 700);
+      return [first, ...[0.4, 3, 49].map((after) =>
+        beat.dueAfter(0, 1, beat.timeOf(first) + after))];""") == [4] * 4
+
+
 def test_at_the_fastest_speed_a_late_turn_waits_for_half_a_beat(tmp_path):
     times = beat(tmp_path, SHOW
                  + "return show(4, 0.5, (turn) => (turn === 2 ? 100 : 0));")

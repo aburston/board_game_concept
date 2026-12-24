@@ -101,6 +101,10 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
   await signIn(page, base, username, password);
 
   if (part === 'fighting') {
+    // without the music, whose notes would be written down among them
+    await page.evaluate(() => localStorage.setItem('board-game/sound',
+      JSON.stringify({ music: 0 })));
+    await page.reload();
     // when the audio is told to begin each note, in the page's time
     await page.evaluate(() => {
       window.begun = [];
@@ -219,6 +223,23 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
     await skipped(page);
     check((await names(page)).includes('stalemate'),
           `a stalemate is heard as ${await names(page)}`);
+    // the same fight, said to have been drawn
+    await page.goto(`${base}/#/lobby`);
+    await page.locator('.campaign-entry').waitFor();
+    const drawn = async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.text())
+        .replace(/"result":\s*"(undecided|won|lost)"/g, '"result":"drawn"');
+      await route.fulfill({ response: answer, body });
+    };
+    await page.route('**/fight', drawn);
+    await openLevel(page, base, 1);
+    await forget(page);
+    await press('fight');
+    await skipped(page);
+    check((await names(page)).includes('drawn'),
+          `a draw is heard as ${await names(page)}`);
+    await page.unroute('**/fight', drawn);
     await page.goto(`${base}/#/lobby`);
     await page.getByRole('button', { name: 'sign out' }).click();
     await signIn(page, base, loser, password);
@@ -254,7 +275,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
     // by dragging
     await page.keyboard.press('Escape');
     await forget(page);
-    const from = await mine.boundingBox();
+    const from = await until(() => mine.boundingBox(), 'a unit to drag');
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(from.x - from.width * 1.5, from.y + from.height / 2,
@@ -264,7 +285,88 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
     return;
   }
 
+  if (part === 'armoury') {
+    await page.goto(`${base}/#/lobby`);
+    await page.locator('.campaign-entry').waitFor();
+    // it is drawn again once the games are read
+    await page.waitForTimeout(400);
+    await forget(page);
+    await page.locator('.campaign-entry a').focus();
+    await key('Enter');
+    check((await names(page))[0] === 'press', 'a link by key is not heard');
+    await page.goto(`${base}/#/setup/open/${seat}`);
+    const square = (x, y) => page.locator(
+      `.board .square[data-x="${x}"][data-y="${y}"]`);
+    await square(1, 7).waitFor();
+    const sounds = async (what, wanted) => {
+      await until(async () => (await names(page)).length
+        >= wanted.split(',').length, `${what} being heard`);
+      const got = (await names(page)).join();
+      check(got === wanted, `${what} is heard as ${got}`);
+      await forget(page);
+    };
+    const commit = page.getByRole('button', { name: 'Commit setup' });
+    check(await commit.isDisabled(), 'there is a flag to commit already');
+    await forget(page);
+    await commit.click({ force: true });
+    await page.waitForTimeout(150);
+    check(!(await names(page)).length, 'a button that is off is heard');
+    await square(1, 7).click();
+    await sounds('a unit deployed', 'drop');
+    const unit = page.locator('.board .unit').first();
+    await square(6, 7).scrollIntoViewIfNeeded();
+    const from = await until(() => unit.boundingBox(), 'a unit to drag');
+    const to = await square(6, 7).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2,
+                          { steps: 6 });
+    await page.mouse.up();
+    await sounds('a unit dragged', 'lift,drop');
+    await page.locator('.board .unit').first().click();
+    await sounds('a unit taken back', 'lift');
+    return;
+  }
+
+  if (part === 'unkept') {
+    // a browser that keeps nothing holds it for as long as the page is open
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => { throw new Error('full'); };
+      Storage.prototype.getItem = () => { throw new Error('barred'); };
+    });
+    await page.reload();
+    await speaker.waitFor();
+    await key('m');
+    await page.goto(`${base}/#/campaign`);
+    await page.locator('.place:visible').first().waitFor();
+    check(await speaker.getAttribute('aria-label') === 'sound: off',
+          'it is forgotten between screens');
+    return;
+  }
+
   // --- the control
+  // as it was kept before there was music, which begins at its own volume
+  const music = page.locator('#sound-panel input[name="music"]');
+  await page.evaluate(() => localStorage.setItem('board-game/sound',
+    JSON.stringify({ effects: 0.8, off: false })));
+  await page.goto(`${base}/#/lobby`);
+  await page.reload();
+  await page.locator('.campaign-entry').waitFor();
+  await speaker.click();
+  check(await slider.inputValue() === '80' && await music.inputValue() === '40',
+        `an old entry is read as ${await slider.inputValue()
+        } and ${await music.inputValue()}`);
+  await music.fill('70');
+  check(await slider.inputValue() === '80', 'the music moves the effects');
+  await slider.fill('50');
+  check(await music.inputValue() === '70', 'the effects move the music');
+  await key('Escape');
+  await key('m');
+  await key('m');
+  await speaker.click();
+  check(await slider.inputValue() === '50' && await music.inputValue() === '70',
+        'M does not bring both volumes back');
+  await key('Escape');
   await openLevel(page, base, 1);
   const where = () => page.locator('.board').boundingBox()
     .then((box) => JSON.stringify(box));

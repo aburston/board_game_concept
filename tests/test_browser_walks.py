@@ -145,7 +145,8 @@ def a_game_of_three(base_path, gameno):
 
 
 @pytest.mark.parametrize('part', ['press', 'none', 'fighting', 'told',
-                                  'result', 'units', 'control',
+                                  'result', 'units', 'armoury', 'unkept',
+                                  'control',
                                   'control on a phone'])
 def test_what_is_heard_and_how_it_is_turned_down(served, part):
     app, base, base_path = served
@@ -157,7 +158,13 @@ def test_what_is_heard_and_how_it_is_turned_down(served, part):
     elif part in ('press', 'none', 'fighting', 'control'):
         a_stock_game(base_path, 'stock')
         authorise(app, 'stock', 2, username='listener')
-    if part in ('result', 'units', 'control'):
+    if part == 'armoury':
+        # types to deploy, and nothing deployed
+        harness = GameHarness(base_path, gameno='open')
+        harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
+        harness.take_back_default_army([2])
+        authorise(app, 'open', 2, username='listener')
+    if part in ('result', 'units', 'control', 'unkept'):
         a_campaign(app, base_path, 'listener').add_type(RUNNER, [FORWARD])
         loser = having_said(a_campaign(app, base_path, 'loser'), 1)
         loser.add_type(RUNNER, [FORWARD])
