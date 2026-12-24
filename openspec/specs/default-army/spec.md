@@ -317,3 +317,15 @@ scenario this specification sets for the stock army.
 
 - **WHEN** two players commit the stock army unchanged under the rewritten programs
 - **THEN** every scenario of "Every Registered Player Is Given The Default Catalogue" and the two-player array holds: at least one unit moves on turn one, every unit with a controller but the Keeps leaves its square within twenty turns, a blocked hunter sleeps, and the two seats mirror each other
+
+### Requirement: Each Catalogue Type Has A Sprite Of Its Own
+
+Each of the eight catalogue types SHALL name a sprite, and no two of them
+SHALL name the same one, so that a player who changes nothing can tell every
+type of the default army by its picture.
+
+#### Scenario: A player is registered
+
+- **WHEN** a player is given the default catalogue
+- **THEN** each of its eight types has a sprite
+- **AND** the eight sprites are all different

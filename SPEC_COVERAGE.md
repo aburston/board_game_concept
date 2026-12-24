@@ -8,6 +8,7 @@ source of truth for intended behaviour.
 
 | Capability | Covers |
 |---|---|
+| `unit-sprites` | The fixed set of sprites, which one a type has, and a sprite never affecting play |
 | `unit-types` | Unit type definition, the four statistics and their ranges, compute as the controller's size, energy against health, walls and scouts, state and direction constants |
 | `board-model` | Board creation, unit placement, name uniqueness, lookup, rendering |
 | `unit-movement` | A controller's `MOVE`, simultaneous resolution, head-on collisions, edge handling, the energy a move costs |
@@ -148,28 +149,23 @@ read, so the rule deciding which way a group goes is held by execution.
 
 ## What a unit shows of itself
 
-The `colour-energy-and-health-by-level` change moved the energy arc off the
-ring it was painted over, and gave both the arc and the health bar three
-colours that say how much is left rather than whose the unit is.
+The `arcade-look` change draws units as sprites in owner frames, with every
+point its own block. It replaced the energy arc and the coloured health bar.
 
 | Requirement | Held by |
 |---|---|
-| `web-interface` — A Unit's Ring Shows The Energy It Has Left | `test_unit_levels.py`, for the arc being outside the ring, clear of the health bar and inside its square, and for the three bands; `test_static_serving.py` for the arc being a share of a circumference drawn from the top |
-| `web-interface` — Every Unit's Health Is Shown Against What It Was Built With | `test_unit_levels.py`, for the bar taking its colour from the same function as the arc, for an enemy and a watched board reading the same way, and for length carrying the level as well as colour |
+| `unit-sprites` — all six requirements | `test_sprites.py` for the set, the sprite a type names or is given, and play being the same whatever is drawn; `test_sprite_pictures.py` for each picture's shape and colours |
+| `default-army` — Each Catalogue Type Has A Sprite Of Its Own | `test_sprites.py` |
+| `game-persistence` — A Type's Sprite Is Persisted; A Game Saved Before Sprites Still Opens | `test_sprites.py`, on both backends; `test_draft_serialisation.py` for a sprite chosen in an uncommitted setup |
+| `visibility` — A Sprite Is Disclosed Where A Symbol Is; A Unit's Number Is Not A Count Of The Enemy | `test_sprites.py` |
+| `web-interface` — The Interface Has One Dark Scheme | `test_theme.py`, which also measures the contrast of each colour |
+| `web-interface` — Headings Are Pixel-Drawn And Everything Else Is Plain | `test_sprite_pictures.py` |
+| `web-interface` — A Unit Is Drawn As Its Sprite; A Frame Says Whose A Unit Is; Each Unit Is Drawn Apart And Numbered; Every Unit's Energy Is Shown On The Board; Every Unit's Health Is Drawn Point By Point; Sprites Shuffle As The Turns Pass | `test_unit_drawing.py` |
+| `web-interface` — Every Point Is Its Own Block; Each Statistic Has Its Own Icon, Colour And Row; The Budget Is Drawn In Blocks | `test_sprite_pictures.py` for what a value is drawn as; `test_unit_drawing.py` for the rows and the budget |
 
-The arithmetic is run rather than read. Where a boundary falls, and whether
-one thing drawn round a unit overlaps the next, are questions a source-level
-grep cannot answer, so `band` and the radii are evaluated under `node` against
-the module's own constants — the ring's outer edge, the arc's two edges, the
-health bar's lower edge, and half a square. A change to any one of them fails
-the test that says it must not touch its neighbour. The order arrow's start
-was among them until the arrow went with the orders.
-
-What is still checked by hand is whether the three colours can be told apart
-on a real screen, in both schemes. Red, amber and green is the worst pairing
-for the commonest colour blindness; the length of the arc and of the bar
-carries the same information, and the figures are in the tray and in every
-unit's description, so hue is a second channel here rather than the only one.
+What is checked by hand, in a browser: choosing a sprite in the armoury with a
+pointer and with the keyboard, the sprites holding still under reduced motion,
+and the two frames being told apart under simulated colour blindness.
 
 ## Programmable units
 
