@@ -6,9 +6,10 @@
 
 In a window at least 360 wide and 640 high, or at least 900 wide and 480
 high, a level and the map of levels SHALL each fit the window, and neither the
-page nor any part of it SHALL scroll in either direction, whatever is open and however many types, cards or
-levels there are. In a smaller window, or where enlarged text does not fit,
-the page SHALL scroll as a whole and nothing SHALL be cut off.
+page nor any part of it SHALL scroll in either direction, whatever is open and
+however many types, cards or levels there are. In a smaller window, or where
+enlarged text does not fit, the page SHALL scroll as a whole and nothing SHALL
+be cut off.
 
 #### Scenario: A full army on a phone
 
