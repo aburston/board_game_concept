@@ -157,6 +157,12 @@ CONDITIONS = {entry.id: entry for entry in VOCABULARY
 ACTIONS = {entry.id: entry for entry in VOCABULARY if entry.kind == ACTION}
 
 
+def twin(entry):
+    """The move a forced move is the twin of, or None for any other entry."""
+    move = entry.id.removeprefix('force_')
+    return move if move != entry.id and move in ACTIONS else None
+
+
 # ------------------------------------------------------------- the helpers
 
 # every helper function a rule's C may call: the globals it keeps, the

@@ -12,6 +12,7 @@
 # never save up, so the step also gives the rule that waits for energy.
 step: 1
 name: The Post
+asks: Walk up to their flag and destroy it.
 lesson: >-
   A unit is four numbers and its rules. Attack is what it strikes with and
   what a strike costs it in energy; health is what it can take; energy pays
@@ -21,6 +22,7 @@ lesson: >-
   above the walking rule that waits while energy is short: when my energy is
   below a step and a strike, sleep 1 turn.
 budget: 20
+targets: {points: 17, turns: 12, ticks: 700}
 types: 1
 unlocks: [always, forward, energy_below, sleep]
 opponent:

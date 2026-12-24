@@ -105,6 +105,14 @@ def test_the_replay_marks_what_a_program_ran(served):
              enemy='1/runner1')
 
 
+def test_turns_are_shown_in_the_order_they_are_asked_for(served):
+    app, base, base_path = served
+    a_stock_game(base_path, 'stock')
+    authorise(app, 'stock', 2, username='walker')
+    run_walk('turns_in_order', base=base, username='walker',
+             password=PLAYER_PASSWORD, seat=2)
+
+
 # --- the campaign
 
 

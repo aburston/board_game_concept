@@ -8,6 +8,7 @@
 # is enough to send some of them another way.
 step: 5
 name: The Line
+asks: One program, several jobs.
 lesson: >-
   Several units of one type run one program, and walk into each other's
   way. A rule can ask whether one of my own is ahead of me, which number of
@@ -15,6 +16,7 @@ lesson: >-
   so one program can give units of one type different work, and keep a
   wounded unit out of the next blow.
 budget: 160
+targets: {points: 133, turns: 13, ticks: 2800}
 types: 5
 unlocks: [friend_ahead, number_of_type, health_below, back, force_back]
 opponent:
@@ -54,14 +56,12 @@ reference:
       rules:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: number_of_type, value: 4}, do: {id: forward}}
-        - {when: {id: number_of_type, value: 5}, do: {id: forward}}
         - {when: {id: always}, do: {id: to_enemy_flag}}
         - {when: {id: always}, do: {id: sleep, value: 1}}
   units:
     - [Bastion, bastion1, 3, 0]
-    - [Lance, lance1, 3, 1]
-    - [Lance, lance2, 4, 1]
-    - [Lance, lance3, 2, 1]
-    - [Lance, lance4, 5, 1]
-    - [Lance, lance5, 1, 1]
+    - [Lance, lance1, 4, 1]
+    - [Lance, lance2, 2, 1]
+    - [Lance, lance3, 5, 1]
+    - [Lance, lance4, 1, 1]
   flag: bastion1

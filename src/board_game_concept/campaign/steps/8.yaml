@@ -8,11 +8,13 @@
 # opens the shipped doctrines as fights of their own.
 step: 8
 name: Flag Hunt
+asks: A full army. Use everything you have.
 lesson: >-
   This is the army every player is handed, with the programs the game
   gives it, at the full budget. Nothing new is unlocked: every rule you
   have is the answer.
 budget: 320
+targets: {points: 313, turns: 17, ticks: 14000}
 types: 8
 unlocks: []
 opponent: flag_hunt

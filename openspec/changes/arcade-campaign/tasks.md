@@ -2,26 +2,26 @@
 
 ## 1. Turns in the order asked for
 
-- [ ] 1.1 Move what asks for and shows a turn out of `play.js` into `turns.js`, each request numbered and only the latest shown; verify with a browser test that holds back turn 5's answer until turn 6 has been shown, and that a multiplayer replay's existing walks pass unchanged
-- [ ] 1.2 Add `turns.js` to the modules served and to `MODULE_DESCRIPTION.md`; verify `test_static_serving.py` passes
-- [ ] 1.3 Run `test_the_replay_marks_what_a_program_ran` thirty times; verify every run passes
+- [x] 1.1 Move what asks for and shows a turn out of `play.js` into `turns.js`, each request numbered and only the latest shown; verify with a browser test that holds back turn 5's answer until turn 6 has been shown, and that a multiplayer replay's existing walks pass unchanged
+- [x] 1.2 Add `turns.js` to the modules served and to `MODULE_DESCRIPTION.md`; verify `test_static_serving.py` passes
+- [x] 1.3 Run `test_the_replay_marks_what_a_program_ran` thirty times; verify every run passes
 
 ## 2. Levels, stars and what a fight answers
 
-- [ ] 2.1 Add `targets` and `asks` to the eight level files as in design decisions 14 and 15, and drop the first Lance from level 5's reference; verify that loading refuses a level without them, a points target not less than the budget, and a line over sixty characters
-- [ ] 2.2 Extend the proof that each reference army wins to all three targets; verify it passes for all eight on both backends
-- [ ] 2.3 Serve targets and the line in a briefing, and stars in the overview and tally, worked out from the kept bests; verify by tests of stars from different wins, a star not lost, none without a win, none for a doctrine, and a campaign document written before this change
-- [ ] 2.4 Say in a fight's answer which targets were met and which stars are new; verify by tests of a first win, a repeat and a loss
-- [ ] 2.5 Work out and keep `shown_until`, and work it out on reading for a fight kept without it; verify by tests of a decided fight, a quiet one, a repeated one and an old one
-- [ ] 2.6 Give the vocabulary each forced entry's twin, and a kept fight's units the rules, statistics and sprite they were fought with; verify by a test that changes the type after the fight, and that nothing of the opponent's thinking is served
+- [x] 2.1 Add `targets` and `asks` to the eight level files as in design decisions 14 and 15, and drop the first Lance from level 5's reference; verify that loading refuses a level without them, a points target not less than the budget, and a line over sixty characters
+- [x] 2.2 Extend the proof that each reference army wins to all three targets; verify it passes for all eight on both backends
+- [x] 2.3 Serve targets and the line in a briefing, and stars in the overview and tally, worked out from the kept bests; verify by tests of stars from different wins, a star not lost, none without a win, none for a doctrine, and a campaign document written before this change
+- [x] 2.4 Say in a fight's answer which targets were met and which stars are new; verify by tests of a first win, a repeat and a loss
+- [x] 2.5 Work out and keep `shown_until`, and work it out on reading for a fight kept without it; verify by tests of a decided fight, a quiet one, a repeated one and an old one
+- [x] 2.6 Give the vocabulary each forced entry's twin, and a kept fight's units the rules, statistics and sprite they were fought with; verify by a test that changes the type after the fight, and that nothing of the opponent's thinking is served
 
 ## 3. Types with sprites, names given and renaming
 
-- [ ] 3.1 Keep a type's `sprite`, refuse one outside the set, derive it where none is kept, and draw formations and fights with it; verify on both backends, with a campaign document from before
-- [ ] 3.2 Give a name and a symbol where none is sent; verify by tests of two types of one sprite and of an army whose letters are taken
-- [ ] 3.3 Rename a type as in design decision 10; verify by a test that units, squares, numbers and flag are as they were with ten units of the type, and that a kept fight has the old name
-- [ ] 3.4 Accept the new fields over HTTP, documented with the other routes; verify by route tests, and that a request without them behaves as before
-- [ ] 3.5 Open a campaign saved by this version with the version before it; verify it loads and fights, or record what it needs
+- [x] 3.1 Keep a type's `sprite`, refuse one outside the set, derive it where none is kept, and draw formations and fights with it; verify on both backends, with a campaign document from before
+- [x] 3.2 Give a name and a symbol where none is sent; verify by tests of two types of one sprite and of an army whose letters are taken
+- [x] 3.3 Rename a type as in design decision 10; verify by a test that units, squares, numbers and flag are as they were with ten units of the type, and that a kept fight has the old name
+- [x] 3.4 Accept the new fields over HTTP, documented with the other routes; verify by route tests, and that a request without them behaves as before
+- [x] 3.5 Open a campaign saved by this version with the version before it; verify it loads and fights, or record what it needs
 
 ## 4. The way in and the map
 

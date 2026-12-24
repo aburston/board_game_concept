@@ -790,3 +790,42 @@ def test_every_route_the_campaign_serves_is_named_in_the_documents(
     assert len(routes_served) >= 20
     assert routes_served - named == set(), 'served and not documented'
     assert named - routes_served == set(), 'documented and not served'
+
+
+def test_a_type_is_added_by_its_sprite_alone_and_renamed(ada):
+    """A name and a symbol left out are given; one named is changed by it,
+    and a request that says nothing of sprites is answered as it was."""
+    made = ada.post('/campaign/army', {
+        'sprite': 'crab', 'attack': 1, 'health': 2, 'energy': 4,
+        'compute': 1})
+    assert made.status_code == 201
+    held = made.get_json()['type']
+    assert (held['name'], held['symbol'], held['sprite']) == \
+        ('Crab', 'C', 'crab')
+    renamed = ada.put('/campaign/army/Crab', {'name': 'Nipper',
+                                              'sprite': 'ghost'})
+    assert renamed.status_code == 200
+    assert renamed.get_json()['type']['name'] == 'Nipper'
+    units = ada.get('/campaign/steps/1/formation').get_json()[
+        'formation']['units']
+    assert [(unit['type'], unit['sprite']) for unit in units] == \
+        [('Nipper', 'ghost')]
+    refused = ada.put('/campaign/army/Nipper', {'sprite': 'dragon'})
+    assert refused.status_code == 400
+    assert refused.get_json() == {'error': 'there is no sprite called dragon'}
+
+
+def test_targets_stars_and_the_showing_are_served(ada):
+    brief = ada.get('/campaign/steps/1').get_json()['briefing']
+    assert set(brief['targets']) == {'points', 'turns', 'ticks'}
+    assert brief['asks'] and brief['stars'] == []
+    fight = ada.win(1)
+    assert fight['met'] == fight['new_stars'] == fight['stars'] == \
+        ['points', 'turns', 'ticks']
+    assert fight['shown_until'] == fight['outcome']['turn']
+    first = ada.campaign()['steps'][0]
+    assert first['stars'] == ['points', 'turns', 'ticks']
+    assert first['sprite'] == 'scout'
+    kept = ada.get('/campaign/steps/1/fights/first_win').get_json()['fight']
+    assert kept['shown_until'] == fight['shown_until']
+    assert kept['types'][0]['rules'] == FORWARD

@@ -193,7 +193,9 @@ not know how it is drawn.
   formation in seat 2 with the calls a player's commands make, commits both
   and resolves it with `resolveWhenReady` - there is no second resolver, and
   a test commits the same two setups to a multiplayer game and compares
-  every turn. It then scores a win by points, turns and ticks, opens the
+  every turn. It then scores a win by points, turns and ticks, says which of
+  the step's three targets it met - a step's stars are worked out from its
+  bests and kept nowhere - and how far the fight is worth showing, opens the
   next step on a first win, and keeps two fights whole for a step - the
   first win and the latest - each with the rule lists it was fought with
   and the lines each rule stood on, deleting any other. `doctrine_setup`
@@ -562,6 +564,8 @@ it.
   * `http/static/` - the interface, as plain files with no build step:
     `index.html` (one page), `app.js` (one state object, one `render`, and
     the routing), `api.js` (every call the page makes, in one file),
+    `turns.js` (reading a record's turns and showing them in the order asked
+    for: a replay that is driven, and a showing that plays once),
     `board.js` (the SVG board), `sprites.js` (every picture, as rows of
     characters: the sprites, digits, icons, marks and heading letters),
     `blocks.js` (a number as countable blocks, for the board and the lists),

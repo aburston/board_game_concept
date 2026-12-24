@@ -445,16 +445,16 @@ for anything the campaign or the game refuses.
 
 | route | what it answers |
 | --- | --- |
-| `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won and the best points, turns and ticks; what is unlocked; how many types the army holds and may hold |
+| `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won, the best points, turns and ticks and the `stars` those earn; what is unlocked; how many types the army holds and may hold |
 | `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps whose formations use it |
-| `POST /campaign/army` | add a type: `name`, `symbol`, `attack`, `health`, `energy`, `compute` and `rules` |
-| `PUT /campaign/army/<name>` | change a type's symbol, statistics or rules; what the body does not name is left as it was |
+| `POST /campaign/army` | add a type: `attack`, `health`, `energy` and `compute`, with a `sprite`, a `name`, a `symbol` and `rules` if wanted. A name left out is taken from the sprite, and a symbol from the name |
+| `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation |
 | `DELETE /campaign/army/<name>` | remove a type, and its units from every formation; `left` names the steps they left |
 | `GET /campaign/army/<name>/c` | the C the type's rules became, line by line with its ticks and the lines each rule stands on |
 | `GET /campaign/army/<name>/machine` | the machine code that C compiled to |
-| `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for, and the stock doctrines it may start from |
+| `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for and, for a forced move, the move it is the `twin` of; and the stock doctrines it may start from |
 | `POST /campaign/rules/check` | what `rules` would cost a type of this `design`: each rule's sentence and ticks, the most a turn can cost, the cap, and the compute that would carry it. Nothing is kept |
-| `GET /campaign/steps/<key>` | a step's briefing: its lesson, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program |
+| `GET /campaign/steps/<key>` | a step's briefing: the one line it `asks`, its lesson, the `targets` its stars are earned within, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program |
 | `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
 | `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
 | `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
@@ -462,8 +462,8 @@ for anything the campaign or the game refuses.
 | `PUT /campaign/steps/<key>/formation/units/<unit>` | move a unit: `x`, `y` |
 | `DELETE /campaign/steps/<key>/formation/units/<unit>` | take a unit back |
 | `PUT /campaign/steps/<key>/formation/flag` | choose the flag carrier: `unit` |
-| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, and the step it opened |
-| `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score and its turns |
+| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, the targets it `met`, the `new_stars` it earned, the step it opened, and the last turn worth showing, `shown_until` |
+| `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score, its turns, the last worth showing, and the account's types with the rules and sprites they fought with |
 | `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
 | `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it |
 | `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on |

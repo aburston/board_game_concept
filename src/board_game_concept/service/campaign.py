@@ -18,11 +18,13 @@ The document:
 
     won         the steps won, in order
     types       the army, in the order its types were added: name, symbol,
-                attack, health, energy, compute and rules
+                sprite, attack, health, energy, compute and rules. One kept
+                from before sprites could be chosen names none
     formations  by step key: units (type, name, x, y) and the flag carrier.
                 A step with none here has not been arranged, and is proposed
     steps       by step key: how often fought and won, the best points,
-                turns and ticks of any win, and the two kept fights
+                turns and ticks of any win, and the two kept fights. A step's
+                stars are worked out from its bests and kept nowhere
     fights      how many fights have been fought, which names the next
 """
 
@@ -30,16 +32,19 @@ import contextlib
 import copy
 import functools
 import io
+import re
+import string
 
 from .. import campaign as content
 from ..cli import session as session_module
 from ..domain import Player, UnitType, army, placement, rule_program
 from ..domain.events import players_in
 from ..domain.program import ProgramError, cap
-from ..domain.sprites import numbers_among_types, sprite_for
+from ..domain.sprites import SPRITES, numbers_among_types, sprite_for
 from . import commands, games, replay
 from .errors import GameError, NoSuchGame, NotAuthorised
 from .game import Game
+from .turn import HAPPENINGS
 
 
 # the seats of a fight. The lower number deploys in the rows nearer row 0,
@@ -71,6 +76,16 @@ KEPT = (FIRST_WIN, LATEST)
 MAX_NAME = 24
 DESIGN = ('attack', 'health', 'energy', 'compute')
 
+# what a win is scored by, and a step's three targets are set for
+MEASURES = ('points', 'turns', 'ticks')
+
+# the longest a step's one line of what it asks may be
+MAX_ASKS = 60
+
+# how many turns after the last on which something happened an undecided
+# fight is still worth showing
+SHOWN_AFTER = 3
+
 
 class NoSuchFight(NoSuchGame):
     """There is no such step, or no such kept fight of it."""
@@ -82,10 +97,12 @@ class Challenge:
     """Something a campaign may fight: a step of the ladder, or a doctrine
     offered after it. `number` is the step's and None for a doctrine;
     `types` is how many types a formation for it may use, None for no limit;
-    `base` is where the opponent's program files are named from."""
+    `base` is where the opponent's program files are named from; `asks` is
+    one line of what it asks; `targets` is the points, turns and ticks its
+    stars are earned within, None for a doctrine, which has none."""
 
     def __init__(self, key, number, name, lesson, budget, types, unlocks,
-                 opponent, base, reference=None):
+                 opponent, base, reference=None, asks='', targets=None):
         self.key = key
         self.number = number
         self.name = name
@@ -96,6 +113,8 @@ class Challenge:
         self.opponent = opponent
         self.base = base
         self.reference = reference
+        self.asks = asks
+        self.targets = targets
 
 
 def _opponent_of(data):
@@ -106,6 +125,28 @@ def _opponent_of(data):
     return opponent
 
 
+def _targets_of(data, budget):
+    """A step's three targets, refused if any is missing or the one for
+    points is one that every win would meet."""
+    targets = data.get('targets') or {}
+    if set(targets) != set(MEASURES):
+        raise ValueError(f"step {data['step']} needs a target for each of "
+                         f"{', '.join(MEASURES)}")
+    targets = {measure: int(targets[measure]) for measure in MEASURES}
+    if targets['points'] >= budget:
+        raise ValueError(f"step {data['step']}'s target for points is not "
+                         f"less than its budget")
+    return targets
+
+
+def _asks_of(data):
+    asks = str(data.get('asks') or '')
+    if not asks or len(asks) > MAX_ASKS or '\n' in asks:
+        raise ValueError(f"step {data['step']} needs one line of at most "
+                         f"{MAX_ASKS} characters saying what it asks")
+    return asks
+
+
 def step_from(data, base=content.DOCTRINES):
     """A step from its file's content."""
     number = int(data['step'])
@@ -114,7 +155,8 @@ def step_from(data, base=content.DOCTRINES):
         lesson=str(data.get('lesson') or ''), budget=int(data['budget']),
         types=int(data['types']), unlocks=list(data.get('unlocks') or []),
         opponent=_opponent_of(data), base=base,
-        reference=data.get('reference'))
+        reference=data.get('reference'), asks=_asks_of(data),
+        targets=_targets_of(data, int(data['budget'])))
 
 
 @functools.lru_cache(maxsize=None)
@@ -138,7 +180,8 @@ def doctrines():
             key=f'{DOCTRINE}{name}', number=None, name=str(data['name']),
             lesson=str(data.get('doctrine') or ''),
             budget=Player.DEFAULT_BUDGET, types=None, unlocks=(),
-            opponent=data, base=content.DOCTRINES))
+            opponent=data, base=content.DOCTRINES,
+            asks=f"Beat the {data['name']} doctrine."))
     return tuple(offered)
 
 
@@ -209,7 +252,7 @@ def field(session, setup):
             name=design['name'], symbol=design['symbol'],
             attack=design['attack'], health=design['health'],
             energy=design['energy'], compute=design['compute'],
-            program=design.get('program')))
+            program=design.get('program'), sprite=design.get('sprite')))
     for unit in setup['units']:
         games.deploy_unit(session, commands.AddUnit(
             type_name=unit['type'], name=unit['name'],
@@ -234,6 +277,12 @@ def reference_setup(challenge):
     return {'types': types, 'units': units, 'flag': reference.get('flag')}
 
 
+def _first_sprite(challenge):
+    """What a step is pictured by: the first type its opponent fields."""
+    setup = doctrine_setup(challenge.opponent, challenge.base, OPPONENT_SEAT)
+    return _sprite_of(setup['types'][0])
+
+
 # ------------------------------------------------------------- an army type
 
 def cost_of(design):
@@ -241,9 +290,52 @@ def cost_of(design):
 
 
 def _sprite_of(design):
-    """The sprite a campaign type is drawn as. It names none, so it is the
-    one the same type is given when it is fielded in a fight."""
-    return sprite_for(design['name'], design['attack'], design['energy'])
+    """The sprite a campaign type is drawn as: the one it names, and for one
+    that names none what the same type is given when it is fielded in a
+    fight."""
+    return design.get('sprite') or sprite_for(
+        design['name'], design['attack'], design['energy'])
+
+
+def _checked_sprite(sprite):
+    if sprite not in SPRITES:
+        raise GameError(f'there is no sprite called {sprite}')
+    return sprite
+
+
+def _name_for(sprite, types):
+    """A name for a type that was given none: its sprite's, with a number
+    after it where the army has a type of that name."""
+    stem = sprite.capitalize()
+    taken = {held['name'] for held in types}
+    number = 1
+    while (name := stem if number == 1 else f'{stem}{number}') in taken:
+        number += 1
+    return name
+
+
+def _symbol_for(name, types):
+    """A symbol for a type that was given none: a letter of its name that no
+    other type has, or else any letter or digit that none has. An army that
+    has used them all is given one again."""
+    taken = {held['symbol'] for held in types}
+    letters = [letter for letter in name if letter.isalnum()]
+    for letter in (letters + [letter.swapcase() for letter in letters]
+                   + list(string.ascii_letters + string.digits)):
+        if letter not in taken:
+            return letter
+    return letters[0]
+
+
+def _stem(type_name, units):
+    """What a new unit of this type is named from: what the type's units in
+    the formation already are, which is not the type's own name once it has
+    been renamed, so that their order - and a program's number is a place in
+    it - goes on as it was."""
+    for unit in units:
+        if unit['type'] == type_name:
+            return re.sub(r'\d+$', '', unit['name']) or type_name.lower()
+    return type_name.lower()
 
 
 def _design(given):
@@ -274,8 +366,11 @@ def checked_type(design, rules, unlocked):
     the campaign has unlocked. A type with compute carries a rule program,
     which may be empty; a type with none has no controller to run one.
     """
+    sprite = design.get('sprite')
     design = _design(design)
     _checked_name(design['name'])
+    sprite = (_sprite_of(design) if sprite is None
+              else _checked_sprite(sprite))
     rules = list(rules or [])
     if design['compute'] <= 0 and rules:
         raise GameError(
@@ -296,7 +391,8 @@ def checked_type(design, rules, unlocked):
         raise GameError(f'the program is refused at {error}') from error
     except AssertionError as error:
         raise GameError(f'error adding unit type: {error}') from error
-    return dict(design, rules=[copy.deepcopy(rule) for rule in rules])
+    return dict(design, sprite=sprite,
+                rules=[copy.deepcopy(rule) for rule in rules])
 
 
 def priced(design, rules, unlocked=None):
@@ -437,6 +533,7 @@ class Campaign:
                                'open' if is_open else 'not yet open')}
             if is_open:
                 entry.update(budget=step.budget, types=step.types,
+                             sprite=_first_sprite(step),
                              unlocks=list(step.unlocks),
                              **self._tally(document, step.key))
             steps.append(entry)
@@ -469,13 +566,21 @@ class Campaign:
             return None
         return self._furthest(document) + 1
 
-    @staticmethod
-    def _tally(document, key):
+    def _stars(self, key, best):
+        """The measures whose star these bests earn, of the step's three. A
+        doctrine has no targets and so no stars."""
+        targets = self.challenge(key).targets or {}
+        return [measure for measure in MEASURES
+                if measure in targets and measure in best
+                and best[measure] <= targets[measure]]
+
+    def _tally(self, document, key):
         kept = (document.get('steps') or {}).get(key) or {}
         return {
             'fought': int(kept.get('fought') or 0),
             'wins': int(kept.get('won') or 0),
             'best': dict(kept.get('best') or {}),
+            'stars': self._stars(key, kept.get('best') or {}),
             'kept': [which for which in KEPT if kept.get(which)],
         }
 
@@ -546,7 +651,7 @@ class Campaign:
         def described(kind):
             return [{'id': entry.id, 'words': entry.words,
                      'label': rule_program.label(entry), 'step': entry.step,
-                     'asks': asks(entry)}
+                     'asks': asks(entry), 'twin': rule_program.twin(entry)}
                     for entry in rule_program.VOCABULARY
                     if entry.kind == kind and entry.id in unlocked]
 
@@ -562,9 +667,19 @@ class Campaign:
 
     def add_type(self, design, rules=None):
         """Add a type to the army, if there is room and any setup would take
-        it."""
+        it. A name or a symbol left out is given: the name from the sprite."""
         with self._changing() as document:
-            name = str(design.get('name') or '')
+            design = dict(design)
+            if design.get('sprite') is not None:
+                _checked_sprite(design['sprite'])
+            if design.get('name') is None:
+                stats = _design(dict(design, name='', symbol=''))
+                design['name'] = _name_for(
+                    design.get('sprite') or _sprite_of(stats),
+                    document['types'])
+            name = str(design['name'])
+            if design.get('symbol') is None:
+                design['symbol'] = _symbol_for(name or '?', document['types'])
             if any(held['name'] == name for held in document['types']):
                 raise GameError(f'the army already has a type called {name}')
             room = self.room(document)
@@ -580,12 +695,18 @@ class Campaign:
             return dict(held, cost=cost_of(held))
 
     def change_type(self, name, design=None, rules=None):
-        """Change a type's symbol, statistics or program. What is not named
-        is left as it was, and nothing is changed if any of it is refused."""
+        """Change a type's name, symbol, sprite, statistics or program. What
+        is not named is left as it was, and nothing is changed if any of it
+        is refused.
+
+        A type that is renamed keeps its units in every formation, under the
+        names they have: the number a program knows its unit by is a place in
+        the order of those names.
+        """
         with self._changing() as document:
             held = self._type(document, name)
-            wanted = dict(held)
-            for key in ('symbol',) + DESIGN:
+            wanted = dict(held, sprite=_sprite_of(held))
+            for key in ('name', 'symbol', 'sprite') + DESIGN:
                 if design and design.get(key) is not None:
                     wanted[key] = design[key]
             wanted_rules = held['rules'] if rules is None else rules
@@ -594,6 +715,15 @@ class Campaign:
                 wanted_rules = []
             changed = checked_type(wanted, wanted_rules,
                                    self.unlocked(document))
+            if changed['name'] != name:
+                if any(other['name'] == changed['name']
+                       for other in document['types']):
+                    raise GameError('the army already has a type called '
+                                    f"{changed['name']}")
+                for formation in document['formations'].values():
+                    for unit in formation['units']:
+                        if unit['type'] == name:
+                            unit['type'] = changed['name']
             held.clear()
             held.update(changed)
             return dict(held, cost=cost_of(held))
@@ -637,8 +767,9 @@ class Campaign:
     # --- formations
 
     @staticmethod
-    def _unit_name(type_name, taken):
-        stem = type_name.lower()
+    def _unit_name(type_name, units):
+        stem = _stem(type_name, units)
+        taken = {unit['name'] for unit in units}
         number = 1
         while f'{stem}{number}' in taken:
             number += 1
@@ -712,16 +843,14 @@ class Campaign:
                 used.add(unit['type'])
                 spent += cost_of(types[unit['type']])
         taken = {(unit['x'], unit['y']) for unit in units}
-        names = {unit['name'] for unit in units}
         for x, y in self._fill_squares():
             if (x, y) in taken:
                 continue
             if not fits(newest['name']):
                 break
-            name = self._unit_name(newest['name'], names)
+            name = self._unit_name(newest['name'], units)
             units.append({'type': newest['name'], 'name': name,
                           'x': x, 'y': y})
-            names.add(name)
             taken.add((x, y))
             used.add(newest['name'])
             spent += cost_of(newest)
@@ -816,8 +945,7 @@ class Campaign:
         with self._arranging(key) as (document, formation, result):
             self._type(document, type_name)
             x, y = self._square_refusal(formation, x, y)
-            name = self._unit_name(
-                type_name, {unit['name'] for unit in formation['units']})
+            name = self._unit_name(type_name, formation['units'])
             formation['units'].append({'type': type_name, 'name': name,
                                        'x': x, 'y': y})
         return result
@@ -856,7 +984,8 @@ class Campaign:
                 self._type(document, unit['type'])
                 x, y = self._square_refusal(formation, unit['x'], unit['y'])
                 taken = {held['name'] for held in formation['units']}
-                name = unit.get('name') or self._unit_name(unit['type'], taken)
+                name = unit.get('name') or self._unit_name(
+                    unit['type'], formation['units'])
                 if name in taken:
                     raise GameError(f'two units are called {name}')
                 formation['units'].append({'type': unit['type'],
@@ -896,6 +1025,7 @@ class Campaign:
         won = challenge.number in self._won(document)
         brief.update({
             'state': 'won' if won else 'open',
+            'asks': challenge.asks,
             'lesson': challenge.lesson,
             'budget': challenge.budget,
             'types': challenge.types,
@@ -920,6 +1050,8 @@ class Campaign:
             'size_y': SIZE_Y,
             **self._tally(document, challenge.key),
         })
+        if challenge.targets:
+            brief['targets'] = dict(challenge.targets)
         return brief
 
     # --- fighting
@@ -962,7 +1094,8 @@ class Campaign:
             if held['name'] not in used:
                 continue
             design = {key: held[key] for key in ('name', 'symbol') + DESIGN}
-            snapshot = dict(copy.deepcopy(held))
+            design['sprite'] = _sprite_of(held)
+            snapshot = dict(copy.deepcopy(held), sprite=design['sprite'])
             if int(held['compute']) > 0:
                 generated = rule_program.generate(held, held['rules'])
                 design['program'] = generated.source
@@ -1034,6 +1167,27 @@ class Campaign:
             and int(unit.get('health') or 0) > 0
             for unit in record.get('units') or [])
 
+    @staticmethod
+    def _shown_until(repository, outcome):
+        """The last turn of a fight worth showing: its final turn if it was
+        decided, and otherwise a few after the last on which anything
+        happened, as the rules that stop a game count things happening."""
+        turns = list(repository.turn_numbers())
+        final = turns[-1]
+        if outcome and outcome.get('decided', True):
+            return final
+        # a quiet game's outcome says since when; any other is looked at from
+        # its end, where what happened last is near
+        last = (outcome or {}).get('since') if (
+            outcome or {}).get('reason') == 'quiet' else None
+        if last is None:
+            last = next(
+                (turn for turn in reversed(turns)
+                 if any(entry.get('kind') in HAPPENINGS for entry in
+                        (repository.read_turn(turn) or {}).get('events')
+                        or [])), turns[0])
+        return min(int(last) + SHOWN_AFTER, final)
+
     def fight(self, key):
         """Fight a step with its formation as it stands.
 
@@ -1074,7 +1228,9 @@ class Campaign:
             flag_fell = (result == LOST
                          and self._flag_fell(repository, outcome))
             entry = {'fight': fight, 'result': result, 'outcome': outcome,
-                     'flag_fell': flag_fell, 'score': score, 'types': fought}
+                     'flag_fell': flag_fell, 'score': score, 'types': fought,
+                     'shown_until': self._shown_until(repository, outcome)}
+            had = self._stars(challenge.key, kept.get('best') or {})
             opened = None
             if result == WON:
                 kept['won'] = int(kept.get('won') or 0) + 1
@@ -1102,9 +1258,14 @@ class Campaign:
                 'outcome': outcome,
                 'flag_fell': flag_fell,
                 'score': score,
+                'met': self._stars(challenge.key, score or {}),
+                'new_stars': [star for star in self._stars(
+                    challenge.key, kept.get('best') or {})
+                              if star not in had],
                 'opened': opened,
                 'finished': self._finished(document),
                 'fight': LATEST,
+                'shown_until': entry['shown_until'],
                 **self._tally(document, challenge.key),
             }
 
@@ -1123,7 +1284,8 @@ class Campaign:
         return entry
 
     def kept_fight(self, key, which):
-        """A kept fight: how it ended, what it scored, and its turns."""
+        """A kept fight: how it ended, what it scored, its turns and how far
+        it is worth showing, and each of the player's types as it fought."""
         entry = self._kept(key, which)
         repository = self._repository(entry['fight'])
         return {'key': str(key), 'fight': which, 'result': entry['result'],
@@ -1131,6 +1293,16 @@ class Campaign:
                 'flag_fell': bool(entry.get('flag_fell')),
                 'score': entry['score'],
                 'turns': list(repository.turn_numbers()),
+                'shown_until': (
+                    entry.get('shown_until')
+                    or self._shown_until(repository, entry['outcome'])),
+                'types': [{
+                    **{key: held[key] for key in ('name', 'symbol') + DESIGN},
+                    'sprite': _sprite_of(held),
+                    'rules': copy.deepcopy(held['rules']),
+                    'sentences': [rule_program.sentence(rule)
+                                  for rule in held['rules']]}
+                          for held in entry.get('types') or []],
                 'player': PLAYER_SEAT}
 
     def kept_turn(self, key, which, turn, known=False):

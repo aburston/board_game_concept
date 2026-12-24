@@ -10,6 +10,7 @@
 # of a second type that holds its square.
 step: 2
 name: The Keep
+asks: One blow empties this Keep. Send two.
 lesson: >-
   This Keep strikes back hard enough to destroy any unit in one blow, but a
   blow costs it its attack in energy, and it holds enough for only one.
@@ -20,6 +21,7 @@ lesson: >-
   own; "step forward, even onto my own" does, so that the unit behind keeps
   close - but if the one ahead has not moved off, the two fight each other.
 budget: 45
+targets: {points: 37, turns: 11, ticks: 1100}
 types: 2
 unlocks: [hold, force_forward]
 opponent:

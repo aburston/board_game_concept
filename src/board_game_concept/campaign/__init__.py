@@ -14,11 +14,13 @@ depth counted from the seat's own edge; `flag`, the carrier; and `programs`,
 a mapping of type name to program file for types the seat keeps. Program
 files are named relative to the doctrine file.
 
-**A step** adds what the ladder needs: `step`, its number; `lesson`;
-`budget` and `types`, what the player fights it with; `unlocks`, the
+**A step** adds what the ladder needs: `step`, its number; `asks`, one line
+saying what it asks, and `lesson`, what it teaches; `targets`, the points,
+turns and ticks a win is held to for its three stars; `budget` and `types`, what the player fights it with; `unlocks`, the
 vocabulary it opens; `opponent`, a doctrine written in place or the name of
 a doctrine file; and `reference`, an army of rule-programmed types with a
-formation, which wins the step and is the proof that it can be won.
+formation, which wins the step within all three targets and is the proof that it
+can be.
 """
 
 from pathlib import Path

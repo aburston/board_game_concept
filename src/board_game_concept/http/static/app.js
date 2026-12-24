@@ -15,6 +15,7 @@ import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
+import { forgetTurns } from './turns.js';
 import { renderCampaign, loadCampaign, freshCampaign } from './campaign.js';
 
 // --- the state
@@ -493,6 +494,7 @@ export function link(text, hash, attributes) {
 // and a game's replay the turn last looked at, so a fight opened again from
 // elsewhere came up partway down, at an old turn, its way back out of sight
 export function leaving() {
+  forgetTurns();
   state.replay = freshReplay([], state.replay.speed);
   state.selected = [];
   state.campaign.fight = null;

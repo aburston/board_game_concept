@@ -8,12 +8,14 @@
 # so a carrier that is struck can call the others home.
 step: 7
 name: Raiders
+asks: Tell the others what you know.
 lesson: >-
   A unit can tell every unit of its army a signal - alarm, advance,
   retreat or rally - and a rule can ask whether a signal was heard. A word
   is heard on the next turn, and telling costs nothing but the turn's
   thought: the carrier that is struck can call the others home.
 budget: 265
+targets: {points: 249, turns: 13, ticks: 9100}
 types: 7
 unlocks: [tell, heard]
 opponent:

@@ -23,7 +23,8 @@ STATIC = os.path.join(
     'src', 'board_game_concept', 'http', 'static')
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
-           'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js']
+           'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
+           'turns.js']
 
 NODE = shutil.which('node')
 
@@ -525,10 +526,11 @@ def test_the_check_is_what_the_editor_draws(client):
 
 
 def test_the_play_screen_is_a_replay():
-    play = _module('play.js')
-    for control in ('function renderControls', 'async function showTurn',
-                    'function stepTurn', 'function play(', 'function pause'):
-        assert control in play, control
+    play, turns = _module('play.js'), _module('turns.js')
+    assert 'function renderControls' in play
+    for control in ('async function showTurn', 'function stepTurn',
+                    'function play(', 'function pause'):
+        assert control in turns, control
     controls = _function(play, 'renderControls')
     assert "type: 'range'" in controls, 'the scrubber'
     assert "class: 'speed'" in controls, 'the speed'
@@ -542,8 +544,8 @@ def test_the_board_is_drawn_from_the_record():
     play = _module('play.js')
     # read through the reader the replay was handed, which for a game's
     # seat is the seat's own turn route
-    assert 'reader.readTurn(wanted, replay.known, seat)' in _function(
-        play, 'showTurn')
+    assert 'watched.reader.readTurn(wanted, replay.known, seat)' in _function(
+        _module('turns.js'), 'showTurn')
     assert 'api.readTurn(game.gameno, game.number, turn, known, seat)' in (
         _function(play, 'seatReader'))
     board_card = _function(play, 'renderReplayBoard')
@@ -582,7 +584,7 @@ def test_the_army_knew_toggle_and_whose():
     assert 'show what my army knew' in controls
     # the observer and the administrator choose whose knowledge
     assert "'aria-label': 'whose knowledge'" in controls
-    assert 'replay.known, seat)' in _function(play, 'showTurn')
+    assert 'replay.known, seat)' in _function(_module('turns.js'), 'showTurn')
     board = _module('board.js')
     assert 'export function knownAt' in board
     assert "class: 'remembered-enemy'" in board, (
@@ -900,24 +902,25 @@ def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
     """The viewer is handed a reader that lists turns, reads one and reads a
     listing. Below `seatReader` nothing in it names a seat's routes for the
     record, so a record kept elsewhere is watched by handing it another."""
-    play = _module('play.js')
+    play, turns = _module('play.js'), _module('turns.js')
     reader = _function(play, 'seatReader')
     for method in ('listTurns:', 'readTurn:', 'readListing:'):
         assert method in reader
-    rest = play.replace(reader, '')
+    rest = play.replace(reader, '') + turns
     assert 'api.readTurn(' not in rest
     assert 'api.readProgram(' not in rest
     assert 'export function renderReplay(game, reader, ways)' in play
     # the keyboard and the play timer drive whichever replay is on the
     # screen, on whichever route drew it
     keys = _function(play, 'handleKey')
-    assert 'where() !== watched.route' in keys
-    timer = _function(play, 'play')
-    assert 'where() !== watched.route' in timer
+    assert 'const game = gameWatched();' in keys
+    timer = _function(turns, 'play')
+    assert '!gameWatched()' in timer
+    assert 'where() === watched.route' in _function(turns, 'gameWatched')
     # a screen is its route and, where a route has several, which of them:
     # a replay drawn on one campaign screen is not driven from another
     assert "`${state.route.name}/${state.route.view || ''}`" in \
-        _function(play, 'where')
+        _function(turns, 'where')
     assert "'play'" not in timer and "'play'" not in keys
 
 

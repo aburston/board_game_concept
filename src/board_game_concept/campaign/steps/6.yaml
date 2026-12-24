@@ -9,6 +9,7 @@
 # can fight what stands beside it before it walks on.
 step: 6
 name: Out of Sight
+asks: You cannot see what guards the flag. Look first.
 lesson: >-
   Every unit knows where the enemy flag stands, but not what stands round
   it. What one unit sees, its whole army knows. A rule can ask whether an
@@ -16,6 +17,7 @@ lesson: >-
   explore, step towards the nearest enemy, or step away from it - so an
   army can deal with what it meets before it walks on.
 budget: 210
+targets: {points: 165, turns: 18, ticks: 7200}
 types: 6
 unlocks: [explore, force_explore, nothing_unknown, enemy_within, flag_within,
           to_enemy, force_to_enemy, from_enemy, force_from_enemy]

@@ -508,6 +508,8 @@ def test_a_step_that_is_not_open_has_no_formation(campaign):
 
 HAND_WRITTEN = {
     'step': 1, 'name': 'A Hand-Written Step', 'lesson': 'reading a file',
+    'asks': 'Break the post.',
+    'targets': {'points': 10, 'turns': 20, 'ticks': 500},
     'budget': 60, 'types': 1, 'unlocks': ['always', 'forward'],
     'opponent': {
         'name': 'Two Posts', 'doctrine': 'two posts and a wall',
@@ -1115,6 +1117,9 @@ def test_every_reference_army_wins_its_step(tmp_path, backend):
         result = win(campaign, step.key)
         assert result['outcome']['decided'] is True
         assert result['outcome']['winner'] == service.PLAYER_SEAT
+        # within every target, so all three stars can be earned
+        assert result['met'] == ['points', 'turns', 'ticks']
+        assert result['score']['points'] == step.targets['points']
     assert campaign.overview()['finished'] is True
 
 
@@ -1183,3 +1188,292 @@ def test_the_first_steps_file_is_read_from_the_package():
     assert data['step'] == 1 and data['budget'] == 20
     assert os.path.isfile(content.STEPS / '1.yaml')
     assert copy.deepcopy(service.ladder()[0].opponent) == data['opponent']
+
+
+# --- what a step asks, its targets and its stars
+
+
+@pytest.mark.parametrize('wrong, said', [
+    ({'asks': None}, 'one line'), ({'asks': 'x' * 61}, 'one line'),
+    ({'targets': None}, 'a target for each'),
+    ({'targets': {'points': 10, 'turns': 9}}, 'a target for each'),
+    ({'targets': {'points': 20, 'turns': 9, 'ticks': 9}},
+     'not less than its budget')])
+def test_a_step_without_its_line_or_its_targets_is_not_loaded(wrong, said):
+    with pytest.raises(ValueError, match=said):
+        service.step_from(dict(content.read_step(1), **wrong))
+
+
+def test_a_briefing_carries_the_line_and_the_targets_of_an_open_step(
+        campaign):
+    step = service.ladder()[0]
+    brief = campaign.briefing('1')
+    assert brief['asks'] == step.asks and len(brief['asks']) <= 60
+    assert brief['lesson'] == step.lesson
+    assert brief['targets'] == step.targets
+    closed = campaign.briefing('2')
+    assert 'targets' not in closed and 'asks' not in closed
+    having_won(campaign, *range(1, service.last_step() + 1))
+    doctrine = campaign.briefing('doctrine-garrison')
+    assert 'targets' not in doctrine and 0 < len(doctrine['asks']) <= 60
+
+
+def a_win(points, turns, ticks):
+    return {'points': points, 'turns': turns, 'ticks': ticks}
+
+
+def won_with(campaign, key, best):
+    """Say a step has been won with these bests, without the fights."""
+    document = campaign.read()
+    document['steps'][key] = {'fought': 1, 'won': 1, 'best': best}
+    campaign.store.write(campaign.account_id, document)
+
+
+def stars(campaign, step=1):
+    return campaign.overview()['steps'][step - 1]['stars']
+
+
+def test_each_star_is_earned_from_the_best_of_its_own_measure(campaign):
+    targets = service.ladder()[0].targets
+    assert stars(campaign) == []
+    # the document is one kept before there were stars: it holds bests alone
+    won_with(campaign, '1', a_win(targets['points'] + 1, targets['turns'],
+                                  targets['ticks'] + 1))
+    assert stars(campaign) == ['turns']
+    won_with(campaign, '1', dict(targets))
+    assert stars(campaign) == ['points', 'turns', 'ticks']
+    assert campaign.briefing('1')['stars'] == ['points', 'turns', 'ticks']
+
+
+def test_a_fight_says_which_stars_it_earned_and_none_is_lost(campaign):
+    service.with_reference(campaign, '1')
+    # a point dearer than the reference, which is what the target is
+    campaign.change_type('Runner', {'energy': 11})
+    first = campaign.fight('1')
+    assert first['result'] == service.WON
+    assert first['met'] == first['new_stars'] == ['turns', 'ticks']
+    campaign.change_type('Runner', {'energy': 10})
+    second = campaign.fight('1')
+    assert second['met'] == ['points', 'turns', 'ticks']
+    assert second['new_stars'] == ['points']
+    assert second['stars'] == ['points', 'turns', 'ticks']
+    campaign.change_type('Runner', rules=[])
+    lost = campaign.fight('1')
+    assert lost['result'] != service.WON
+    assert lost['met'] == [] and lost['new_stars'] == []
+    assert lost['stars'] == ['points', 'turns', 'ticks']
+
+
+def test_a_doctrine_has_no_stars(campaign):
+    having_won(campaign, *range(1, service.last_step() + 1))
+    won_with(campaign, 'doctrine-garrison', a_win(1, 1, 1))
+    offered = {each['key']: each for each in campaign.overview()['doctrines']}
+    assert offered['doctrine-garrison']['stars'] == []
+
+
+# --- how far a fight is worth showing
+
+
+def test_a_decided_fight_is_shown_to_its_end(campaign):
+    result = win(campaign, '1')
+    assert result['shown_until'] == result['outcome']['turn']
+    assert campaign.kept_fight('1', 'latest')['shown_until'] == \
+        result['shown_until']
+
+
+def test_a_quiet_fight_is_shown_until_shortly_after_the_last_event(campaign):
+    # it walks up to the post, and with no attack it does nothing there
+    campaign.add_type(dict(RUNNER, attack=0, energy=3), [
+        rule('energy_below', 'sleep', 'step_and_strike', 1),
+        rule('always', 'forward')])
+    result = campaign.fight('1')
+    kept = campaign.kept_fight('1', 'latest')
+    final = kept['turns'][-1]
+    happened = [turn for turn in kept['turns']
+                if any(entry['kind'] in service.HAPPENINGS for entry in
+                       campaign.kept_turn('1', 'latest', turn)['events'])]
+    assert result['result'] == service.UNDECIDED and happened
+    assert result['shown_until'] == min(happened[-1] + 3, final) < final
+    assert campaign.kept_turn('1', 'latest', final)['turn'] == final
+
+
+def test_a_fight_kept_before_there_was_a_showing_has_it_worked_out(campaign):
+    campaign.add_type(RUNNER, [])
+    result = campaign.fight('1')
+    assert result['result'] == service.UNDECIDED
+    document = campaign.read()
+    del document['steps']['1']['latest']['shown_until']
+    campaign.store.write(campaign.account_id, document)
+    assert campaign.kept_fight('1', 'latest')['shown_until'] == \
+        result['shown_until']
+
+
+class _Record:
+    """A game's record, as far as a showing reads it: what happened when."""
+
+    def __init__(self, *kinds):
+        self.kinds = kinds
+
+    def turn_numbers(self):
+        return list(range(len(self.kinds)))
+
+    def read_turn(self, turn):
+        return {'events': [{'kind': self.kinds[turn]}]}
+
+
+@pytest.mark.parametrize('kinds, outcome, shown', [
+    # its state repeated while its units moved: shown to its end
+    (['joined'] + ['moved'] * 9, {'decided': False, 'reason': 'repeated',
+                                  'since': 2}, 9),
+    # it repeated in stillness: cut short
+    (['joined', 'moved'] + ['rested'] * 20,
+     {'decided': False, 'reason': 'repeated', 'since': 2}, 4),
+    (['joined'] + ['rested'] * 20, {'decided': False, 'reason': 'cap'}, 3),
+    (['joined', 'moved', 'rested'], {'decided': False, 'reason': 'cap'}, 2)])
+def test_what_counts_as_something_happening_is_the_rules_own(
+        kinds, outcome, shown):
+    assert service.Campaign._shown_until(  # pylint: disable=protected-access
+        _Record(*kinds), outcome) == shown
+
+
+# --- a type's sprite, the names it is given, and being renamed
+
+
+def test_a_type_is_drawn_as_the_sprite_its_player_chose(campaign):
+    campaign.add_type(dict(RUNNER, sprite='crab'), FORWARD)
+    assert campaign.formation('1')['units'][0]['sprite'] == 'crab'
+    campaign.fight('1')
+    campaign.change_type('Runner', {'sprite': 'ghost'})
+    # the fight is drawn as it was fought
+    kept = campaign.kept_fight('1', 'latest')
+    assert kept['types'][0]['sprite'] == 'crab'
+    drawn = {unit['name']: unit['sprite'] for unit in campaign.kept_turn(
+        '1', 'latest', 1)['units']}
+    assert drawn['runner1'] == 'crab'
+    assert campaign.army_view()['types'][0]['sprite'] == 'ghost'
+
+
+def test_a_sprite_that_is_not_one_is_refused_and_nothing_changes(campaign):
+    with pytest.raises(GameError, match='no sprite called dragon'):
+        campaign.add_type(dict(RUNNER, sprite='dragon'))
+    assert campaign.army() == []
+    campaign.add_type(RUNNER, FORWARD)
+    before = campaign.army()
+    with pytest.raises(GameError, match='no sprite called dragon'):
+        campaign.change_type('Runner', {'sprite': 'dragon', 'attack': 1})
+    assert campaign.army() == before
+
+
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_a_campaign_from_before_sprites_is_drawn_as_it_was(tmp_path, backend):
+    campaign = a_campaign(tmp_path, backend)
+    campaign.add_type(RUNNER, FORWARD)
+    campaign.fight('1')
+    document = campaign.read()
+    del document['types'][0]['sprite']
+    del document['steps']['1']['latest']['types'][0]['sprite']
+    campaign.store.write(campaign.account_id, document)
+    assert campaign.army_view()['types'][0]['sprite'] == 'runner'
+    assert campaign.kept_fight('1', 'latest')['types'][0]['sprite'] == 'runner'
+    assert campaign.fight('1')['result'] == service.WON
+    # renamed, it goes on being drawn as it was
+    campaign.change_type('Runner', {'name': 'Dash'})
+    assert campaign.army_view()['types'][0]['sprite'] == 'runner'
+
+
+BARE = {'attack': 1, 'health': 2, 'energy': 4, 'compute': 1}
+
+
+def test_a_type_given_only_a_sprite_is_given_a_name_and_a_symbol(campaign):
+    having_won(campaign, *range(1, service.last_step() + 1))
+    made = [campaign.add_type(dict(BARE, sprite='crab')) for _each in '1234']
+    assert [each['name'] for each in made] == ['Crab', 'Crab2', 'Crab3',
+                                               'Crab4']
+    assert len({each['symbol'] for each in made}) == 4
+    assert all(len(each['symbol']) == 1 for each in made)
+    # with no sprite either it is named for the one it is given
+    assert campaign.add_type(BARE)['name'] == 'Fighter'
+
+
+def test_an_army_that_has_used_every_letter_is_given_one_again(campaign):
+    having_won(campaign, *range(1, service.last_step() + 1))
+    made = [campaign.add_type(dict(BARE, sprite='moth'))
+            for _each in range(63)]
+    assert len({each['symbol'] for each in made[:62]}) == 62
+    assert made[62]['symbol'] == 'M'
+
+
+def test_the_type_a_sprite_begins_as_is_lawful_and_wins_nothing(campaign):
+    """What the interface adds when a sprite is chosen: it costs less than
+    the first step gives, and with no rules it stands where it is."""
+    held = campaign.add_type(dict(BARE, sprite='squid'))
+    assert held['cost'] < service.ladder()[0].budget and held['rules'] == []
+    assert campaign.fight('1')['result'] == service.UNDECIDED
+
+
+def test_a_renamed_type_keeps_its_units_and_their_numbers(campaign):
+    having_won(campaign, *range(1, service.last_step() + 1))
+    campaign.add_type(LANCE, FORWARD)
+    campaign.add_type(RUNNER, FORWARD)
+    for column in range(8):
+        campaign.place('8', 'Lance', column, 5)
+        campaign.place('7', 'Lance', column, 5)
+    taken = {(unit['x'], unit['y']) for unit in campaign.formation('8')['units']}
+    free = [(x, y) for y in (4, 6, 7) for x in range(8)
+            if (x, y) not in taken]
+    while sum(unit['type'] == 'Lance' for unit in
+              campaign.formation('8')['units']) < 11:
+        campaign.place('8', 'Lance', *free.pop())
+    carrier = campaign.formation('8')['units'][3]['name']
+    campaign.set_flag('8', carrier)
+    campaign.arrange('3', [{'type': 'Lance', 'x': 3, 'y': 7}], 'lance1')
+    campaign.fight('3')
+
+    def standing(key):
+        return [(unit['name'], unit['x'], unit['y'], unit['number'],
+                 unit['flag']) for unit in campaign.formation(key)['units']]
+    before = {key: standing(key) for key in ('7', '8')}
+    campaign.change_type('Lance', {'name': 'Crab'})
+    assert {key: standing(key) for key in ('7', '8')} == before
+    assert campaign.formation('8')['flag'] == carrier
+    assert 'Lance' not in {unit['type'] for unit in
+                           campaign.formation('8')['units']}
+    assert [each['name'] for each in campaign.army()] == ['Crab', 'Runner']
+    # and one placed now goes on from them, rather than before them all
+    placed = campaign.place('8', 'Crab', *free.pop())['units'][-1]
+    assert placed['name'].startswith('lance')
+    # a fight already kept has the name it was fought with
+    assert {held['name'] for held in
+            campaign.kept_fight('3', 'latest')['types']} == {'Lance'}
+
+
+def test_a_type_is_not_renamed_to_a_name_the_army_holds(campaign):
+    having_won(campaign, 1)
+    campaign.add_type(RUNNER, FORWARD)
+    campaign.add_type(LANCE, FORWARD)
+    before = campaign.read()
+    with pytest.raises(GameError, match='already has a type called Lance'):
+        campaign.change_type('Runner', {'name': 'Lance', 'attack': 1})
+    assert campaign.read() == before
+
+
+def test_a_kept_fight_carries_the_army_it_was_fought_with(campaign):
+    campaign.add_type(dict(RUNNER, sprite='crab'), FORWARD)
+    campaign.fight('1')
+    campaign.change_type('Runner', {'attack': 3}, RESTING[:1])
+    kept = campaign.kept_fight('1', 'latest')
+    assert kept['types'] == [{
+        **RUNNER, 'sprite': 'crab', 'rules': FORWARD,
+        'sentences': ['always, step forward, not onto my own']}]
+    assert 'Post' not in str(kept)
+
+
+def test_a_forced_move_names_the_move_it_is_the_twin_of(campaign):
+    having_won(campaign, *range(1, service.last_step() + 1))
+    vocabulary = campaign.vocabulary()
+    twins = {entry['id']: entry['twin'] for entry in
+             vocabulary['conditions'] + vocabulary['actions']}
+    forced = {id_ for id_ in twins if id_.startswith('force_')}
+    assert len(forced) == 9
+    assert {id_ for id_, twin in twins.items() if twin} == forced
+    assert all(twins[id_] == id_[len('force_'):] for id_ in forced)

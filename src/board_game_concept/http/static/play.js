@@ -27,6 +27,8 @@ import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
 import { renderRuleRun } from './rules.js';
+import { gameWatched, pause, play, readerWatched, showTurn, stepTurn,
+         watchThrough } from './turns.js';
 
 const WAIT_BUDGET = 25;
 
@@ -52,16 +54,6 @@ export function seatReader(game) {
   };
 }
 
-// the replay on the screen: the game it is of, the reader it is read
-// through and the screen it was drawn on. The keyboard and the play timer
-// outlive a render, and ask here what they are driving
-let watched = null;
-
-/** The screen being shown, as far as a replay cares which it is. */
-function where() {
-  return `${state.route.name}/${state.route.view || ''}`;
-}
-
 // the speeds a replay plays at, in turns a second
 const SPEEDS = [0.5, 1, 2, 4];
 
@@ -85,7 +77,7 @@ export function renderPlay() {
       state.watching = true;
       watch(game).finally(() => { state.watching = false; });
     }
-    watched = null;
+    watchThrough(null);
     wrap.append(renderWaiting(game));
     if (game.board) wrap.append(renderSetupBoard(game));
     return wrap;
@@ -108,7 +100,7 @@ export function renderPlay() {
 export function renderReplay(game, reader, ways) {
   const wrap = element('div', { class: 'replay' });
   const watching = game.number === 1000 || game.number === 0;
-  watched = { game, reader, route: where() };
+  watchThrough(game, reader);
 
   // a resolved game opens at its final turn, with the result
   const replay = state.replay;
@@ -150,88 +142,6 @@ export function renderReplay(game, reader, ways) {
   wrap.append(renderTurnReport(game, record));
   wrap.append(renderKeys(watching));
   return wrap;
-}
-
-// --- moving through the record
-
-/**
- * Read one turn of the record and show it.
- *
- * The board the replay draws is the record's, whole; `known` asks for the
- * board as an army knew it, and `seat` says whose army when the viewer has
- * none of its own. Nothing is kept but the one turn being shown: the record
- * is the server's, and a turn is cheap to read again.
- */
-export async function showTurn(game, turn) {
-  const replay = state.replay;
-  const turns = replay.turns || [];
-  if (!turns.length) return;
-  const wanted = Math.min(Math.max(turn, turns[0]), turns[turns.length - 1]);
-  const seat = replay.seat || null;
-  const reader = (watched && watched.reader) || seatReader(game);
-  try {
-    const answer = await reader.readTurn(wanted, replay.known, seat);
-    const record = answer.turn;
-    record.known = Boolean(replay.known);
-    record.seat = seat;
-    set({ replay: { ...state.replay, turn: wanted, record },
-          cursor: state.cursor });
-  } catch (error) {
-    say(error.message);
-    set({ replay: { ...state.replay, playing: false } });
-  }
-}
-
-export function stepTurn(game, by) {
-  const replay = state.replay;
-  if (replay.turn === null) return;
-  const turns = replay.turns || [];
-  const next = replay.turn + by;
-  if (next < turns[0] || next > turns[turns.length - 1]) {
-    if (replay.playing) set({ replay: { ...replay, playing: false } });
-    return;
-  }
-  showTurn(game, next);
-}
-
-/**
- * Play the record on from the turn being shown, at the chosen speed, until
- * it is paused or runs out. One timer, re-armed after each turn is drawn, so
- * a slow read never piles turns up.
- */
-export function play(game) {
-  const replay = state.replay;
-  const turns = replay.turns || [];
-  const last = turns.length ? turns[turns.length - 1] : null;
-  // playing from the end starts again from the beginning: a player who
-  // presses play on the final turn wants to see the game, not nothing
-  const from = replay.turn === last ? turns[0] : replay.turn;
-  set({ replay: { ...replay, playing: true } });
-  const tick = async () => {
-    const now = state.replay;
-    if (!now.playing || !watched || where() !== watched.route) return;
-    const turnsNow = now.turns || [];
-    const end = turnsNow[turnsNow.length - 1];
-    if (now.turn >= end) {
-      set({ replay: { ...now, playing: false } });
-      return;
-    }
-    await showTurn(game, now.turn + 1);
-    play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-  };
-  window.clearTimeout(play._timer);
-  if (from !== replay.turn) {
-    showTurn(game, from).then(() => {
-      play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-    });
-  } else {
-    play._timer = window.setTimeout(tick, 1000 / (state.replay.speed || 1));
-  }
-}
-
-export function pause() {
-  window.clearTimeout(play._timer);
-  set({ replay: { ...state.replay, playing: false } });
 }
 
 // --- the board and its controls
@@ -613,7 +523,7 @@ function renderTraces(game, record) {
 // the width at which the stylesheet shows the board and the traces one at
 // a time, as `.pane-switch-wrap` is shown
 const NARROW = window.matchMedia('(max-width: 44rem)');
-NARROW.addEventListener('change', () => { if (watched) set({}); });
+NARROW.addEventListener('change', () => { if (readerWatched()) set({}); });
 
 /** Whether the chosen unit is drawn under the board, not in the traces. */
 function chosenUnderBoard() {
@@ -842,7 +752,7 @@ function renderProgramRun(record, trace) {
   const listings = state.replay.listings || {};
   const held = listings[which.key];
   if (held === undefined) {
-    const reader = watched && watched.reader;
+    const reader = readerWatched();
     if (reader) {
       // marked as on its way at once, so that a render while it is being
       // read does not ask for it again
@@ -1239,8 +1149,7 @@ function renderKeys(watching) {
 
 export function handleKey(event) {
   // the replay on the screen, whichever screen drew it
-  if (!watched || where() !== watched.route) return;
-  const game = watched.game;
+  const game = gameWatched();
   if (!game || !game.outcome) return;
   if (event.target && ['INPUT', 'SELECT', 'TEXTAREA']
       .includes(event.target.tagName)) return;

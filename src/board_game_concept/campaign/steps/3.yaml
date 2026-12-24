@@ -7,6 +7,7 @@
 # rest a blow for the reference army's Lance.
 step: 3
 name: The Corner
+asks: The flag is off to one side. Go and find it.
 lesson: >-
   Every unit knows where the enemy flag stands, always. A step towards it
   takes the longer way first and the other when one of your own is in the
@@ -15,6 +16,7 @@ lesson: >-
   faces the enemy's edge, and every step has a twin that goes even onto
   one of your own.
 budget: 75
+targets: {points: 67, turns: 23, ticks: 2800}
 types: 3
 unlocks: [to_enemy_flag, force_to_enemy_flag, left, force_left, right, force_right,
           no_enemy_flag]
