@@ -15,7 +15,7 @@ const { army, formation, hand, kept, openLevel, same, sentences,
 
 walk(async (page, { base, username, veteran, password }) => {
   await signIn(page, base, username, password);
-  const { press, setTo, figure, card, control } = hand(page);
+  const { press, putAway, setTo, figure, card, control } = hand(page);
   const toast = page.locator('#say');
 
   // --- the new icons, with the words of each, and once
@@ -85,6 +85,11 @@ walk(async (page, { base, username, veteran, password }) => {
         'the first level\'s tray has not two actions');
   await press('tray/sleep');
   await press('rule/when/more');
+  await page.locator('.card-sentence', { hasText: 'a step and a strike' })
+    .waitFor();
+  check(await page.locator('.rule-card').count() === 1
+    && await page.locator('.stats, .tabs').count() === 0,
+        'the card being changed has not the workshop to itself');
   await until(async () => same(await sentences(page), [
     'when my energy is below a step and a strike, sleep 1 turn']),
               'the first card reading as it was built');
@@ -102,7 +107,7 @@ walk(async (page, { base, username, veteran, password }) => {
 
   // --- a card pointed at is said as a sentence
   await page.keyboard.press('Escape');
-  await control('card/1').click({ position: { x: 200, y: 12 } });
+  await page.locator('.put-away').waitFor({ state: 'detached' });
   await control('card/0').hover();
   check((await said(page.locator('.saying')))
     === 'when my energy is below a step and a strike, sleep 1 turn',
@@ -131,23 +136,27 @@ walk(async (page, { base, username, veteran, password }) => {
   await ticks.first().waitFor();
   check(await ticks.count() === 2 && /^\d+ \+ \d+$/.test(
     await said(ticks.first())), 'the cards do not show what each costs');
-  await control('Crab/fold/c').click();
+  await press('Crab/fold/c');
   const c = page.locator('.rule-c');
   await c.waitFor();
-  check((await c.innerText()).includes('int main(void)'),
+  check((await c.textContent()).includes('int main(void)'),
         'the C is not a program');
-  check(await page.locator('.fold-c').locator('textarea, input').count() === 0,
+  check(await page.locator('.shop textarea, .shop input').count() === 0,
         'the C can be edited');
-  await control('Crab/fold/machine').click();
-  await page.locator('pre.machine').waitFor();
-  await control('Crab/fold/c').click();
+  await press('close');
   await c.waitFor({ state: 'detached' });
+  await press('Crab/fold/machine');
+  await page.locator('pre.machine').waitFor();
+  await putAway();
 
   // --- more than the compute can carry
   await card({ when: { id: 'always' }, do: { id: 'forward' } }, vocabulary);
-  await page.locator('.can-halt').waitFor();
+  await putAway();
+  await page.locator('.can-halt').waitFor({ state: 'attached' });
   check(/Compute \d+ would carry these cards/.test(
-    await said(page.locator('.can-halt'))), 'it is not said what would do');
+    await page.locator('.can-halt').textContent()),
+        'it is not said what would do');
+  await press('card/2');
   await press('rule/remove');
   await page.locator('.can-halt').waitFor({ state: 'detached' });
 
@@ -176,11 +185,11 @@ walk(async (page, { base, username, veteran, password }) => {
   await page.locator('.type-name .name', { hasText: 'Ghost' }).waitFor();
   check((await said(page.locator('.army-full'))).startsWith('Level 4'),
         'the army of three is not said to be full');
-  check(await page.locator('.tab').count() === 3, 'there are not three types');
-  await page.locator('.tab').first().click();
+  check(await page.locator('.tabs .tab').count() === 3, 'there are not three types');
+  await page.locator('.tabs .tab').first().click();
   const first = (await army(page)).types[0].name;
   await page.locator('.type-name .name', { hasText: first }).waitFor();
-  await page.locator('.tab', { has: page.locator('svg') }).nth(2).click();
+  await page.locator('.tabs .tab', { has: page.locator('svg') }).nth(2).click();
 
   // --- its name, its symbol and its look
   await press('looks');
@@ -197,7 +206,7 @@ walk(async (page, { base, username, veteran, password }) => {
     return held.name === 'Spook' && held.symbol === '%'
       && held.sprite === 'moth';
   }, 'the new name, symbol and look kept');
-  await press('looks');
+  await putAway();
 
   // --- the push, on the card and off again
   const now = (await kept(page, '/campaign/vocabulary')).vocabulary;
@@ -212,8 +221,11 @@ walk(async (page, { base, username, veteran, password }) => {
   await mark.click();
   await until(async () => same(await sentences(page), [
     'always, step forward, not onto my own']), 'the push taken off');
-  check(await page.locator('.tray-icon[data-icon^="force"]').count() === 0,
+  await press('rule/do');
+  check(await page.locator('.tray-icon').count() > 2
+    && await page.locator('.tray-icon[data-icon^="force"]').count() === 0,
         'a forced move is offered as an icon of its own');
+  await putAway();
 
   // --- a stock doctrine to start from
   await press('stock');

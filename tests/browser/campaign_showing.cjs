@@ -136,6 +136,7 @@ walk(async (page, { base, username, loser, password }) => {
   //     stalemate cut short
   await page.keyboard.press('Enter');
   await page.locator('.level-top h1', { hasText: 'Level 2' }).waitFor();
+  await press('icons/away');
   await control('tab/add').waitFor();
   await openLevel(page, base, 1);
   await design({ attack: 0, health: 4, energy: 3, compute: 1 });

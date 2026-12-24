@@ -72,8 +72,9 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   check(await page.locator('.shop .step, .shop .grip, .card-add').count() === 0,
         'what a fight was fought with can be changed');
   await press('study/c');
-  await page.locator('.ran-listing tr.ran').first().waitFor();
-  await press('study/c');
+  await page.locator('.ran-listing tr.ran').first()
+    .waitFor({ state: 'attached' });
+  await press('close');
 
   // --- an enemy: what can be seen of it
   await square(3, 0);

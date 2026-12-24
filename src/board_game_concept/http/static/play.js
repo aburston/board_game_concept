@@ -754,7 +754,8 @@ export function renderProgramRun(record, trace) {
     return box;
   }
   if (held === false || !(held.lines || []).length) return box;
-  box.append(element('h3', {}, `${which.type}'s program on turn ${record.turn}`));
+  box.append(element('h3', { 'data-row': '' },
+                     `${which.type}'s program on turn ${record.turn}`));
   box.append(renderMarkedListing(held, trace));
   return box;
 }
@@ -785,18 +786,18 @@ const MARKS = {
 export function renderMarkedListing(listing, trace) {
   const wrap = element('div', { class: 'marked-listing' });
   if (trace.slept) {
-    wrap.append(element('p', { class: 'small muted' },
+    wrap.append(element('p', { class: 'small muted', 'data-row': '' },
       'It was asleep this turn, so none of its program ran.'));
   } else if (!Array.isArray(trace.ran)) {
-    wrap.append(element('p', { class: 'small muted' },
+    wrap.append(element('p', { class: 'small muted', 'data-row': '' },
       'This game was recorded before the lines a controller ran were kept, '
       + 'so the program is shown unmarked.'));
   } else {
-    wrap.append(element('p', { class: 'small muted' },
+    wrap.append(element('p', { class: 'small muted', 'data-row': '' },
       '▶ marks a line that ran this turn and · one that did not.'));
   }
   const table = element('table', { class: 'listing ran-listing' });
-  table.append(element('thead', {}, element('tr', {},
+  table.append(element('thead', {}, element('tr', { 'data-row': '' },
     element('th', {}, 'Ran'),
     element('th', { class: 'number' }, 'Line'),
     element('th', {}, 'Program'))));
@@ -804,7 +805,8 @@ export function renderMarkedListing(listing, trace) {
   for (const line of listing.lines || []) {
     const mark = trace.slept ? '' : lineMark(line, trace);
     const shown = MARKS[mark];
-    body.append(element('tr', { class: mark ? mark.replace(' ', '-') : 'plain' },
+    body.append(element('tr', { 'data-row': '',
+                                class: mark ? mark.replace(' ', '-') : 'plain' },
       element('td', { class: 'mark' }, shown
         ? [element('span', { 'aria-hidden': 'true' }, shown.sign),
            element('span', { class: 'mark-words' }, ` ${shown.words}`)]

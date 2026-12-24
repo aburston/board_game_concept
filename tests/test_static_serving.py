@@ -24,7 +24,7 @@ STATIC = os.path.join(
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
-           'level.js', 'workshop.js',
+           'level.js', 'workshop.js', 'pages.js',
            'turns.js']
 
 NODE = shutil.which('node')

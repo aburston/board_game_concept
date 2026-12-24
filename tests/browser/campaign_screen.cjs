@@ -3,12 +3,12 @@
 //
 // At 1280 by 800, with one type and with eight, the whole board, the chosen
 // type's statistics and the button are in view and the page does not scroll.
-// At 360 by 740, with the workshop scrolled to its end, the board and the
-// button still are. The board is where it was and as large before a fight,
+// At 360 by 740 the button still is when the last card is reached, and one
+// press shows the whole board. The board is where it was and as large before a fight,
 // through it, at its end and while it is studied.
 
 const { walk, check, signIn } = require('./walk.cjs');
-const { hand, openLevel, skipped } = require('./level.cjs');
+const { hand, openLevel, skipped, turnedIn } = require('./level.cjs');
 
 walk(async (page, { base, few, many, password }) => {
   const inView = (what) => page.evaluate((selector) => {
@@ -40,8 +40,8 @@ walk(async (page, { base, few, many, password }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page, base, who, password);
     await openLevel(page, base, level);
-    const { press } = hand(page);
-    check(await page.locator('.tab:not(.add)').count() === types,
+    const { press, reach, control } = hand(page);
+    check(await page.locator('.tabs .tab:not(.add)').count() === types,
           `there are not ${types} types`);
     for (const what of ['.board', '.fight', '.stat.attack', '.stat.compute',
                         '.level-bar .line']) {
@@ -50,16 +50,16 @@ walk(async (page, { base, few, many, password }) => {
     await still(`at 1280 with ${types} types`);
 
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.locator('.shop').evaluate((node) => {
-      node.scrollTop = node.scrollHeight;
-    });
-    const last = page.locator('.rule-card').last();
-    await last.scrollIntoViewIfNeeded();
+    const last = `card/${await page.locator('.rule-card').count() - 1}`;
+    await reach(last);
+    check(await control(last).isVisible() && await inView('.fight'),
+          'the button is out of view at the last card');
+    await still('at 360');
+    await press('flip');
+    await turnedIn(page);
     for (const what of ['.board', '.fight']) {
       check(await inView(what), `${what} is out of view on a phone`);
     }
-    check(await last.isVisible(), 'the last card cannot be reached');
-    await still('at 360');
 
     // through a fight, on both
     for (const size of [{ width: 360, height: 740 },

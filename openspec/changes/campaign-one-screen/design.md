@@ -110,8 +110,10 @@ keyboard, and how they divide could not be asked.
 open, and lasts while the level is open. When a control is asked for by
 `data-focus` and is on another page, that page is shown first. This is what
 makes the page follow a card that is added or moved. When pages are divided
-again, the page shown is the one holding the row that has the keyboard, or
-otherwise the first row that was in sight.
+again in another size, the page shown is the one holding the row that has the
+keyboard, or otherwise the first row that was in sight; in the same size it is
+the page of the same number, so that a line that comes or goes as turns pass
+does not turn it.
 
 ### What is opened is one value
 
@@ -123,6 +125,16 @@ opened from, for closing it. `Costs` stays a toggle: it adds figures to the
 cards and takes no room.
 
 A card's tray may itself need pages at 360 wide, by the same means.
+
+The hint can be asked for while something else is open. It then goes back to
+that, by `level.under`.
+
+### More types than a row holds
+
+Once every level is won an army may hold any number of types. Up to eight are
+one row; more are shown seven at a time, with a button after them that turns to
+the next seven, on both sides alike. Without it a long army would push the
+cards off the screen, and could not be chosen from beneath the board.
 
 ### Dragging across pages
 
@@ -142,15 +154,15 @@ an ordinary redraw.
 
 ### The floor
 
-Under 360 × 640, by a media query, and wherever one row is higher than its box
-(very large text), the level drops the fixed height, shows every row, and the
+Under 360 × 640, or 900 × 480 where both columns are shown, by a media query,
+and wherever one row is higher than its box (very large text), the level drops the fixed height, shows every row, and the
 page scrolls. Zooming a desktop to 200 % makes a small window of it, so this is
 also what keeps the page usable for people who enlarge it.
 
 ### Checking that nothing scrolls
 
-A walk opens each state at 360 × 640, 360 × 740, 768 × 1024, 1280 × 720 and
-1280 × 800 and fails if the page, or any element in it, has more content than
+A walk opens each state at 360 × 640, 360 × 740, 768 × 1024, 1280 × 720,
+1280 × 800 and 1366 × 600 and fails if the page, or any element in it, has more content than
 room, unless it is hidden. It uses a type with sixteen cards and an army of
 eight types. It also turns every page and checks each card is seen exactly
 once, so that content cannot go missing where it used to scroll.

@@ -14,9 +14,10 @@
 // once the screen is drawn, unless something else was asked for.
 
 import * as api from './api.js';
-import { state, element, link } from './app.js';
+import { state, tell, element, button, link } from './app.js';
 import { freshLevel, leaveLevel, loadLevel, renderLevel, renderStars,
          settled } from './level.js';
+import { dividePages, pagerOf, renderPages } from './pages.js';
 import { markPicture, spritePicture } from './sprites.js';
 
 /** A campaign nobody has opened yet. */
@@ -28,6 +29,7 @@ export function freshCampaign() {
     briefing: null,     // the level on the screen
     formation: null,    // and its formation
     level: freshLevel(),
+    map: {},            // which page of the map is shown
     focus: null,        // the control to give the keyboard to
   };
 }
@@ -50,10 +52,13 @@ export async function loadCampaign(route) {
   // what was changed on the level just left is kept before this is read
   await settled();
   state.campaign.overview = (await api.readCampaign()).campaign;
+  state.campaign.map = {};
 }
 
 export function leaveCampaign() {
   leaveLevel();
+  // the map opens again where the player has got to
+  state.campaign.map = {};
 }
 
 // --- the screen
@@ -72,6 +77,14 @@ function restoreFocus() {
     const node = [...document.querySelectorAll('[data-focus]')]
       .find((each) => each.dataset.focus === wanted && !each.disabled);
     if (!node) return;
+    const pager = pagerOf(node);
+    if (pager) pager.turnTo(node);
+    if (!node.getClientRects().length) {
+      // it is on the side that is not shown: the way to it has the keyboard
+      const flip = document.querySelector('[data-focus="flip"]');
+      if (flip) flip.focus();
+      return;
+    }
     // what was asked for is brought into sight; what merely had the keyboard
     // is left where the reader scrolled it to
     node.focus({ preventScroll: !asked });
@@ -99,37 +112,44 @@ export function renderCampaign() {
 // --- the map
 
 function renderMap() {
-  const { overview } = state.campaign;
-  const wrap = element('div', { class: 'campaign map-screen' });
+  const { overview, map } = state.campaign;
+  const wrap = element('div', { class: 'campaign map-screen', 'data-fits': '' });
   wrap.append(element('h1', {}, 'Campaign'));
+  const elsewhere = element('p', { class: 'small elsewhere' },
+    link('Multiplayer', '#/lobby', { class: 'to-lobby' }));
   if (!overview) {
     wrap.append(element('p', { class: state.busy ? 'waiting' : 'muted' },
-      state.busy ? 'Loading' : 'The campaign could not be read.'));
-  } else {
-    const list = element('ol', { class: 'map' });
-    for (const step of overview.steps) list.append(renderPlace(step));
-    wrap.append(list);
-    if (overview.finished) {
-      wrap.append(element('h2', {}, 'Doctrines'),
-        element('p', { class: 'small muted' },
-          'Every level is won. These are the other armies of the game, '
-          + 'fought at the full budget with as many types as you like.'));
-      const offered = element('ol', { class: 'map doctrines' });
-      for (const doctrine of overview.doctrines) {
-        offered.append(renderPlace({ ...doctrine, step: null,
-          state: doctrine.wins ? 'won' : 'open' }));
-      }
-      wrap.append(offered);
-    }
+      state.busy ? 'Loading' : 'The campaign could not be read.'), elsewhere);
+    return wrap;
   }
-  wrap.append(element('p', { class: 'small elsewhere' },
-    link('Multiplayer', '#/lobby', { class: 'to-lobby' })));
+  const list = element('ol', { class: 'map' });
+  for (const step of overview.steps) list.append(renderPlace(step));
+  const rows = [list];
+  if (overview.finished) {
+    rows.push(element('div', { 'data-row': '', 'data-heads': '' },
+      element('h2', {}, 'Doctrines'),
+      element('p', { class: 'small muted' },
+        'Every level is won. These are the other armies of the game, '
+        + 'fought at the full budget with as many types as you like.')));
+    const offered = element('ol', { class: 'map doctrines' });
+    for (const doctrine of overview.doctrines) {
+      offered.append(renderPlace({ ...doctrine, step: null,
+        state: doctrine.wins ? 'won' : 'open' }));
+    }
+    rows.push(offered);
+  }
+  // it opens where the player has got to
+  map.find = (row) => row.dataset.level === String(overview.furthest);
+  wrap.append(renderPages({ element, button }, {
+    rows, foot: elsewhere, held: map,
+    onTurn: (page, count) => tell(`Page ${page} of ${count}`) }));
+  queueMicrotask(dividePages);
   return wrap;
 }
 
 function renderPlace(level) {
   const place = element('li', { class: `place ${level.state.replace(/ /g, '-')}`,
-                                'data-level': level.key });
+                                'data-level': level.key, 'data-row': '' });
   const number = level.step
     ? element('strong', { class: 'place-number' },
               element('span', { class: 'said' }, 'Level '), String(level.step))

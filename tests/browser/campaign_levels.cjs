@@ -4,13 +4,15 @@
 // the level's proof: every type made from a sprite, its statistics pressed,
 // its cards built from the tray and its units placed on the board. Each is won
 // with three stars, and what is pressed after it is the next level. With
-// `keys` nothing is done with a pointer.
+// `keys` nothing is done with a pointer, and on a `phone` the screen has two
+// sides and pages.
 
 const { walk, check, said, signIn, tabTo } = require('./walk.cjs');
-const { army, formation, hand, kept, same, skipped,
+const { army, formation, hand, kept, misfits, same, skipped, turnedIn,
         until } = require('./level.cjs');
 
-walk(async (page, { base, username, password, levels, sprites, keys }) => {
+walk(async (page, { base, username, password, levels, sprites, keys,
+                    phone }) => {
   if (levels[0].step === 1) {
     await page.goto(`${base}/`);
     await page.getByRole('button', { name: 'Register instead' }).click();
@@ -25,22 +27,35 @@ walk(async (page, { base, username, password, levels, sprites, keys }) => {
     await page.keyboard.type(password);
     await page.keyboard.press('Enter');
   } else await signIn(page, base, username, password);
-  const { press, square, design, card, control } = hand(page, keys);
+  const { press, reach, putAway, square, design, card,
+          control } = hand(page, keys, phone === 'finger');
 
+  const fits = async (what) => {
+    if (!phone) return;
+    await turnedIn(page);
+    const wrong = await page.evaluate(misfits);
+    check(!wrong.length, `${what}: ${wrong.slice(0, 6).join('; ')}`);
+  };
   for (const level of levels) {
     await page.locator('.level-top h1', { hasText: `Level ${level.step}` })
       .waitFor();
     await page.locator('.level-main').waitFor();
+    await fits('arriving');
     if (await control('icons/away').count()) await press('icons/away');
     const { vocabulary } = await kept(page, '/campaign/vocabulary');
     const held = async () => (await army(page)).types;
     const open = async (name) => {
+      await putAway();
       const tab = page.getByRole('button', { name, exact: true });
-      if (keys) {
+      // on the board's side of a phone it is chosen beneath the board
+      if (await control(`place/${name}`).isVisible()) {
+        await press(`place/${name}`);
+      } else if (keys) {
         await tabTo(page, tab, `the tab of ${name}`);
         await page.keyboard.press('Enter');
       } else await tab.click();
-      await page.locator('.type-name .name', { hasText: name }).waitFor();
+      await page.locator('.type-name .name', { hasText: name })
+        .waitFor({ state: 'attached' });
     };
 
     // --- the types this level's army has none of make way
@@ -55,6 +70,7 @@ walk(async (page, { base, username, password, levels, sprites, keys }) => {
         (each) => each.name === type.name), `${type.name} removed`);
     }
     for (const type of level.types) {
+      await putAway();
       let now = (await held()).find((each) => each.name === type.name);
       if (!now) {
         const taken = (await held()).map((each) => each.sprite);
@@ -77,14 +93,15 @@ walk(async (page, { base, username, password, levels, sprites, keys }) => {
           await control('looks/name').fill(type.name);
           await press('looks/save');
         }
-        await page.locator('.type-name .name', { hasText: type.name })
+        await page.locator('.over-head .name', { hasText: type.name })
           .waitFor();
-        await press('looks');
+        await putAway();
       } else await open(type.name);
       if (!same(now.rules, type.rules)) {
         for (let left = await page.locator('.rule-card').count(); left > 0;
           left -= 1) {
           if (keys) {
+            await reach('card/0');
             await tabTo(page, control('card/0'), 'the first card');
             await page.keyboard.press('Delete');
           } else {
@@ -112,7 +129,7 @@ walk(async (page, { base, username, password, levels, sprites, keys }) => {
     const standing = async () => (await formation(page, level.step)).units;
     for (const unit of await standing()) {
       await page.locator(`.board .unit.mine[data-x="${unit.x}"]`
-        + `[data-y="${unit.y}"]`).waitFor();
+        + `[data-y="${unit.y}"]`).waitFor({ state: 'attached' });
       await square(unit.x, unit.y);
       if (keys) await page.keyboard.press('Delete');
       else await press('unit/back');
@@ -129,7 +146,7 @@ walk(async (page, { base, username, password, levels, sprites, keys }) => {
     }
     // once it is drawn there, as somebody looking would wait for
     await page.locator(`.board .unit.mine[data-x="${level.flag.x}"]`
-      + `[data-y="${level.flag.y}"]`).waitFor();
+      + `[data-y="${level.flag.y}"]`).waitFor({ state: 'attached' });
     await square(level.flag.x, level.flag.y);
     await page.locator('.line.picked').waitFor();
     if (keys) await page.keyboard.press('f');
@@ -154,20 +171,23 @@ walk(async (page, { base, username, password, levels, sprites, keys }) => {
     check(await page.locator('.earned .met').count() === 3,
           `level ${level.step} was won with ${
             await said(page.locator('.earned'))}`);
-    if (keys) {
+    await fits('the end of a fight won');
+    if (keys || phone) {
       // through it once more, turn by turn, and out again
       await press('study');
       await page.locator('.scrubber').waitFor();
-      await page.keyboard.press('ArrowLeft');
-      await page.keyboard.press('ArrowLeft');
-      await page.locator('.rule-card').first().waitFor();
+      for (let back = 0; back < 2; back += 1) {
+        if (keys) await page.keyboard.press('ArrowLeft');
+        else await press('study/back');
+      }
+      await reach('study/c');
       await press('try');
       await control('fight').waitFor();
       await press('map');
       await page.locator('.map').waitFor();
     } else await page.keyboard.press('Enter');
   }
-  if (!keys) {
+  if (!keys && !phone) {
     // after the last, the map
     await page.locator('.map-screen .doctrines').waitFor();
     check(await page.getByRole('img', { name: '3 of 3 stars' }).count()

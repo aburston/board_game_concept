@@ -18,7 +18,9 @@ async function signIn(page, base, username, password) {
   await page.getByLabel('Username').first().fill(username);
   await page.getByLabel('Password').first().fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).waitFor();
+  // a level on a phone has no room for it, and has it all the same
+  await page.locator('[data-focus="sign-out"]').first()
+    .waitFor({ state: 'attached' });
 }
 
 /** Run a walk: `steps(page, args)`, with the arguments the test passed. */
@@ -26,7 +28,10 @@ function walk(steps) {
   (async () => {
     const args = JSON.parse(process.argv[2] || '{}');
     const browser = await chromium.launch();
-    const page = await browser.newPage();
+    // `phone` is a small screen worked with a finger, or with the keyboard
+    const page = await browser.newPage(args.phone ? {
+      viewport: { width: 360, height: 640 }, isMobile: true,
+      hasTouch: args.phone === 'finger' } : {});
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));

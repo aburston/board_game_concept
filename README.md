@@ -413,10 +413,20 @@ units is the game, and a level is one screen to do it on:
   the tray of icons you have unlocked, and a card pointed at is read out as a
   sentence. One meter shows how much of its thinking the type is using, and
   says when it is too much. **Costs** shows what each card costs, **Stock**
-  starts from one of the game's own doctrines, and the C the cards become is
-  folded beneath them. `RULE_LANGUAGE.md` lists every icon, what it means and
+  starts from one of the game's own doctrines, and **The C** and **Machine
+  code** show what the cards become. `RULE_LANGUAGE.md` lists every icon, what it means and
   what it costs.
 * **Hint** says what the level teaches, and what its stars ask.
+
+Nothing here scrolls. Where the workshop holds more than there is room for, a
+button at its bottom turns the page: **1 of 3 ›**. To take a card to another
+page, hold it over that button. What you open, such as a card, the hint or the
+C, fills the workshop until you press **CLOSE**. In a window less than 900 wide,
+such as a phone's, the screen has two sides: the board, with your types beneath
+it to choose which to place, and the workshop. **UNITS** and **BOARD**, at the
+bottom beside **FIGHT**, flip it from one to the other. In a window
+smaller than 360 by 640 (or, if at least 900 wide, less than 480 high), or with
+letters too large to fit, the page scrolls instead.
 
 **FIGHT** plays it out and shows it at once on the same board, two turns a
 second; how it ends is told when it ends. **SKIP** goes to the end. A win opens
@@ -428,7 +438,8 @@ turn: choose any of your units to see which of its cards it acted on and what
 became of the others. The latest fight and the first win of every level are
 kept to be studied.
 
-**◀ MAP** shows every level with its stars, and which are still locked. Any
+**◀ MAP** shows every level with its stars, and which are still locked, a page
+at a time where they do not all fit. Any
 level you have opened can be played again. After the eighth, the other armies
 the game ships are offered on the map as open fights at the full budget, and
 your army may hold as many types as you like.

@@ -617,7 +617,7 @@ button.link { background: none; border: none; color: var(--accent); text-decorat
 .stars { display: inline-flex; gap: 4px; }
 
 /* the map: a place to a level, with its number, its stars or its lock */
-.map { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.8rem; }
+.map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.8rem; }
 .place { display: flex; }
 .place-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.8rem 0.5rem; text-align: center; color: var(--ink); text-decoration: none; border: 2px solid var(--line); background: var(--card); }
 a.place-card:hover { border-color: var(--ink); }
@@ -629,9 +629,27 @@ a.place-card:hover { border-color: var(--ink); }
 .place-name { font-size: 0.9rem; }
 .place-says { color: var(--accent); font-weight: 700; }
 
-/* a level is one screen: it fills the window, which does not scroll, and has
-   a heading of its own in place of the page's */
-body.playing { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+/* --- what does not fit is on another page: `pages.js` divides the rows and
+   hides those of the other pages. `loose` is a window too small for that, or
+   letters too large: it all is shown, and the page scrolls */
+.paged { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.page-box { flex: 1; min-height: 0; min-width: 0; display: grid; align-content: start; grid-auto-rows: max-content; gap: 0.6rem; }
+.page-box > * { min-width: 0; }
+.paged [hidden] { display: none !important; }
+.page-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.page-foot > :first-child:not(button) { flex: 1; min-width: 0; }
+.turn-page { flex: none; white-space: nowrap; font-weight: 700; color: var(--accent); border-color: var(--accent); }
+
+/* a level is one screen, and so is the map: each fills the window, and
+   nothing in it scrolls. A level has a heading of its own in place of the
+   page's */
+body.playing, body.mapping { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.mapping > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-block: 0.75rem; }
+.map-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.map-screen h1 { margin-bottom: 0.7rem; }
+.map-screen h2 { margin-top: 0.2rem; }
+.map-screen p { margin: 0; }
+.map-screen .page-foot { padding-top: 0.5rem; }
 body.playing > #chrome { display: none; }
 /* what is said is said over the heading, where nothing is waiting to be
    pressed */
@@ -647,24 +665,27 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 .level-who { margin-left: auto; color: var(--ink-soft); }
 .level-who a, .level-who button.link { color: var(--ink-soft); }
 
-/* the board takes the height that is left, and the workshop scrolls inside
-   itself beside it */
-.level-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 27rem; gap: 1rem; padding: 0.75rem 1rem; }
-.level-left { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.stage { flex: 1; min-height: 0; position: relative; }
+/* the board takes the height that is left, over what there is to say and to
+   press, with the workshop beside them. The rows under the board have one
+   height, whatever is in them, so that nothing in them moves it */
+.level-main { flex: 1; min-height: 0; display: grid; column-gap: 1rem; row-gap: 0.5rem; padding: 0.75rem 1rem;
+  grid-template: "stage stage stage shop" minmax(0, 1fr) "line tools go shop" 3.4rem / minmax(0, 1fr) auto auto 27rem; }
+.stage { grid-area: stage; min-width: 0; min-height: 12rem; position: relative; }
 .stage .field { position: absolute; inset: 0; }
 .stage .board { display: block; width: 100%; height: 100%; max-height: none; }
 /* where the keyboard is on the board is drawn only while it is there */
 .stage .board .cursor { display: none; }
 .stage .field:focus-visible .board .cursor { display: inline; }
+.to-place, .flip { display: none; }
 
-/* one height, whatever is in it, so that nothing in it moves the board */
-.level-bar { flex: none; height: 3.4rem; display: flex; align-items: center; gap: 1rem; }
-.level-bar .line { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 0.5rem; line-height: 1.25; }
+.level-bar { display: contents; }
+.level-bar .line { grid-area: line; min-width: 0; margin: 0; display: flex; align-items: center; gap: 0.5rem; line-height: 1.25; }
 .level-bar .asks { font-size: 1.05rem; }
 .level-bar .refusal { color: var(--warn); }
 .level-bar .refusal::before { content: "!"; font-weight: 700; border: 2px solid; padding: 0 0.4rem; }
-.level-bar .bar-buttons { flex: none; margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.level-bar .board-tools { grid-area: tools; }
+.level-bar .bar-buttons { grid-area: go; }
+.level-bar .board-tools, .level-bar .bar-buttons { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
 .level-bar button { min-height: 0; white-space: nowrap; }
 .level-bar .fight { font-size: 1.15rem; padding: 0.5rem 1.6rem; }
 .level-bar .scrubber { flex: 1; min-width: 4rem; padding: 0; accent-color: var(--accent); }
@@ -673,7 +694,7 @@ button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: ins
 button[aria-disabled="true"] { opacity: 0.45; }
 
 /* how a fight ended, over the board it ended on */
-.result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center; background: rgba(5, 6, 13, 0.82); overflow: auto; padding: 0.4rem; }
+.result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center; background: rgba(5, 6, 13, 0.82); padding: 0.4rem; }
 .result h2 { margin: 0; --pixel: 7px; justify-content: center; }
 .result p { margin: 0; }
 .result .earned { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.6rem; }
@@ -683,30 +704,37 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .onward { font-size: 1.1rem; font-weight: 700; padding: 0.5rem 1.2rem; background: var(--accent); border: 2px solid var(--accent); color: var(--page); text-decoration: none; }
 
 /* the workshop */
-.shop { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; border: 2px solid var(--line); background: var(--card); padding: 0.7rem 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.shop { grid-area: shop; min-height: 0; min-width: 0; border: 2px solid var(--line); background: var(--card); padding: 0.7rem 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
 .shop > * { flex: none; }
+.shop > .paged { flex: 1; }
 .shop p { margin: 0; }
 .shop[inert] { opacity: 0.55; }
 .shop button { min-height: 0; }
-.shop .panel { border: 2px solid var(--accent); padding: 0.6rem 0.7rem; display: grid; gap: 0.55rem; justify-items: start; }
-.shop .panel h2 { margin: 0; }
-.shop .panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-.new-icons li { display: flex; align-items: center; gap: 0.5rem; }
+.shop h2 { margin: 0; }
+.shop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+/* what has been opened, and the button that puts it away */
+.over-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; min-width: 0; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent); }
+.over-head > :first-child { flex: 1; min-width: 0; }
+.over-head > .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.over-head .put-away { flex: none; }
+.shop > .over { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.targets li, .new-icons li { display: flex; align-items: center; gap: 0.5rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .tab { padding: 0.3rem 0.35rem; border-color: var(--line); background: var(--page); }
 .tab.on { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
 .tab .sprite-picture { width: 39px; height: 26px; display: block; }
+.tab.turn-row { min-height: 2.55rem; color: var(--accent); font-weight: 700; }
 .tab.add { height: 2.55rem; color: var(--accent); border-color: var(--accent); border-style: dashed; font-weight: 700; font-size: 0.85rem; }
 .sprites { display: flex; flex-wrap: wrap; gap: 5px; }
 .sprite-choice { padding: 0.35rem 0.4rem; border-color: var(--line); background: var(--page); }
 .sprite-choice .sprite-picture { width: 48px; height: 32px; display: block; }
 .sprite-choice[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
 .type-name { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
-.type-name .name { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; }
+.type-name .name { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-name > .small { white-space: nowrap; }
 .type-name > button { margin-left: auto; }
-.shop .enemy { display: grid; gap: 0.7rem; }
 .looks form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
-.looks form input { margin-bottom: 0; }
+.shop .looks form label > input { margin-bottom: 0; }
 .looks label.symbol input { width: 3rem; }
 
 /* a statistic: what it is, its blocks, its figure, and a button either way */
@@ -735,10 +763,12 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .rule-card { position: relative; display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.4rem; border: 2px solid var(--line); background: var(--page); cursor: pointer; }
 .rule-card:hover { border-color: var(--edge); }
 .rule-card.open { border-color: var(--accent); }
-.rule-card.dragging { z-index: 3; opacity: 0.9; border-color: var(--focus); }
+/* the likeness of a card that follows the pointer, and where it came from */
+.rule-card.held { position: fixed; z-index: 9; opacity: 0.9; border-color: var(--focus); pointer-events: none; }
+.rule-card.lifted { opacity: 0.35; }
 .rule-card.before { box-shadow: 0 -5px 0 var(--focus); }
 .rule-card.after { box-shadow: 0 5px 0 var(--focus); }
-.grip { align-self: stretch; display: grid; place-items: center; width: 1.5rem; margin-left: -0.3rem; color: var(--ink-soft); letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.grip { align-self: stretch; display: grid; place-items: center; width: 1.7rem; margin-left: -0.4rem; color: var(--ink-soft); letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .card-half { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.2rem; border: 2px solid transparent; background: none; }
 .card-half.out { border-color: var(--accent); }
 .rule-value { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -747,8 +777,6 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .push { padding: 0 0.25rem; font-size: 0.7rem; font-weight: 700; line-height: 1.5; border: 2px dashed var(--edge); color: var(--ink-soft); background: none; }
 .push.on { border: 2px solid var(--accent); color: var(--page); background: var(--accent); }
 .rule-ticks { margin-left: auto; white-space: nowrap; }
-.card-open { border: 2px solid var(--accent); border-top: 0; padding: 0.5rem 0.6rem; display: grid; gap: 0.5rem; }
-.card-open .card-sentence { font-size: 0.9rem; }
 .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 5px; }
 .tray-icon { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.2rem; font-size: 0.72rem; line-height: 1.15; border-color: var(--line); background: var(--page); }
 .tray-icon .rule-icon { width: 44px; height: 44px; }
@@ -757,9 +785,13 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .value-row .rule-icon { width: 24px; height: 24px; }
 .value-now { min-width: 2rem; text-align: center; }
 .card-add { display: flex; align-items: center; gap: 0.5rem; }
+.card-add > button { flex: none; }
 .card-tools { margin-left: auto; display: inline-flex; gap: 0.4rem; }
-.saying { min-height: 2.6rem; font-size: 0.86rem; line-height: 1.5; color: var(--ink-soft); }
-.stock .doctrine { display: grid; gap: 0.15rem; text-align: left; width: 100%; }
+/* two lines are kept for it, so that pointing at a card moves nothing */
+.saying { height: 2.4rem; font-size: 0.86rem; line-height: 1.2rem; overflow: hidden; color: var(--ink-soft); }
+.listings { display: flex; gap: 0.4rem; }
+.stock .doctrine { display: block; text-align: left; width: 100%; }
+.stock .doctrine > * { display: block; }
 
 /* the one meter: how much of its thinking a type's cards can use */
 .thinking { display: grid; gap: 0.4rem; }
@@ -768,10 +800,18 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .meter i { flex: 1; height: 12px; border: 1px solid var(--edge); }
 .meter .on { background: var(--compute); border-color: var(--compute); }
 .meter.over .on { background: var(--warn); border-color: var(--warn); }
-.rule-folds .listing { font-size: 0.86rem; }
-.rule-folds .listing code { font-family: var(--mono); white-space: pre; }
-.rule-folds pre.machine { font-family: var(--mono); font-size: 0.86rem; white-space: pre; overflow-x: auto; max-height: 20rem; }
-.rule-folds .fold > div { max-height: 28rem; overflow: auto; }
+/* a program is read a page at a time: a long line is carried on, and the
+   columns are as wide whichever lines are shown */
+.shop .listing { font-size: 0.86rem; table-layout: fixed; }
+.shop .listing th, .shop .listing td { padding: 0.1rem 0.35rem; vertical-align: top; }
+.shop .listing .number { width: 3.4rem; }
+.shop .listing th:first-child:not(.number), .shop .listing .mark { width: 5.4rem; }
+.shop .listing code, .shop pre.machine > span { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.shop pre.machine { font-size: 0.86rem; margin: 0; }
+.shop pre.machine > span { display: block; }
+.shop .marked-listing { max-height: none; overflow: visible; }
+.shop h3 { margin: 0; }
+.shop .program-run, .shop .marked-listing { display: grid; gap: 0.5rem; min-width: 0; }
 
 /* the cards of a unit being studied. The one it acted on has a thick edge
    and an arrow as well as a tint, and each of the rest says what became of it
@@ -786,33 +826,58 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .rule-card.halted-here .did { color: var(--warn); font-weight: 700; }
 
 @media (max-width: 899px) {
-  /* the board and the button stay at the top, and the workshop scrolls under
-     them */
+  /* one side at a time, with the line and the buttons at the bottom of both */
   .level-top { padding: 0.35rem 0.6rem; gap: 0.6rem; }
   .level-top .level-name { display: none; }
-  .level-main { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem; }
-  .level-left { flex: none; gap: 0.25rem; }
-  .stage { flex: none; height: min(100vw - 0.7rem, 55vh); height: min(100vw - 0.7rem, 55dvh); }
-  .shop { flex: 1; padding: 0.5rem; }
+  .level-main { gap: 0.35rem; padding: 0.35rem;
+    grid-template: "stage stage" minmax(0, 1fr) "place tools" 2.75rem "line go" 3.1rem / minmax(0, 1fr) auto; }
+  .level[data-side="shop"] .level-main { grid-template: "shop shop" minmax(0, 1fr) "line go" 3.1rem / minmax(0, 1fr) auto; }
+  .level[data-side="shop"] .stage, .level[data-side="shop"] .to-place,
+  .level[data-side="shop"] .board-tools, .level[data-side="board"] .shop { display: none; }
+  .level-bar .flip { display: block; width: 5.4rem; padding-inline: 0; border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .to-place { grid-area: place; display: flex; gap: 4px; min-width: 0; }
+  .to-place .tab { flex: 0 1 3.4rem; min-width: 0; padding: 0.2rem; display: grid; place-items: center; }
+  .to-place .sprite-picture { width: 100%; max-width: 39px; }
+  .shop { padding: 0.5rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .level.flipped .stage, .level.flipped .shop { animation: turn-in 0.16s ease-out; }
+  }
 }
+@keyframes turn-in { from { transform: scaleX(0); } }
 @media (max-width: 599px) {
   .level-who { display: none; }
-  .level-bar { height: 5.2rem; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.3rem; }
-  .level-bar .line { flex: none; height: 2.3rem; font-size: 0.86rem; }
+  .level-main { grid-template: "stage" minmax(0, 1fr) "place" 2.75rem "tools" 2.75rem "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
+  .level[data-side="shop"] .level-main { grid-template: "shop" minmax(0, 1fr) "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
+  .level-bar .line { font-size: 0.86rem; }
   .level-bar .asks { font-size: 0.95rem; }
-  .level-bar .bar-buttons { justify-content: flex-end; }
+  .level-bar .bar-buttons { gap: 0.35rem; }
   .level-bar .bar-buttons .primary, .level-bar .skip { margin-left: auto; }
   .result { gap: 0.55rem; }
   .result h2 { --pixel: 4px; }
   .result .earned { gap: 0.4rem 0.9rem; }
   .result .earned .mark-picture { width: 32px; height: 32px; }
+  .tabs { gap: 4px; }
+  .tabs .tab { flex: 0 0 min(3.4rem, (100% - 28px) / 8); padding: 0.3rem 0.15rem; display: grid; place-items: center; }
+  .army-full { flex: 1 0 9rem; }
+  .tabs .tab .sprite-picture { width: 100%; max-width: 39px; }
+  .tabs .tab.add { flex: none; padding-inline: 0.4rem; }
   .pip { width: 12px; height: 15px; }
   .stat.energy .pip { width: 5px; }
   .stat.energy .pip.ten { width: 12px; }
   .map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (pointer: coarse) {
-  .shop .step, .shop .small, .shop .tab { padding: 0.5rem 0.7rem; }
+  .shop .step, .shop button.small { padding: 0.5rem 0.7rem; }
   .shop .step { width: 2.6rem; }
-  .level-bar .small { padding: 0.5rem 0.6rem; }
+  .level-bar button.small { padding: 0.5rem 0.6rem; }
 }
+
+/* too small a window, or too large a letter: all of it, down the page */
+body.loose { height: auto; min-height: 100vh; overflow: visible; }
+body.loose .level-main { grid-template-rows: none; grid-auto-rows: auto; }
+body.loose .level-top { flex-wrap: wrap; }
+body.loose .stage { display: grid; }
+body.loose .stage .field { position: static; grid-area: 1 / 1; height: min(100vw, 90vh); }
+body.loose .stage .result { position: relative; grid-area: 1 / 1; }
+body.loose .paged, body.loose .page-box { flex: none; }
+body.loose .level-bar > *, body.loose .tabs { flex-wrap: wrap; }

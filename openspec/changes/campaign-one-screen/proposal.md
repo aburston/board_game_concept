@@ -11,7 +11,8 @@ runs past the window too.
 ## What Changes
 
 - **Nothing in the campaign scrolls.** The level and the map each fill the
-  window and stay still, in any window at least 360 wide and 640 high.
+  window and stay still, in any window at least 360 wide and 640 high, or 900
+  wide and 480 high.
 - **On a narrow window the level has two sides**: the board, and the workshop.
   A button at the bottom flips the whole screen from one to the other. FIGHT
   stays beside it on both sides, in the same place.

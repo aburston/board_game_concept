@@ -113,6 +113,11 @@ def test_turns_are_shown_in_the_order_they_are_asked_for(served):
              password=PLAYER_PASSWORD, seat=2)
 
 
+def test_rows_are_divided_into_pages_by_what_fits(served):
+    _app, base, _base_path = served
+    run_walk('pages', base=base)
+
+
 # --- the campaign
 
 
@@ -178,7 +183,8 @@ def test_cards_are_put_in_order_by_mouse_by_finger_and_by_keyboard(served):
     campaign.add_type(dict(RUNNER, compute=3), [
         FORWARD, {'when': {'id': 'always'}, 'do': {'id': 'sleep', 'value': 1}},
         {'when': {'id': 'always'}, 'do': {'id': 'hold'}}])
-    run_walk('campaign_order', base=base, username='sorter',
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_order', base=base, username='sorter', many='fullest',
              password=PLAYER_PASSWORD)
 
 
@@ -190,6 +196,73 @@ def test_a_level_is_one_screen_whose_board_does_not_move(served):
         many.add_type(dict(RUNNER, name=f'Type{index}', symbol=str(index),
                            compute=4), [FORWARD] * 3)
     run_walk('campaign_screen', base=base, few='few', many='many',
+             password=PLAYER_PASSWORD)
+
+
+def the_fullest(app, base_path, username, won=7):
+    """A campaign at its last level with every icon unlocked, eight types,
+    and as many cards on the first as there may be."""
+    full = having_won(having_said(a_campaign(app, base_path, username),
+                                  *range(1, won + 1)))
+    entries = full.vocabulary()
+    whens, acts = entries['conditions'], entries['actions']
+
+    def part(entry):
+        asks = entry.get('asks')
+        if not asks:
+            return {'id': entry['id']}
+        if asks.get('choices'):
+            return {'id': entry['id'], 'value': asks['choices'][0]}
+        return {'id': entry['id'], 'value': asks.get('low') or 1}
+    cards = [{'when': part(whens[index % len(whens)]),
+              'do': part(acts[index % len(acts)])}
+             for index in range(entries['most_rules'])]
+    for index in range(8):
+        full.add_type(dict(RUNNER, name=f'Type{index}', symbol=str(index),
+                           compute=10 if not index else 4),
+                      cards if not index else [FORWARD] * 3)
+    full.arrange('8', [{'type': 'Type0', 'x': 3, 'y': 7},
+                       {'type': 'Type1', 'x': 4, 'y': 7}], 'type01')
+    return full
+
+
+# the smallest there is to be room for, a phone, a tablet, and three desktops
+SIZES = ((360, 640), (360, 740), (768, 1024), (1280, 720), (1280, 800),
+         (1366, 600))
+
+
+@pytest.mark.parametrize('size', SIZES, ids=lambda size: f'{size[0]}x{size[1]}')
+def test_nothing_in_the_campaign_scrolls_and_nothing_is_lost(served, size):
+    app, base, base_path = served
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_fits', base=base, username='fullest',
+             password=PLAYER_PASSWORD, sizes=[size])
+
+
+@pytest.mark.parametrize('size', [(360, 640), (1280, 720)],
+                         ids=lambda size: f'{size[0]}x{size[1]}')
+def test_an_army_of_any_size_and_the_whole_map_fit(served, size):
+    """With every level won: twenty types, and the doctrines on the map."""
+    app, base, base_path = served
+    full = the_fullest(app, base_path, 'fullest', won=campaigns.last_step())
+    for index in range(8, 20):
+        full.add_type(dict(RUNNER, name=f'Type{index}', symbol=chr(57 + index)),
+                      [FORWARD])
+    run_walk('campaign_fits', base=base, username='fullest',
+             password=PLAYER_PASSWORD, sizes=[size], short=True)
+
+
+def test_a_window_too_small_or_a_letter_too_large_scrolls(served):
+    app, base, base_path = served
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_enlarged', base=base, username='fullest',
+             password=PLAYER_PASSWORD)
+
+
+def test_a_narrow_level_has_two_sides(served):
+    app, base, base_path = served
+    the_fullest(app, base_path, 'fullest')
+    run_walk('campaign_sides', base=base, username='fullest',
              password=PLAYER_PASSWORD)
 
 
@@ -268,6 +341,17 @@ def test_the_campaign_is_played_from_registering_to_its_last_level(served):
              levels=[the_proof(step) for step in campaigns.ladder()])
     assert registry.games(backend=DEFAULT_BACKEND,
                           base_path=str(base_path)) == listed
+
+
+@pytest.mark.parametrize('phone', ['finger', 'keys'])
+def test_a_whole_level_is_played_on_a_phone(served, phone):
+    """From building to studying in a window of 360 by 640, with a finger and
+    from the keyboard alone."""
+    app, base, base_path = served
+    having_said(a_campaign(app, base_path, 'commuter'), 1)
+    run_walk('campaign_levels', base=base, username='commuter', phone=phone,
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=phone == 'keys',
+             levels=[the_proof(campaigns.ladder()[1])])
 
 
 def test_a_whole_level_is_played_from_the_keyboard_alone(served):

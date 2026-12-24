@@ -245,8 +245,91 @@ function renderValue(ui, entry, side, value, onValue) {
   return row;
 }
 
+/** What can be done with the card at `index`, as `options` has it done. */
+function handOf(options, index) {
+  const { vocabulary, rules, open, onChange } = options;
+  const other = otherOf(vocabulary, rules[index].do.id);
+  return {
+    other,
+    put: (next, focus) => onChange(
+      withPart(rules, index, next.side, next.part), focus,
+      { index, side: null }),
+    moveTo: (to) => {
+      if (to < 0 || to >= rules.length || to === index) return;
+      onChange(moved(rules, index, to - index), `card/${to}`,
+               open ? { index: to, side: null } : null);
+    },
+    remove: () => onChange(without(rules, index),
+      rules.length > 1 ? `card/${Math.min(index, rules.length - 2)}`
+                       : 'card/add', null),
+    push: (focus) => onChange(withPart(rules, index, 'do', partFor(other)),
+                              focus, open),
+  };
+}
+
+/** A card itself: what it is dragged by, its two halves, and its push. */
+function renderCard(ui, options, index) {
+  const { element, button } = ui;
+  const { vocabulary, rules, price, costs, open, onOpen } = options;
+  const rule = rules[index];
+  const number = index + 1;
+  const card = `card/${index}`;
+  const { other, moveTo, remove, push: doPush } = handOf(options, index);
+  const face = element('div', {
+    class: `rule-card${open ? ' open' : ''}`, tabindex: '0',
+    role: 'group', 'data-focus': card, 'data-card': index,
+    'aria-label': `rule ${number} of ${rules.length}: ${
+      sentence(vocabulary, rule)}`,
+    'aria-keyshortcuts': 'Enter Alt+ArrowUp Alt+ArrowDown Delete',
+  });
+  if (!open) {
+    const grip = element('span', { class: 'grip', 'aria-hidden': 'true',
+                                   title: 'drag to change the order' }, '⋮⋮');
+    grip.addEventListener('pointerdown', (event) => drag(
+      event, face, index, moveTo, options));
+    face.append(grip);
+  }
+  face.append(...renderFace(ui, vocabulary, rule, (side, held) => {
+    const out = Boolean(open) && open.side === side;
+    return button(held, () => onOpen({ index, side: out ? null : side }, card),
+      { class: `card-half ${side}${out ? ' out' : ''}`, tabindex: '-1',
+        'aria-label': `change the ${side === 'when' ? 'condition' : 'action'}`
+          + ` of rule ${number}` });
+  }));
+  if (other) {
+    const { push } = faceOf(vocabulary, 'do', rule.do.id);
+    face.append(button('PUSH', () => doPush(card), {
+      class: `push${push ? ' on' : ''}`, tabindex: '-1',
+      'aria-pressed': push ? 'true' : 'false',
+      'aria-label': `push: go even onto my own, rule ${number}`,
+      title: push ? 'It goes even onto your own'
+                  : 'Press to go even onto your own' }));
+  }
+  const priced = costs && price && price.rules && price.rules[index];
+  if (priced) {
+    face.append(element('span', { class: 'rule-ticks small muted' },
+      `${priced.test} + ${priced.act}`));
+  }
+  const press = () => onOpen(open ? null : { index, side: null }, card);
+  face.addEventListener('click', (event) => {
+    if (!event.target.closest('button, .grip')) press();
+  });
+  face.addEventListener('keydown', (event) => {
+    if (event.target !== face) return;
+    const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (event.altKey && by) moveTo(index + by);
+    else if (event.key === 'Enter' || event.key === ' ') press();
+    else if (event.key === 'Delete') remove();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  return face;
+}
+
 /**
- * The cards of one type's rules, and the tray beneath the one that is open.
+ * The cards of one type's rules, each a row of a page, and `saying`: the
+ * sentence of whichever is pointed at, to stand where it is always in sight.
  *
  * `options` carries the `vocabulary` the campaign has unlocked, the type's
  * `rules`, the server's `price` of them and whether to show it (`costs`),
@@ -254,243 +337,220 @@ function renderValue(ui, entry, side, value, onValue) {
  * icons is out, if either is. `onOpen(open, focus)` is told what to open, and
  * `onChange(rules, focus, open)` the whole new list each time it changes;
  * `onHold(held)` is told while a card is being dragged, when nothing may be
- * drawn again under it.
+ * drawn again under it, and `pagerOf(node)` answers what turns its pages.
  */
 export function renderCards(ui, options) {
   const { element, button } = ui;
-  const { vocabulary, rules, price, costs, open, onOpen, onChange } = options;
+  const { vocabulary, rules, onChange } = options;
   const most = (vocabulary && vocabulary.most_rules) || 16;
-  const wrap = element('div', { class: 'cards' });
   const saying = element('p', { class: 'saying', 'aria-hidden': 'true' });
-  // which card is pointed at is not worth drawing the page again for, so the
-  // sentence is written where it stands. Nothing else here is
-  const speak = (text) => {
-    saying.textContent = text;
-  };
-
   const list = element('ol', { class: 'card-list' });
   rules.forEach((rule, index) => {
-    const number = index + 1;
-    const text = sentence(vocabulary, rule);
-    const isOpen = Boolean(open) && open.index === index;
-    const card = `card/${index}`;
-    const put = (next, focus, side) => onChange(
-      withPart(rules, index, side, next), focus, { index, side: null });
-    const move = (by) => {
-      const to = index + by;
-      if (to < 0 || to >= rules.length) return;
-      onChange(moved(rules, index, by), `card/${to}`,
-               isOpen ? { index: to, side: null } : null);
+    const face = renderCard(ui, options, index);
+    // which card is pointed at is not worth drawing the page again for, so
+    // the sentence is written where it stands. Nothing else here is
+    const speak = () => {
+      saying.textContent = sentence(vocabulary, rule);
     };
-    const remove = () => onChange(
-      without(rules, index),
-      rules.length > 1 ? `card/${Math.min(index, rules.length - 2)}`
-                       : 'card/add', null);
-
-    const item = element('li', {});
-    const face = element('div', {
-      class: `rule-card${isOpen ? ' open' : ''}`, tabindex: '0',
-      role: 'group', 'data-focus': card, 'data-card': index,
-      'aria-label': `rule ${number} of ${rules.length}: ${text}`,
-      'aria-keyshortcuts': 'Enter Alt+ArrowUp Alt+ArrowDown Delete',
-    });
-    const grip = element('span', { class: 'grip', 'aria-hidden': 'true',
-                                   title: 'drag to change the order' }, '⋮⋮');
-    grip.addEventListener('pointerdown', (event) => drag(
-      event, face, index, (by) => move(by), options.onHold));
-    face.append(grip, ...renderFace(ui, vocabulary, rule, (side, held) => {
-      const out = isOpen && open.side === side;
-      return button(held, () => onOpen(
-        out ? { index, side: null } : { index, side }, card), {
-        class: `card-half ${side}${out ? ' out' : ''}`, tabindex: '-1',
-        'aria-label': `change the ${side === 'when' ? 'condition' : 'action'}`
-          + ` of rule ${number}` });
-    }));
-    const other = otherOf(vocabulary, rule.do.id);
-    if (other) {
-      const { push } = faceOf(vocabulary, 'do', rule.do.id);
-      face.append(button('PUSH', () => onChange(
-        withPart(rules, index, 'do', partFor(other)), card, open), {
-        class: `push${push ? ' on' : ''}`, tabindex: '-1',
-        'aria-pressed': push ? 'true' : 'false',
-        'aria-label': `push: go even onto my own, rule ${number}`,
-        title: push ? 'It goes even onto your own'
-                    : 'Press to go even onto your own' }));
-    }
-    const priced = costs && price && price.rules && price.rules[index];
-    if (priced) {
-      face.append(element('span', { class: 'rule-ticks small muted' },
-        `${priced.test} + ${priced.act}`));
-    }
-    face.addEventListener('click', (event) => {
-      if (event.target.closest('button') || event.target.closest('.grip')) {
-        return;
-      }
-      onOpen(isOpen ? null : { index, side: null }, card);
-    });
-    face.addEventListener('keydown', (event) => {
-      if (event.target !== face) return;
-      const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-      if (event.altKey && by) move(by);
-      else if (event.key === 'Enter' || event.key === ' ') {
-        onOpen(isOpen ? null : { index, side: null }, card);
-      } else if (event.key === 'Delete') remove();
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    // an open card has its sentence beneath it already
-    const said = isOpen ? '' : text;
-    face.addEventListener('pointerenter', () => speak(said));
-    face.addEventListener('focus', () => speak(said));
-    item.append(face);
-    if (isOpen) {
-      item.append(renderOpen(ui, { vocabulary, rule, number, open, text,
-        rules, put, move, remove, onOpen, card, other,
-        onPush: () => onChange(withPart(rules, index, 'do', partFor(other)),
-                               'rule/push', open) }));
-    }
-    list.append(item);
+    face.addEventListener('pointerenter', speak);
+    face.addEventListener('focus', speak);
+    list.append(element('li', { 'data-row': '' }, face));
   });
-  wrap.append(list);
-
   const fresh = firstRule(vocabulary);
   const full = rules.length >= most;
-  wrap.append(element('p', { class: 'card-add' },
+  const add = element('p', { class: 'card-add', 'data-row': '' },
     button('+ CARD', () => onChange(
       rules.concat([fresh]), `card/${rules.length}`,
       { index: rules.length, side: 'when', fresh: true }),
       { 'data-focus': 'card/add', disabled: !fresh || full }),
     full ? element('span', { class: 'small muted' },
-                   ` ${most} cards are the most there may be.`) : null,
-    options.more || null));
-  wrap.append(saying);
-  return wrap;
+                   `${most} cards are the most there may be.`) : null,
+    options.more || null);
+  return { cards: element('div', { class: 'cards' }, list, add), saying };
 }
 
-/** What is beneath an open card: its sentence, the tray of whichever half
-    was chosen, its numbers, and what else may be done with it. */
-function renderOpen(ui, held) {
+/** The one card that is open: `head`, the card itself, and as `rows` its
+    sentence, the tray of whichever half was chosen, its numbers, and what
+    else may be done with it. */
+export function renderOpenCard(ui, options) {
   const { element, button } = ui;
-  const { vocabulary, rule, number, rules, open, put, onOpen, card } = held;
-  const box = element('div', { class: 'card-open' });
-  box.append(element('p', { class: 'card-sentence' }, held.text));
+  const { vocabulary, rules, open, onOpen } = options;
+  const { index } = open;
+  const rule = rules[index];
+  const number = index + 1;
+  const card = `card/${index}`;
+  const hand = handOf(options, index);
+  const rows = [element('p', { class: 'card-sentence' },
+                        sentence(vocabulary, rule))];
   const halves = element('p', { class: 'card-halves' });
   for (const [side, word] of [['when', 'WHEN'], ['do', 'DO']]) {
     const out = open.side === side;
     halves.append(button(`${word} ${out ? '▴' : '▾'}`, () => onOpen(
-      { index: open.index, side: out ? null : side }, `rule/${side}`),
+      { index, side: out ? null : side }, `rule/${side}`),
       { class: 'small', 'aria-expanded': out ? 'true' : 'false',
         'aria-label': `${side === 'when' ? 'conditions' : 'actions'} for `
           + `rule ${number}`,
         'data-focus': `rule/${side}` }), ' ');
   }
-  box.append(halves);
-
+  rows.push(halves);
   if (open.side) {
     const { side } = open;
     const tray = element('div', { class: 'tray', role: 'group',
       'aria-label': side === 'when' ? 'conditions' : 'actions' });
     const now = faceOf(vocabulary, side, rule[side].id).icon;
     for (const entry of faces(vocabulary, side)) {
-      const next = partFor(entry, rule[side].value);
+      const part = partFor(entry, rule[side].value);
       tray.append(button([ruleIcon(entry.id), element('span', {},
-        words(vocabulary, side, next))], () => {
+        words(vocabulary, side, part))], () => {
         // a card just added goes on from its condition to its action
         if (open.fresh && side === 'when') {
-          held.put(next, 'rule/do', side);
-          onOpen({ index: open.index, side: 'do' },
+          hand.put({ side, part }, 'rule/do');
+          onOpen({ index, side: 'do' },
                  `tray/${faceOf(vocabulary, 'do', rule.do.id).icon}`);
-        } else put(next, next.value === undefined ? card
-                                                  : `rule/${side}/more`, side);
-      }, { class: 'tray-icon', 'data-icon': entry.id,
+        } else {
+          hand.put({ side, part }, part.value === undefined ? card
+                                                  : `rule/${side}/more`);
+        }
+      }, { class: 'tray-icon', 'data-icon': entry.id, 'data-row': '',
            'aria-pressed': entry.id === now ? 'true' : 'false',
            'data-focus': `tray/${entry.id}` }));
     }
-    box.append(tray);
+    rows.push(tray);
   }
-
   for (const side of ['when', 'do']) {
     const row = renderValue(ui, entryOf(vocabulary, side, rule[side].id),
-      side, rule[side].value,
-      (value, focus) => put({ id: rule[side].id, value }, focus, side));
-    if (row) box.append(row);
+      side, rule[side].value, (value, focus) => hand.put(
+        { side, part: { id: rule[side].id, value } }, focus));
+    if (row) rows.push(row);
   }
-
-  const last = rules.length - 1;
-  const row = element('p', { class: 'card-buttons' });
-  if (held.other) {
+  const tools = element('p', { class: 'card-buttons' });
+  if (hand.other) {
     const { push } = faceOf(vocabulary, 'do', rule.do.id);
-    row.append(button('PUSH', held.onPush, {
+    tools.append(button('PUSH', () => hand.push('rule/push'), {
       class: `small push${push ? ' on' : ''}`, 'data-focus': 'rule/push',
       'aria-pressed': push ? 'true' : 'false',
       'aria-label': 'push: go even onto my own' }), ' ');
   }
-  row.append(
-    button('▲', () => held.move(-1), { class: 'small',
-      disabled: open.index === 0, 'aria-label': `move rule ${number} up`,
+  tools.append(
+    button('▲', () => hand.moveTo(index - 1), { class: 'small',
+      disabled: index === 0, 'aria-label': `move rule ${number} up`,
       'data-focus': 'rule/up' }), ' ',
-    button('▼', () => held.move(1), { class: 'small',
-      disabled: open.index === last, 'aria-label': `move rule ${number} down`,
+    button('▼', () => hand.moveTo(index + 1), { class: 'small',
+      disabled: index === rules.length - 1,
+      'aria-label': `move rule ${number} down`,
       'data-focus': 'rule/down' }), ' ',
-    button('TAKE OUT', held.remove, { class: 'small danger',
+    button('TAKE OUT', hand.remove, { class: 'small danger',
       'aria-label': `take out rule ${number}`,
       'data-focus': 'rule/remove' }));
-  box.append(row);
-  return box;
+  rows.push(tools);
+  return { head: renderCard(ui, options, index), rows };
 }
 
-// how near its edge a list begins to scroll under a card being dragged
-const EDGE = 28;
+// how long a card is held over the button that turns the page before it does
+const DWELL = 400;
+// how far outside the cards one may be let go and still be among them
+const NEAR = 40;
 
 /**
  * Drag a card to its place by its handle: pointer events, so that a finger
- * does it as a mouse does. The card follows the pointer without the page
- * being drawn again; where it is let go is what is changed.
+ * does it as a mouse does. A likeness of the card follows the pointer without
+ * the page being drawn again, and held over the button that turns the page it
+ * turns it. Where it is let go is what is changed; let go anywhere but among
+ * the cards, it is where it was.
  */
-function drag(event, face, index, onMove, onHold) {
+function drag(event, face, index, moveTo, { onHold, pagerOf }) {
   if (event.button) return;
   event.preventDefault();
-  const item = face.parentNode;
-  const cards = [...item.parentNode.querySelectorAll('.rule-card')];
-  const middles = cards.map((card) => {
-    const box = card.getBoundingClientRect();
-    return box.top + box.height / 2;
-  });
-  const scroller = item.closest('.shop');
-  const from = { y: event.clientY,
-                 scroll: scroller ? scroller.scrollTop : 0 };
-  let to = index;
+  const list = face.closest('.card-list');
+  const pager = pagerOf ? pagerOf(face) : null;
+  const start = face.getBoundingClientRect();
+  const held = face.cloneNode(true);
+  held.classList.add('held');
+  for (const name of ['data-focus', 'data-card', 'tabindex', 'role']) {
+    held.removeAttribute(name);
+  }
+  held.setAttribute('aria-hidden', 'true');
+  Object.assign(held.style, { left: `${start.left}px`, top: `${start.top}px`,
+                              width: `${start.width}px` });
+  document.body.append(held);
+  face.classList.add('lifted');
   if (onHold) onHold(true);
-  face.classList.add('dragging');
+
+  // the other cards of the page that is shown, and where they are
+  let cards = [];
+  const measure = () => {
+    cards = [...list.querySelectorAll('.rule-card')]
+      .map((card, at) => ({ card, at, box: card.getBoundingClientRect() }))
+      .filter(({ at, box }) => box.height && at !== index);
+  };
+  measure();
+
+  let to = index;
+  let turning = null;
+  const over = (moving) => {
+    if (!pager || pager.count() < 2) return false;
+    const box = pager.turner.getBoundingClientRect();
+    return moving.clientX >= box.left && moving.clientX <= box.right
+      && moving.clientY >= box.top && moving.clientY <= box.bottom;
+  };
+  const among = ({ clientX, clientY }) => {
+    const all = cards.map(({ box }) => box);
+    // its own place counts, while it is on the page that is shown
+    const own = face.getBoundingClientRect();
+    if (own.height) all.push(own);
+    return all.length > 0
+      && clientX >= Math.min(...all.map((box) => box.left)) - NEAR
+      && clientX <= Math.max(...all.map((box) => box.right)) + NEAR
+      && clientY >= Math.min(...all.map((box) => box.top)) - NEAR
+      && clientY <= Math.max(...all.map((box) => box.bottom)) + NEAR;
+  };
+  const stopTurning = () => {
+    window.clearInterval(turning);
+    turning = null;
+  };
+  const mark = (moving) => {
+    to = index;
+    for (const { card } of cards) card.classList.remove('before', 'after');
+    if (over(moving) || !among(moving)) return;
+    const middle = start.top + start.height / 2 + moving.clientY
+      - event.clientY;
+    const passed = cards.filter(({ box }) => (
+      box.top + box.height / 2 < middle));
+    const [next] = cards.slice(passed.length);
+    const last = passed[passed.length - 1];
+    if (last) to = last.at < index ? last.at + 1 : last.at;
+    else if (next) to = next.at < index ? next.at : next.at - 1;
+    if (to === index) return;
+    if (last) last.card.classList.add('after');
+    else next.card.classList.add('before');
+  };
   const follow = (moving) => {
     if (moving.pointerId !== event.pointerId) return;
-    if (scroller) {
-      const box = scroller.getBoundingClientRect();
-      if (moving.clientY < box.top + EDGE) scroller.scrollTop -= EDGE / 3;
-      if (moving.clientY > box.bottom - EDGE) scroller.scrollTop += EDGE / 3;
+    held.style.transform = `translate(${moving.clientX - event.clientX}px, ${
+      moving.clientY - event.clientY}px)`;
+    if (!over(moving)) stopTurning();
+    else if (!turning) {
+      turning = window.setInterval(() => {
+        pager.turn();
+        measure();
+      }, DWELL);
     }
-    const gone = moving.clientY - from.y
-      + (scroller ? scroller.scrollTop - from.scroll : 0);
-    face.style.transform = `translateY(${gone}px)`;
-    const here = middles[index] + gone;
-    to = middles.filter((middle, at) => (at === index ? false
-                                                      : middle < here)).length;
-    cards.forEach((card, at) => {
-      card.classList.toggle('before', to < index && at === to);
-      card.classList.toggle('after', to > index && at === to);
-    });
+    mark(moving);
   };
-  const end = (over) => {
-    if (over.pointerId !== event.pointerId) return;
+  const end = (last) => {
+    if (last.pointerId !== event.pointerId) return;
     window.removeEventListener('pointermove', follow);
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
-    face.classList.remove('dragging');
-    face.style.transform = '';
-    for (const card of cards) card.classList.remove('before', 'after');
+    stopTurning();
+    if (last.type === 'pointerup') mark(last);
+    else to = index;
+    held.remove();
+    face.classList.remove('lifted');
+    for (const { card } of cards) card.classList.remove('before', 'after');
+    if (to === index && pager) pager.turnTo(face);
     if (onHold) onHold(false);
-    if (over.type === 'pointerup' && to !== index) onMove(to - index);
+    moveTo(to);
   };
   window.addEventListener('pointermove', follow);
   window.addEventListener('pointerup', end);
@@ -533,57 +593,38 @@ export function renderMeter(ui, price, costs) {
   return box;
 }
 
-/**
- * The C a type's rules became and the machine code that compiled to, each
- * folded shut until it is asked for. `folds` says what is open: for each of
- * `c` and `machine`, `undefined` is shut, `null` is being read, and
- * anything else is what the server answered. `onToggle(which)` opens or
- * shuts one. Neither can be edited here.
- */
-export function renderFolds(ui, name, folds, onToggle) {
-  const { element, button } = ui;
-  const wrap = element('div', { class: 'rule-folds' });
-  const fold = (which, title, body) => {
-    const held = folds[which];
-    const open = held !== undefined;
-    const box = element('div', { class: `fold fold-${which}` });
-    box.append(element('p', {}, button(
-      `${open ? '▾' : '▸'} ${title}`, () => onToggle(which),
-      { class: 'link fold-toggle', 'aria-expanded': open ? 'true' : 'false',
-        'data-focus': `${name}/fold/${which}` })));
-    if (open) {
-      box.append(held === null
-        ? element('p', { class: 'small muted' }, 'Reading it')
-        : body(held));
-    }
-    return box;
-  };
+/** The C a type's rules became, a row to a line. It is there to be read, and
+    cannot be edited here. */
+export function renderC(ui, program) {
+  const { element } = ui;
+  const table = element('table', { class: 'listing rule-c' });
+  table.append(element('thead', {}, element('tr', { 'data-row': '' },
+    element('th', { class: 'number' }, 'Line'),
+    element('th', { class: 'number' }, 'Ticks'),
+    element('th', {}, 'C'))));
+  const body = element('tbody', {});
+  for (const line of program.lines || []) {
+    body.append(element('tr', { 'data-row': '' },
+      element('td', { class: 'number' }, String(line.line)),
+      element('td', { class: 'number' },
+              line.ticks === null || line.ticks === undefined
+                ? '' : String(line.ticks)),
+      // the notes beside it stand in a column of their own where there is the
+      // width for one, which here there is not
+      element('td', {}, element('code', {},
+        line.text.replace(/ {3,}(?=\/\*)/, '  ')))));
+  }
+  table.append(body);
+  return [element('p', { class: 'small muted' },
+    'This is what the units run, written for you from the rules above. '
+    + 'It is shown to be read: change the rules and it changes.'), table];
+}
 
-  wrap.append(fold('c', `The C ${name}'s rules became`, (program) => {
-    const table = element('table', { class: 'listing rule-c' });
-    table.append(element('thead', {}, element('tr', {},
-      element('th', { class: 'number' }, 'Line'),
-      element('th', { class: 'number' }, 'Ticks'),
-      element('th', {}, 'C'))));
-    const body = element('tbody', {});
-    for (const line of program.lines || []) {
-      body.append(element('tr', {},
-        element('td', { class: 'number' }, String(line.line)),
-        element('td', { class: 'number' },
-                line.ticks === null || line.ticks === undefined
-                  ? '' : String(line.ticks)),
-        element('td', {}, element('code', {}, line.text))));
-    }
-    table.append(body);
-    return element('div', {},
-      element('p', { class: 'small muted' },
-        'This is what the units run, written for you from the rules above. '
-        + 'It is shown to be read: change the rules and it changes.'),
-      table);
-  }));
-  wrap.append(fold('machine', 'The machine code that C compiled to',
-    (machine) => element('pre', { class: 'machine small' }, machine)));
-  return wrap;
+/** The machine code that C compiled to, a row to a line. */
+export function renderMachine(ui, machine) {
+  const { element } = ui;
+  return [element('pre', { class: 'machine small' }, machine.split('\n').map(
+    (line) => element('span', { 'data-row': '' }, `${line}\n`)))];
 }
 
 // what a status is called on a card, where it is not its own words
@@ -605,7 +646,7 @@ export function renderCardsRun(ui, vocabulary, rules, trace) {
     const text = (trace && trace.rules && trace.rules[index]
       && trace.rules[index].sentence) || sentence(vocabulary, rule);
     const said = ran ? DID[ran.status] || ran.status : '';
-    list.append(element('li', {}, element('div', {
+    list.append(element('li', { 'data-row': '' }, element('div', {
       class: `rule-card${mark ? ` ${mark.css}` : ''}`, title: text },
       element('span', { class: 'said' },
               `rule ${index + 1} of ${rules.length}: ${text}`),

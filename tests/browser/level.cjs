@@ -22,28 +22,77 @@ async function until(look, what, patience = 8000) {
   }
 }
 
+/** Wait until a side that is turning in has. */
+const turnedIn = (page) => page.evaluate(() => Promise.all(
+  document.getAnimations().filter((each) => each.animationName)
+    .map((each) => each.finished.catch(() => {})))).then(() => {});
+
 const NAMES = { attack: 'attack', health: 'health', energy: 'energy',
                 compute: 'compute' };
 
-function hand(page, keys = false) {
+function hand(page, keys = false, finger = false) {
+  const work = (node, options) => (finger ? node.tap(options)
+    : node.click(options));
   const control = (focus) => page.locator(`[data-focus="${focus}"]`);
   const at = { x: 3, y: 6 };
 
+  /**
+   * Bring the control that names itself `focus` into sight, as somebody
+   * looking for it does: by putting away what is open, by flipping the
+   * screen, or by turning the page.
+   */
+  async function reach(focus) {
+    const from = Date.now();
+    for (;;) {
+      const [way, says] = await page.evaluate((wanted) => {
+        const seen = (node) => node && node.getClientRects().length > 0;
+        const nodes = [...document.querySelectorAll('[data-focus]')]
+          .filter((node) => node.dataset.focus === wanted);
+        if (nodes.some(seen)) return ['there'];
+        const away = document.querySelector('.put-away');
+        if (!nodes.length) return [seen(away) ? 'away' : 'wait'];
+        const paged = nodes[0].closest('.paged');
+        const turner = paged && paged.querySelector('.turn-page');
+        return seen(turner) ? ['page', turner.textContent] : ['flip'];
+      }, focus);
+      if (way === 'there') return;
+      check(Date.now() - from < 10000, `${focus} cannot be reached: ${way}`);
+      const by = { page: '.turn-page', flip: '.flip',
+                   // what was pressed last may still bring it
+                   away: Date.now() - from > 400 ? '.put-away' : null }[way];
+      const node = by && page.locator(by).filter({ visible: true }).first();
+      if (!node || !(await node.count())) {
+        await new Promise((go) => { setTimeout(go, 25); });
+      } else {
+        if (keys) {
+          await tabTo(page, node, `the way to ${focus}`);
+          await page.keyboard.press('Enter');
+        } else await work(node);
+        if (way === 'flip') await turnedIn(page);
+        if (way === 'page') {
+          await until(async () => await node.innerText() !== says,
+                      'the page turning');
+        }
+      }
+    }
+  }
+
   /** Work the control that names itself `focus`. */
   async function press(focus) {
+    await reach(focus);
     if (!keys) {
       const node = control(focus).first();
       // a card is pressed where it has nothing of its own to press
       if (/^card\/\d/.test(focus)) {
         const { width } = await until(() => node.boundingBox(), focus);
-        return node.click({ position: { x: width - 14, y: 14 } });
+        return work(node, { position: { x: width - 14, y: 14 } });
       }
       // one that says why it cannot is there to be pressed all the same
       if (await node.getAttribute('aria-disabled') !== 'true') {
-        return node.click();
+        return work(node);
       }
       // pressed again if the page was being drawn again just then
-      return until(() => node.click({ force: true }).then(() => true,
+      return until(() => work(node, { force: true }).then(() => true,
                                                           () => false), focus);
     }
     await tabTo(page, control(focus), focus);
@@ -52,6 +101,7 @@ function hand(page, keys = false) {
 
   /** Choose a square of the board. */
   async function square(x, y) {
+    await reach('board');
     if (keys) {
       await tabTo(page, control('board'), 'the board');
       const go = async (key, times) => {
@@ -69,11 +119,14 @@ function hand(page, keys = false) {
     const box = await until(() => page.locator(
       `.board .square[data-x="${x}"][data-y="${y}"]`).boundingBox(),
                             `the square (${x}, ${y})`);
-    return page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    return (finger ? page.touchscreen.tap : page.mouse.click).call(
+      finger ? page.touchscreen : page.mouse,
+      box.x + box.width / 2, box.y + box.height / 2);
   }
 
+  // what the type in the workshop has, whether or not it is in sight
   const figure = async (statistic) => Number(
-    await page.locator(`.stat.${statistic} .figure`).innerText());
+    await page.locator(`.stat.${statistic} .figure`).textContent());
 
   async function setTo(statistic, value) {
     for (;;) {
@@ -83,6 +136,15 @@ function hand(page, keys = false) {
       await until(async () => (await figure(statistic)) !== now,
                   `${statistic} moving from ${now}`);
     }
+  }
+
+  /** Put away what is open, and wait for the cards. */
+  async function putAway() {
+    if (await page.locator('.put-away').count()) {
+      await press(await page.locator('.put-away')
+        .getAttribute('data-focus'));
+    }
+    await page.locator('.put-away').waitFor({ state: 'detached' });
   }
 
   /** The four statistics, by way of designs that are lawful all through. */
@@ -131,13 +193,14 @@ function hand(page, keys = false) {
 
   /** Add a card for a rule, from the tray's icons. */
   async function card(rule, vocabulary) {
+    await putAway();
     const { conditions, actions } = vocabulary;
     const when = conditions.find((entry) => entry.id === rule.when.id);
     const act = actions.find((entry) => entry.id === rule.do.id);
     check(when && act, `${rule.when.id} or ${rule.do.id} is not unlocked`);
     const before = await page.locator('.rule-card').count();
     await press('card/add');
-    await page.locator('.rule-card').nth(before).waitFor();
+    await page.locator(`.rule-card.open[data-card="${before}"]`).waitFor();
     await press(`tray/${when.id}`);
     await press(`tray/${act.twin || act.id}`);
     await page.locator('.tray').waitFor({ state: 'detached' });
@@ -150,7 +213,7 @@ function hand(page, keys = false) {
     await valued('do', rule.do.value, act);
   }
 
-  return { press, square, setTo, figure, design, card, control };
+  return { press, reach, putAway, square, setTo, figure, design, card, control };
 }
 
 /** The sentences of the cards on the screen, as a reader is told them. */
@@ -192,5 +255,48 @@ function same(one, other) {
   return one === other;
 }
 
-module.exports = { army, same, formation, kept, until, hand, sentences, openLevel,
-                   skipped };
+/** What does not fit in what is on the screen, in words: to be run in
+    the page. */
+const misfits = () => {
+  const wrong = [];
+  const name = (node) => `${node.tagName.toLowerCase()}.${
+    node.getAttribute('class') || ''}${node.dataset.focus
+    ? `[${node.dataset.focus}]` : ''}`;
+  const root = document.scrollingElement;
+  if (document.body.classList.contains('loose')) wrong.push('it is loose');
+  if (root.scrollHeight > window.innerHeight
+      || root.scrollWidth > window.innerWidth) wrong.push('the page scrolls');
+  for (const node of document.body.querySelectorAll('*')) {
+    // spaces at the end of a carried line hang outside it, and are not seen
+    if (node.closest('svg, .said, .say, code') || node.tagName === 'INPUT'
+        || !node.getClientRects().length) continue;
+    const style = getComputedStyle(node);
+    if (style.visibility === 'hidden') continue;
+    if (style.display !== 'inline') {
+      // a long name is cut short with an ellipsis, and that is meant
+      const wide = node.scrollWidth > node.clientWidth + 1
+        && style.textOverflow !== 'ellipsis';
+      const high = node.scrollHeight > node.clientHeight + 1
+        && node.clientHeight > 0;
+      if (wide) wrong.push(`${name(node)} is ${node.scrollWidth} wide in ${node.clientWidth}`);
+      if (high) wrong.push(`${name(node)} is ${node.scrollHeight} high in ${node.clientHeight}`);
+    }
+    const box = node.getBoundingClientRect();
+    if (box.left < -1 || box.top < -1 || box.right > window.innerWidth + 1
+        || box.bottom > window.innerHeight + 1) {
+      wrong.push(`${name(node)} is outside the window`);
+    }
+    if (!['BUTTON', 'A'].includes(node.tagName)) continue;
+    if (node.closest('[inert]') || node.tabIndex < 0) continue;
+    const at = document.elementFromPoint(box.left + box.width / 2,
+                                         box.top + box.height / 2);
+    if (at && !node.contains(at) && !at.contains(node)
+        && !document.querySelector('.result')) {
+      wrong.push(`${name(node)} is under ${name(at)}`);
+    }
+  }
+  return wrong;
+};
+
+module.exports = { army, same, formation, kept, until, hand, sentences,
+                   openLevel, skipped, turnedIn, misfits };

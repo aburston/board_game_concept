@@ -4,9 +4,9 @@
 
 ### Requirement: Nothing In The Campaign Scrolls
 
-In a window at least 360 wide and 640 high, a level and the map of levels
-SHALL each fit the window, and neither the page nor any part of it SHALL
-scroll in either direction, whatever is open and however many types, cards or
+In a window at least 360 wide and 640 high, or at least 900 wide and 480
+high, a level and the map of levels SHALL each fit the window, and neither the
+page nor any part of it SHALL scroll in either direction, whatever is open and however many types, cards or
 levels there are. In a smaller window, or where enlarged text does not fit,
 the page SHALL scroll as a whole and nothing SHALL be cut off.
 
@@ -14,6 +14,11 @@ the page SHALL scroll as a whole and nothing SHALL be cut off.
 
 - **WHEN** a level with eight types, the chosen one with sixteen cards, is opened in a window of 360 by 640
 - **THEN** nothing on the screen scrolls, and every type, statistic and card can be reached with buttons
+
+#### Scenario: A low laptop window
+
+- **WHEN** a level is opened in a window of 1366 by 600
+- **THEN** nothing on the screen scrolls
 
 #### Scenario: Something is opened on a desktop
 

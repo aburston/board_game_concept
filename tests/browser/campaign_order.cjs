@@ -5,7 +5,7 @@
 const { walk, check, signIn, focused } = require('./walk.cjs');
 const { army, hand, openLevel, until } = require('./level.cjs');
 
-walk(async (page, { base, username, password }) => {
+walk(async (page, { base, username, many, password }) => {
   const order = async (at) => (await army(at)).types[0].rules
     .map((rule) => rule.do.id).join();
   const shown = (at, wanted) => until(async () => await order(at) === wanted,
@@ -58,6 +58,7 @@ walk(async (page, { base, username, password }) => {
     await touch.locator('.level-main').waitFor();
     const away = touch.getByRole('button', { name: 'GOT IT' });
     if (await away.count()) await away.click();
+    await hand(touch).reach('card/1');
     const session = await phone.newCDPSession(touch);
     const swipe = async (start, end) => {
       const send = (type, y) => session.send('Input.dispatchTouchEvent', {
@@ -68,21 +69,42 @@ walk(async (page, { base, username, password }) => {
       }
       await send('touchEnd');
     };
-    await until(() => touch.locator('.rule-card').nth(1)
-      .scrollIntoViewIfNeeded().then(() => true, () => false), 'the card');
     from = await middle(touch, 1, '.grip');
     to = await middle(touch, 0, '.rule-card');
     await swipe(from, to.y - 6);
     await shown(touch, 'sleep,forward');
-    // anywhere else on it, the workshop scrolls and the cards stay
-    const shop = touch.locator('.shop');
-    await shop.evaluate((node) => { node.scrollTop = 0; });
-    const box = await until(() => shop.boundingBox(), 'the workshop');
-    await swipe({ x: box.x + 60, y: box.y + box.height - 20 }, box.y + 20);
-    await until(() => shop.evaluate((node) => node.scrollTop > 20),
-                'the workshop scrolling under a finger');
+    // anywhere else on it, nothing moves: neither the cards nor the screen
+    from = await middle(touch, 1, '.rule-card');
+    await swipe(from, from.y - 200);
+    check(await touch.evaluate(() => window.scrollY
+      + document.querySelector('.shop').scrollTop) === 0,
+          'the screen scrolls under a finger');
     check(await order(touch) === 'sleep,forward',
-          'a finger that was scrolling moved a card');
+          'a finger that was not on a handle moved a card');
+
+    // --- across the pages: the last of sixteen above the first
+    await touch.goto(`${base}/#/campaign`);
+    await touch.locator('[data-focus="sign-out"]:visible').first().click();
+    await signIn(touch, base, many, password);
+    await openLevel(touch, base, 8);
+    const { reach } = hand(touch);
+    await reach('card/15');
+    const all = (await order(touch)).split(',');
+    from = await middle(touch, 15, '.grip');
+    const over = await middle(touch, 0, '.turn-page:visible');
+    const finger = (type, at) => session.send('Input.dispatchTouchEvent', {
+      type, touchPoints: at ? [at] : [] });
+    await finger('touchStart', from);
+    for (let part = 1; part <= 5; part += 1) {
+      await finger('touchMove', { x: from.x + ((over.x - from.x) * part) / 5,
+                                  y: from.y + ((over.y - from.y) * part) / 5 });
+    }
+    await until(() => touch.locator('[data-card="0"]').isVisible(),
+                'the page turning under a finger', 9000);
+    to = await middle(touch, 0, '.rule-card');
+    await finger('touchMove', { x: to.x, y: to.y - 12 });
+    await finger('touchEnd');
+    await shown(touch, [all[15], ...all.slice(0, 15)].join());
   } finally {
     await phone.close();
   }

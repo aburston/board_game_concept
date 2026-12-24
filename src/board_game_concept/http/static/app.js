@@ -96,6 +96,7 @@ export function say(message) {
     campaign's screens are drawn again far too often to be read out whole. */
 export function tell(words) {
   state.told = words;
+  document.getElementById('told').textContent = words;
 }
 
 /** Say the server has stopped answering, and go on asking for it. */
@@ -390,6 +391,10 @@ export function render() {
     && state.route.view === 'level' && Boolean(state.account)
     && state.account.kind !== 'observer';
   document.body.classList.toggle('playing', level);
+  // and so does the map, under the page's own heading
+  document.body.classList.toggle('mapping', state.route.name === 'campaign'
+    && state.route.view === 'map' && Boolean(state.account)
+    && state.account.kind !== 'observer');
   main.setAttribute('aria-live',
                     state.route.name === 'campaign' ? 'off' : 'polite');
   const told = document.getElementById('told');

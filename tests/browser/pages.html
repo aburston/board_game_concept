@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pages</title>
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; }
+  body.loose { height: auto; overflow: auto; }
+  main { height: 100%; display: flex; flex-direction: column; }
+  body.loose main { height: auto; }
+  .paged { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page-box { flex: 1; min-height: 0; }
+  .paged [hidden] { display: none !important; }
+  .tray { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.25rem; }
+  .line { border: 1px solid; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<main></main>
+<p id="told" role="status" style="position: fixed; bottom: 0; right: 0"></p>
+<script type="module">
+  import { renderPages, dividePages, pagerOf } from '/static/pages.js';
+
+  const element = (tag, attributes, ...children) => {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes || {})) {
+      node.setAttribute(name, value);
+    }
+    node.append(...children.flat().filter((child) => child !== null));
+    return node;
+  };
+  const button = (text, press, attributes) => {
+    const node = element('button', attributes, text);
+    node.addEventListener('click', press);
+    return node;
+  };
+  const line = (number, rem, attributes) => element('button', {
+    class: 'line', style: `display: block; width: 100%; height: ${rem}rem`,
+    'data-focus': `row/${number}`, 'data-number': number, ...attributes },
+    String(number));
+  const held = {};
+  // uneven rows, some in a list of their own and some side by side
+  window.draw = (many) => {
+    const rows = [];
+    let number = 0;
+    for (; number < many; number += 1) rows.push(line(number, 2 + (number % 4)));
+    const tray = element('div', { class: 'tray' });
+    for (; number < many + 7 && many > 3; number += 1) {
+      tray.append(line(number, 5, { 'data-row': '' }));
+    }
+    document.querySelector('main').replaceChildren(renderPages(
+      { element, button }, {
+        rows: [element('div', {}, rows.map((row) => {
+          row.dataset.row = '';
+          return row;
+        })), ...(many > 3 ? [tray] : [])],
+        held,
+        onTurn: (page, count) => {
+          document.getElementById('told').textContent = `${page} of ${count}`;
+        } }));
+    dividePages();
+  };
+  window.reach = (focus) => {
+    const node = document.querySelector(`[data-focus="${focus}"]`);
+    pagerOf(node).turnTo(node);
+    node.focus();
+  };
+  window.draw(20);
+</script>
+</body>
+</html>

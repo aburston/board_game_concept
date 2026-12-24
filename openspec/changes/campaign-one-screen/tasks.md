@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Write `pages.js`: divide a box's rows into pages by measured height, hide the rows of the others, draw the page button only where there is more than one, and divide again on resize. Verify with a walk over a test page: uneven rows are each seen once and in order, one page has no button, and a resize keeps the row in use in sight
 - [ ] 1.2 Turn to the page of a control when it is asked for by `data-focus`, and keep the keyboard on the page button when it is pressed, saying the page to a reader. Verify in the same walk
-- [ ] 1.3 Show every row and let the page scroll where a row cannot fit or the window is under 360 × 640. Verify at 640 × 360 and with the text at twice its size that everything can be reached
+- [ ] 1.3 Show every row and let the page scroll where a row cannot fit or the window is under the design's floor. Verify at 640 × 360 and with the text at twice its size that everything can be reached
 
 ## 2. The workshop
 
@@ -34,7 +34,7 @@
 
 ## 6. The whole of it
 
-- [ ] 6.1 Write the walk that finds scrolling: every state in the design's list, at its five sizes, with eight types and sixteen cards. Verify it fails when a box is made to scroll and when a row is lost, and passes otherwise
+- [ ] 6.1 Write the walk that finds scrolling: every state in the design's list, at its six sizes, with eight types and sixteen cards. Verify it fails when a box is made to scroll and when a row is lost, and passes otherwise
 - [ ] 6.2 Play a level at 360 × 640 from building to studying, once by finger and once from the keyboard alone. Verify with a walk for each
 - [ ] 6.3 Measure the time from a press to the screen being drawn with sixteen cards. Verify it is under 100 ms
 - [ ] 6.4 Look at every state at 360 × 640, 768 × 1024 and 1280 × 720 in screenshots, and correct what is cramped, cut off or out of line

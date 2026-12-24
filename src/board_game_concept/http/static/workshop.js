@@ -7,9 +7,11 @@
 // to think with. Everything else is the server's to refuse, in its own words.
 
 import * as api from './api.js';
-import { state, set, say, element, button } from './app.js';
+import { state, set, say, tell, element, button } from './app.js';
 import { budgetBlocks, statisticRows } from './blocks.js';
-import { change, dragging, renderHint, renderNewIcons } from './level.js';
+import { change, closeOver, dragging, openOver, putAway, renderHint,
+         renderNewIcons } from './level.js';
+import { pagerOf, renderPages } from './pages.js';
 import { renderProgramRun, renderTraceDetail } from './play.js';
 import * as rules from './rules.js';
 import { SPRITES, STATISTICS, spritePicture, statisticIcon } from './sprites.js';
@@ -31,87 +33,162 @@ const typeOf = (name) => state.campaign.army.types.find(
 const deployed = (name) => state.campaign.formation.units.filter(
   (unit) => unit.type === name);
 
+/** Rows and the pages they take, remembered by `key` while the level is
+    open. */
+function paged(key, rows, foot) {
+  const { pages } = state.campaign.level;
+  return renderPages(ui, {
+    rows: rows.filter(Boolean), foot,
+    held: pages[key] || (pages[key] = {}),
+    onTurn: (page, count) => tell(`Page ${page} of ${count}`),
+  });
+}
+
+/**
+ * Something in the workshop's place: its `heading` and the button that puts
+ * it away, over its rows. `focus` is where the keyboard goes then.
+ */
+export function renderOver(css, heading, rows, options) {
+  const { focus, away, says, foot } = options;
+  return [element('div', { class: 'over-head' }, heading,
+    button(says || 'CLOSE', () => putAway(focus), {
+      class: 'primary put-away', 'data-focus': away || 'close' })),
+  element('div', { class: `over ${css}` }, paged('over', rows, foot))];
+}
+
 /** What the workshop's place holds, whatever the level is doing. */
 export function renderWorkshop() {
-  const { level, army } = state.campaign;
+  const { level } = state.campaign;
   const shop = element('section', { class: 'shop',
                                     'aria-label': 'the workshop' });
-  // drawn again under a finger that is scrolling it, it would stop
-  shop.addEventListener('touchstart', () => dragging(true), { passive: true });
-  for (const over of ['touchend', 'touchcancel']) {
-    shop.addEventListener(over, () => dragging(false));
-  }
   if (level.phase === 'studying') {
     shop.append(...renderStudied());
     return shop;
   }
   // while a fight is shown nothing of the army can be changed
   if (level.phase !== 'building') shop.inert = true;
-  if (level.fresh) shop.append(renderNewIcons());
-  if (level.hint) shop.append(renderHint());
-  shop.append(renderTabs());
   const type = typeOf(level.type);
-  if (level.reading) shop.append(...renderEnemy(level.reading));
-  else if (level.adding || !type) shop.append(renderSprites(type));
-  else shop.append(...renderType(type, army));
+  const opened = level.over ? renderOpened(type) : null;
+  if (opened) shop.append(...opened);
+  else {
+    // what it was opened of has gone
+    if (level.over) closeOver();
+    shop.append(renderTabs());
+    if (level.reading) shop.append(...renderEnemy(level.reading));
+    else if (type) shop.append(...renderType(type));
+    else {
+      shop.append(element('h2', {}, 'Your first type'), renderSprites());
+    }
+  }
+  shop.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !level.over) return;
+    event.preventDefault();
+    shop.querySelector('.put-away').click();
+  });
   return shop;
+}
+
+/** What has been opened in the workshop's place, or null where what it was
+    opened of has gone. */
+function renderOpened(type) {
+  const { level } = state.campaign;
+  switch (level.over) {
+    case 'icons': return renderNewIcons();
+    case 'hint': return renderHint();
+    case 'sprites': return renderOver('new-type',
+      element('h2', {}, 'A new type'), [spriteTray(null, addType)],
+      { focus: 'tab/add' });
+    case 'looks': return type && renderLooks(type);
+    case 'stock': return type && renderStock(type);
+    case 'card': return type && type.rules[level.open.index]
+      ? renderOpenCard(type) : null;
+    default: return type && level.listing && renderListing(type);
+  }
 }
 
 // --- the tabs, and a new type
 
-function choose(name) {
+/** Put a type in the workshop, and in hand to be placed. */
+export function choose(name) {
   const { level } = state.campaign;
-  Object.assign(level, { type: name, reading: null, adding: false, open: null,
-                         looks: null, removing: false, picked: null,
-                         stock: false });
+  closeOver();
+  Object.assign(level, { type: name, row: null, reading: null, picked: null });
   set({});
+}
+
+// the most types there are in a row, and how many beside a button that turns
+// to the next row where there are more
+const ROW = 8;
+
+/** The types there is a row for, the chosen one among them until another row
+    is turned to, and the button that turns to it, if there are others. */
+export function typesInReach(where) {
+  const { level, army } = state.campaign;
+  const { types } = army;
+  if (types.length <= ROW) return { types, turner: null };
+  const many = ROW - 1;
+  const rows = Math.ceil(types.length / many);
+  const chosen = Math.max(types.findIndex((type) => type.name === level.type),
+                          0);
+  const row = level.row === null ? Math.floor(chosen / many)
+    : level.row % rows;
+  return { types: types.slice(row * many, (row + 1) * many),
+           turner: button('›', () => {
+             level.row = (row + 1) % rows;
+             tell(`Types, row ${level.row + 1} of ${rows}`);
+             set({});
+           }, { class: 'tab turn-row', 'data-focus': `${where}/more`,
+                'aria-label': `types, row ${row + 1} of ${rows}: `
+                  + 'show the next' }) };
 }
 
 function renderTabs() {
   const { level, army } = state.campaign;
   const row = element('div', { class: 'tabs', role: 'group',
                                'aria-label': 'your types' });
-  for (const type of army.types) {
-    const on = !level.reading && !level.adding && type.name === level.type;
+  const { types, turner } = typesInReach('tab');
+  for (const type of types) {
+    const on = !level.reading && type.name === level.type;
     row.append(button(spritePicture(type.sprite), () => choose(type.name), {
       class: `tab${on ? ' on' : ''}`, 'aria-label': type.name,
       title: type.name, 'aria-pressed': on ? 'true' : 'false',
       'data-focus': on ? 'tab' : `tab/${type.name}` }));
   }
+  if (turner) row.append(turner);
   if (army.next_room) {
     row.append(element('span', { class: 'small muted army-full' },
       `Level ${army.next_room} makes room for another type.`));
   } else if (army.types.length) {
     row.append(button('+ TYPE', () => {
-      Object.assign(level, { adding: !level.adding, reading: null,
-                             picked: null });
+      openOver('sprites');
+      Object.assign(level, { reading: null, picked: null });
+      state.campaign.focus = 'close';
       set({});
-    }, { class: `tab add${level.adding ? ' on' : ''}`,
-         'aria-label': 'add a type', 'data-focus': 'tab/add',
-         'aria-expanded': level.adding ? 'true' : 'false' }));
+    }, { class: 'tab add', 'aria-label': 'add a type',
+         'data-focus': 'tab/add', 'aria-expanded': 'false' }));
   }
   return row;
 }
 
-/** Every sprite, to begin a type with. */
-function renderSprites(instead) {
+/** Every sprite, to begin the first type with. */
+function renderSprites() {
+  return paged('sprites', [
+    element('p', { class: 'small muted' }, 'Choose how it looks.'),
+    spriteTray(null, addType)]);
+}
+
+function addType(sprite) {
   const { level } = state.campaign;
-  const box = element('section', { class: 'panel new-type' });
-  box.append(element('h2', {}, instead ? 'A new type' : 'Your first type'),
-             element('p', { class: 'small muted' }, 'Choose how it looks.'));
-  box.append(spriteTray(null, (sprite) => {
-    if (level.making) return;
-    level.making = true;
-    change(null, async () => {
-      try {
-        const made = await api.addCampaignType({ ...START, sprite });
-        choose(made.type.name);
-      } finally {
-        level.making = false;
-      }
-    }, null, 'tab');
-  }));
-  return box;
+  if (level.making) return;
+  level.making = true;
+  change(null, async () => {
+    try {
+      const made = await api.addCampaignType({ ...START, sprite });
+      choose(made.type.name);
+    } finally {
+      level.making = false;
+    }
+  }, null, 'tab');
 }
 
 function spriteTray(now, onChoose) {
@@ -119,7 +196,7 @@ function spriteTray(now, onChoose) {
                                 'aria-label': 'sprites' });
   for (const sprite of Object.keys(SPRITES)) {
     tray.append(button(spritePicture(sprite), () => onChoose(sprite), {
-      class: 'sprite-choice', 'aria-label': named(sprite),
+      class: 'sprite-choice', 'aria-label': named(sprite), 'data-row': '',
       title: named(sprite), 'data-focus': `sprite/${sprite}`,
       'aria-pressed': now ? String(sprite === now) : null }));
   }
@@ -148,41 +225,72 @@ function changeType(type, changes, focus) {
         for (const unit of deployed(name)) unit.type = changes.name;
         formation.types_used = formation.types_used.map(
           (each) => (each === name ? changes.name : each));
-        state.campaign.level.type = changes.name;
+        const { level } = state.campaign;
+        level.type = changes.name;
+        level.pages[`type/${changes.name}`] = level.pages[`type/${name}`];
       }
       Object.assign(type, changes);
     }, focus);
 }
 
-function renderType(type, army) {
+/** What the cards of a type are drawn with, all of them or one. */
+function cardOptions(type) {
+  const { level, vocabulary } = state.campaign;
+  return {
+    vocabulary, rules: type.rules, price: type.price, costs: level.costs,
+    open: level.over === 'card' ? level.open : null, onHold: dragging,
+    pagerOf,
+    onChange: (next, focus, open) => {
+      showCard(open);
+      changeType(type, { rules: next }, focus);
+    },
+    onOpen: (open, focus) => {
+      if (!open) {
+        putAway(focus);
+        return;
+      }
+      showCard(open);
+      state.campaign.focus = focus;
+      set({});
+    },
+  };
+}
+
+/** Have this card open, or none. */
+function showCard(open) {
+  const { level } = state.campaign;
+  if (open) {
+    if (level.over !== 'card') openOver('card');
+    level.open = open;
+  } else if (level.over === 'card') closeOver();
+}
+
+const opener = (what, focus) => () => {
+  openOver(what);
+  state.campaign.focus = focus || 'close';
+  set({});
+};
+
+function renderType(type) {
   const { level, vocabulary } = state.campaign;
   const { name } = type;
-  const made = [renderName(type)];
-  if (level.looks) made.push(renderLooks(type, army));
   const statistics = element('div', { class: 'stats' });
   for (const statistic of Object.keys(STATISTICS)) {
     statistics.append(renderStatistic(type, statistic));
   }
-  made.push(statistics, renderBudget());
-
+  const rows = [statistics, renderBudget()];
+  const all = (foot) => [renderName(type), paged(`type/${name}`, rows, foot)];
   if (type.compute < 1) {
-    made.push(element('p', { class: 'small muted no-controller' },
+    rows.push(element('p', { class: 'small muted no-controller' },
       'With no compute it cannot think: it stands where it is and strikes '
       + 'back when struck. Give it a point of compute to give it cards.'));
-    return made;
+    return all();
   }
-  const changeRules = (next, focus, open) => {
-    level.open = open || null;
-    changeType(type, { rules: next }, focus);
-  };
   const tools = element('span', { class: 'card-tools' });
   if ((vocabulary.doctrines || []).length) {
-    tools.append(button('Stock', () => {
-      level.stock = !level.stock;
-      set({});
-    }, { class: 'small', 'data-focus': 'stock',
-         'aria-label': 'start from a stock doctrine',
-         'aria-expanded': level.stock ? 'true' : 'false' }));
+    tools.append(button('Stock', opener('stock'),
+      { class: 'small', 'data-focus': 'stock',
+        'aria-label': 'start from a stock doctrine' }));
   }
   if (type.rules.length) {
     tools.append(button('Costs', () => {
@@ -191,28 +299,33 @@ function renderType(type, army) {
     }, { class: 'small', 'data-focus': 'costs',
          'aria-label': 'what thinking costs',
          'aria-pressed': level.costs ? 'true' : 'false' }));
-  }
-  if (!type.rules.length) {
-    made.push(element('p', { class: 'small no-cards' },
+  } else {
+    rows.push(element('p', { class: 'small no-cards' },
       'It has no cards, so it stands where it is put. Each turn a unit does '
       + 'the first of its cards that it can.'));
   }
-  made.push(rules.renderCards(ui, {
-    vocabulary, rules: type.rules, price: type.price, costs: level.costs,
-    open: level.open, onChange: changeRules, onHold: dragging, more: tools,
-    onOpen: (open, focus) => {
-      level.open = open;
-      state.campaign.focus = focus;
-      set({});
-    },
-  }));
-  if (level.stock) made.push(renderStock(type, changeRules));
+  const { cards, saying } = rules.renderCards(ui,
+    { ...cardOptions(type), more: tools });
+  rows.push(cards);
   if (type.rules.length) {
-    made.push(rules.renderMeter(ui, type.price, level.costs));
-    made.push(rules.renderFolds(ui, name, level.folds[name] || {},
-                                (which) => toggleFold(name, which)));
+    rows.push(rules.renderMeter(ui, type.price, level.costs),
+      element('p', { class: 'listings' },
+        button('The C', () => openListing(name, 'c'),
+          { class: 'small', 'data-focus': `${name}/fold/c`,
+            'aria-label': `the C ${name}'s rules became` }),
+        button('Machine code', () => openListing(name, 'machine'),
+          { class: 'small', 'data-focus': `${name}/fold/machine`,
+            'aria-label': 'the machine code that C compiled to' })));
   }
-  return made;
+  return all(saying);
+}
+
+/** One card, with everything that can be changed of it. */
+function renderOpenCard(type) {
+  const { level } = state.campaign;
+  const { head, rows } = rules.renderOpenCard(ui, cardOptions(type));
+  return renderOver('changing', head, rows,
+                    { focus: `card/${level.open.index}` });
 }
 
 function renderName(type) {
@@ -222,19 +335,15 @@ function renderName(type) {
     element('strong', { class: 'name' }, type.name),
     element('span', { class: 'small muted' }, `×${many}`),
     button('Edit', () => {
-      level.looks = level.looks ? null : { name: type.name,
-                                           symbol: type.symbol };
-      level.removing = false;
-      set({});
+      level.looks = { name: type.name, symbol: type.symbol };
+      opener('looks')();
     }, { class: 'small', 'data-focus': 'looks',
-         'aria-label': `name, look or remove ${type.name}`,
-         'aria-expanded': level.looks ? 'true' : 'false' }));
+         'aria-label': `name, look or remove ${type.name}` }));
 }
 
 /** A type's name, symbol and sprite, and removing it. */
-function renderLooks(type, army) {
-  const { level } = state.campaign;
-  const box = element('section', { class: 'panel looks' });
+function renderLooks(type) {
+  const { level, army } = state.campaign;
   const typed = (label, key, most) => {
     const input = element('input', { type: 'text', maxlength: most,
       autocomplete: 'off', 'data-focus': `looks/${key}` });
@@ -262,14 +371,14 @@ function renderLooks(type, army) {
     }
     changeType(type, wanted, 'looks/save');
   });
-  box.append(form, spriteTray(type.sprite,
-    (sprite) => changeType(type, { sprite }, `sprite/${sprite}`)));
+  const rows = [form, spriteTray(type.sprite,
+    (sprite) => changeType(type, { sprite }, `sprite/${sprite}`))];
 
   if (level.removing) {
     const levels = type.used_in.map((key) => (
       key.startsWith('doctrine-') ? key.slice('doctrine-'.length) : key));
-    box.append(element('div', { class: 'notice confirm-remove',
-                                role: 'alert' },
+    rows.push(element('div', { class: 'notice confirm-remove',
+                               role: 'alert' },
       element('p', {}, levels.length
         ? `${type.name}'s units will leave the formation of level `
           + `${levels.join(', ')}.` : `Remove ${type.name} and its cards?`),
@@ -277,8 +386,8 @@ function renderLooks(type, army) {
         button(`Remove ${type.name}`, () => {
           change(null, () => api.removeCampaignType(type.name), () => {
             army.types.splice(army.types.indexOf(type), 1);
-            Object.assign(level, { looks: null, removing: false, open: null,
-              type: army.types.length ? army.types[0].name : null });
+            closeOver();
+            level.type = army.types.length ? army.types[0].name : null;
           }, 'tab');
         }, { class: 'danger', 'data-focus': 'remove/confirm' }), ' ',
         button('Keep it', () => {
@@ -287,13 +396,14 @@ function renderLooks(type, army) {
           set({});
         }, { 'data-focus': 'remove/keep' }))));
   } else {
-    box.append(element('p', {}, button('Remove this type', () => {
+    rows.push(element('p', {}, button('Remove this type', () => {
       level.removing = true;
       state.campaign.focus = 'remove/keep';
       set({});
     }, { class: 'danger small', 'data-focus': 'remove' })));
   }
-  return box;
+  return renderOver('looks', element('strong', { class: 'name' }, type.name),
+                    rows, { focus: 'looks' });
 }
 
 /**
@@ -366,63 +476,56 @@ function renderBudget() {
         ? ` · ${used} of ${formation.types_allowed} types` : ''));
 }
 
-function renderStock(type, changeRules) {
-  const { level, vocabulary } = state.campaign;
-  const box = element('section', { class: 'panel stock',
-                                   'aria-label': 'stock doctrines' });
-  box.append(element('p', { class: 'small' }, type.rules.length
-    ? 'These would take the place of its cards.' : 'Start from one of these.'));
+function renderStock(type) {
+  const { vocabulary } = state.campaign;
+  const { onChange } = cardOptions(type);
+  const rows = [element('p', { class: 'small' }, type.rules.length
+    ? 'These would take the place of its cards.' : 'Start from one of these.')];
   for (const doctrine of vocabulary.doctrines) {
-    box.append(button([element('strong', {}, doctrine.name),
-                       element('span', { class: 'small' }, doctrine.says)],
+    rows.push(button([element('strong', {}, doctrine.name),
+                      element('span', { class: 'small' }, doctrine.says)],
       () => {
-        level.stock = false;
-        changeRules(structuredClone(doctrine.rules), 'card/0');
+        closeOver();
+        onChange(structuredClone(doctrine.rules), 'card/0');
       }, { class: 'doctrine', 'data-focus': `stock/${doctrine.name}` }));
   }
-  return box;
+  return renderOver('stock', element('h2', {}, 'Stock doctrines'), rows,
+                    { focus: 'stock' });
 }
 
-// --- the C and the machine code, folded until they are asked for
+// --- the C and the machine code, read when they are asked for
 
-async function readFold(name, which) {
-  const { folds } = state.campaign.level;
-  const read = which === 'c' ? (await api.readTypeC(name)).program
-    : (await api.readTypeMachine(name)).machine;
-  if (folds[name] && folds[name][which] !== undefined) folds[name][which] = read;
-}
-
-/** Read again whatever is open of the type in the workshop. */
-export async function readFolds() {
-  const { level } = state.campaign;
-  const open = level.folds[level.type] || {};
-  await Promise.all(Object.keys(open).map(async (which) => {
-    try {
-      await readFold(level.type, which);
-    } catch {
-      // a type that has lost its cards has neither any more
-      delete open[which];
-    }
-  }));
-}
-
-async function toggleFold(name, which) {
-  const { folds } = state.campaign.level;
-  const open = folds[name] || (folds[name] = {});
-  if (open[which] !== undefined) {
-    delete open[which];
-    set({});
-    return;
-  }
-  open[which] = null;
-  set({});
+/** Read again what is open of the type in the workshop, if anything is. */
+export async function readListing() {
+  const { listing } = state.campaign.level;
+  if (!listing) return;
   try {
-    await readFold(name, which);
+    listing.read = listing.which === 'c'
+      ? (await api.readTypeC(listing.name)).program
+      : (await api.readTypeMachine(listing.name)).machine;
   } catch (error) {
-    delete open[which];
+    // a type that has lost its cards has neither any more
+    if (state.campaign.level.listing !== listing) return;
     say(error.message);
+    putAway(null);
   }
+}
+
+async function openListing(name, which) {
+  state.campaign.level.listing = { name, which, read: null };
+  opener(which)();
+  await readListing();
   set({});
+}
+
+function renderListing(type) {
+  const { which, read } = state.campaign.level.listing;
+  const title = which === 'c' ? `${type.name}: the C`
+    : `${type.name}: machine code`;
+  return renderOver('listed', element('strong', { class: 'name' }, title),
+    read === null ? [element('p', { class: 'small muted' }, 'Reading it')]
+      : which === 'c' ? rules.renderC(ui, read) : rules.renderMachine(ui, read),
+    { focus: `${type.name}/fold/${which}` });
 }
 
 // --- an opposing type, and a unit being studied
@@ -430,14 +533,14 @@ async function toggleFold(name, which) {
 function renderEnemy(name) {
   const type = state.campaign.briefing.opponent.types.find(
     (each) => each.name === name);
-  return [element('section', { class: 'enemy' },
+  return [element('section', { class: 'enemy over' },
     element('div', { class: 'type-name' }, spritePicture(type.sprite),
       element('strong', { class: 'name' }, type.name),
-      element('span', { class: 'tag' }, 'theirs')),
+      element('span', { class: 'tag' }, 'theirs')), paged(`enemy/${name}`, [
     statisticRows({ attack: type.attack, health: type.health,
                     energy: type.energy }),
     element('p', { class: 'small muted not-shown' },
-      'How it thinks is not shown.'))];
+      'How it thinks is not shown.')]))];
 }
 
 function renderStudied() {
@@ -460,13 +563,25 @@ function renderStudied() {
   const fought = ours && level.fight.types.find(
     (type) => type.name === typeName);
   const number = unit && unit.number ? ` ${unit.number}` : '';
-  const made = [element('div', { class: 'type-name' },
+  const head = element('div', { class: 'type-name' },
     spritePicture((unit || fought || {}).sprite),
     element('strong', { class: 'name' }, `${typeName || name}${number}`),
     ours ? null : element('span', { class: 'tag' }, 'theirs'),
     unit ? element('span', { class: 'small muted' },
       `at (${unit.x}, ${unit.y})${unit.flag ? ', with the flag' : ''}`)
-      : null)];
+      : null);
+  if (state.replay.showC && ours && trace) {
+    return [element('div', { class: 'over-head' },
+      element('strong', { class: 'name' }, `${typeName}${number}: the C`),
+      button('CLOSE', () => {
+        state.campaign.focus = 'study/c';
+        set({ replay: { ...state.replay, showC: false } });
+      }, { class: 'primary put-away', 'data-focus': 'close' })),
+    element('div', { class: 'over listed' }, paged(`ran/${level.studied}`,
+      [renderProgramRun(record, trace)]))];
+  }
+  const made = [];
+  const all = () => [head, paged(`study/${level.studied}`, made)];
   if (unit) {
     made.push(statisticRows({ attack: unit.attack, health: unit.health,
                               energy: unit.energy },
@@ -478,7 +593,7 @@ function renderStudied() {
   if (!ours) {
     made.push(element('p', { class: 'small muted not-shown' },
                       'Its cards and how it thinks are not shown.'));
-    return made;
+    return all();
   }
   const cards = (fought && fought.rules) || [];
   if (trace && trace.slept) {
@@ -494,13 +609,10 @@ function renderStudied() {
   } else made.push(element('p', { class: 'small muted' }, 'It had no cards.'));
   if (trace) {
     made.push(renderTraceDetail(trace));
-    const open = Boolean(state.replay.showC);
-    made.push(element('p', {}, button(
-      `${open ? '▾' : '▸'} The C these cards became, with what ran`,
-      () => set({ replay: { ...state.replay, showC: !open } }),
-      { class: 'link fold-toggle', 'data-focus': 'study/c',
-        'aria-expanded': open ? 'true' : 'false' })));
-    if (open) made.push(renderProgramRun(record, trace));
+    made.push(element('p', {}, button('The C, with what ran', () => {
+      state.campaign.focus = 'close';
+      set({ replay: { ...state.replay, showC: true } });
+    }, { class: 'small', 'data-focus': 'study/c' })));
   }
-  return made;
+  return all();
 }
