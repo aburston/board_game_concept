@@ -124,7 +124,7 @@ export function wayOut(context, kinds) {
   limiter.release.value = 0.12;
   // the limiter makes up for what it takes, and a blow begins before it acts
   const last = context.createGain();
-  last.gain.value = 0.45;
+  last.gain.value = 0.55;
   master.connect(limiter);
   limiter.connect(last);
   last.connect(context.destination);

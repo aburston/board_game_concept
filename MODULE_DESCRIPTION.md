@@ -568,7 +568,15 @@ it.
     for: a replay that is driven, and a showing that plays once),
     `beat.js` (when they are shown: a steady 120 beats to the minute, counted
     from one origin), `board.js` (the SVG board, and the slide of its units
-    from one turn into the next), `sprites.js` (every picture, as rows of
+    from one turn into the next),
+    `voices.js` (the pulses, triangle and noise every sound is made of, and
+    the way out with its limiter), `sounds.js` (each sound as rows of notes,
+    and which of them a turn has), `sound.js` (whether there may be sound, how
+    loud, and when it is heard), `sound-control.js` (the speaker button, its
+    panel, `M`, and hearing what is pressed), `music.js` (what the music plays
+    on each step, a plain function; the tempo is `TEMPO` in `beat.js`, which
+    moves the music and the turns together), `soundtrack.js` (the music being
+    played, whose clock the turns follow), `sprites.js` (every picture, as rows of
     characters: the sprites, digits, icons, marks and heading letters),
     `blocks.js` (a number as countable blocks, for the board and the lists),
     `lobby.js`, `armoury.js` (designing types

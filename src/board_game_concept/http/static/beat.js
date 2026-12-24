@@ -55,6 +55,22 @@ export function lead(at) {
 export function unled() { led = false; }
 
 /**
+ * How far one clock is from another, from readings that each are a little out.
+ *
+ * Answers a function that takes a reading and gives the distance to go by: it
+ * leans towards each reading and no more, unless the clocks have come apart,
+ * as when one of them was stopped.
+ */
+export function steady() {
+  let held = null;
+  return (reading) => {
+    held = held === null || Math.abs(reading - held) > 60 ? reading
+      : held + (reading - held) * 0.05;
+    return held;
+  };
+}
+
+/**
  * The half beat a turn is due at: `beats` after the one the last was shown at,
  * or if that has gone by, the next there is. Whole beats only, unless a turn
  * is shorter than one.

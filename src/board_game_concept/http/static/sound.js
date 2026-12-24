@@ -8,19 +8,23 @@
 // Moments are the page's, as `performance.now()` tells them, and a sound is
 // placed so that it is heard at its moment and not merely begun then.
 
+import { steady } from './beat.js';
 import { SOUNDS } from './sounds.js';
 import { sound, wayOut } from './voices.js';
 
 const KEPT = 'board-game/sound';
 
 // the volumes a browser that has not been told otherwise begins with
-const FIRST = { effects: 0.5, off: false };
+const FIRST = { effects: 0.5, music: 0.4, off: false };
 
 const Context = window.AudioContext || window.webkitAudioContext;
 
 let context = null;
 let out = null;
 let broken = !Context;
+// how far the page's clock is from the audio's, and who wants to be told
+let apart = null;
+let told = { up: () => {}, sounded: () => {} };
 // until when a press may still be bringing the sound up
 let starting = 0;
 
@@ -77,6 +81,10 @@ export function start() {
       starting = performance.now() + 300;
       context.resume().catch(() => {});
     }
+    // what is resumed is running only once this has said so
+    context.onstatechange = () => {
+      if (context.state === 'running') told.up();
+    };
   } catch {
     broken = true;
     context = null;
@@ -86,15 +94,28 @@ export function start() {
 const running = () => context && (context.state === 'running'
   || performance.now() < starting);
 
-/** When, in the audio's own seconds, is what is heard at a moment. */
-function audioTime(moment) {
+/** What the music needs of here: the context and the places it goes into. */
+export const audio = () => context && { context, into: out.into };
+
+/** Be told when the sound comes `up`, and of whatever is `sounded` and when. */
+export function whenSounded(listener) { told = listener; }
+
+/** What to add to the audio's time to have the page's, in milliseconds. */
+function between() {
+  if (!apart) apart = steady();
   const at = context.getOutputTimestamp && context.getOutputTimestamp();
   if (at && at.performanceTime > 0 && at.contextTime > 0) {
-    return at.contextTime + (moment - at.performanceTime) / 1000;
+    return apart(at.performanceTime - at.contextTime * 1000);
   }
   const late = context.outputLatency || context.baseLatency || 0;
-  return context.currentTime + (moment - performance.now()) / 1000 - late;
+  return apart(performance.now() + (late - context.currentTime) * 1000);
 }
+
+/** When, in the audio's own seconds, is what is heard at a moment. */
+export const audioTime = (moment) => (moment - between()) / 1000;
+
+/** And at which moment something the audio is to play is heard. */
+export const pageTime = (time) => time * 1000 + between();
 
 /** Sound something by its name, now or at a moment to come. */
 export function play(name, { at = performance.now(), shift = 0 } = {}) {
@@ -110,6 +131,7 @@ export function play(name, { at = performance.now(), shift = 0 } = {}) {
     broken = true;
     return;
   }
+  told.sounded(name, time);
   // what was sounded and when, for whoever looks: the browser's own record
   performance.mark(`sound:${name}`, { startTime: at });
 }

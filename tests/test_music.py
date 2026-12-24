@@ -1,0 +1,182 @@
+"""The music, run under Node: `music.js` is a function from a step to notes.
+
+That it keeps time with the turns is held in a browser, by `music.cjs`. Here
+is what it plays: that nothing is left to chance, that it is in one key, that
+every army has a melody of its own, and that it does not go round too soon.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from board_game_concept.service import campaign as campaigns
+
+STATIC = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), 'src', 'board_game_concept', 'http', 'static')
+NODE = shutil.which('node')
+
+pytestmark = pytest.mark.skipif(NODE is None, reason='node is not installed')
+
+
+def ask(tmp_path, body, given=None):
+    """Run `body` with the module as `music` and `given`, for its answer."""
+    (tmp_path / 'package.json').write_text('{"type": "module"}')
+    for name in ('music.js', 'beat.js'):
+        shutil.copy(os.path.join(STATIC, name), tmp_path)
+    (tmp_path / 'given.json').write_text(json.dumps(given))
+    (tmp_path / 'run.js').write_text(
+        "import fs from 'node:fs';\n"
+        "const music = await import('./music.js');\n"
+        "const beat = await import('./beat.js');\n"
+        "const given = JSON.parse(fs.readFileSync('given.json', 'utf8'));\n"
+        f"const out = await (async () => {{ {body} }})();\n"
+        "console.log(JSON.stringify(out));\n")
+    done = subprocess.run([NODE, 'run.js'], cwd=tmp_path, text=True,
+                          capture_output=True, check=False, timeout=60)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def standing(step):
+    """A level as its fight begins: its opponent and its reference army."""
+    units = []
+    ours = campaigns.reference_setup(step)
+    theirs = campaigns.doctrine_setup(step.opponent, step.base,
+                                      campaigns.OPPONENT_SEAT)
+    for player, setup in ((1, theirs), (2, ours)):
+        designs = {design['name']: design for design in setup['types']}
+        for unit in setup['units']:
+            design = designs[unit['type']]
+            units.append({'player': player, 'x': unit['x'], 'y': unit['y'],
+                          **{key: design[key]
+                             for key in ('attack', 'health', 'energy')}})
+    return units
+
+
+STEPS = [step for step in campaigns.ladder() if step.number]
+
+
+def test_every_move_of_every_army_is_another_melody(tmp_path):
+    """Each unit of each level's army, taken to each square nobody is on."""
+    same = ask(tmp_path, """
+      const same = [];
+      for (const units of given) {
+        const was = JSON.stringify(music.melody(units));
+        units.forEach((unit, index) => {
+          for (let x = 0; x < 8; x += 1) for (let y = 0; y < 8; y += 1) {
+            if (units.some((each) => each.x === x && each.y === y)) continue;
+            const moved = units.map((each, at) => (
+              at === index ? { ...each, x, y } : each));
+            if (JSON.stringify(music.melody(moved)) === was) {
+              same.push([given.indexOf(units), index, x, y]);
+            }
+          }
+        });
+      }
+      return same;""", [standing(step) for step in STEPS])
+    assert same == []
+
+
+def test_a_melody_is_the_same_for_the_same_start(tmp_path):
+    """In whatever order its units are listed, and as either seat is told."""
+    one, other = ask(tmp_path, """return [music.melody(given),
+        music.melody(given.slice().reverse())];""", standing(STEPS[-1]))
+    assert one == other
+    assert any(one)
+
+
+def test_every_melody_has_notes_enough_and_they_are_in_the_key(tmp_path):
+    tunes = ask(tmp_path, "return given.map(music.melody);",
+                [standing(step) for step in STEPS])
+    for tune in tunes:
+        notes = [each['note'] for each in tune if each]
+        assert len(notes) >= 5
+        assert len(set(notes)) >= 3
+        assert {note % 12 for note in notes} <= {9, 0, 2, 4, 7}
+
+
+def test_all_there_is_to_hear_is_in_the_key(tmp_path):
+    stray = ask(tmp_path, """
+      const tune = music.melody(given);
+      const stray = [];
+      for (let step = 0; step < 16 * 48; step += 1) {
+        for (const each of music.notesAt(step, { tune, playing: true,
+                                                 fighting: true })) {
+          if (each.voice !== 'noise' && each.part !== 'kick'
+              && ![9, 11, 0, 2, 4, 5, 7].includes(each.note % 12)) {
+            stray.push([step, each.part, each.note]);
+          }
+        }
+      }
+      return stray;""", standing(STEPS[0]))
+    assert stray == []
+
+
+@pytest.mark.parametrize('playing', ['false', 'true'])
+def test_no_eight_bars_are_followed_by_the_same_eight(tmp_path, playing):
+    again = ask(tmp_path, f"""
+      const how = {{ tune: music.melody(given), playing: {playing} }};
+      const bar = (number) => JSON.stringify(Array.from({{ length: 16 }},
+        (_, at) => music.notesAt(number * 16 + at, how)));
+      const bars = Array.from({{ length: 112 }}, (_, number) => bar(number));
+      return Array.from({{ length: 96 }}, (_, from) => from).filter((from) =>
+        bars.slice(from, from + 8).join() === bars.slice(from + 8, from + 16)
+          .join());""", standing(STEPS[0]))
+    assert again == []
+
+
+def test_what_comes_in_as_turns_play_and_with_fighting(tmp_path):
+    sparse, playing, fighting = ask(tmp_path, """
+      const tune = music.melody(given);
+      const parts = (how) => [...new Set(Array.from({ length: 64 }, (_, step) =>
+        music.notesAt(step, { tune, ...how })).flat()
+        .map((each) => each.part))].sort();
+      return [parts({}), parts({ playing: true }),
+              parts({ playing: true, fighting: true })];""",
+                                    standing(STEPS[0]))
+    assert sparse == ['drone', 'pulse']
+    assert playing == ['bass', 'drone', 'kick', 'melody', 'pulse']
+    assert set(fighting) - set(playing) == {'hat', 'clap', 'arpeggio'}
+
+
+def test_there_is_a_kick_on_every_beat(tmp_path):
+    kicks = ask(tmp_path, """
+      return Array.from({ length: 32 }, (_, step) => step).filter((step) =>
+        music.notesAt(step, { playing: true }).some(
+          (each) => each.part === 'kick'));""")
+    assert kicks == list(range(0, 32, 4))
+
+
+def test_the_music_is_told_nothing_of_what_is_to_come():
+    """It has no import by which it could ask, and what is told of a turn is
+    told as the turn is shown."""
+    def source(name):
+        with open(os.path.join(STATIC, name), encoding='utf-8') as file:
+            return file.read()
+    assert 'import' not in source('music.js').replace('important', '')
+    imported = {line.split("'")[1] for line in source('soundtrack.js')
+                .splitlines() if "from './" in line}
+    assert imported == {'./beat.js', './music.js', './sound.js', './voices.js'}
+    turns = source('turns.js')
+    assert turns.count('turnPlayed(') == 1
+    said = turns.index('turnPlayed(')
+    assert said < turns.index('show(answer.turn)') < said + 200
+
+
+def test_two_clocks_that_run_apart_are_kept_together(tmp_path):
+    """Ten minutes, one clock a ten-thousandth fast, and each reading of it
+    out by up to six milliseconds."""
+    worst = ask(tmp_path, """
+      const apart = beat.steady();
+      let worst = 0;
+      for (let tick = 0; tick < 10 * 60 * 40; tick += 1) {
+        const time = tick * 25;
+        const truth = 5000 + time * 0.0001;
+        const held = apart(truth + ((tick * 7) % 13) - 6);
+        if (tick > 80) worst = Math.max(worst, Math.abs(held - truth));
+      }
+      return worst;""")
+    assert worst < 10

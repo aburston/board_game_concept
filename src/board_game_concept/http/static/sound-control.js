@@ -48,7 +48,7 @@ function turnOff(off) {
   if (!off) play('choose');
 }
 
-const KINDS = [['effects', 'Effects']];
+const KINDS = [['music', 'Music'], ['effects', 'Effects']];
 
 function build() {
   const box = panel();

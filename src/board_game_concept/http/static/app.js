@@ -13,6 +13,7 @@
 import * as api from './api.js';
 import { play as playSound } from './sound.js';
 import { inPanel, putSoundAway } from './sound-control.js';
+import { wantMusic } from './soundtrack.js';
 import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
@@ -382,6 +383,13 @@ window.addEventListener('keydown', (event) => {
 }, true);
 window.addEventListener('keyup', () => window.setTimeout(letGo, 0), true);
 
+/** Whether a screen has music: the campaign, and a game that is replayed. */
+function hasMusic(name) {
+  if (!state.account) return false;
+  if (name === 'campaign') return state.account.kind !== 'observer';
+  return name === 'play' && Boolean(state.game && state.game.outcome);
+}
+
 export function render() {
   owed = pressed && state.route.name === 'campaign';
   if (owed) return;
@@ -425,6 +433,7 @@ export function render() {
   }
   const screen = screens[name] || renderLobby;
   main.replaceChildren(screen());
+  wantMusic(hasMusic(name));
   // drawn here rather than by a screen, because losing the server is not
   // something one screen has and the others do not
   if (state.offline) main.prepend(renderOffline());

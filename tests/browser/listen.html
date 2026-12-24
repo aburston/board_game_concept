@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listen to the game</title>
+<!--
+  Everything the game sounds like, to be judged by ear: no test can.
+  From the top of the repository run `python -m http.server`, and open
+  http://localhost:8000/tests/browser/listen.html. The tempo is `TEMPO` in
+  `beat.js`.
+-->
+<style>
+  body { margin: 0; padding: 1rem; background: #05060d; color: #e8ecfa; font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+  h2 { font-size: 1rem; margin: 1.2rem 0 0.4rem; color: #a3acca; }
+  button { font: inherit; padding: 0.5rem 0.8rem; margin: 0 0.3rem 0.4rem 0; background: #0b0e1a; color: inherit; border: 2px solid #66719a; cursor: pointer; }
+  button[aria-pressed="true"] { background: #5b9dff; border-color: #5b9dff; color: #05060d; font-weight: 700; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  label { display: grid; grid-template-columns: 5rem 1fr; gap: 0.5rem; align-items: center; max-width: 24rem; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 2px solid #232a42; }
+  p { color: #a3acca; margin: 0.3rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Listen to the game</h1>
+  <p>Press PLAY TURNS for the drop, then FIGHTING. Units leave on the kick and meet halfway to the next.</p>
+  <div id="transport"></div>
+  <canvas id="field" width="448" height="56" aria-hidden="true"></canvas>
+  <h2>Melody, from where the armies stand</h2><div id="tunes"></div>
+  <div id="tempos" hidden><h2>Tempo</h2></div>
+  <h2>Volume</h2><div id="volumes"></div>
+  <h2>Sounds</h2><div id="sounds"></div>
+</main>
+<script type="module">
+// the parts of the page's own that make sound
+const from = '../../src/board_game_concept/http/static';
+const engine = Object.fromEntries(await Promise.all(
+  ['beat', 'sounds', 'sound', 'soundtrack'].map(
+    async (name) => [name, await import(`${from}/${name}.js`)])));
+
+// each unit as its player, square, attack, health and energy
+const ARMIES = {
+  'Level 1': [
+    [1, 3, 0, 0, 6, 1], [2, 3, 7, 2, 4, 10]],
+  'Level 2': [
+    [1, 3, 0, 10, 10, 10], [2, 2, 7, 0, 1, 1], [2, 3, 6, 5, 1, 10],
+    [2, 3, 7, 5, 1, 10]],
+  'Level 3': [
+    [1, 0, 0, 1, 10, 5], [1, 0, 1, 0, 10, 0], [1, 1, 1, 0, 10, 0],
+    [1, 2, 1, 0, 10, 0], [2, 3, 7, 2, 4, 10], [2, 3, 6, 5, 6, 12],
+    [2, 4, 6, 5, 6, 12]],
+  'Level 4': [
+    [1, 2, 1, 2, 4, 10], [1, 4, 1, 2, 4, 10], [1, 6, 1, 2, 4, 10],
+    [1, 3, 0, 1, 10, 5], [2, 3, 7, 4, 10, 10], [2, 3, 6, 5, 6, 12],
+    [2, 4, 6, 5, 6, 12], [2, 2, 6, 5, 6, 12]],
+  'Stock armies': [
+    [1, 0, 1, 1, 4, 2], [1, 1, 1, 1, 4, 2], [1, 2, 1, 3, 6, 12],
+    [1, 3, 1, 5, 10, 15], [1, 4, 1, 5, 10, 15], [1, 5, 1, 3, 6, 12],
+    [1, 6, 1, 1, 4, 2], [1, 7, 1, 1, 4, 2], [1, 0, 0, 2, 4, 10],
+    [1, 1, 0, 0, 2, 12], [1, 2, 0, 0, 10, 0], [1, 3, 0, 1, 10, 5],
+    [1, 4, 0, 1, 10, 5], [1, 5, 0, 0, 10, 0], [1, 6, 0, 0, 2, 12],
+    [1, 7, 0, 2, 4, 10], [2, 0, 6, 1, 4, 2], [2, 1, 6, 1, 4, 2],
+    [2, 2, 6, 3, 6, 12], [2, 3, 6, 5, 10, 15], [2, 4, 6, 5, 10, 15],
+    [2, 5, 6, 3, 6, 12], [2, 6, 6, 1, 4, 2], [2, 7, 6, 1, 4, 2],
+    [2, 0, 7, 2, 4, 10], [2, 1, 7, 0, 2, 12], [2, 2, 7, 0, 10, 0],
+    [2, 3, 7, 1, 10, 5], [2, 4, 7, 1, 10, 5], [2, 5, 7, 0, 10, 0],
+    [2, 6, 7, 0, 2, 12], [2, 7, 7, 2, 4, 10]]};
+
+const unit = ([player, x, y, attack, health, energy]) => (
+  { player, x, y, attack, health, energy });
+const at = (id) => document.getElementById(id);
+const add = (box, text, press) => {
+  const node = document.createElement('button');
+  node.textContent = text;
+  node.addEventListener('click', press);
+  box.append(node);
+  return node;
+};
+const press = (node, is) => node.setAttribute('aria-pressed', String(is));
+
+const now = { music: false, turns: false, fighting: false,
+              army: Object.keys(ARMIES)[0], shown: -1 };
+const up = () => {
+  engine.sound.start();
+  // the context answers a moment after it is asked
+  return new Promise((go) => { setTimeout(go, 80); });
+};
+
+const music = add(at('transport'), 'MUSIC', async () => {
+  now.music = !now.music;
+  await up();
+  engine.soundtrack.wantMusic(now.music);
+  if (!now.music) turns(false);
+  draw();
+});
+const turns = async (is) => {
+  now.turns = is;
+  if (is) {
+    now.music = true;
+    await up();
+    engine.soundtrack.wantMusic(true);
+    engine.soundtrack.musicFrom(ARMIES[now.army].map(unit));
+    const first = engine.beat.halfFrom(performance.now() + 1, 2);
+    engine.soundtrack.turnsPlay(engine.beat.timeOf(first));
+    now.shown = first - 2;
+  } else engine.soundtrack.turnsStop();
+  draw();
+};
+const playing = add(at('transport'), 'PLAY TURNS', () => turns(!now.turns));
+const fighting = add(at('transport'), 'FIGHTING', () => {
+  now.fighting = !now.fighting;
+  draw();
+});
+const tunes = Object.keys(ARMIES).map((name) => add(at('tunes'), name, () => {
+  now.army = name;
+  engine.soundtrack.musicFrom(ARMIES[name].map(unit));
+  draw();
+}));
+for (const name of Object.keys(engine.sounds.SOUNDS)) {
+  add(at('sounds'), name, async () => {
+    await up();
+    engine.sound.play(name);
+  });
+}
+for (const kind of ['music', 'effects']) {
+  const label = document.createElement('label');
+  const slider = Object.assign(document.createElement('input'), {
+    type: 'range', min: 0, max: 100, value: engine.sound.volumes[kind] * 100 });
+  slider.addEventListener('input', () => engine.sound.setVolumes(
+    { [kind]: slider.value / 100, off: false }));
+  label.append(kind, slider);
+  at('volumes').append(label);
+}
+
+function draw() {
+  press(music, now.music);
+  press(playing, now.turns);
+  press(fighting, now.fighting);
+  tunes.forEach((node) => press(node, node.textContent === now.army));
+}
+draw();
+
+// two units that walk up to each other and away again, a square a turn
+const pen = at('field').getContext('2d');
+const place = (turn) => [0, 1, 2, 3, 2, 1][((turn % 6) + 6) % 6];
+let struck = 0;
+function frame() {
+  const time = performance.now();
+  const { timeOf, HALF } = engine.beat;
+  if (now.turns && time >= timeOf(now.shown + 2)) {
+    now.shown += 2;
+    engine.soundtrack.turnPlayed(now.fighting);
+    if (now.fighting) {
+      const meet = place(now.shown / 2) === 3;
+      engine.sound.play(meet ? 'explosion' : 'strike',
+                        { at: timeOf(now.shown) + HALF,
+                          shift: ((now.shown / 2) % 5) - 2 });
+      struck = timeOf(now.shown) + HALF;
+    }
+  }
+  const turn = now.shown / 2;
+  const gone = Math.min(Math.max((time - timeOf(now.shown)) / HALF, 0), 1);
+  const x = place(turn - 1) + (place(turn) - place(turn - 1)) * gone ** 2;
+  pen.fillStyle = '#05060d';
+  pen.fillRect(0, 0, 448, 56);
+  pen.strokeStyle = '#232a42';
+  for (let square = 0; square < 8; square += 1) {
+    pen.strokeRect(square * 56 + 1, 1, 54, 54);
+  }
+  const lit = now.fighting && time > struck && time < struck + 120;
+  for (const [where, colour] of [[x, '#3dff8b'], [7 - x, '#ff5ad1']]) {
+    pen.fillStyle = lit ? '#f2c14e' : colour;
+    pen.fillRect(where * 56 + 14, 14, 28, 28);
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

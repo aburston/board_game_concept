@@ -1,0 +1,215 @@
+// The music being played: the audio's clock, what is told to it, and the way
+// out it has of its own.
+//
+// While it plays it keeps the time. Its notes are placed on the audio's clock
+// a little ahead, and `beat.js` is told when each beat will be heard, so that
+// turns are shown to what is heard. It goes on through a fight, before it and
+// after it, and is never begun again in between.
+//
+// It is told of a turn as that turn is shown and never before, though later
+// ones may have been read by then.
+
+import { BEAT, halfFrom, lead, timeOf, unled } from './beat.js';
+import { BAR, STEPS_A_BEAT, melody, notesAt, openness } from './music.js';
+import { audio, audioTime, pageTime, volumes, whenSounded } from './sound.js';
+import { sound } from './voices.js';
+
+// a step, in the audio's seconds
+const STEP = BEAT / STEPS_A_BEAT / 1000;
+// how far ahead notes are placed, and how often it is looked to
+const AHEAD = 0.12;
+const LOOK = 25;
+const FADE = 1.5;
+// how many turns there has been fighting for after the last with any
+const LINGERS = 4;
+
+let wanted = false;     // whether the screen that is up has music
+let way = null;         // the nodes it goes out by, made once for a context
+let zero = null;        // when step 0 was, in the audio's seconds, or null
+let next = 0;           // the first step not yet placed
+let timer = null;
+let leaves = null;      // when it will have faded, or null
+
+let tune = null;
+// from which step turns play and there is fighting, and until which
+const never = () => ({ from: Infinity, until: Infinity });
+let turns = never();
+let blows = never();
+let since = Infinity;   // turns shown since the last that was fought in
+
+const within = (span, step) => step >= span.from && step < span.until;
+const stepTime = (step) => zero + step * STEP;
+const nextBar = () => Math.ceil(next / BAR) * BAR;
+
+function wayFor(context, into) {
+  if (way && way.context === context) return way;
+  const gain = () => context.createGain();
+  // everything but the drums goes by the pump, which dips at every kick, and
+  // the pulse and the melody by the filter first
+  way = { context, fade: gain(), duck: gain(), pump: gain(), drums: gain(),
+          filter: context.createBiquadFilter() };
+  way.filter.type = 'lowpass';
+  way.filter.Q.value = 7;
+  way.filter.connect(way.pump);
+  way.pump.connect(way.duck);
+  way.drums.connect(way.duck);
+  way.duck.connect(way.fade);
+  way.fade.connect(into.music);
+  way.fade.gain.value = 0;
+  return way;
+}
+
+const BY = { kick: 'drums', hat: 'drums', clap: 'drums', pulse: 'filter',
+             melody: 'filter', arpeggio: 'filter', drone: 'pump',
+             bass: 'pump' };
+
+/** Place the notes of a step, or those of it that `wants` says. */
+function place(step, how, wants = () => true) {
+  const { context } = way;
+  const time = Math.max(stepTime(step), context.currentTime);
+  way.filter.frequency.setTargetAtTime(
+    350 * 2 ** (openness(step) * 3.6), time, STEP);
+  if (volumes.off || !volumes.music) return;
+  for (const each of notesAt(step, how)) {
+    if (!wants(each)) continue;
+    sound(context, way[BY[each.part]], time,
+          { ...each, length: each.length * STEP });
+    if (each.part === 'kick' && each.voice === 'triangle') {
+      way.pump.gain.cancelScheduledValues(time);
+      way.pump.gain.setValueAtTime(0.3, time);
+      way.pump.gain.linearRampToValueAtTime(1, time + STEP * 3);
+      performance.mark('music:kick', { startTime: pageTime(time) });
+    }
+  }
+}
+
+const knownAt = (step) => ({ tune, playing: within(turns, step),
+                             fighting: within(blows, step) });
+
+function stop() {
+  window.clearInterval(timer);
+  timer = null;
+  zero = null;
+  leaves = null;
+  turns = never();
+  blows = never();
+  unled();
+}
+
+function look() {
+  const { context } = audio() || {};
+  if (!context || context.state !== 'running') {
+    // it is held where it is, and the page keeps the time meanwhile
+    unled();
+    return;
+  }
+  if (leaves !== null && context.currentTime > leaves) {
+    stop();
+    return;
+  }
+  lead(pageTime(zero));
+  // whatever kept this from being looked to, what is past is left out
+  const late = Math.ceil((context.currentTime - zero) / STEP);
+  next = Math.max(next, late);
+  while (stepTime(next) < context.currentTime + AHEAD) {
+    place(next, knownAt(next));
+    next += 1;
+  }
+}
+
+/** Begin on the beat the turns are being shown on, if any are. */
+function begin() {
+  const { context, into } = audio();
+  wayFor(context, into);
+  zero = audioTime(timeOf(halfFrom(performance.now() + 200, 2)));
+  next = 0;
+  since = Infinity;
+  timer = window.setInterval(look, LOOK);
+  look();
+}
+
+function fadeTo(value, seconds) {
+  const { currentTime } = way.context;
+  const { gain } = way.fade;
+  gain.cancelScheduledValues(currentTime);
+  gain.setTargetAtTime(value, currentTime, seconds / 4);
+}
+
+/**
+ * Say whether the screen that is up has music. Asked at every draw, and where
+ * nothing has changed nothing is done.
+ */
+export function wantMusic(is) {
+  wanted = is;
+  const { context } = audio() || {};
+  if (!context || context.state !== 'running') return;
+  if (wanted && timer === null) {
+    begin();
+    fadeTo(1, 0.8);
+  } else if (wanted && leaves !== null) {
+    leaves = null;
+    fadeTo(1, 0.8);
+  } else if (!wanted && timer !== null && leaves === null) {
+    leaves = context.currentTime + FADE;
+    fadeTo(0, FADE);
+  }
+}
+
+/** The audio has come up, or come back: play if it is wanted. */
+whenSounded({
+  up: () => wantMusic(wanted),
+  // room is made for what matters more
+  sounded: (name, time) => {
+    const [to, length] = { explosion: [0.55, 0.35], flag: [0.3, 0.9],
+                           won: [0.2, 1.6], lost: [0.2, 1.9],
+                           drawn: [0.2, 1.6], stalemate: [0.2, 1.6] }[name]
+      || [1, 0];
+    if (!length || timer === null) return;
+    const { gain } = way.duck;
+    gain.cancelScheduledValues(time);
+    gain.setTargetAtTime(to, time, 0.01);
+    gain.setTargetAtTime(1, time + length, 0.15);
+  },
+});
+
+// --- what it is told of the turns
+
+/** The armies as a fight begins, which its melody is taken from. */
+export function musicFrom(units) {
+  tune = units.length ? melody(units) : null;
+}
+
+/** Turns will play, the first shown at this moment. */
+export function turnsPlay(at) {
+  if (timer === null) return;
+  const from = Math.max(Math.round((audioTime(at) - zero) / STEP), 0);
+  // still playing out the bar of the last, it only goes on
+  const already = turns;
+  turns = { from, until: Infinity };
+  since = Infinity;
+  blows = never();
+  // some of its steps may be placed already, without what comes in now
+  for (let step = from; step < next; step += 1) {
+    if (within(already, step)) continue;
+    place(step, knownAt(step),
+          ({ part }) => !['drone', 'pulse'].includes(part));
+  }
+  if (already.until > from) turns.from = Math.min(already.from, from);
+}
+
+/** A turn is shown, with fighting in it or none. */
+export function turnPlayed(fought) {
+  if (timer === null) return;
+  since = fought ? 0 : since + 1;
+  if (fought && !within(blows, next)) blows = { from: next, until: Infinity };
+  else if (since >= LINGERS && blows.until === Infinity) {
+    blows.until = nextBar();
+  }
+}
+
+/** Turns play no more: what came in with them leaves as the bar ends. */
+export function turnsStop() {
+  if (timer === null || turns.until !== Infinity) return;
+  turns.until = nextBar();
+  blows.until = Math.min(blows.until, turns.until);
+}

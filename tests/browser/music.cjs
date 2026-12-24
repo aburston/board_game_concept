@@ -1,0 +1,228 @@
+// The music and the turns keep together.
+//
+// Every kick leaves a mark at the moment it is heard, and every sound of a
+// fight one of its own. Turns are watched as they come on the screen, and set
+// against them: at every speed, with answers that are slow, when the music is
+// brought in while they play, and where there is no more of it.
+
+const { walk, check, signIn, turnShown } = require('./walk.cjs');
+const { hand, openLevel, until } = require('./level.cjs');
+
+const watch = (page) => page.evaluate(() => {
+  performance.clearMarks();
+  const seen = [];
+  window.seen = seen;
+  const look = () => {
+    if (window.seen !== seen) return;
+    const label = document.querySelector('.turn-label strong, .turn-now');
+    const turn = label && /^Turn \d+$/.test(label.textContent)
+      ? Number(label.textContent.slice(5)) : null;
+    const last = seen[seen.length - 1];
+    if (turn !== null && (!last || last.turn !== turn)) {
+      seen.push({ turn, at: performance.now() });
+    }
+    requestAnimationFrame(look);
+  };
+  look();
+});
+const marks = (page, start) => page.evaluate((wanted) => performance
+  .getEntriesByType('mark').filter((each) => each.name.startsWith(wanted))
+  .map((each) => each.startTime), start);
+const passed = (page, turn, timeout = 40000) => page.waitForFunction(
+  (wanted) => window.seen.some((each) => each.turn >= wanted), turn,
+  { polling: 20, timeout });
+const off = (time, beats, length = 500) => {
+  const from = (time - beats[0]) / length;
+  return (from - Math.round(from)) * length;
+};
+
+/** Every turn after the first is on a beat, and the beats never change. */
+async function together(page, what, { half = false, skip = 1 } = {}) {
+  const turns = (await page.evaluate(() => window.seen)).slice(skip);
+  const kicks = await marks(page, 'music:kick');
+  check(kicks.length > 3, `${what}: there were ${kicks.length} kicks`);
+  kicks.slice(1).forEach((at, index) => {
+    const gap = at - kicks[index];
+    check(Math.abs(gap - 500) < 12, `${what}: a beat lasted ${gap} ms`);
+  });
+  for (const { turn, at } of turns) {
+    const late = off(at, kicks, half ? 250 : 500);
+    check(Math.abs(late) < 50,
+          `${what}: turn ${turn} is ${Math.round(late)} ms from its beat`);
+  }
+  return { turns, kicks };
+}
+
+walk(async (page, { base, username, password, seat, part }) => {
+  await page.addInitScript(() => {
+    window.contexts = [];
+    window.begun = 0;
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor(...given) { super(...given); window.contexts.push(this); }
+    };
+    // and how far anything is turned down, which is how room is made
+    window.dips = [];
+    const { setTargetAtTime } = AudioParam.prototype;
+    AudioParam.prototype.setTargetAtTime = function turn(to, ...given) {
+      window.dips.push(to);
+      return setTargetAtTime.call(this, to, ...given);
+    };
+    const { start } = AudioScheduledSourceNode.prototype;
+    AudioScheduledSourceNode.prototype.start = function begin(...given) {
+      window.begun += 1;
+      return start.apply(this, given);
+    };
+  });
+  await signIn(page, base, username, password);
+  const volume = async (kind, value) => {
+    await page.locator('button.speaker:visible').click();
+    await page.locator(`#sound-panel input[name="${kind}"]`)
+      .evaluate((node, to) => {
+        node.value = String(to);
+        node.dispatchEvent(new Event('input'));
+      }, value);
+    await page.keyboard.press('Escape');
+  };
+  const from = async (speed) => {
+    await page.goto(`${base}/#/play/stock/${seat}`);
+    await page.locator('.turn-label').waitFor();
+    await page.keyboard.press('Home');
+    await turnShown(page, 0);
+    await page.locator('.speed').selectOption(String(speed));
+    // the music has come up
+    await page.waitForTimeout(500);
+  };
+  const play = () => page.locator('.replay-buttons .primary').click();
+
+  if (part === 'fight') {
+    await openLevel(page, base, 1);
+    await page.waitForTimeout(700);
+    await watch(page);
+    await hand(page).press('fight');
+    await page.locator('.result').waitFor({ timeout: 25000 });
+    await page.waitForTimeout(2300);
+    const { turns, kicks } = await together(page, 'a fight', { skip: 0 });
+    check(Math.abs(kicks[0] - turns[0].at) < 50,
+          `the kick came in ${Math.round(kicks[0] - turns[0].at)
+          } ms from the first turn`);
+    // out again within a bar of the end
+    const last = turns[turns.length - 1].at;
+    const after = kicks[kicks.length - 1] - last;
+    check(after < 2600, `there was a kick ${after} ms after the end`);
+    await page.evaluate(() => performance.clearMarks());
+    await page.waitForTimeout(1200);
+    check(!(await marks(page, 'music:kick')).length,
+          'the kick goes on with no turns playing');
+    return;
+  }
+
+  if (part === 'long') {
+    await from(2);
+    await watch(page);
+    await play();
+    await passed(page, 70);
+    const { kicks } = await together(page, 'seventy turns');
+    const falls = (await marks(page, 'sound:explosion')).length;
+    const dips = await page.evaluate(
+      () => window.dips.filter((to) => to === 0.55).length);
+    check(falls && dips === falls,
+          `the music made room ${dips} times for ${falls} explosions`);
+    const strikes = await marks(page, 'sound:strike');
+    check(strikes.length > 5, 'there was no fighting');
+    for (const at of strikes) {
+      // up to four begin a hair apart
+      const late = off(at - 250, kicks);
+      check(late > -20 && late < 65,
+            `a strike is ${Math.round(late)} ms from halfway`);
+    }
+    return;
+  }
+
+  if (part === 'speeds') {
+    await page.route('**/turns/9', async (route) => {
+      await new Promise((go) => { setTimeout(go, 1700); });
+      await route.continue();
+    });
+    await from(1);
+    await watch(page);
+    await play();
+    await passed(page, 3);
+    await page.locator('.speed').selectOption('4');
+    await passed(page, 14);
+    await page.locator('.speed').selectOption('0.5');
+    await passed(page, 16);
+    await together(page, 'every speed and a late turn', { half: true });
+    // paused, it is sparse within a bar, and goes on from there
+    await page.locator('.replay-buttons .primary').click();
+    await page.waitForTimeout(2200);
+    await watch(page);
+    await page.waitForTimeout(700);
+    check(!(await marks(page, 'music:kick')).length, 'a pause has a kick');
+    await page.locator('.speed').selectOption('2');
+    await play();
+    await passed(page, 20);
+    await together(page, 'playing again');
+    return;
+  }
+
+  if (part === 'brought in') {
+    // turned down to nothing the turns keep their pace, and it comes in on it
+    await from(2);
+    await volume('music', 0);
+    await watch(page);
+    await play();
+    await passed(page, 5);
+    check(!(await marks(page, 'music:kick')).length, 'music at nothing plays');
+    await volume('music', 60);
+    await passed(page, 14);
+    const { turns } = await together(page, 'music brought in');
+    turns.slice(1).forEach(({ turn, at }, index) => check(
+      Math.abs(at - turns[index].at - 500) < 60,
+      `turn ${turn} came after ${Math.round(at - turns[index].at)} ms`));
+    // taken away from under them: the page keeps the time itself
+    await page.evaluate(() => { window.gone = window.seen.length; });
+    await page.evaluate(() => window.contexts[0].suspend());
+    await passed(page, 22);
+    const later = (await page.evaluate(() => window.seen.slice(window.gone)));
+    later.slice(1).forEach(({ turn, at }, index) => {
+      check(turn === later[index].turn + 1, `turn ${turn} followed ${
+        later[index].turn}`);
+      check(Math.abs(at - later[index].at - 500) < 60,
+            `without music turn ${turn} took ${Math.round(
+              at - later[index].at)} ms`);
+    });
+    return;
+  }
+
+  // --- which screens have it
+  const notes = async () => {
+    await page.evaluate(() => { window.begun = 0; });
+    await page.waitForTimeout(600);
+    return page.evaluate(() => window.begun);
+  };
+  await page.goto(`${base}/#/campaign`);
+  await page.locator('.place:visible').first().waitFor();
+  await until(async () => await notes() > 2, 'music on the map');
+  await openLevel(page, base, 1);
+  check(await notes() > 2, 'no music on a level');
+  await page.goto(`${base}/#/lobby`);
+  await page.locator('.campaign-entry').waitFor();
+  await page.waitForTimeout(2000);
+  check(await notes() === 0, 'music in the lobby');
+  await page.goto(`${base}/#/play/stock/${seat}`);
+  await page.locator('.turn-label').waitFor();
+  await page.waitForTimeout(300);
+  check(await notes() > 2, 'no music with a replay');
+  await page.goto(`${base}/#/play/open/${seat}`);
+  await page.getByText('Game open').first().waitFor();
+  await page.waitForTimeout(2000);
+  check(await notes() === 0, 'music with a game that is not resolved');
+  await page.goto(`${base}/#/campaign`);
+  await page.locator('.place:visible').first().waitFor();
+  check(await notes() > 2, 'the music does not come back');
+  await page.getByRole('button', { name: 'sign out' }).click();
+  await page.getByLabel('Username').first().waitFor();
+  await page.waitForTimeout(2000);
+  check(await notes() === 0, 'music with nobody signed in');
+});

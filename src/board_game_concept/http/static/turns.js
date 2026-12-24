@@ -17,6 +17,7 @@ import { wantsStillness } from './board.js';
 import { marksFrom } from './play.js';
 import { play as playSound } from './sound.js';
 import { soundsOf } from './sounds.js';
+import { musicFrom, turnPlayed, turnsPlay, turnsStop } from './soundtrack.js';
 import { BEAT, HALF, arrival, begin, dueAfter, halfFrom, isLed, timeOf } from './beat.js';
 
 // --- the last thing asked for
@@ -167,12 +168,20 @@ const seen = () => new Promise((wake) => {
  * The first is shown at once where nothing else keeps time and `at` is not
  * given, and otherwise on the first beat after `at`.
  *
+ * The music is told that turns play, of each as it is shown, and that they no
+ * longer do.
+ *
  * Answers a function that stops it without a word to anybody.
  */
 function march({ turns, beats, read, asking, at, show, done, failed }) {
   let over = false;
   let held = new Map();
   let way = asking();
+  const stop = () => {
+    if (over) return;
+    over = true;
+    turnsStop();
+  };
   const ask = (index) => {
     if (asking() !== way) {
       held = new Map();
@@ -198,9 +207,10 @@ function march({ turns, beats, read, asking, at, show, done, failed }) {
       else if (isLed()) half = halfFrom(time, 2);
       else {
         begin(time);
+        turnsPlay(time);
         return 0;
       }
-      if (timeOf(half) <= time + 1) return half;
+      if (last === null) turnsPlay(timeOf(half));
       // the first beat is settled once: it is not put off by looking again
       if (last === null) {
         while (!over && performance.now() < timeOf(half) - 1) {
@@ -209,6 +219,7 @@ function march({ turns, beats, read, asking, at, show, done, failed }) {
         await seen();
         return half;
       }
+      if (timeOf(half) <= time + 1) return half;
       await sleep(timeOf(half) - time);
     }
   };
@@ -223,8 +234,9 @@ function march({ turns, beats, read, asking, at, show, done, failed }) {
         try {
           answer = await ask(index);
         } catch (error) {
-          if (!over) failed(error);
-          over = true;
+          if (over) return;
+          stop();
+          failed(error);
           return;
         }
         if (over) return;
@@ -238,13 +250,14 @@ function march({ turns, beats, read, asking, at, show, done, failed }) {
       }
       held.delete(index);
       shown = timeOf(last);
+      turnPlayed(marksFrom(answer.turn.events).size > 0);
       show(answer.turn);
       if (over) return;
     }
-    over = true;
+    stop();
     done();
   })();
-  return () => { over = true; };
+  return stop;
 }
 
 /** How many beats a turn is, at a speed in turns a second. */
@@ -266,13 +279,23 @@ export function play(game) {
   const rest = turns.filter((turn) => at === last || turn > at);
   if (!watched || !rest.length) return;
   begin();
+  // the melody is of the first turn the armies are on, wherever it is played
+  // from. Without it there is only no melody
+  const { reader } = watched;
+  const opening = reader.readTurn(turns.find((turn) => turn > 0) || turns[0],
+                                  false, null)
+    .then((answer) => musicFrom(answer.turn.units), () => musicFrom([]));
   halt = march({
     turns: rest,
     // the first comes on the next beat, and not on this one
     at: performance.now() + 1,
     beats: () => beatsAt(state.replay.speed),
-    read: async (turn) => watched.reader.readTurn(
-      turn, state.replay.known, state.replay.seat || null),
+    read: async (turn) => {
+      const answer = watched.reader.readTurn(turn, state.replay.known,
+                                             state.replay.seat || null);
+      await opening;
+      return answer;
+    },
     asking: () => `${Boolean(state.replay.known)}/${state.replay.seat || ''}`,
     show: (record) => {
       // it was stopped, or its screen is gone
@@ -316,7 +339,12 @@ export function showThrough({ read, turns, until, beats, show, done, failed }) {
   const all = turns.filter((turn) => turn <= until);
   let last = null;
   let stop = march({
-    turns: all, read, asking: () => '', beats: () => beats, failed,
+    turns: all, asking: () => '', beats: () => beats, failed,
+    read: async (turn) => {
+      const answer = await read(turn);
+      if (turn === all[0]) musicFrom(answer.turn.units);
+      return answer;
+    },
     show: (record) => {
       hear(record, last, arrival(beats));
       last = record.turn;

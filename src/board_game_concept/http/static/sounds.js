@@ -7,7 +7,7 @@
 
 export const SOUNDS = {
   // what is pressed
-  press: [{ voice: 'pulse12', at: 0, for: 35, note: 88, gain: 0.16 }],
+  press: [{ voice: 'pulse12', at: 0, for: 35, note: 88, gain: 0.24 }],
   choose: [{ voice: 'pulse25', at: 0, for: 40, note: 76, gain: 0.16 },
            { voice: 'pulse25', at: 45, for: 60, note: 81, gain: 0.16 }],
   lift: [{ voice: 'triangle', at: 0, for: 90, note: 57, to: 69, gain: 0.5 }],
@@ -17,12 +17,12 @@ export const SOUNDS = {
             { voice: 'pulse50', at: 100, for: 110, note: 45, gain: 0.2,
               hold: 0.6 }],
   // what is fought
-  strike: [{ voice: 'noise', at: 0, for: 60, note: 74, to: 62, gain: 0.34 },
-           { voice: 'pulse12', at: 0, for: 55, note: 81, to: 57, gain: 0.26 }],
-  explosion: [{ voice: 'noise', at: 0, for: 400, note: 60, to: 28, gain: 0.6,
+  strike: [{ voice: 'noise', at: 0, for: 60, note: 74, to: 62, gain: 0.75 },
+           { voice: 'pulse12', at: 0, for: 55, note: 81, to: 57, gain: 0.6 }],
+  explosion: [{ voice: 'noise', at: 0, for: 400, note: 60, to: 28, gain: 0.95,
                 hold: 0.1 },
               { voice: 'triangle', at: 0, for: 300, note: 52, to: 26,
-                gain: 0.8, hold: 0.1 }],
+                gain: 1, hold: 0.1 }],
   flag: [{ voice: 'pulse25', at: 0, for: 130, note: 81, gain: 0.3, hold: 0.5 },
          { voice: 'pulse25', at: 120, for: 130, note: 76, gain: 0.3, hold: 0.5 },
          { voice: 'pulse25', at: 240, for: 130, note: 72, gain: 0.3, hold: 0.5 },
