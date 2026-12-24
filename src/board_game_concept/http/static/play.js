@@ -194,12 +194,9 @@ function renderReplayBoard(game, record) {
     known,
     hint: true,
     anyUnit: true,
-    healthOf: (unit) => ({ now: Number(unit.health),
-                           full: Number(unit.type_health) || null }),
-    energyOf: (unit) => (Number.isFinite(Number(unit.type_energy))
-      && Number(unit.type_energy) > 0
-      ? { now: Number(unit.energy), full: Number(unit.type_energy) }
-      : null),
+    showPlayers: watching || (game.players || []).length > 2,
+    // which of its two pictures a sprite is drawn with
+    turn: record.turn,
     // a click on any unit opens its trace, where this seat is entitled to
     // one, and otherwise says what the unit is
     onUnit: (unit) => {
@@ -690,7 +687,8 @@ function renderSetupBoard(game) {
       && entry.x !== null && entry.y !== null)
     .map((entry) => ({
       player: entry.player, name: entry.unit, type: entry.type,
-      symbol: entry.symbol || '?', attack: entry.attack,
+      symbol: entry.symbol || '?', sprite: entry.sprite,
+      number: entry.number, attack: entry.attack,
       health: entry.health, energy: entry.energy, x: entry.x, y: entry.y,
       pending: true,
     }));
@@ -699,6 +697,8 @@ function renderSetupBoard(game) {
     mine: game.number,
     flags: game.flags || [],
     watching: game.number === 1000 || game.number === 0,
+    showPlayers: game.number === 1000 || game.number === 0
+      || (game.players || []).length > 2,
   }));
   return card;
 }

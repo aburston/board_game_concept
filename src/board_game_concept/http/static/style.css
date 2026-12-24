@@ -40,12 +40,6 @@
   --danger-soft: #2c1210;
   --focus: #ffffff;
 
-  /* how much of something is left, drawn round a unit: its energy and its
-     health. Not a player's colour - a level is not an owner */
-  --level-full: #6fc584;
-  --level-low: #e2b04a;
-  --level-spent: #ff6b6b;
-
   --square: 3.25rem;
   --radius: 0;
   --gap: 1rem;
@@ -213,8 +207,8 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   cursor: not-allowed;
 }
 .board .square:focus-visible { outline: none; }
-.board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; }
-.board .selected { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; }
+.board .cursor { fill: none; stroke: var(--focus); stroke-width: 3; pointer-events: none; }
+.board .selected { fill: var(--focus); }
 
 
 /* a unit moves by a change of transform; the transition is the animation */
@@ -239,27 +233,30 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 /* while it is being dragged it follows the pointer, so the transition that
    animates a turn's moves would make it lag a hand by a third of a second */
 .board .unit.dragging { transition: none; cursor: grabbing; }
-.board .unit.dragging .ring { stroke-width: 3; }
-.board .unit text { font-family: var(--mono); font-weight: 700; text-anchor: middle; }
-.board .unit.mine text { fill: var(--mine); }
-.board .unit.theirs text { fill: var(--theirs); }
-.board .unit .ring { fill: none; stroke-width: 2; }
 
-/* what a unit can still pay for, drawn as an arc outside its ring - never
-   over it, because the ring is what says whose the unit is. Coloured by how
-   much is left rather than by whose it is, on the same three bands as health,
-   so the two things drawn round a unit are read on one scale */
-.board .unit .energy {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: butt;
-  opacity: 0.9;
-}
-.board .unit .energy.full { stroke: var(--level-full); }
-.board .unit .energy.low { stroke: var(--level-low); }
-.board .unit .energy.spent { stroke: var(--level-spent); }
-.board .unit.mine .ring { stroke: var(--mine); }
-.board .unit.theirs .ring { stroke: var(--theirs); stroke-dasharray: 3 2; }
+/* whose a unit is, said by the frame round its square and by nothing else: a
+   seat's own unbroken and an enemy's broken, so it does not depend on colour.
+   One custom property, so the frame, the flag and the player's number cannot
+   disagree about whose a thing is */
+.board .mine { --owner: var(--mine); --owner-soft: var(--mine-soft); }
+.board .theirs { --owner: var(--theirs); --owner-soft: var(--theirs-soft); }
+.board .unit .frame { fill: var(--owner-soft); stroke: var(--owner); }
+.board .unit.theirs .frame { stroke-dasharray: 4 2.4; }
+.board .unit.dragging .frame { stroke-width: 2.6; }
+.board .standard { fill: var(--owner); }
+.board .unit .number { fill: var(--ink); }
+.board .unit .number-plate { fill: var(--page); }
+.board .player-number .plate { fill: var(--owner); }
+.board .player-number .digits { fill: var(--page); }
+
+/* a statistic's blocks, on the board and in a list alike. A point that is
+   lost is an outline where a held one is solid */
+.blocks.attack { --block: var(--attack); }
+.blocks.health { --block: var(--health); }
+.blocks.energy { --block: var(--energy); }
+.blocks.compute { --block: var(--compute); }
+.blocks .lit, .blocks .ten, .blocks .nothing { fill: var(--block); }
+.blocks .empty { fill: none; stroke: var(--block); }
 
 .orders td.fare { font-variant-numeric: tabular-nums; }
 .orders tr.rest td { color: var(--ink-soft); }
@@ -379,34 +376,9 @@ kbd {
    the cursor's and the dashes are the enemy's, and a third stroke on a 32px
    square is a square nobody can read */
 .board .square.fought { fill: var(--warn-soft); stroke: var(--warn); }
-.board .clash .blades { fill: var(--warn); }
-/* the marks sit on a square a unit may be standing on, so they are drawn
-   with the page behind them rather than trusting the tint to be enough */
-.board .clash text {
-  paint-order: stroke;
-  stroke: var(--card);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-/* health, under a unit's ring. The track is what it was built with and the
-   bar what play has left it, so a shrinking bar is a unit in trouble */
-.board .health-track { fill: var(--line); }
-/* coloured by how much is left rather than by whose the unit is, on the same
-   bands as its energy. Whose it is is said by the ring and the glyph, which
-   keep the owner's colour - and which the arc no longer paints over */
-.board .health-left.full { fill: var(--level-full); }
-.board .health-left.low { fill: var(--level-low); }
-.board .health-left.spent { fill: var(--level-spent); }
-
-/* the same number in the tray, for anybody reading rows rather than squares */
-.health.hurt { color: var(--warn); }
-.health.critical { color: var(--danger); font-weight: 600; }
-
-/* and energy the same way: the ring on the board says it as a proportion,
-   the tray says it as the pair of numbers the proportion is drawn from */
-.power.spent { color: var(--ink-soft); }
-.power.critical { color: var(--warn); font-weight: 600; }
+.board .clash { pointer-events: none; }
+.board .clash .plate { fill: var(--page); }
+.board .clash .blades, .board .clash .skull { fill: var(--warn); }
 
 /* the feed. One line per thing that happened, fighting picked out from
    manoeuvring, because a player scans this for the blows first */
@@ -437,27 +409,21 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .roster tbody tr.gone td:last-child { text-decoration: none; }
 .card h3 { font-size: 0.95rem; margin: 0.7rem 0 0.3rem; }
 
-/* a watched board belongs to nobody, so it is coloured by player rather
-   than by whose it is. Four are named; a fifth falls back to the ink.
-   Health and energy are not among them: they are drawn by how much is left,
-   here as everywhere, and it is the ring and the glyph that say which player
-   a unit belongs to */
-.board.watching .unit .ring { stroke: var(--ink-soft); stroke-dasharray: none; }
-.board.watching .unit text { fill: var(--ink-soft); }
-.board.watching .unit.player-1 .ring { stroke: var(--mine); fill: none; }
-.board.watching .unit.player-1 text { fill: var(--mine); }
-.board.watching .unit.player-2 .ring { stroke: var(--theirs); fill: none; }
-.board.watching .unit.player-2 text { fill: var(--theirs); }
-.board.watching .unit.player-3 .ring { stroke: var(--third); fill: none; }
-.board.watching .unit.player-3 text { fill: var(--third); }
-.board.watching .unit.player-4 .ring { stroke: var(--fourth); fill: none; }
-.board.watching .unit.player-4 text { fill: var(--fourth); }
+/* a watched board belongs to nobody, so it is coloured by player rather than
+   by whose it is, and nothing on it is broken. Four are named; a fifth falls
+   back to the ink and is told by its number, which a watched board shows */
+.board.watching .unit, .board.watching .flag { --owner: var(--ink-soft); --owner-soft: var(--card); }
+.board.watching .unit .frame { stroke-dasharray: none; }
+.board.watching .player-1 { --owner: var(--mine); --owner-soft: var(--mine-soft); }
+.board.watching .player-2 { --owner: var(--theirs); --owner-soft: var(--theirs-soft); }
+.board.watching .player-3 { --owner: var(--third); }
+.board.watching .player-4 { --owner: var(--fourth); }
 
 /* a unit that has been committed and not yet placed. Drawn where it was
    deployed, faintly, because it is not on the board until the turn resolves
    - an empty board was the alternative and it read as work lost */
-.board .unit.pending { opacity: 0.55; }
-.board .unit.pending .ring { stroke-dasharray: 2 3; }
+.board .unit.pending { opacity: 0.6; }
+.board .unit.pending .frame { fill: none; }
 
 /* the banner drawn while the server is not answering. Above whatever screen
    is up, because it is about the page rather than about one of them */
@@ -465,9 +431,6 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 
 /* a flag, on the square it stands on. Drawn for every player whatever they
    have met: where a flag is, is the one thing shown without contact */
-.board .flag .standard { font-size: 13px; }
-.board .flag.mine .standard { fill: var(--mine); }
-.board .flag.theirs .standard { fill: var(--theirs); }
 .flag-key { color: var(--theirs); font-weight: 600; }
 
 /* --- the replay -------------------------------------------------------- */
@@ -488,7 +451,7 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
    hatched and marked `?`, and an enemy it remembers is a glyph with the turn
    it was met - a memory, not a sighting, so it is not drawn as a unit */
 .board.known .square.unknown { fill: var(--line); opacity: 0.55; }
-.board.known .square.remembered { fill: var(--theirs-soft); stroke: var(--theirs); }
+.board.known .square.remembered { fill: var(--theirs-soft); }
 .board .remembered-enemy text { fill: var(--theirs); font-family: var(--mono); font-weight: 700; }
 .board .remembered-enemy .met { font-weight: 400; fill: var(--ink-soft); }
 

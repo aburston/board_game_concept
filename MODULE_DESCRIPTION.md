@@ -441,7 +441,10 @@ it.
   * `http/static/` - the interface, as plain files with no build step:
     `index.html` (one page), `app.js` (one state object, one `render`, and
     the routing), `api.js` (every call the page makes, in one file),
-    `board.js` (the SVG board), `lobby.js`, `armoury.js` (designing types
+    `board.js` (the SVG board), `sprites.js` (every picture, as rows of
+    characters: the sprites, digits, icons, marks and heading letters),
+    `blocks.js` (a number as countable blocks, for the board and the lists),
+    `lobby.js`, `armoury.js` (designing types
     and writing their programs: the listing the server's check prices line
     by line, with the cost table and the machine code folded beneath it),
     `play.js`

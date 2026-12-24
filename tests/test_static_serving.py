@@ -231,7 +231,7 @@ def test_the_keyboard_help_is_hidden_where_there_is_no_keyboard():
 
 
 def test_a_unit_carries_a_tap_target_the_size_of_its_square():
-    """The ring is 23px across on a phone; a finger is about 44."""
+    """What a finger aims at is the square, not the picture on it."""
     board = _module('board.js')
     assert re.search(r"class:\s*'hit'", board)
     assert re.search(r"width:\s*SQUARE,\s*height:\s*SQUARE", board)
@@ -278,18 +278,6 @@ def test_the_board_size_fields_are_read_and_written_through_the_state():
     armoury = _module('armoury.js')
     assert 'state.boardSize[key]' in armoury
     assert "made.input.addEventListener('input'" in armoury
-
-
-def test_a_units_ring_shows_the_energy_it_has_left():
-    board, play = _module('board.js'), _module('play.js')
-    # drawn as a share of a circle's circumference, from the top - outside
-    # the ring rather than along it, so the ring it is drawn beside is left
-    # whole and goes on saying whose the unit is
-    assert 'class: `energy ${band(share)}`' in board
-    assert 'r: ARC,' in board and 'const ARC = RING + 3;' in board
-    assert 'stroke-dasharray' in board
-    assert 'energyOf' in board and 'energyOf:' in play
-    assert '.unit .energy' in _stylesheet()
 
 
 def test_the_number_fields_refuse_what_the_domain_would():
@@ -879,6 +867,7 @@ def test_an_arrow_key_on_the_replay_board_orders_nothing():
 def test_the_selection_is_visible_by_more_than_colour():
     board, sheet = _module('board.js'), _stylesheet()
     assert "class: 'selected'" in board
-    assert re.search(r'\.board \.selected \{[^}]*stroke-dasharray', sheet)
+    # the square's corners are filled in, which no frame does
+    assert re.search(r"class: 'selected',\s*d: ", board)
     assert re.search(r'\.board \.cursor \{[^}]*stroke-width: 3', sheet)
     assert '.traces tbody tr.chosen td:first-child { box-shadow' in sheet
