@@ -16,12 +16,17 @@ import { state, set, say } from './app.js';
 // --- the last thing asked for
 
 let asked = 0;
+let coming = null;   // the turn asked for that has not come, or null
 
 /** Show nothing that has been asked for and has not come: the screen it was
     for is gone. */
 export function forgetTurns() {
   asked += 1;
+  coming = null;
 }
+
+/** The turn a replay is at: the one last asked for, come or not, or null. */
+export const turnWanted = () => (coming === null ? state.replay.turn : coming);
 
 // --- a replay
 //
@@ -67,9 +72,11 @@ export async function showTurn(game, turn) {
   const wanted = Math.min(Math.max(turn, turns[0]), turns[turns.length - 1]);
   const seat = replay.seat || null;
   const mine = ++asked;
+  coming = wanted;
   try {
     const answer = await watched.reader.readTurn(wanted, replay.known, seat);
     if (mine !== asked) return;
+    coming = null;
     const record = answer.turn;
     record.known = Boolean(replay.known);
     record.seat = seat;
@@ -77,6 +84,7 @@ export async function showTurn(game, turn) {
           cursor: state.cursor });
   } catch (error) {
     if (mine !== asked) return;
+    coming = null;
     say(error.message);
     set({ replay: { ...state.replay, playing: false } });
   }
@@ -84,9 +92,10 @@ export async function showTurn(game, turn) {
 
 export function stepTurn(game, by) {
   const replay = state.replay;
-  if (replay.turn === null) return;
+  const at = turnWanted();
+  if (at === null) return;
   const turns = replay.turns || [];
-  const next = replay.turn + by;
+  const next = at + by;
   if (next < turns[0] || next > turns[turns.length - 1]) {
     if (replay.playing) set({ replay: { ...replay, playing: false } });
     return;
@@ -105,7 +114,8 @@ export function play(game) {
   const last = turns.length ? turns[turns.length - 1] : null;
   // playing from the end starts again from the beginning: a player who
   // presses play on the final turn wants to see the game, not nothing
-  const from = replay.turn === last ? turns[0] : replay.turn;
+  const at = turnWanted();
+  const from = at === last ? turns[0] : at;
   set({ replay: { ...replay, playing: true } });
   const again = () => {
     window.clearTimeout(play._timer);

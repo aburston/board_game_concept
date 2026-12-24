@@ -21,7 +21,7 @@ import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon } from './sprites.js';
 import { faceOf } from './rules.js';
 import { forgetTurns, pause, play, showThrough, showTurn, stepTurn,
-         watchThrough } from './turns.js';
+         turnWanted, watchThrough } from './turns.js';
 import { readFolds, renderWorkshop } from './workshop.js';
 
 // how long a turn is shown, in thousandths of a second, and as the speed a
@@ -442,28 +442,29 @@ export async function study(which, from) {
     theirSpeed = state.replay.speed;
     state.replay = freshReplay(played(fought), 1000 / BEAT);
     const game = { number: OURS };
+    let begun = false;
     watchThrough(game, {
-      readTurn: (turn, known) => api.readFightTurn(key, which, turn, known),
+      readTurn: async (turn, known) => {
+        const answer = await api.readFightTurn(key, which, turn, known);
+        if (mine === visit && !begun) studyFirst(answer.turn);
+        begun = true;
+        return answer;
+      },
       readListing: (type) => api.readFightProgram(key, which, type),
     });
     held.focus = 'study/play';
     await showTurn(game, from === undefined ? played(fought)[0] : from);
-    if (mine !== visit) return;
-    studyFirst();
   } catch (error) {
     if (mine === visit) giveUp(error);
   }
 }
 
 /** Begin with a unit of the type that was in the workshop. */
-function studyFirst() {
+function studyFirst(record) {
   const level = here();
-  const { record } = state.replay;
-  if (!record) return;
   const ours = record.units.filter((unit) => unit.player === OURS);
   const unit = ours.find((each) => each.type === level.type) || ours[0];
   if (unit && !level.studied) level.studied = `${unit.player}/${unit.name}`;
-  set({});
 }
 
 const turnBounds = () => {
@@ -924,7 +925,8 @@ function renderStudying(brief) {
   const level = here();
   const { replay } = state;
   const [first, last] = turnBounds();
-  const now = replay.turn === null ? first : replay.turn;
+  // before any turn has come, the one that is on its way
+  const now = replay.turn === null ? turnWanted() || first : replay.turn;
   const range = element('input', {
     type: 'range', min: first, max: last, step: 1, value: now,
     class: 'scrubber', 'aria-label': 'turn', 'data-focus': 'study/turn',

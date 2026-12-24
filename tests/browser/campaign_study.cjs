@@ -123,6 +123,29 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
     && await page.locator('.rule-card').count() === 2,
         'a card of a sleeping unit is marked');
 
+  // --- moved on from before the turn it opens on has come: every press is
+  // counted from the turn last asked for, and a unit is chosen all the same
+  await press('try');
+  const slow = async (route) => {
+    await new Promise((go) => { setTimeout(go, 400); });
+    await route.continue().catch(() => {});
+  };
+  await press('study');
+  await page.locator('.scrubber').waitFor();
+  const end = Number((await said(now)).slice(5));
+  await press('try');
+  await page.route('**/turns/*', slow);
+  await press('study');
+  await page.locator('.scrubber').waitFor();
+  check((await said(now)) === `Turn ${end}`,
+        `it opens on turn ${end} and reads "${await said(now)}"`);
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await shown(3);
+  await page.locator('.type-name', { hasText: 'Runner 1' }).waitFor();
+  await page.unroute('**/turns/*', slow);
+
   // --- a halt, where it happened
   await again(halter, 1);
   await page.keyboard.press('Home');
