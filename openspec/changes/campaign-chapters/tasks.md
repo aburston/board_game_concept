@@ -3,23 +3,24 @@
 ## 1. Chapters in the service
 
 - [ ] 1.1 Give every challenge a chapter and a number within it, and go through each use of `number`, `last_step` and `ladder` in `service/campaign.py`; verify the existing campaign tests pass, changed only where a new account now begins in Basics
-- [ ] 1.2 Read Basics files, refusing a bad one as in design decision 4; verify by tests of each refusal, and that the files are in an installed package
+- [ ] 1.2 Read Basics files, refusing a bad one as in design decision 4; verify by tests of each refusal, that each level gives the types of the one before and one more, and that the files are in an installed package
 - [ ] 1.3 Open levels, Workshop and Freeplay as `campaign-progress` says, and refuse a type before Workshop is open; verify by tests of a new account, each chapter's last win, every attempt to go ahead refused, and winning Basics 3 leaving step 3 as it was
 - [ ] 1.4 Keep the place of a campaign begun before; verify on both backends with documents of one holding a type, one that has only fought, one that has won three steps, one that has won all, and one never used, and after removing the only type
 - [ ] 1.5 Offer eight doctrines in a fixed order, without Screen; verify by a test with a campaign that has fought Screen, and that the match harness still plays it
 
 ## 2. Given units
 
-- [ ] 2.1 Take a formation's types from the level or the army through one function; verify by tests that a given type and an army type of one name do not meet, and that Basics formations make no version and feed no proposal
-- [ ] 2.2 Arrange an exact set and a roster, each with its refusals, and put a level back as it opened; verify by a test of each
-- [ ] 2.3 Fight, score and keep a Basics level, with two targets or three; verify by tests of stars, a kept fight studied, and a rule still locked being fought with
-- [ ] 2.4 Serve `basics`, `chapters`, `arrive` and `next`, and given types in a briefing; verify by route tests, that nothing of the opponent's thinking is served, and that every field served before is as it was
-- [ ] 2.5 Document the new keys and fields in `README.md`; verify each by following it
+- [ ] 2.1 Write the eight stock types as cards, with the catalogue's statistics; verify each is lawful, fits its compute, and gives the orders its C does in a set of fights, or record where it does not
+- [ ] 2.2 Take a formation's types from the level or the army through one function; verify by tests that a given type and an army type of one name do not meet, and that Basics formations make no version and feed no proposal
+- [ ] 2.3 Arrange an exact set and a roster, each with its refusals, and put a level back as it opened; verify by a test of each
+- [ ] 2.4 Fight, score and keep a Basics level, with two targets or three; verify by tests of stars, a kept fight studied, and a rule still locked being fought with
+- [ ] 2.5 Serve `basics`, `chapters`, `arrive` and `next`, and given types in a briefing; verify by route tests, that nothing of the opponent's thinking is served, and that every field served before is as it was
+- [ ] 2.6 Document the new keys and fields in `README.md`; verify each by following it
 
 ## 3. The eight levels
 
 - [ ] 3.1 Write the script that measures a level as in design decision 7; verify that it gives the same share twice, and the known share for a level made with one winning column
-- [ ] 3.2 Write Basics levels 1 to 8, each showing its one idea and harder than the last; verify by fighting each that level 1's opening formation wins and the others' do not, that level 2 is won by moving one unit, that each reference wins with every star, and that the shares fall in order
+- [ ] 3.2 Write Basics levels 1 to 8, each adding one stock type, showing its one idea and harder than the last, from one unit to sixteen; verify by fighting each that level 1's opening formation wins and the others' do not, that level 2 is won by moving one unit, that each reference wins with every star, and that the shares fall in order
 - [ ] 3.3 Prove all eight in the test suite: opening formation, reference with every star, the opponents' costs and the shares in order; verify it passes on both backends
 - [ ] 3.4 Write each level's line and lesson; verify that each line is within sixty characters and that no lesson speaks of designing
 - [ ] 3.5 Fight each Freeplay doctrine with at least three different armies and settle the order; verify the results are recorded beside the list

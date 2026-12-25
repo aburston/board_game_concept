@@ -15,10 +15,15 @@ The campaign becomes **three chapters of eight levels**:
 | | Basics | Workshop | Freeplay |
 |---|---|---|---|
 | Levels | eight new | the eight there are | eight of the nine doctrines |
-| Units | given | designed by the player | designed by the player |
+| Army | one unit, growing to a full army | one unit, growing to a full army | a full army |
+| Types and points | 1 type to 8, up to 320 points | 1 type to 8, 20 to 320 points | any number, 320 points |
+| Units | given, cards read-only | designed by the player | designed by the player |
 | The player decides | where units stand, who has the flag | everything | everything |
 | Opened | one by one | one by one, after Basics | all at once, after Workshop |
 
+- **Basics and Workshop climb the same way**, each from a single unit to a full
+  army by level 8. Basics adds one of the game's eight stock types on each
+  level; Workshop makes room for one more type of the player's own, as now.
 - **Basics is fought with units the game gives.** Their statistics and cards
   can be read and not changed, so a player learns to read cards before writing
   any. Levels 1 to 4 give an exact set of units to stand on the board; levels 5

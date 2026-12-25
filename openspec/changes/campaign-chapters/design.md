@@ -66,7 +66,8 @@ lose by beginning at Basics.
 `campaign/basics/<n>.yaml` has a step's `name`, `asks`, `lesson`, `targets` and
 `opponent`, and:
 
-- `given`: the types, written as a reference army's are, each with a sprite;
+- `new`: the stock type this level adds to those of the level before, and its
+  rules;
 - `opens_with`: the units and flag the level opens with;
 - `reference`: the units and flag that win every star;
 - `budget`, for a level with a roster. A level without one has an exact set:
@@ -77,7 +78,7 @@ whose targets do not suit its kind.
 
 ### 5. Where a formation's types come from
 
-One function answers the types a challenge is fought with: `given` for Basics,
+One function answers the types a challenge is fought with: those given for Basics,
 the army for the rest. Arranging, pricing, refusing, fighting and describing a
 formation all ask it instead of reading `document['types']`. Refusing an
 addition or a removal on an exact set is the one new rule in arranging.
@@ -97,16 +98,27 @@ test does check that they are lawful and within their compute.
 
 One idea each, in an order that begins with watching:
 
-| | Level | Units | Idea |
-|---|---|---|---|
-| 1 | Press Fight | exact | a fight plays itself; destroy the flag |
-| 2 | Line up | exact | units walk forward, so the column matters |
-| 3 | Two together | exact | the first takes the blow, the second lands one |
-| 4 | Guard the flag | exact | who carries it, and what stands before it |
-| 5 | Out of breath | roster | energy: a cheaper unit that arrives able to strike |
-| 6 | Round the wall | roster | units that go round against units that go through |
-| 7 | Find the flag | roster | scouting before striking |
-| 8 | Small battle | roster | all of it, at about half the full budget |
+| | Level | New type | Units | At most | Idea |
+|---|---|---|---|---|---|
+| 1 | Press Fight | Pawn | one, exact | 20 | a fight plays itself; destroy the flag |
+| 2 | Line up | Runner | exact | 45 | where a unit starts decides what it meets |
+| 3 | Two together | Line | exact | 75 | the first takes the blow, the second lands one |
+| 4 | Guard the flag | Keep | exact | 110 | who carries it, and what stands before it |
+| 5 | Hold the way | Wall | roster | 160 | a unit that never moves still shuts a column |
+| 6 | Find the way | Scout | roster | 210 | scouting before striking |
+| 7 | Out of breath | Lance | roster | 265 | a blow costs energy: strike hard, then rest |
+| 8 | Full army | Heavy | roster | 320 | all eight, sixteen units, everything at once |
+
+The points are those of the Workshop steps, so both chapters climb alike. One of
+each type comes to 168, and each level's types fit its points with room for more
+than one of some. Level 8 opens with sixteen units, as the default deployment
+does, against an army of about the same cost.
+
+The types have the statistics of `domain/army.CATALOGUE`, read from there and
+not written again. The catalogue's programs are C; the cards given are the stock
+doctrines the rule language already offers as rule lists - hunter, explorer,
+vanguard and warden - with each type's own numbers. A test holds the two to the
+same orders in the fights of this chapter, or records where they differ.
 
 The ideas are settled; the units and squares are found by trying. The chapter is
 for beginners, so a level is good when its idea can be seen in the fight, the
@@ -163,7 +175,7 @@ for it instead of reading it out of the address.
 - [Step and level numbers are confused] → decision 1, and a test that wins each
   Basics level and finds Workshop as it was.
 - [Eight levels before designing anything is long for some] → the first four
-  ask for a move or two each. Whether to let a new account skip can be decided
+  have few units and ask for a move or two each. Whether to let a new account skip can be decided
   after people have played it.
 - [A change to the rules makes a level unwinnable, or its opening win] → the
   tests of both fight every level.
