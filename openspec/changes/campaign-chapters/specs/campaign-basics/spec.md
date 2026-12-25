@@ -76,21 +76,22 @@ than the budget.
 - **WHEN** a formation costing more than the level's budget is fought
 - **THEN** it is refused, saying by how much
 
-### Requirement: A Level Opens With A Formation That Does Not Win
+### Requirement: A Level Opens Ready To Be Fought
 
-Each Basics level SHALL open with a formation that may be fought unchanged. The
-first level's SHALL win. Each other's SHALL NOT win, and SHALL be able to be
-returned to at any time. The system's own tests SHALL prove both.
+Each Basics level SHALL open with a formation that may be fought unchanged, and
+SHALL be able to be put back to it at any time. The first level's SHALL win. The
+others may win or not: Basics is for beginners, and no level of it is required
+to be hard.
 
 #### Scenario: The first fight
 
 - **WHEN** a new account opens the first level and fights without changing anything
 - **THEN** it wins
 
-#### Scenario: The puzzle is there
+#### Scenario: Any level can be fought at once
 
-- **WHEN** any of the other seven is fought with the formation it opens with
-- **THEN** the fight is not won
+- **WHEN** any Basics level is opened and fought without changing anything
+- **THEN** the fight is not refused
 
 #### Scenario: Starting again
 

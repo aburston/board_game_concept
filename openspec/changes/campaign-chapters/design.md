@@ -11,7 +11,7 @@ See `proposal.md` for why, and `specs/` for what is required. In the specs a
 - `won` in a campaign's document is a list of step numbers. Everything else is
   kept by the challenge's key: `'1'` to `'8'`, and `doctrine-<name>`.
 - Fights are deterministic and take 0.04 to 0.13 seconds on SQLite, so a
-  formation can be searched for, and proven, by fighting it.
+  formation can be proven by fighting it.
 - A studied fight already draws cards that can be read and not changed, from
   types served with their rules and sentences.
 - `campaign-type-versions` decides whether an edit makes a version by which
@@ -29,7 +29,7 @@ See `proposal.md` for why, and `specs/` for what is required. In the specs a
 
 - A general system of chapters read from files. There are three, and they
   differ in kind.
-- Balancing Freeplay.
+- Making Basics hard, or balancing Freeplay.
 
 ## Decisions
 
@@ -107,14 +107,13 @@ One idea each, in an order that begins with watching:
 | 7 | Find the flag | roster | scouting before striking |
 | 8 | Small battle | roster | all of it, at about half the full budget |
 
-The ideas are settled; the units and squares are found by trying. A script
-fights a level with many formations and says how many win. A level is good when
-the opening one loses, some win, and a win can be explained by the level's idea.
-As a guide, no more than about a third of formations tried should win from level
-3 on.
+The ideas are settled; the units and squares are found by trying. The chapter is
+for beginners, so a level is good when its idea can be seen in the fight and a
+sensible formation wins. That it can also be won by accident is no fault. Where
+an opening formation loses, moving a unit or two should be enough to win.
 
-*Instead of*: hand-made cases with no search. The game before this showed that a
-level can be won by an army nobody intended.
+*Instead of*: levels tuned so that few formations win. A puzzle would stop the
+player this chapter is for; Workshop is where the campaign gets harder.
 
 ### 8. Freeplay's order
 
@@ -145,10 +144,8 @@ for it instead of reading it out of the address.
 
 ## Risks / Trade-offs
 
-- [Good Basics levels are hard to find] → they come first in the tasks, before
-  any interface, and four are enough to know whether the plan works. If given
-  units cannot make a puzzle of placement alone, the chapter is reconsidered
-  then.
+- [Basics is so easy that it teaches nothing] → each level's line and lesson say
+  what to look for, and its stars give a reason to try another formation.
 - [Step and level numbers are confused] → decision 1, and a test that wins each
   Basics level and finds Workshop as it was.
 - [Eight levels before designing anything is long for some] → the first four
