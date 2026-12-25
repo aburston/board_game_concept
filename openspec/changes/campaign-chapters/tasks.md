@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Give every challenge a chapter and a number within it, and go through each use of `number`, `last_step` and `ladder` in `service/campaign.py`; verify the existing campaign tests pass, changed only where a new account now begins in Basics
 - [ ] 1.2 Read Basics files, refusing a bad one as in design decision 4; verify by tests of each refusal, and that the files are in an installed package
-- [ ] 1.3 Open levels, Workshop and Freeplay as `campaign-progress` says, and refuse a type before Workshop is open; verify by tests of a new account, each chapter's last win, and winning Basics 3 leaving step 3 as it was
+- [ ] 1.3 Open levels, Workshop and Freeplay as `campaign-progress` says, and refuse a type before Workshop is open; verify by tests of a new account, each chapter's last win, every attempt to go ahead refused, and winning Basics 3 leaving step 3 as it was
 - [ ] 1.4 Keep the place of a campaign begun before; verify on both backends with documents of one holding a type, one that has only fought, one that has won three steps, one that has won all, and one never used, and after removing the only type
 - [ ] 1.5 Offer eight doctrines in a fixed order, without Screen; verify by a test with a campaign that has fought Screen, and that the match harness still plays it
 
@@ -18,10 +18,11 @@
 
 ## 3. The eight levels
 
-- [ ] 3.1 Write Basics levels 1 to 8 as in design decision 7, each showing its one idea; verify by fighting each that its opening formation is not refused, that level 1's wins, and that its reference wins with every star
-- [ ] 3.2 Prove all eight in the test suite: opening formation, reference with every star, the opponent's cost; verify it passes on both backends
-- [ ] 3.3 Write each level's line and lesson; verify that each line is within sixty characters and that no lesson speaks of designing
-- [ ] 3.4 Fight each Freeplay doctrine with at least three different armies and settle the order; verify the results are recorded beside the list
+- [ ] 3.1 Write the script that measures a level as in design decision 7; verify that it gives the same share twice, and the known share for a level made with one winning column
+- [ ] 3.2 Write Basics levels 1 to 8, each showing its one idea and harder than the last; verify by fighting each that level 1's opening formation wins and the others' do not, that level 2 is won by moving one unit, that each reference wins with every star, and that the shares fall in order
+- [ ] 3.3 Prove all eight in the test suite: opening formation, reference with every star, the opponents' costs and the shares in order; verify it passes on both backends
+- [ ] 3.4 Write each level's line and lesson; verify that each line is within sixty characters and that no lesson speaks of designing
+- [ ] 3.5 Fight each Freeplay doctrine with at least three different armies and settle the order; verify the results are recorded beside the list
 
 ## 4. The map and the way in
 

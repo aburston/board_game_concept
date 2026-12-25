@@ -5,7 +5,7 @@
 ### Requirement: A Chapter Opens The Next
 
 The first level of Basics SHALL be open to every campaign, and each later one
-SHALL open when the one before it is first won. Winning the last level of Basics
+SHALL open when the one before it is first won, and in no other way. Winning the last level of Basics
 SHALL open the first step of Workshop, and winning the last step SHALL open all
 of Freeplay. Until Workshop is open an account SHALL be refused a type in its
 army, being told which level opens it.
@@ -14,6 +14,11 @@ army, being told which level opens it.
 
 - **WHEN** an account wins the eighth level of Basics for the first time
 - **THEN** the first step of Workshop may be fought and a type may be added
+
+#### Scenario: Trying to go ahead
+
+- **WHEN** a new account that has won two levels of Basics asks to fight the fourth, the first step or a doctrine
+- **THEN** each is refused, saying what must be won first
 
 #### Scenario: A type too soon
 

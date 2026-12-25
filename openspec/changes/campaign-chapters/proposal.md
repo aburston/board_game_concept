@@ -23,9 +23,11 @@ The campaign becomes **three chapters of eight levels**:
   can be read and not changed, so a player learns to read cards before writing
   any. Levels 1 to 4 give an exact set of units to stand on the board; levels 5
   to 8 give a roster to choose from within a budget.
-- **Basics is for beginners and is meant to be easy.** The first level is won by
-  pressing Fight. Each of the others shows one idea, opens ready to be fought,
-  and is proven winnable. None is required to be hard.
+- **Basics is for beginners, and gets harder as it goes.** The first level is won
+  by pressing Fight. Each of the others shows one idea, asks a little more than
+  the level before, and is not won until the player changes something.
+- **No level is skipped.** In Basics and Workshop each level opens only when the
+  one before it is won.
 - **Workshop is today's campaign**, unchanged in its levels, budgets, icons and
   stars. It begins with an empty army, as now.
 - **Freeplay is the doctrines, named and put in order**, easiest first, all open
@@ -70,7 +72,7 @@ Not in this change:
 ## Impact
 
 - **Content**: eight new level files with their opponents and winning
-  formations, each kept simple.
+  formations, each a little harder than the last.
 - **Service layer**: `service/campaign.py` knows a step by its number in many
   places, and has to know its chapter as well.
 - **HTTP API**: Basics levels are served by the routes steps have, under keys of

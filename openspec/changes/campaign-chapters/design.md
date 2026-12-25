@@ -29,7 +29,8 @@ See `proposal.md` for why, and `specs/` for what is required. In the specs a
 
 - A general system of chapters read from files. There are three, and they
   differ in kind.
-- Making Basics hard, or balancing Freeplay.
+- Making Basics hard for somebody who has played before.
+- Balancing Freeplay, or changing how hard a Workshop level is.
 
 ## Decisions
 
@@ -108,12 +109,21 @@ One idea each, in an order that begins with watching:
 | 8 | Small battle | roster | all of it, at about half the full budget |
 
 The ideas are settled; the units and squares are found by trying. The chapter is
-for beginners, so a level is good when its idea can be seen in the fight and a
-sensible formation wins. That it can also be won by accident is no fault. Where
-an opening formation loses, moving a unit or two should be enough to win.
+for beginners, so a level is good when its idea can be seen in the fight, the
+opening formation loses for want of that idea, and applying it wins.
 
-*Instead of*: levels tuned so that few formations win. A puzzle would stop the
-player this chapter is for; Workshop is where the campaign gets harder.
+Difficulty is measured, so that "harder" is not a matter of opinion. A script
+beside `matches/arena.py` fights each level with the same number of formations,
+drawn from what the level allows by a fixed seed, and gives the share that win.
+The share falls from level to level. As a guide it goes from most of them on
+level 1, through about half on level 2, to about one in ten on level 8. Two
+hundred formations a level take under half a minute on SQLite at the times
+above. The shares are kept beside the levels and the test suite takes them again.
+
+The seed belongs to the measuring. Nothing in a fight is left to chance.
+
+*Instead of*: judging by the opponent's cost alone. A dear army standing in the
+wrong place is easy to beat.
 
 ### 8. Freeplay's order
 
@@ -144,8 +154,12 @@ for it instead of reading it out of the address.
 
 ## Risks / Trade-offs
 
-- [Basics is so easy that it teaches nothing] → each level's line and lesson say
-  what to look for, and its stars give a reason to try another formation.
+- [A beginner is stuck on a level they cannot skip] → the opening formation is
+  one idea away from winning, the line and the lesson say which, and a fight can
+  be tried again at once and as often as wanted.
+- [No eight levels can be found that fall in order] → the levels may change
+  places, but for the first, and a level's budget or its opponent can be moved a
+  little either way.
 - [Step and level numbers are confused] → decision 1, and a test that wins each
   Basics level and finds Workshop as it was.
 - [Eight levels before designing anything is long for some] → the first four

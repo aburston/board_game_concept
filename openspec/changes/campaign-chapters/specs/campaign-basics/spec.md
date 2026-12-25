@@ -79,24 +79,42 @@ than the budget.
 ### Requirement: A Level Opens Ready To Be Fought
 
 Each Basics level SHALL open with a formation that may be fought unchanged, and
-SHALL be able to be put back to it at any time. The first level's SHALL win. The
-others may win or not: Basics is for beginners, and no level of it is required
-to be hard.
+SHALL be able to be put back to it at any time. The first level's SHALL win. Each
+other's SHALL NOT win, so that no later level is opened without its player
+having changed something. The system's own tests SHALL prove both.
 
 #### Scenario: The first fight
 
 - **WHEN** a new account opens the first level and fights without changing anything
 - **THEN** it wins
 
-#### Scenario: Any level can be fought at once
+#### Scenario: Pressing fight is not enough
 
-- **WHEN** any Basics level is opened and fought without changing anything
-- **THEN** the fight is not refused
+- **WHEN** any of the other seven is opened and fought without changing anything
+- **THEN** the fight is fought and not won, and the next level stays locked
 
 #### Scenario: Starting again
 
 - **WHEN** an account that has moved its units puts the formation back
 - **THEN** it is the one the level opened with
+
+### Requirement: Each Basics Level Is Harder Than The Last
+
+Basics SHALL rise in difficulty from its first level to its last. Each level
+after the first SHALL cost its opponent no less than the level before, and SHALL
+be won by a smaller share of the formations it allows, measured the same way for
+every level over a fixed sample. The first step up SHALL be gentle: the second
+level SHALL be winnable by moving one unit.
+
+#### Scenario: Reading the levels in order
+
+- **WHEN** the same measure is taken of all eight levels
+- **THEN** the share of formations that win falls from each level to the next, and no opponent costs less than the one before
+
+#### Scenario: The second level
+
+- **WHEN** one unit of the second level's opening formation is moved to the right square
+- **THEN** the fight is won
 
 ### Requirement: Every Basics Level Is Proven Winnable
 
