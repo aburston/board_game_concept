@@ -137,8 +137,8 @@ by looking at imports.
 
 The Bach, Mozart, Grieg and Beethoven were checked against the public-domain
 scores of the Mutopia Project. *Spring*, *Swan Lake*, the Hungarian Dance and
-*William Tell* could not be: they are written from memory, bars 5 to 8 of the
-Hungarian Dance with the least certainty. The second halves of *Swan Lake*, the
+*William Tell* could not be: they are written from memory, the third and fourth
+lines of the Hungarian Dance's `lead` with the least certainty. The second halves of *Swan Lake*, the
 Hungarian Dance, *Mountain King* and *William Tell* are variations and not the
 works' next strains.
 
