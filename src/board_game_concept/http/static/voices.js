@@ -28,10 +28,14 @@ function waveOf(context, samples) {
   const real = new Float32Array(count);
   const imag = new Float32Array(count);
   for (let harmonic = 1; harmonic < count; harmonic += 1) {
+    // each step is held and not a spike, which is what makes the high ones
+    // quiet. Without it the 31st is as loud as the note, and whistles
+    const width = (Math.PI * harmonic) / samples.length;
+    const share = (2 * Math.sin(width)) / width / samples.length;
     samples.forEach((sample, at) => {
       const angle = (2 * Math.PI * harmonic * (at + 0.5)) / samples.length;
-      real[harmonic] += (sample * Math.cos(angle) * 2) / samples.length;
-      imag[harmonic] += (sample * Math.sin(angle) * 2) / samples.length;
+      real[harmonic] += sample * Math.cos(angle) * share;
+      imag[harmonic] += sample * Math.sin(angle) * share;
     });
   }
   return context.createPeriodicWave(real, imag,

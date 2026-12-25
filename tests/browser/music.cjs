@@ -208,14 +208,15 @@ walk(async (page, { base, username, password, seat, part }) => {
   // --- which screens have it
   const notes = async () => {
     await page.evaluate(() => { window.begun = 0; });
-    await page.waitForTimeout(600);
+    // longer than the longest rest there is
+    await page.waitForTimeout(1200);
     return page.evaluate(() => window.begun);
   };
   await page.goto(`${base}/#/campaign`);
   await page.locator('.place:visible').first().waitFor();
-  await until(async () => await notes() > 2, 'music on the map');
+  await until(async () => await notes() > 0, 'music on the map');
   await openLevel(page, base, 1);
-  check(await notes() > 2, 'no music on a level');
+  check(await notes() > 0, 'no music on a level');
   await page.goto(`${base}/#/lobby`);
   await page.locator('.campaign-entry').waitFor();
   await page.waitForTimeout(2000);
@@ -223,14 +224,14 @@ walk(async (page, { base, username, password, seat, part }) => {
   await page.goto(`${base}/#/play/stock/${seat}`);
   await page.locator('.turn-label').waitFor();
   await page.waitForTimeout(300);
-  check(await notes() > 2, 'no music with a replay');
+  check(await notes() > 0, 'no music with a replay');
   await page.goto(`${base}/#/play/open/${seat}`);
   await page.getByText('Game open').first().waitFor();
   await page.waitForTimeout(2000);
   check(await notes() === 0, 'music with a game that is not resolved');
   await page.goto(`${base}/#/campaign`);
   await page.locator('.place:visible').first().waitFor();
-  check(await notes() > 2, 'the music does not come back');
+  check(await notes() > 0, 'the music does not come back');
   await page.getByRole('button', { name: 'sign out' }).click();
   await page.getByLabel('Username').first().waitFor();
   await page.waitForTimeout(2000);

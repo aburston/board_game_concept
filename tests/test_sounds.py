@@ -73,3 +73,30 @@ def test_every_sound_is_in_one_key(tmp_path):
         .filter((row) => row.voice !== 'noise' && name !== 'explosion'
           && !key.includes(row.note % 12)).map((row) => [name, row.note]));""")
     assert stray == []
+
+
+def test_no_voice_whistles_above_its_note(tmp_path):
+    """A wave of 32 steps has a trace of its 31st and 33rd harmonics, and no
+    more. Drawn wrongly they are as loud as the note, and under a low note
+    held for long are a whine that never stops."""
+    shutil.copy(os.path.join(STATIC, 'voices.js'), tmp_path)
+    high = ask(tmp_path, """
+      const { sound } = await import('./voices.js');
+      const made = [];
+      const param = () => new Proxy({}, { get: () => () => {} });
+      const node = () => ({ gain: param(), frequency: param(), detune: {},
+        connect() {}, start() {}, stop() {}, setPeriodicWave() {} });
+      const context = { sampleRate: 100, createGain: node,
+        createOscillator: node,
+        createBuffer: (count, length) => ({
+          getChannelData: () => new Float32Array(length) }),
+        createPeriodicWave: (real, imag) => {
+          made.push(Array.from(real, (each, at) => Math.hypot(each, imag[at])));
+        } };
+      sound(context, node(), 0, { voice: 'triangle', note: 45, length: 1,
+                                  gain: 1 });
+      return made.map((wave) => Math.max(...wave.slice(24)) / wave[1]);""")
+    assert len(high) == 4
+    # a narrow pulse is bright by nature, and still far under its note
+    assert max(high) < 0.12
+    assert high[-1] < 0.05

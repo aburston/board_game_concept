@@ -115,6 +115,38 @@ def test_all_there_is_to_hear_is_in_the_key(tmp_path):
     assert stray == []
 
 
+# how much of the time each pitch is sounding above the bass, over two minutes
+HELD = """
+  const held = (tune, how) => {
+    const on = {};
+    const steps = 16 * 64;
+    for (let step = 0; step < steps; step += 1) {
+      for (const each of music.notesAt(step, { tune, ...how })) {
+        if (['kick', 'hat', 'clap', 'drone', 'bass'].includes(each.part)) {
+          continue;
+        }
+        const of = on[each.note] = on[each.note] || new Set();
+        for (let at = 0; at < each.length; at += 1) of.add(step + at);
+      }
+    }
+    return Object.entries(on).map(([note, of]) => [Number(note),
+                                                   of.size / steps]);
+  };
+"""
+
+
+@pytest.mark.parametrize('how, most', [
+    ('{}', 0.25), ('{ playing: true }', 0.45),
+    ('{ playing: true, fighting: true }', 0.5)])
+def test_no_note_is_there_all_the_time_and_none_is_shrill(tmp_path, how, most):
+    """A pitch that hardly stops is heard as a whine over everything else."""
+    for held in ask(tmp_path, HELD + f"""
+          return given.map((units) => held(music.melody(units), {how}));""",
+                    [standing(step) for step in STEPS]):
+        assert max(share for _, share in held) <= most, held
+        assert max(note for note, _ in held) <= 91
+
+
 @pytest.mark.parametrize('playing', ['false', 'true'])
 def test_no_eight_bars_are_followed_by_the_same_eight(tmp_path, playing):
     again = ask(tmp_path, f"""

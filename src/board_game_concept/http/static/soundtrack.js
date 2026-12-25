@@ -49,7 +49,8 @@ function wayFor(context, into) {
   way = { context, fade: gain(), duck: gain(), pump: gain(), drums: gain(),
           filter: context.createBiquadFilter() };
   way.filter.type = 'lowpass';
-  way.filter.Q.value = 7;
+  // enough to be heard moving, and not enough to whistle
+  way.filter.Q.value = 2;
   way.filter.connect(way.pump);
   way.pump.connect(way.duck);
   way.drums.connect(way.duck);
@@ -68,7 +69,7 @@ function place(step, how, wants = () => true) {
   const { context } = way;
   const time = Math.max(stepTime(step), context.currentTime);
   way.filter.frequency.setTargetAtTime(
-    350 * 2 ** (openness(step) * 3.6), time, STEP);
+    350 * 2 ** (openness(step) * 2.4), time, STEP);
   if (volumes.off || !volumes.music) return;
   for (const each of notesAt(step, how)) {
     if (!wants(each)) continue;

@@ -73,13 +73,26 @@ export function melody(units) {
   });
 }
 
-// what the pulse goes round, a different one every three bars. Three and the
-// four there are make twelve, which no eight bars go into
+// what the music goes round, two bars of each: A minor, F, C and G. Each is
+// the root of its bass and the notes its line is made of, from low to high
+const CHORDS = [
+  { root: 33, tones: [57, 60, 64, 69, 72] },
+  { root: 29, tones: [53, 57, 60, 65, 69] },
+  { root: 36, tones: [55, 60, 64, 67, 72] },
+  { root: 31, tones: [55, 59, 62, 67, 71] },
+];
+const BARS_A_CHORD = 2;
+
+// the line over them, as which of those notes is on which step of a bar. It
+// has more rests than notes and never stays on one: a note that is always
+// there is heard as a whine, however quiet it is. Three bars of each make
+// twelve, which no eight bars go into
+const _ = null;
 const ROUNDS = [
-  [0, 12, 7, 12, 0, 12, 10, 12, 0, 12, 7, 12, 3, 12, 7, 12],
-  [0, 7, 12, 15, 12, 7, 0, 7, 12, 15, 12, 7, 0, 7, 12, 10],
-  [0, 12, 15, 12, 7, 12, 15, 12, 0, 12, 17, 12, 7, 12, 15, 12],
-  [0, 0, 12, 7, 0, 0, 12, 10, 0, 0, 12, 7, 0, 12, 15, 19],
+  [0, _, _, 2, _, _, 3, _, 4, _, _, 3, _, _, 2, _],
+  [0, _, 2, _, _, 3, _, _, 1, _, _, 4, _, 3, _, _],
+  [1, _, _, 2, _, _, 4, _, 3, _, _, _, 2, _, 0, _],
+  [0, _, _, 1, _, _, 3, _, _, _, 4, _, 2, _, _, _],
 ];
 const BARS_EACH = 3;
 
@@ -103,41 +116,40 @@ export function notesAt(step, { tune = null, playing = false,
   const add = (part, voice, note, length, gain, more) => notes.push(
     { part, voice, note, length, gain, ...more });
 
+  const chord = CHORDS[Math.floor(bar / BARS_A_CHORD) % CHORDS.length];
   if (at === 0) {
-    add('drone', 'triangle', 45, BAR, 0.17, { hold: 0.9 });
-    add('drone', 'triangle', 52, BAR, 0.08, { hold: 0.9 });
+    add('drone', 'triangle', chord.root + 12, BAR, 0.17, { hold: 0.9 });
+    add('drone', 'triangle', chord.root + 19, BAR, 0.08, { hold: 0.9 });
   }
-  const round = ROUNDS[Math.floor(bar / BARS_EACH) % ROUNDS.length];
-  add('pulse', at % 3 ? 'pulse25' : 'pulse12', 57 + round[at], 1.4,
-      (beat === 0 ? 0.1 : 0.075) * (playing ? 1 : 0.75));
+  const tone = ROUNDS[Math.floor(bar / BARS_EACH) % ROUNDS.length][at];
+  if (tone !== null) {
+    add('pulse', 'pulse50', chord.tones[tone], 2.4,
+        (at === 0 ? 0.075 : 0.055) * (playing ? 1 : 0.85));
+  }
   if (!playing) return notes;
 
   if (beat === 0) {
     add('kick', 'triangle', 64, 1.3, 1, { to: 28, hold: 0.25 });
     add('kick', 'noise', 66, 0.2, 0.22);
   } else {
-    // the bass is on whatever the melody begins this bar with
-    const first = tune && tune.slice((bar % 2) * BAR, (bar % 2) * BAR + BAR)
-      .find(Boolean);
-    const root = first ? 33 + ((first.note - LOW) % 12) : 33;
-    add('bass', 'pulse50', root + (beat === 3 ? 12 : 0), 0.9, 0.34,
+    add('bass', 'pulse50', chord.root + (beat === 3 ? 12 : 0), 0.9, 0.34,
         { hold: 0.4 });
   }
   const sung = tune && tune[step % tune.length];
   if (sung) {
-    for (const detune of [-7, 7]) {
-      add('melody', 'pulse25', sung.note + 12, 2.6, 0.16 * sung.gain,
-          { detune, hold: 0.3 });
+    // what is on a beat is said, and what is between them only touched on
+    const said = beat === 0 ? 1 : 0.65;
+    for (const detune of [-5, 5]) {
+      add('melody', 'pulse25', sung.note, 3, 0.11 * sung.gain * said,
+          { detune, hold: 0.1 });
     }
   }
   if (fighting) {
     if (beat === 2) add('hat', 'noise', 93, 0.5, 0.16);
     if (at % 8 === 4) add('clap', 'noise', 76, 1.1, 0.24, { hold: 0.15 });
-    if (tune) {
-      const high = tune[(step * 2) % tune.length] || tune.find(Boolean);
-      if (high && beat !== 0) add('arpeggio', 'pulse12', high.note + 24, 0.8,
-                                  0.07);
-    }
+    // the melody again, higher and three steps behind it
+    const after = tune && tune[(step + tune.length - 3) % tune.length];
+    if (after) add('arpeggio', 'pulse50', after.note + 12, 1.2, 0.035);
   }
   return notes;
 }

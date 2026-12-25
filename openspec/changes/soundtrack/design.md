@@ -66,7 +66,7 @@ from the last beat it was told of.
 | part | voice | heard |
 | --- | --- | --- |
 | drone | triangle | always |
-| pulse | pulse through the sweep, sixteenths | always, quieter when sparse |
+| pulse | pulse through the sweep, a line with more rests than notes | always, quieter when sparse |
 | kick | triangle falling, and noise | while turns play |
 | bass | pulse, on the three sixteenths after each beat | while turns play |
 | melody | two pulses, a hair apart | while turns play |
@@ -80,7 +80,8 @@ bar. A fight is too short for a bar's wait at its beginning.
 
 The voices are those of `sound-effects`. What makes it trance is added on the
 music's way out: a resonant low-pass filter opening and closing over sixteen
-bars, 32 seconds, and a dip on every kick. A second cycle of twelve bars
+bars, 32 seconds, and a dip on every kick. The filter
+is kept from whistling: it resonates only a little. A second cycle of twelve bars
 changes the pulse's pattern, so that the two together repeat only after
 forty-eight bars. The way out is dipped a little further for an explosion, and
 well down for a flag and a result.
@@ -95,7 +96,12 @@ order of its player, square and type, picks a step from its column and row and a
 note from its type's attack, health and energy; the notes are of the minor
 pentatonic of A. Two units on a step make it louder and not a discord. Where
 fewer than five steps are filled, the pattern is laid over itself half a bar on.
-The bass follows the melody's first note of each bar.
+The drone, the bass and the pulse's line go round four chords, A minor, F, C and
+G, two bars of each, which every note of the melody goes with.
+
+*Instead of* an unbroken run of sixteenths over one held note, which is what was
+first made: the user heard it as a tone that never stopped and was far too loud.
+No pitch above the bass is now there for more than half of the time.
 
 A small change must be heard, so the pattern also begins on a step taken from
 all the units together. A formation differing by one square then gives another
