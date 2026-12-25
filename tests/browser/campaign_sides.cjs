@@ -26,7 +26,8 @@ walk(async (page, { base, username, password }) => {
   };
   const place = async (what) => {
     await turnedIn(page);
-    return JSON.stringify(await page.locator(what).boundingBox());
+    return JSON.stringify(await until(
+      () => page.locator(what).boundingBox(), what));
   };
   const turner = page.locator('.turn-page:visible');
   const told = () => page.locator('#told').textContent();

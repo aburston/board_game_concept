@@ -316,7 +316,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
     const unit = page.locator('.board .unit').first();
     await square(6, 7).scrollIntoViewIfNeeded();
     const from = await until(() => unit.boundingBox(), 'a unit to drag');
-    const to = await square(6, 7).boundingBox();
+    const to = await until(() => square(6, 7).boundingBox(), 'a square');
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2,
@@ -368,7 +368,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
         'M does not bring both volumes back');
   await key('Escape');
   await openLevel(page, base, 1);
-  const where = () => page.locator('.board').boundingBox()
+  const where = () => until(() => page.locator('.board').boundingBox(), 'a board')
     .then((box) => JSON.stringify(box));
   // a side of a narrow window may still be turning in
   await page.waitForTimeout(300);

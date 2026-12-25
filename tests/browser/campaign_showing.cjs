@@ -144,7 +144,8 @@ walk(async (page, { base, username, loser, password }) => {
   await watch(page);
   await page.locator('.turn-now', { hasText: /^Turn/ })
     .waitFor({ timeout: 60000 });
-  const skip = await page.locator('.skip').boundingBox();
+  // drawn again with every turn, and measured again if it was just then
+  const skip = await until(() => page.locator('.skip').boundingBox(), 'skip');
   await page.mouse.move(skip.x + skip.width / 2, skip.y + skip.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(800);
