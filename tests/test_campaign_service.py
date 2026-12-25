@@ -20,6 +20,7 @@ from board_game_concept.service.commands import AddType
 from board_game_concept.service.errors import GameError, NotAuthorised
 from board_game_concept.storage.campaign_store import make_campaign_store
 
+from conftest import past_basics
 from game_harness import DEFAULT_BACKEND, GameHarness
 
 BACKENDS = ('yaml', 'sqlite')
@@ -47,10 +48,15 @@ WALL = {'name': 'Wall', 'symbol': 'W', 'attack': 0, 'health': 10,
         'energy': 0, 'compute': 0}
 
 
-def a_campaign(tmp_path, backend=None, account=ACCOUNT):
+def a_new_campaign(tmp_path, backend=None, account=ACCOUNT):
     backend = backend or DEFAULT_BACKEND
     return service.Campaign(make_campaign_store(backend, str(tmp_path)),
                             account)
+
+
+def a_campaign(tmp_path, backend=None, account=ACCOUNT):
+    """A campaign at the beginning of Workshop."""
+    return past_basics(a_new_campaign(tmp_path, backend, account))
 
 
 @pytest.fixture(name='campaign')
@@ -86,8 +92,7 @@ def an_account(kind, account_id=ACCOUNT):
     return Account('somebody', 'hash', kind, account_id=account_id)
 
 
-def test_a_first_visit_finds_a_campaign_with_step_one_open_and_no_army(
-        campaign):
+def test_workshop_begins_with_step_one_open_and_no_army(campaign):
     overview = campaign.overview()
     assert overview['steps'][0]['state'] == 'open'
     assert [step['state'] for step in overview['steps'][1:]] == (
@@ -707,7 +712,7 @@ def test_a_fight_goes_as_a_multiplayer_game_of_the_same_setups_does(
 
     document = campaign.read()
     step = campaign.challenge('2')
-    mine, _fought = campaign._player_setup(document,
+    mine, _fought = campaign._player_setup(document, step,
                                            document['formations']['2'])
     theirs = service.doctrine_setup(step.opponent, step.base, 1)
     harness = GameHarness(tmp_path / 'multiplayer', backend=backend)
@@ -1003,8 +1008,7 @@ def test_a_fight_asked_for_as_a_game_is_a_game_that_does_not_exist(tmp_path):
     app = create_app(base_path=base, backend=DEFAULT_BACKEND)
     registry.create('lobby', backend=DEFAULT_BACKEND, base_path=base)
     player = make_player(app, 'walker')
-    campaign = service.Campaign(
-        make_campaign_store(DEFAULT_BACKEND, base), player.account_id)
+    campaign = a_campaign(tmp_path, account=player.account_id)
     campaign.add_type(RUNNER, FORWARD)
     for _ in range(3):
         campaign.fight('1')
@@ -1125,7 +1129,7 @@ def test_every_reference_army_wins_its_step(tmp_path, backend):
 
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_a_doctrine_is_fought_once_the_last_step_is_won(tmp_path, backend):
-    """The doctrines other than the last step's opponent are offered once
+    """The doctrines of Freeplay are offered in their order once
     the last step is won, at the default budget with no limit on types, and
     a fight with one is kept and scored as a step's is."""
     campaign = a_campaign(tmp_path, backend)
@@ -1140,9 +1144,8 @@ def test_a_doctrine_is_fought_once_the_last_step_is_won(tmp_path, backend):
 
     having_won(campaign, service.last_step())
     offered = campaign.overview()['doctrines']
-    assert sorted(doctrine['key'] for doctrine in offered) == sorted(
-        f'{service.DOCTRINE}{name}' for name in content.doctrine_names()
-        if name != service.LAST_OPPONENT)
+    assert [doctrine['key'] for doctrine in offered] == [
+        f'{service.DOCTRINE}{name}' for name in service.OPEN_FIGHTS]
     assert {doctrine['budget'] for doctrine in offered} == {320}
     assert {doctrine['types'] for doctrine in offered} == {None}
     assert campaign.overview()['room'] is None

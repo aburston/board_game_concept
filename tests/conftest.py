@@ -266,3 +266,17 @@ def make_token_for(app, gameno, number, username=None, holder=None):
     """
     return authorise(app, gameno, number, username=username,
                      holder=holder)['Authorization'].split(' ', 1)[1]
+
+
+def past_basics(campaign):
+    """Say a campaign has won Basics, without the fights: for a test about
+    Workshop or Freeplay, which begin there."""
+    from board_game_concept.service.campaign import basics
+
+    document = campaign.read()
+    for level in basics():
+        kept = document['steps'].setdefault(level.key, {})
+        kept.setdefault('fought', 1)
+        kept.setdefault('won', 1)
+    campaign.store.write(campaign.account_id, document)
+    return campaign

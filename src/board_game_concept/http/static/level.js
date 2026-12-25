@@ -29,7 +29,7 @@ import { speakerButton } from './sound-control.js';
 import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
          stepTurn, turnWanted, watchThrough } from './turns.js';
 import { choose, namesOffered, numeralOf, readListing, renderOver,
-         renderWorkshop, typesInReach } from './workshop.js';
+         renderWorkshop, typesHere, typesInReach } from './workshop.js';
 
 // how many beats a turn of a fight is, and that as the speed one plays at when
 // it is studied
@@ -105,8 +105,8 @@ function hold(army, formation) {
   if (!names.includes(level.type)) {
     const [first] = (formation && formation.units) || [];
     // the level's own version of what was shown, if there is one
-    const was = army.types.find((type) => type.name === level.type);
-    const own = was && army.types.find((type) => type.family === was.family
+    const was = typesHere().find((type) => type.name === level.type);
+    const own = was && was.family && army.types.find((type) => type.family === was.family
       && names.includes(type.name));
     level.type = (own && own.name) || (first && first.type) || names[0]
       || null;
@@ -625,6 +625,10 @@ export function giveFlag(name) {
 
 export function takeBack(name) {
   const { formation } = state.campaign;
+  if (formation.exact) {
+    refuse('Every unit of this level is fought with.');
+    return;
+  }
   changeFormation((key) => api.takeBackUnit(key, name), () => {
     const unit = unitOf(name);
     formation.units = formation.units.filter((each) => each !== unit);
@@ -675,6 +679,8 @@ function press(x, y) {
   } else if (level.reading) {
     level.reading = null;
     set({});
+  } else if (formation.exact) {
+    refuse('Choose a unit first: it can be put on another square.');
   } else if (level.type) {
     playSound('drop');
     changeFormation((key, who) => api.placeUnit(key, who.name, x, y), null,
@@ -735,11 +741,20 @@ function sayAt({ x, y }) {
 
 // --- the screen
 
-/** A level's three stars, whole for each it has. */
-export function renderStars(held) {
+/** What must be won to open the level of this key, in words. The chapter is
+    said where it is another. */
+export function wayTo(opens, key) {
+  const levels = state.campaign.overview.chapters.find(
+    (chapter) => chapter.name === opens.chapter).levels;
+  return `level ${opens.level}${levels.some((level) => level.key === key)
+    ? '' : ` of ${opens.chapter}`}`;
+}
+
+/** A level's stars, one for each of its targets, whole for each it has. */
+export function renderStars(held, of) {
   const box = element('span', { class: 'stars', role: 'img',
-                                'aria-label': `${held} of 3 stars` });
-  for (let star = 0; star < 3; star += 1) {
+                                'aria-label': `${held} of ${of} stars` });
+  for (let star = 0; star < of; star += 1) {
     box.append(markPicture(star < held ? 'star' : 'hollowStar'));
   }
   return box;
@@ -760,9 +775,8 @@ export function renderLevel() {
   wrap.append(renderTop(brief));
   if (brief.state === 'not yet open') {
     wrap.append(element('p', { class: 'notice not-open' },
-      brief.step
-        ? `Level ${brief.step} is locked: win level ${brief.step - 1} first.`
-        : `${brief.name} is offered once the last level is won.`));
+      `Level ${brief.level} of ${brief.chapter} is locked: win ${
+        wayTo(brief.opened_by, key)} first.`));
     return wrap;
   }
   if (!held.formation || !held.army) {
@@ -786,12 +800,14 @@ function renderTop(brief) {
   top.append(link('◀ MAP', '#/campaign', { class: 'to-map',
                                            'data-focus': 'map' }));
   if (brief) {
-    top.append(element('h1', {}, brief.step ? `Level ${brief.step}`
-                                            : brief.name));
-    if (brief.targets) top.append(renderStars(brief.stars.length));
-    if (brief.step) {
-      top.append(element('span', { class: 'level-name muted' }, brief.name));
+    top.append(element('span', { class: 'level-chapter small muted' },
+                       brief.chapter),
+               element('h1', {}, `Level ${brief.level}`));
+    if (brief.targets) {
+      top.append(renderStars(brief.stars.length,
+                             Object.keys(brief.targets).length));
     }
+    top.append(element('span', { class: 'level-name muted' }, brief.name));
   }
   top.append(element('span', { class: 'level-who small' },
     link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ',
@@ -802,7 +818,7 @@ function renderTop(brief) {
 /** What is on the board, whatever the level is doing. */
 function onTheBoard() {
   const level = here();
-  const { briefing, formation, army } = state.campaign;
+  const { briefing, formation } = state.campaign;
   const record = level.phase === 'studying' ? state.replay.record
     : level.record;
   if (record) {
@@ -819,7 +835,7 @@ function onTheBoard() {
   };
   const units = briefing.opponent.units
     .map(drawn(briefing.opponent.types, THEIRS))
-    .concat(formation.units.map(drawn(army.types, OURS)));
+    .concat(formation.units.map(drawn(typesHere(), OURS)));
   return { units, turn: 0, marks: new Map(), flags: flagsOf({}, units) };
 }
 
@@ -855,7 +871,8 @@ function renderStage(brief) {
     role: 'application',
     'aria-label': building
       ? 'The board. Arrow keys move about it, Enter picks a unit up, puts it '
-        + 'down or places one, F gives it the flag and Delete takes it back'
+        + (formation.exact ? 'down, and F gives it the flag'
+          : 'down or places one, F gives it the flag and Delete takes it back')
       : studying ? 'The board. W A S D move about it and Enter chooses a '
         + 'unit; the arrow keys go through the turns' : 'The board' }, drawn);
   if (building || studying) field.addEventListener('keydown', onBoardKey);
@@ -881,6 +898,10 @@ function renderStage(brief) {
 const MEASURES = [['points', 'points'], ['turns', 'turns'],
                   ['ticks', 'thinking']];
 
+/** The measures a level has a target for, and so a star. */
+const measuresOf = ({ targets }) => MEASURES.filter(
+  ([measure]) => measure in targets);
+
 function renderResult(brief) {
   const level = here();
   const { result } = level;
@@ -892,7 +913,7 @@ function renderResult(brief) {
              element('p', { class: 'why' }, why));
   if (won && brief.targets) {
     const row = element('ul', { class: 'earned' });
-    for (const [measure, name] of MEASURES) {
+    for (const [measure, name] of measuresOf(brief)) {
       const met = result.met.includes(measure);
       row.append(element('li', { class: met ? 'met' : null },
         markPicture(met ? 'star' : 'hollowStar'),
@@ -906,12 +927,10 @@ function renderResult(brief) {
     box.append(element('p', { class: 'small' }, MEASURES.map(
       ([measure, name]) => `${result.score[measure]} ${name}`).join(' · ')));
   }
-  const next = won && result.step && !(result.finished
-    && result.step === state.campaign.overview.steps.length)
-    ? result.step + 1 : null;
   const row = element('p', { class: 'after' });
-  if (next) {
-    row.append(link('NEXT LEVEL ▶', `#/campaign/level/${next}`,
+  if (result.next) {
+    row.append(link('NEXT LEVEL ▶',
+                    `#/campaign/level/${encodeURIComponent(result.next)}`,
                     { class: 'onward', 'data-focus': 'onward' }));
   } else if (won) {
     row.append(link('TO THE MAP ▶', '#/campaign',
@@ -937,7 +956,9 @@ function renderToPlace() {
   const { level } = state.campaign;
   const row = element('div', { class: 'to-place', role: 'group',
                                'aria-label': 'the type to place' });
-  if (level.phase !== 'building') return row;
+  // where every unit is there already, there is none to place
+  const { formation } = state.campaign;
+  if (level.phase !== 'building' || formation.exact) return row;
   const { types, turner } = typesInReach('place');
   for (const type of types) {
     const on = !level.reading && type.name === level.type;
@@ -978,7 +999,8 @@ export function trouble(formation) {
   const over = formation.cost - formation.budget;
   if (over > 0) {
     return `${plural(over, 'point')} over this level's ${formation.budget}: `
-      + 'lower a statistic, or take a unit back.';
+      + (state.campaign.briefing.given ? 'take a unit back.'
+        : 'lower a statistic, or take a unit back.');
   }
   if (formation.types_allowed
       && formation.types_used.length > formation.types_allowed) {
@@ -1007,12 +1029,13 @@ function renderBuilding(brief) {
   if (unit) {
     line = element('p', { class: 'line picked' },
       element('span', {}, `${unit.type} ${unit.number}${
-        unit.flag ? ' has the flag' : ''}: choose a square, or `),
+        unit.flag ? ' has the flag' : ''}: choose a square${
+        unit.flag && formation.exact ? '.' : ', or '}`),
       unit.flag ? null
         : button('⚑ flag', () => giveFlag(unit.name),
                  { class: 'small', 'data-focus': 'unit/flag',
                    'aria-label': `give ${unit.type} ${unit.number} the flag` }),
-      button('take back', () => takeBack(unit.name),
+      formation.exact ? null : button('take back', () => takeBack(unit.name),
              { class: 'small', 'data-focus': 'unit/back',
                'aria-label': `take back ${unit.type} ${unit.number}` }));
   } else if (wrong || refused) {
@@ -1038,8 +1061,10 @@ function renderBuilding(brief) {
     tools.push(button('Reset', () => changeFormation(
       (key) => api.proposeFormation(key), () => { level.picked = null; }),
     { class: 'small', 'data-focus': 'reset',
-      title: 'Fill the formation in again from your army',
-      'aria-label': 'fill the formation in again from your army' }));
+      ...(brief.given ? { title: 'Put the units back as the level began',
+                          'aria-label': 'put the units back as the level began' }
+        : { title: 'Fill the formation in again from your army',
+            'aria-label': 'fill the formation in again from your army' }) }));
   }
   return { line, tools, go: button('▶ FIGHT', fight, {
     class: 'primary fight', 'data-focus': 'fight',
@@ -1101,7 +1126,7 @@ export function renderHint() {
   const rows = [element('p', { class: 'lesson' }, briefing.lesson)];
   if (briefing.targets) {
     const list = element('ul', { class: 'targets' });
-    for (const [measure, name] of MEASURES) {
+    for (const [measure, name] of measuresOf(briefing)) {
       const met = briefing.stars.includes(measure);
       const best = briefing.best[measure];
       list.append(element('li', { 'data-row': '' },

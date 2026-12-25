@@ -640,7 +640,12 @@ body.playing, body.mapping { height: 100vh; height: 100dvh; overflow: hidden; di
 body.mapping > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-block: 0.75rem; }
 .map-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .map-screen h1 { margin-bottom: 0.7rem; }
-.map-screen h2 { margin-top: 0.2rem; }
+/* the way to each chapter, and which is shown */
+.chapters { flex: none; display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
+.chapter { display: flex; align-items: center; justify-content: center; gap: 0.35rem; font-weight: 700; border-color: var(--line); }
+.chapter.on { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.chapter-head { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; margin-bottom: 0.6rem; }
+.chapter-head h2 { margin: 0; }
 .map-screen p { margin: 0; }
 .map-screen .page-foot { padding-top: 0.5rem; }
 body.playing > #chrome { display: none; }
@@ -662,6 +667,7 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 .level > .notice, .level > .waiting { margin: 1rem; }
 .level-top { flex: none; display: flex; align-items: center; gap: 0.9rem; padding: 0.45rem 1rem; border-bottom: 2px solid var(--line); background: var(--card); white-space: nowrap; }
 .level-top h1 { margin: 0; --pixel: 2px; flex-wrap: nowrap; }
+/* the chapter is over the level's number, where there is no room beside it */
 .level-top .level-name { overflow: hidden; text-overflow: ellipsis; }
 .to-map { font-weight: 700; text-decoration: none; font-size: 0.9rem; }
 .level-who { margin-left: auto; color: var(--ink-soft); }
@@ -876,6 +882,7 @@ button[aria-disabled="true"] { opacity: 0.45; }
   .stat.energy .pip { width: 5px; }
   .stat.energy .pip.ten { width: 12px; }
   .map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chapter { flex: 1 1 0; min-width: 0; padding-inline: 0.3rem; font-size: 0.85rem; }
 }
 @media (pointer: coarse) {
   .shop .step, .shop button.small { padding: 0.5rem 0.7rem; }

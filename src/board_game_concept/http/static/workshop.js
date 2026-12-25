@@ -27,7 +27,12 @@ const START = { attack: 1, health: 2, energy: 4, compute: 1 };
 
 const named = (sprite) => sprite[0].toUpperCase() + sprite.slice(1);
 
-const typeOf = (name) => state.campaign.army.types.find(
+/** The types this level is fought with: those a level of Basics gives, and
+    otherwise the army. */
+export const typesHere = () => state.campaign.briefing.given
+  || state.campaign.army.types;
+
+const typeOf = (name) => typesHere().find(
   (type) => type.name === name);
 
 const deployed = (name) => state.campaign.formation.units.filter(
@@ -59,7 +64,9 @@ const isUsed = (type) => {
  * that is kept only for other levels is not offered.
  */
 function typesOffered() {
-  const { army, level } = state.campaign;
+  const { army, briefing, level } = state.campaign;
+  // what is given is given whole, and has no versions
+  if (briefing.given) return briefing.given;
   const { types } = army;
   return types.filter((type) => {
     if (isUsed(type)) return true;
@@ -232,7 +239,9 @@ export function renderWorkshop() {
     if (level.over) closeOver();
     shop.append(renderTabs());
     if (level.reading) shop.append(...renderEnemy(level.reading));
-    else if (type) shop.append(...renderType(type));
+    else if (type && state.campaign.briefing.given) {
+      shop.append(...renderGiven(type));
+    } else if (type) shop.append(...renderType(type));
     else {
       shop.append(element('h2', {}, 'Your first type'), renderSprites());
     }
@@ -302,7 +311,7 @@ export function typesInReach(where) {
 }
 
 function renderTabs() {
-  const { level, army } = state.campaign;
+  const { level, army, briefing } = state.campaign;
   const row = element('div', { class: 'tabs', role: 'group',
                                'aria-label': 'your types' });
   const { types, turner } = typesInReach('tab');
@@ -315,6 +324,7 @@ function renderTabs() {
       'data-focus': on ? 'tab' : `tab/${type.name}` }));
   }
   if (turner) row.append(turner);
+  if (briefing.given) return row;
   if (army.next_room) {
     row.append(element('span', { class: 'small muted army-full' },
       `Level ${army.next_room} makes room for another type.`));
@@ -655,7 +665,8 @@ function renderBudget() {
       left < 0 ? element('strong', {}, `${-left} over`)
         : element('strong', {}, `${left} left`),
       ` of ${formation.budget} points`,
-      formation.types_allowed && formation.types_allowed > 1
+      // how many of those that are given are used is nothing to keep to
+      !state.campaign.briefing.given && formation.types_allowed > 1
         ? ` · ${used} of ${formation.types_allowed} types` : ''));
 }
 
@@ -674,6 +685,28 @@ function renderStock(type) {
   }
   return renderOver('stock', element('h2', {}, 'Stock doctrines'), rows,
                     { focus: 'stock' });
+}
+
+/** A type the level gives: what it is and its cards, to be read. */
+function renderGiven(type) {
+  const { briefing, formation } = state.campaign;
+  const many = deployed(type.name).length;
+  const rows = [statisticRows(type)];
+  // the sentence of whichever card is pointed at, as an army's type has
+  const saying = type.rules.length
+    ? element('p', { class: 'saying', 'aria-hidden': 'true' }) : null;
+  if (!formation.exact) rows.push(renderBudget());
+  if (type.rules.length) {
+    rows.push(rules.renderCardsRun(ui, briefing.vocabulary, type.rules, null,
+      (sentence) => { saying.textContent = sentence; }));
+  } else {
+    rows.push(element('p', { class: 'small muted no-controller' },
+      'It cannot think: it stands where it is put.'));
+  }
+  return [element('div', { class: 'type-name' }, spritePicture(type.sprite),
+    element('strong', { class: 'name' }, type.name),
+    element('span', { class: 'small muted' }, `×${many}`)),
+  paged(`type/${type.name}`, rows, saying)];
 }
 
 // --- the C and the machine code, read when they are asked for
@@ -727,7 +760,8 @@ function renderEnemy(name) {
 }
 
 function renderStudied() {
-  const { level, vocabulary } = state.campaign;
+  const { briefing, level } = state.campaign;
+  const vocabulary = briefing.vocabulary || state.campaign.vocabulary;
   const { record } = state.replay;
   if (!record || !level.studied) {
     return [element('p', { class: record ? 'muted' : 'waiting' },

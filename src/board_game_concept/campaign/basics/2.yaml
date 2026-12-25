@@ -1,0 +1,36 @@
+# Level two: where a unit starts decides what it meets.
+#
+# The Pike destroys whatever it strikes and only ever walks straight ahead.
+# The Runner opens in its column with the flag. Moved to almost any other, it
+# goes round to the Post, which cannot strike.
+level: 2
+name: Line Up
+asks: Their Pike walks straight on. Do not stand in its way.
+lesson: >-
+  The Pike destroys anything in one blow, but it only walks forward, down its
+  own column. Your Runner opens right in front of it, carrying your flag.
+  Press the Runner and then another square to move it. From most columns it
+  walks at their flag and never meets the Pike.
+targets: {turns: 10, ticks: 1700}
+new: {type: Runner, rules: hunter}
+opponent:
+  name: The Pike
+  doctrine: a Pike that walks straight ahead, and a Post beside its column that carries the flag and does nothing
+  rebuild: true
+  types:
+    - {name: Pike, symbol: '/', attack: 8, health: 1, energy: 9, compute: 3, program: programs/advance8.c}
+    - {name: Post, symbol: P, attack: 0, health: 6, energy: 1, compute: 0}
+  units:
+    - [Pike, pike1, 3, 1]
+    - [Post, post1, 5, 0]
+  flag: post1
+opens_with:
+  units:
+    - [Runner, runner1, 3, 1]
+    - [Pawn, pawn1, 2, 1]
+  flag: runner1
+reference:
+  units:
+    - [Runner, runner1, 5, 1]
+    - [Pawn, pawn1, 2, 1]
+  flag: runner1

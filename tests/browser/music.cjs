@@ -58,7 +58,7 @@ async function together(page, what, { half = false, skip = 1 } = {}) {
   return { turns, kicks };
 }
 
-walk(async (page, { base, username, password, seat, part }) => {
+walk(async (page, { base, username, password, seat, part, third }) => {
   await page.addInitScript(() => {
     window.contexts = [];
     window.begun = 0;
@@ -250,29 +250,30 @@ walk(async (page, { base, username, password, seat, part }) => {
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
     await until(async () => (await begun()).length, 'a theme on the map');
-    for (let level = 1; level <= 8; level += 1) {
-      await openLevel(page, base, level);
+    // every level of Basics, and one of each chapter after it: the theme is
+    // that of its place in its chapter
+    const opened = [1, 2, 3, 4, 5, 6, 7, 8].map((at) => [`basics-${at}`, at]);
+    for (const [key, level] of [...opened, ['6', 6], [third, 3]]) {
+      await openLevel(page, base, key);
       const from = await page.evaluate(() => performance.now());
       await until(async () => (await last()).level === level,
-                  `the theme of level ${level}`, 3500);
+                  `the theme of ${key}`, 3500);
       check((await last()).at < from + 2300,
-            `the theme of level ${level} was more than a bar in coming`);
+            `the theme of ${key} was more than a bar in coming`);
     }
-    // a level's own stays, and a doctrine's is dealt from the shuffle
+    // a level's own stays, and the map's is dealt from the shuffle
     let had = (await begun()).length;
     await page.goto(`${base}/#/campaign`);
-    await page.locator('.doctrines > .place a').first().waitFor();
+    await page.locator('.map > .place a').first().waitFor();
     await until(async () => (await begun()).length === had + 1,
                 'another theme on the map');
-    check((await last()).level !== 8, 'a theme followed itself');
+    check((await last()).level !== 3, 'a theme followed itself');
     had += 1;
-    await page.locator('.doctrines > .place a').first().click();
-    await page.locator('.level-main').waitFor();
     await page.goto(`${base}/#/play/stock/${seat}`);
     await page.locator('.turn-label').waitFor();
     await page.waitForTimeout(2300);
     check((await begun()).length === had,
-          'from the map to a doctrine and a replay the theme changed');
+          'from the map to a replay the theme changed');
 
     // a replay begins it again with its first turn, and a speed does not
     const { level } = await last();

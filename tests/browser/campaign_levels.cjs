@@ -1,6 +1,6 @@
-// The campaign from its beginning, through the interface alone.
+// Workshop from its beginning, through the interface alone.
 //
-// A new player registers and wins each level in turn with the army that is
+// A player with no army wins each level in turn with the army that is
 // the level's proof: every type made from a sprite, its statistics pressed,
 // its cards built from the tray and its units placed on the board. Each is won
 // with three stars, and what is pressed after it is the next level. With
@@ -16,13 +16,7 @@ const { army, formation, hand, kept, misfits, openLevel, same, skipped,
 
 walk(async (page, { base, username, password, levels, sprites, keys,
                     phone }) => {
-  if (levels[0].step === 1) {
-    await page.goto(`${base}/`);
-    await page.getByRole('button', { name: 'Register instead' }).click();
-    await page.getByLabel('New username').fill(username);
-    await page.getByLabel('New password (8 or more)').fill(password);
-    await page.getByRole('button', { name: 'Register', exact: true }).click();
-  } else if (keys) {
+  if (keys) {
     await page.goto(`${base}/`);
     await tabTo(page, page.getByLabel('Username'), 'the username');
     await page.keyboard.type(username);
@@ -223,8 +217,10 @@ walk(async (page, { base, username, password, levels, sprites, keys,
     } else await page.keyboard.press('Enter');
   }
   if (!keys && !phone) {
-    // after the last, the map
-    await page.locator('.map-screen .doctrines').waitFor();
+    // after the last, the map, at the chapter that opened
+    await page.locator('.map[aria-label="Freeplay"]').waitFor();
+    await press('chapter/workshop');
+    await page.locator('.map[aria-label="Workshop"]').waitFor();
     check(await page.getByRole('img', { name: '3 of 3 stars' }).count()
       === levels.length, 'the map has not every star');
     // and every level again, with nothing changed on it since

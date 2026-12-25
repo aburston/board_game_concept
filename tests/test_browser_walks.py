@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
                       authorise, make_admin, make_observer,
-                      make_player)
+                      make_player, past_basics)
 from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
 from board_game_concept.domain import army                      # noqa: E402
 from board_game_concept.http.app import create_app              # noqa: E402
@@ -190,7 +190,8 @@ def test_the_music_and_the_turns_keep_together(served, part):
     for gameno in ('stock', 'open'):
         authorise(app, gameno, 2, username='listener')
     run_walk('music', base=base, username='listener',
-             password=PLAYER_PASSWORD, seat=2, part=part)
+             password=PLAYER_PASSWORD, seat=2, part=part,
+             third=campaigns.doctrines()[2].key)
 
 
 def test_a_crowd_of_sounds_is_not_distorted(served):
@@ -215,11 +216,22 @@ FORWARD = {'when': {'id': 'always'}, 'do': {'id': 'forward'}}
 
 def a_campaign(app, base_path, username):
     """The campaign of a registered account, reached round the outside so
-    that a walk can begin from wherever it is about."""
+    that a walk can begin from wherever it is about: at the beginning of
+    Workshop, unless something more is said to be won."""
+    return past_basics(a_beginner(app, base_path, username))
+
+
+def a_beginner(app, base_path, username, upto=1):
+    """The campaign of a registered account at this level of Basics."""
     account = make_player(app, username)
-    return campaigns.Campaign(
+    campaign = campaigns.Campaign(
         make_campaign_store(DEFAULT_BACKEND, str(base_path)),
         account.account_id)
+    document = campaign.read()
+    for level in campaigns.basics()[:upto - 1]:
+        document['steps'][level.key] = {'fought': 1, 'won': 1}
+    campaign.store.write(campaign.account_id, document)
+    return campaign
 
 
 def having_won(campaign, *steps):
@@ -258,7 +270,7 @@ def test_a_player_arrives_where_they_are_wanted(served):
 
 def test_a_type_is_made_in_the_workshop(served):
     app, base, base_path = served
-    make_player(app, 'designer')
+    a_campaign(app, base_path, 'designer')
     having_won(a_campaign(app, base_path, 'veteran'), 1, 2)
     run_walk('campaign_workshop', base=base, username='designer',
              veteran='veteran', password=PLAYER_PASSWORD)
@@ -426,11 +438,12 @@ SPRITES = ('crab', 'squid', 'ghost', 'moth', 'saucer', 'beetle', 'tank',
            'scout')
 
 
-def test_the_campaign_is_played_from_registering_to_its_last_level(served):
-    """A new player, through the interface alone, wins every level with its
-    reference army and all three stars; the games listed are the games
-    there were."""
-    _app, base, base_path = served
+def test_workshop_is_played_from_its_first_level_to_its_last(served):
+    """A player with no army, through the interface alone, wins every level
+    with its reference army and all three stars; the games listed are the
+    games there were."""
+    app, base, base_path = served
+    a_campaign(app, base_path, 'voyager')
     registry.create('lobby1', backend=DEFAULT_BACKEND,
                     base_path=str(base_path))
     listed = registry.games(backend=DEFAULT_BACKEND, base_path=str(base_path))
@@ -439,6 +452,62 @@ def test_the_campaign_is_played_from_registering_to_its_last_level(served):
              levels=[the_proof(step) for step in campaigns.ladder()])
     assert registry.games(backend=DEFAULT_BACKEND,
                           base_path=str(base_path)) == listed
+
+
+def the_way_to_win(level):
+    """What a walk is to read and do on a level of Basics: from the units it
+    opens with to those it is won with."""
+    opens, wins = level.opens_with, level.reference
+    before = {unit['name']: unit for unit in opens['units']}
+    after = {unit['name']: unit for unit in wins['units']}
+    given = level.given[-1]
+    taken = {(unit['x'], unit['y'])
+             for unit in list(before.values()) + list(after.values())}
+    return {
+        'key': level.key, 'number': level.number, 'asks': level.asks,
+        'exact': level.exact, 'stars': len(level.targets),
+        'opens': opens['units'],
+        'new': {'name': given['name'], 'cost': campaigns.cost_of(given),
+                'figures': [str(given[each]) for each in (
+                    'attack', 'health', 'energy', 'compute')],
+                'sentences': [campaigns.rule_program.sentence(rule)
+                              for rule in given['rules']]},
+        'moves': [{'unit': unit, 'to': after[name]}
+                  for name, unit in before.items()
+                  if name in after and unit != after[name]],
+        'back': [unit for name, unit in before.items() if name not in after],
+        'added': [unit for name, unit in after.items() if name not in before],
+        'flag': (after[wins['flag']] if wins['flag'] != opens['flag']
+                 else None),
+        # a square of the player's half with nobody on it at either time
+        'free': next({'x': x, 'y': y} for y in (6, 5, 4) for x in range(8)
+                     if (x, y) not in taken)}
+
+
+@pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
+def test_basics_is_played_from_registering_and_on_into_workshop(served, how):
+    _app, base, _base_path = served
+    run_walk('campaign_basics', base=base, username='voyager',
+             password=PLAYER_PASSWORD, how=how,
+             phone='finger' if how == 'finger' else None,
+             levels=[the_way_to_win(level) for level in campaigns.basics()],
+             first=the_proof(campaigns.ladder()[0]))
+
+
+def test_a_level_of_freeplay_leads_back_to_the_map(served):
+    app, base, base_path = served
+    master = having_said(a_campaign(app, base_path, 'master'),
+                         *range(1, campaigns.last_step() + 1))
+    campaigns.with_reference(master, '5')
+    level = campaigns.doctrines()[0]
+    army_of = master.formation('5')
+    master.arrange(level.key, [
+        {key: unit[key] for key in ('type', 'x', 'y')}
+        for unit in army_of['units']], army_of['flag'])
+    run_walk('campaign_freeplay', base=base, username='master',
+             password=PLAYER_PASSWORD,
+             level={'key': level.key, 'number': level.number,
+                    'name': level.name})
 
 
 @pytest.mark.parametrize('phone', ['finger', 'keys'])

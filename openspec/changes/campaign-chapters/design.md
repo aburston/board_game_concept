@@ -86,7 +86,9 @@ nor feed the first step's proposal, though names may match.
 ### 6. Given cards that are still locked
 
 Given types are served in the briefing, with rules and sentences, in the shape a
-kept fight serves its types. The workshop draws them with the code that draws a
+kept fight serves its types, and beside them the words of the entries those
+rules use, since the vocabulary served is only what is unlocked and a card's
+number is drawn from its entry. The workshop draws them with the code that draws a
 studied unit's cards. The fight does not check them against the vocabulary; a
 test does check that they are lawful and within their compute.
 
@@ -116,6 +118,15 @@ doctrines the rule language already offers as rule lists - hunter, explorer,
 vanguard and warden - with each type's own numbers. A test holds the two to the
 same orders in the fights of this chapter, or records where they differ.
 
+They differ a little. Each of the sixteen fights the chapter ships, eight
+openings and eight references, ends for the same side with either, and every
+unit walks the same for the first turns. After that a unit now and then acts a
+turn sooner or later, because a rule list costs a few ticks more than the C
+written by hand, and what a unit thinks with it does not have to walk with. A
+Pawn that has reached the enemy's edge goes on asking to step where the stock
+one rests, and the Scout tries the squares round it in another order. None of
+it changes who wins.
+
 The ideas are settled; the units and squares are found by trying. The chapter is
 for beginners, so a level is good when its idea can be seen in the fight, the
 opening formation loses for want of that idea, and applying it wins.
@@ -126,7 +137,9 @@ drawn from what the level allows by a fixed seed, and gives the share that win.
 The share falls from level to level. As a guide it goes from most of them on
 level 1, through about half on level 2, to about one in ten on level 8. Two
 hundred formations a level take under half a minute on SQLite at the times
-above. The shares are kept beside the levels and the test suite takes them again.
+above. The shares are kept in the test suite, which takes them again.
+
+They came to 100, 63.5, 42, 32, 27.5, 24.5, 15.5 and 9.5 in a hundred.
 
 The seed belongs to the measuring. Nothing in a fight is left to chance.
 
@@ -138,10 +151,10 @@ wrong place is easy to beat.
 A fixed list of names, not the directory's. Screen is left out of it and stays
 in `doctrines/`, where `matches/` and its tests use it.
 
-The order begins as Garrison, Advance, Runners, Heavies, Bulwark, Lancers,
-Executioner, Fugitive. The reference army of step 8 beats the first five and
-loses to the last three; within each group the order is a guess. It is checked
-by fighting each with several armies before it is settled.
+The order is Bulwark, Advance, Garrison, Runners, Heavies, Fugitive, Lancers,
+Executioner. It was settled by fighting each with seven armies and with the
+sample the last level of Basics is measured by: by how many of the seven beat
+it, then by the share of the sample that did. The results stand beside the list.
 
 ### 9. What is served
 

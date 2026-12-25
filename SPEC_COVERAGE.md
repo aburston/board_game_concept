@@ -187,7 +187,11 @@ army, formation and fight pages and the walks that held them.
 | `web-interface` — a fight shown at one pace, its end told at its end, and each way it can end | `campaign_showing` |
 | `web-interface` — turns shown in the order they are asked for | `turns_in_order` |
 | `web-interface` — a fight studied, with what each card did | `campaign_study` |
-| `web-interface` — a level from the keyboard alone, and every level from registering to the last | `campaign_levels` |
+| `web-interface` — a level from the keyboard alone, and every level of Workshop from the first to the last | `campaign_levels` |
+| `campaign-basics`, `campaign-ladder`, `campaign-progress` — three chapters, what opens each, the units Basics gives, its eight levels won as they are shipped and each harder than the last by the share of a sample that wins it, two stars or three | `test_campaign_basics.py`, on both backends; `test_campaign_http.py` for what is served |
+| `web-interface` — Basics from registering and on into Workshop, by mouse, by finger and from the keyboard alone: given units read and not changed, an exact set and a roster arranged, as many stars as targets | `campaign_basics` |
+| `web-interface` — the map by chapter, what a reader is told of it, and what each chapter says opens it | `campaign_arrival`; `campaign_freeplay` for the way back from Freeplay |
+| `soundtrack` — a theme by a level's place in its chapter | `music`, with every level of Basics and one of each other chapter |
 | `rule-programs` — an icon for every entry, no two alike in one colour | `test_sprite_pictures.py`; `test_rule_language_guide.py` for the guide's |
 
 The `campaign_*` names and `turns_in_order` are walks under `tests/browser/`,

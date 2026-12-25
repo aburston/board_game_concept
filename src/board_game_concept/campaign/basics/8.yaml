@@ -1,0 +1,55 @@
+# Level eight: everything at once.
+#
+# The stock army against the stock army, each as the game hands it out. Left
+# alone the two are even and nobody wins. One Heavy sent out ahead of the
+# rest is enough to change that.
+level: 8
+name: Full Army
+asks: Sixteen against the same sixteen. Break the balance.
+lesson: >-
+  This is a whole army, and theirs is the same one, standing the same way.
+  Even armies wear each other out. Use what you have learned: send a strong
+  unit ahead, keep something before your flag, let a Scout go first, or trade
+  two units for a Lance. One good change can be enough.
+budget: 320
+targets: {points: 312, turns: 15, ticks: 10500}
+new: {type: Heavy, rules: hunter}
+opponent: flag_hunt
+opens_with:
+  units:
+    - [Pawn, pawn1, 0, 1]
+    - [Pawn, pawn2, 1, 1]
+    - [Line, line1, 2, 1]
+    - [Heavy, heavy1, 3, 1]
+    - [Heavy, heavy2, 4, 1]
+    - [Line, line2, 5, 1]
+    - [Pawn, pawn3, 6, 1]
+    - [Pawn, pawn4, 7, 1]
+    - [Runner, runner1, 0, 0]
+    - [Scout, scout1, 1, 0]
+    - [Wall, wall1, 2, 0]
+    - [Keep, keep1, 3, 0]
+    - [Keep, keep2, 4, 0]
+    - [Wall, wall2, 5, 0]
+    - [Scout, scout2, 6, 0]
+    - [Runner, runner2, 7, 0]
+  flag: keep1
+reference:
+  units:
+    - [Pawn, pawn1, 0, 1]
+    - [Pawn, pawn2, 1, 1]
+    - [Line, line1, 2, 1]
+    - [Heavy, heavy1, 3, 1]
+    - [Heavy, heavy2, 3, 3]
+    - [Line, line2, 5, 1]
+    - [Pawn, pawn3, 6, 1]
+    - [Pawn, pawn4, 7, 1]
+    - [Runner, runner1, 0, 0]
+    - [Scout, scout1, 1, 0]
+    - [Wall, wall1, 2, 0]
+    - [Keep, keep1, 3, 0]
+    - [Keep, keep2, 4, 0]
+    - [Wall, wall2, 5, 0]
+    - [Scout, scout2, 6, 0]
+    - [Runner, runner2, 7, 0]
+  flag: keep1

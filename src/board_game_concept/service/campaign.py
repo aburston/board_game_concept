@@ -1,4 +1,10 @@
-"""The campaign: an army built a type at a time, up a ladder of fights.
+"""The campaign: three chapters of fights, and an army built through them.
+
+**Basics** is eight levels fought with units the game gives, whose rules can
+be read and not changed. **Workshop** is the ladder of eight steps, fought
+with an army its account designs a type at a time. **Freeplay** is eight
+doctrines, open together once the last step is won. A level opens when the
+one before it is won, and no other way.
 
 A campaign is one account's. It holds an army - unit types, each with a rule
 program - a formation of that army for each step of the ladder, and what has
@@ -16,7 +22,8 @@ it was fought with, since the game itself holds only the C they became.
 
 The document:
 
-    won         the steps won, in order
+    won         the steps won, in order. A level of Basics is won when
+                `steps` counts a win of it
     types       the army, in the order its types were added: name, symbol,
                 sprite, attack, health, energy, compute and rules. One kept
                 from before sprites could be chosen names none. A version
@@ -33,6 +40,7 @@ The document:
     fights      how many fights have been fought, which names the next
 """
 
+import collections
 import contextlib
 import copy
 import functools
@@ -67,6 +75,27 @@ SIZE_Y = army.DEFAULT_SIZE_Y
 LAST_OPPONENT = 'flag_hunt'
 DOCTRINE = 'doctrine-'
 
+# the three chapters, in order, and what a level of the first is keyed by
+BASICS = 'basics'
+WORKSHOP = 'workshop'
+FREEPLAY = 'freeplay'
+CHAPTERS = {BASICS: 'Basics', WORKSHOP: 'Workshop', FREEPLAY: 'Freeplay'}
+GIVEN = 'basics-'
+
+# the doctrines of Freeplay, the easiest first. Each was fought by seven
+# armies - the reference armies of steps 5 to 8 and of Basics 7 and 8, and the
+# stock army with its rules as cards - and by the 200 formations the last
+# level of Basics is measured with. The order is by how many of the seven
+# beat it, and then by the share of the sample that did:
+#
+#   Bulwark 6, 37.5%    Advance 5, 30%      Garrison 3, 22%
+#   Runners 3, 1.5%     Heavies 1, 1.5%     Fugitive 0, 10.5%
+#   Lancers 0, 6%       Executioner 0, 1%
+#
+# Screen is not among them: it plays as Advance does with two units moved
+OPEN_FIGHTS = ('bulwark', 'advance', 'garrison', 'runners', 'heavies',
+               'fugitive', 'lancers', 'executioner')
+
 # how a fight ended, for the player
 WON = 'won'
 LOST = 'lost'
@@ -99,16 +128,25 @@ class NoSuchFight(NoSuchGame):
 # ------------------------------------------------------------- the ladder
 
 class Challenge:
-    """Something a campaign may fight: a step of the ladder, or a doctrine
-    offered after it. `number` is the step's and None for a doctrine;
+    """Something a campaign may fight: a level of one of the chapters.
+    `number` is its place in its chapter, from 1, and says nothing without
+    `chapter`: ask `is_step` before taking it for a step's;
     `types` is how many types a formation for it may use, None for no limit;
     `base` is where the opponent's program files are named from; `asks` is
     one line of what it asks; `targets` is the points, turns and ticks its
-    stars are earned within, None for a doctrine, which has none."""
+    stars are earned within, None for a doctrine, which has none; `given`
+    is the types a level of Basics is fought with, None where they are the
+    army's; `opens_with` is the formation such a level opens with; and
+    `exact` is whether its units may be neither added to nor taken from."""
 
     def __init__(self, key, number, name, lesson, budget, types, unlocks,
-                 opponent, base, reference=None, asks='', targets=None):
+                 opponent, base, reference=None, asks='', targets=None,
+                 chapter=WORKSHOP, given=None, opens_with=None, exact=False):
         self.key = key
+        self.chapter = chapter
+        self.given = given
+        self.opens_with = opens_with
+        self.exact = exact
         self.number = number
         self.name = name
         self.lesson = lesson
@@ -121,6 +159,22 @@ class Challenge:
         self.asks = asks
         self.targets = targets
 
+    @property
+    def is_step(self):
+        return self.chapter == WORKSHOP
+
+    @property
+    def step(self):
+        """The step's number, or None for a level that is no step."""
+        return self.number if self.is_step else None
+
+    @property
+    def title(self):
+        """What a refusal calls it."""
+        if self.chapter == BASICS:
+            return f'level {self.number} of Basics'
+        return f'step {self.number}' if self.is_step else self.name
+
 
 def _opponent_of(data):
     """A step's opponent: a doctrine written in the step, or one named."""
@@ -130,16 +184,22 @@ def _opponent_of(data):
     return opponent
 
 
-def _targets_of(data, budget):
-    """A step's three targets, refused if any is missing or the one for
-    points is one that every win would meet."""
+def _called(data):
+    return (f"step {data['step']}" if 'step' in data
+            else f"level {data['level']} of Basics")
+
+
+def _targets_of(data, budget, measures=MEASURES):
+    """A level's targets, refused if any is missing or the one for points is
+    one that every win would meet. A level whose formations all cost the same
+    has none for points."""
     targets = data.get('targets') or {}
-    if set(targets) != set(MEASURES):
-        raise ValueError(f"step {data['step']} needs a target for each of "
-                         f"{', '.join(MEASURES)}")
-    targets = {measure: int(targets[measure]) for measure in MEASURES}
-    if targets['points'] >= budget:
-        raise ValueError(f"step {data['step']}'s target for points is not "
+    if set(targets) != set(measures):
+        raise ValueError(f"{_called(data)} needs a target for each of "
+                         f"{', '.join(measures)}")
+    targets = {measure: int(targets[measure]) for measure in measures}
+    if targets.get('points', 0) >= budget:
+        raise ValueError(f"{_called(data)}'s target for points is not "
                          f"less than its budget")
     return targets
 
@@ -147,7 +207,7 @@ def _targets_of(data, budget):
 def _asks_of(data):
     asks = str(data.get('asks') or '')
     if not asks or len(asks) > MAX_ASKS or '\n' in asks:
-        raise ValueError(f"step {data['step']} needs one line of at most "
+        raise ValueError(f"{_called(data)} needs one line of at most "
                          f"{MAX_ASKS} characters saying what it asks")
     return asks
 
@@ -164,6 +224,88 @@ def step_from(data, base=content.DOCTRINES):
         targets=_targets_of(data, int(data['budget'])))
 
 
+def _given_type(new):
+    """A stock type as a level gives it: the catalogue's statistics, and one
+    of the rule language's own doctrines for its rules."""
+    for name, symbol, attack, health, energy, compute, _c in army.CATALOGUE:
+        if name == new['type']:
+            break
+    else:
+        raise ValueError(f"there is no stock type called {new['type']}")
+    rules = rule_program.doctrine(new['rules']) if new.get('rules') else []
+    return {'name': name, 'symbol': symbol, 'attack': attack,
+            'health': health, 'energy': energy, 'compute': compute,
+            'sprite': sprite_for(name, attack, energy),
+            'rules': rule_program.normalise(rules)}
+
+
+def _given_formation(data, which, given):
+    """One of a level's two formations, in the player's seat."""
+    written = data.get(which) or {}
+    units = [{'type': type_name, 'name': name, 'x': int(x),
+              'y': _depth_row(PLAYER_SEAT, int(depth))}
+             for type_name, name, x, depth in written.get('units') or []]
+    names = [unit['name'] for unit in units]
+    if (written.get('flag') not in names or len(set(names)) < len(names)
+            or len({(unit['x'], unit['y']) for unit in units}) < len(units)):
+        raise ValueError(f"{_called(data)}'s {which} needs units of names and "
+                         f"squares of their own, one carrying the flag")
+    for unit in units:
+        if unit['type'] not in {held['name'] for held in given}:
+            raise ValueError(f"{_called(data)}'s {which} has a "
+                             f"{unit['type']}, which it does not give")
+    return {'units': units, 'flag': written['flag']}
+
+
+def _counted(units):
+    """How many units there are of each type."""
+    return collections.Counter(unit['type'] for unit in units)
+
+
+def basics_from(data, before=(), base=content.DOCTRINES):
+    """A level of Basics from its file's content and the types the level
+    before gave."""
+    number = int(data['level'])
+    new = _given_type(data['new'])
+    if new['name'] in {held['name'] for held in before}:
+        raise ValueError(f"{_called(data)} gives {new['name']}, which the "
+                         f"level before gave")
+    given = tuple(before) + (new,)
+    costs = {held['name']: cost_of(held) for held in given}
+    opens_with = _given_formation(data, 'opens_with', given)
+    reference = _given_formation(data, 'reference', given)
+    exact = data.get('budget') is None
+    if exact and (_counted(opens_with['units'])
+                  != _counted(reference['units'])):
+        raise ValueError(f"{_called(data)}'s reference has other units than "
+                         f"the level gives")
+    spent = [sum(costs[unit['type']] for unit in formation['units'])
+             for formation in (opens_with, reference)]
+    budget = spent[0] if exact else int(data['budget'])
+    if max(spent) > budget:
+        raise ValueError(f"{_called(data)} is over its own budget")
+    return Challenge(
+        key=f'{GIVEN}{number}', number=number, name=str(data['name']),
+        lesson=str(data.get('lesson') or ''), budget=budget,
+        types=len(given), unlocks=(), opponent=_opponent_of(data), base=base,
+        reference=reference, asks=_asks_of(data),
+        targets=_targets_of(data, budget, tuple(
+            measure for measure in MEASURES
+            if not (exact and measure == 'points'))),
+        chapter=BASICS, given=given, opens_with=opens_with, exact=exact)
+
+
+@functools.lru_cache(maxsize=None)
+def basics():
+    """The levels of Basics the game ships, in order, each giving the types
+    of the one before and one more."""
+    levels = []
+    for number in content.basics_numbers():
+        levels.append(basics_from(content.read_basics(number),
+                                  levels[-1].given if levels else ()))
+    return tuple(levels)
+
+
 @functools.lru_cache(maxsize=None)
 def ladder():
     """The steps the game ships, in order."""
@@ -173,21 +315,24 @@ def ladder():
 
 @functools.lru_cache(maxsize=None)
 def doctrines():
-    """The doctrines offered after the ladder: every shipped doctrine but
-    the last step's opponent, at the default budget with no limit on
-    types."""
+    """The doctrines offered after the ladder, from the easiest, at the
+    default budget with no limit on types."""
     offered = []
-    for name in content.doctrine_names():
-        if name == LAST_OPPONENT:
-            continue
+    for number, name in enumerate(OPEN_FIGHTS, 1):
         data = content.read_doctrine(name)
         offered.append(Challenge(
-            key=f'{DOCTRINE}{name}', number=None, name=str(data['name']),
+            key=f'{DOCTRINE}{name}', number=number, name=str(data['name']),
+            chapter=FREEPLAY,
             lesson=str(data.get('doctrine') or ''),
             budget=Player.DEFAULT_BUDGET, types=None, unlocks=(),
             opponent=data, base=content.DOCTRINES,
             asks=f"Beat the {data['name']} doctrine."))
     return tuple(offered)
+
+
+def levels():
+    """Everything a campaign may fight, in order."""
+    return basics() + ladder() + doctrines()
 
 
 def last_step():
@@ -270,6 +415,9 @@ def reference_setup(challenge):
     """A step's reference army as the campaign holds an army: types with
     their rules, and a formation in the player's seat."""
     reference = challenge.reference or {}
+    if challenge.given is not None:
+        return dict(copy.deepcopy(reference),
+                    types=copy.deepcopy(list(challenge.given)))
     types = [{'name': design['name'], 'symbol': str(design['symbol']),
               'attack': int(design['attack']), 'health': int(design['health']),
               'energy': int(design['energy']),
@@ -289,6 +437,49 @@ def _first_sprite(challenge):
 
 
 # ------------------------------------------------------------- an army type
+
+def _as_fought(held):
+    """A type to be read and not changed: its design, and its rules with
+    their sentences."""
+    return {**{key: held[key] for key in ('name', 'symbol') + DESIGN},
+            'sprite': _sprite_of(held),
+            'rules': copy.deepcopy(held['rules']),
+            'sentences': [rule_program.sentence(rule)
+                          for rule in held['rules']]}
+
+
+def _entries(wanted):
+    """The conditions and the actions of these ids, each with its words and
+    whatever number or signal it asks for: what a card is read with."""
+    def asks(entry):
+        argument = entry.argument
+        if argument is None:
+            return None
+        if argument.kind == rule_program.SIGNAL:
+            return {'kind': argument.kind,
+                    'choices': list(rule_program.SIGNALS)}
+        asked = {'kind': argument.kind, 'low': argument.low,
+                 'high': argument.high}
+        if entry.id == 'sleep':
+            # what the number counts, where the sentence says so
+            asked['counts'] = 'turn'
+        if argument.kind == rule_program.AMOUNT:
+            asked['named'] = [
+                {'value': rule_program.STEP, 'words': 'a step'},
+                {'value': rule_program.STEP_AND_STRIKE,
+                 'words': 'a step and a strike'}]
+        return asked
+
+    def described(kind):
+        return [{'id': entry.id, 'words': entry.words,
+                 'label': rule_program.label(entry), 'step': entry.step,
+                 'asks': asks(entry), 'twin': rule_program.twin(entry)}
+                for entry in rule_program.VOCABULARY
+                if entry.kind == kind and entry.id in wanted]
+
+    return {'conditions': described(rule_program.CONDITION),
+            'actions': described(rule_program.ACTION)}
+
 
 def cost_of(design):
     return sum(int(design[stat]) for stat in DESIGN)
@@ -386,10 +577,18 @@ def _names_taken(document, but=None):
             for name in (held['name'], _family(held))}
 
 
+def _army_formations(document):
+    """The kept formations of the army's own units, by step key. Those of
+    Basics are of units the game gives, though a type may share a name."""
+    return {key: formation
+            for key, formation in document['formations'].items()
+            if not key.startswith(GIVEN)}
+
+
 def _uses(document, name):
     """The steps that use this version: whose kept formation holds a unit of
     it, or that it was made on. A step merely proposed uses nothing."""
-    return ({key for key, formation in document['formations'].items()
+    return ({key for key, formation in _army_formations(document).items()
              if any(unit['type'] == name for unit in formation['units'])}
             | {key for key, swaps in (document.get('swaps') or {}).items()
                if name in swaps.values()})
@@ -403,7 +602,7 @@ def _family_uses(document, family):
 def _change_names(document, names):
     """Call versions by other names wherever a formation, a swap or another
     version names them: `names` maps the old to the new."""
-    for formation in document['formations'].values():
+    for formation in _army_formations(document).values():
         for unit in formation['units']:
             unit['type'] = names.get(unit['type'], unit['type'])
     for swaps in (document.get('swaps') or {}).values():
@@ -582,8 +781,19 @@ class Campaign:
     def _won(document):
         return sorted(int(step) for step in document.get('won') or [])
 
+    @staticmethod
+    def _wins(document, key):
+        kept = (document.get('steps') or {}).get(key) or {}
+        return int(kept.get('won') or 0)
+
+    def _in_workshop(self, document):
+        """Whether Workshop is open: once the last of Basics is won."""
+        return self._wins(document, basics()[-1].key) > 0
+
     def _furthest(self, document):
-        """The furthest step this campaign may fight."""
+        """The furthest step this campaign may fight, or 0 for none."""
+        if not self._in_workshop(document):
+            return 0
         won = set(self._won(document))
         furthest = 1
         for step in ladder():
@@ -592,12 +802,50 @@ class Campaign:
         return furthest
 
     def _finished(self, document):
-        return last_step() in self._won(document)
+        return (self._in_workshop(document)
+                and last_step() in self._won(document))
 
     def _is_open(self, document, challenge):
-        if challenge.number is None:
-            return self._finished(document)
-        return challenge.number <= self._furthest(document)
+        if challenge.chapter == BASICS:
+            before = self._opened_by(challenge)
+            return before is None or self._wins(document, before.key) > 0
+        if challenge.is_step:
+            return challenge.number <= self._furthest(document)
+        return self._finished(document)
+
+    @staticmethod
+    def _opened_by(challenge):
+        """The level whose win opens this one, or None for the first."""
+        if challenge.chapter == FREEPLAY:
+            return ladder()[-1]
+        before = levels().index(challenge) - 1
+        return levels()[before] if before >= 0 else None
+
+    def _is_won(self, document, challenge):
+        if challenge.is_step:
+            return (self._is_open(document, challenge)
+                    and challenge.number in self._won(document))
+        return self._wins(document, challenge.key) > 0
+
+    def _state(self, document, challenge):
+        """A level's state, and what opens it where it is not open."""
+        if not self._is_open(document, challenge):
+            opener = self._opened_by(challenge)
+            if challenge.is_step and not self._in_workshop(document):
+                opener = basics()[-1]
+            return {'state': 'not yet open', 'opened_by': {
+                'key': opener.key, 'chapter': CHAPTERS[opener.chapter],
+                'level': opener.number}}
+        return {'state': 'won' if self._is_won(document, challenge)
+                else 'open'}
+
+    def _arrive(self, document):
+        """The key of the furthest level open of Basics or Workshop, which is
+        where a player is sent; or None once the last step is won."""
+        if self._finished(document):
+            return None
+        return [level.key for level in basics() + ladder()
+                if self._is_open(document, level)][-1]
 
     def unlocked(self, document=None):
         """The vocabulary this campaign may use: what the steps it may fight
@@ -609,6 +857,8 @@ class Campaign:
         """How many types the army may hold, or None for no limit."""
         if self._finished(document):
             return None
+        if not self._in_workshop(document):
+            return 0
         return ladder()[self._furthest(document) - 1].types
 
     @staticmethod
@@ -619,9 +869,9 @@ class Campaign:
                     if not held.get('removed')})
 
     def challenge(self, key, document=None):
-        """A step or an offered doctrine by its key, or a refusal."""
+        """A level of any chapter by its key, or a refusal."""
         key = str(key)
-        for candidate in ladder() + doctrines():
+        for candidate in levels():
             if candidate.key == key:
                 return candidate
         raise NoSuchFight(f'there is no step {key}')
@@ -630,47 +880,61 @@ class Campaign:
         challenge = self.challenge(key)
         if self._is_open(document, challenge):
             return challenge
-        if challenge.number is None:
+        if challenge.chapter == FREEPLAY:
             raise GameError(
                 f'{challenge.name} is offered once step {last_step()} is '
                 f'won')
+        opener = self.challenge(
+            self._state(document, challenge)['opened_by']['key'])
         raise GameError(
-            f'step {challenge.number} is not open: step '
-            f'{challenge.number - 1} must be won first')
+            f'{challenge.title} is not open: {opener.title} must be won '
+            f'first')
+
+    def _army_step(self, document, key):
+        """An open level that is fought with the army, or a refusal: the
+        units of Basics are the game's, and are not changed."""
+        challenge = self._open_challenge(document, key)
+        if challenge.given is not None:
+            raise GameError(f'the types of {challenge.title} are given, and '
+                            f'cannot be changed')
+        return challenge
 
     # --- the overview
 
     def overview(self):
-        """The campaign as its account reads it: every step with whether it
+        """The campaign as its account reads it: every level with whether it
         is won, open or not yet open and what has been scored on it, what is
         unlocked, and how many types the army holds and may hold."""
         document = self.read()
-        won = set(self._won(document))
-        steps = []
-        for step in ladder():
-            is_open = self._is_open(document, step)
-            entry = {'step': step.number, 'key': step.key, 'name': step.name,
-                     'lesson': step.lesson,
-                     'state': ('won' if step.number in won else
-                               'open' if is_open else 'not yet open')}
-            if is_open:
-                entry.update(budget=step.budget, types=step.types,
-                             sprite=_first_sprite(step),
-                             unlocks=list(step.unlocks),
-                             **self._tally(document, step.key))
-            steps.append(entry)
-        offered = []
-        if self._finished(document):
-            for doctrine in doctrines():
-                offered.append({
-                    'key': doctrine.key, 'name': doctrine.name,
-                    'lesson': doctrine.lesson, 'budget': doctrine.budget,
-                    'types': None, 'sprite': _first_sprite(doctrine),
-                    **self._tally(document, doctrine.key)})
+        entries = {chapter: [] for chapter in CHAPTERS}
+        for level in levels():
+            entry = {'key': level.key, 'level': level.number,
+                     'name': level.name, 'lesson': level.lesson,
+                     'measures': list(level.targets or ()),
+                     **self._state(document, level)}
+            if level.is_step:
+                entry['step'] = level.number
+            if self._is_open(document, level):
+                entry.update(budget=level.budget, types=level.types,
+                             sprite=_first_sprite(level),
+                             unlocks=list(level.unlocks),
+                             **self._tally(document, level.key))
+            entries[level.chapter].append(entry)
+        chapters = []
+        for chapter, name in CHAPTERS.items():
+            first = entries[chapter][0]
+            chapters.append({'key': chapter, 'name': name,
+                             'open': first['state'] != 'not yet open',
+                             'opened_by': first.get('opened_by'),
+                             'levels': entries[chapter]})
         room = self.room(document)
         return {
-            'steps': steps,
-            'doctrines': offered,
+            'chapters': chapters,
+            'arrive': self._arrive(document),
+            'basics': entries[BASICS],
+            'steps': entries[WORKSHOP],
+            'doctrines': (entries[FREEPLAY] if self._finished(document)
+                          else []),
             'furthest': self._furthest(document),
             'finished': self._finished(document),
             'unlocked': [entry.id for entry in rule_program.VOCABULARY
@@ -753,35 +1017,8 @@ class Campaign:
         document = self.read()
         unlocked = self.unlocked(document)
 
-        def asks(entry):
-            argument = entry.argument
-            if argument is None:
-                return None
-            if argument.kind == rule_program.SIGNAL:
-                return {'kind': argument.kind,
-                        'choices': list(rule_program.SIGNALS)}
-            asked = {'kind': argument.kind, 'low': argument.low,
-                     'high': argument.high}
-            if entry.id == 'sleep':
-                # what the number counts, where the sentence says so
-                asked['counts'] = 'turn'
-            if argument.kind == rule_program.AMOUNT:
-                asked['named'] = [
-                    {'value': rule_program.STEP, 'words': 'a step'},
-                    {'value': rule_program.STEP_AND_STRIKE,
-                     'words': 'a step and a strike'}]
-            return asked
-
-        def described(kind):
-            return [{'id': entry.id, 'words': entry.words,
-                     'label': rule_program.label(entry), 'step': entry.step,
-                     'asks': asks(entry), 'twin': rule_program.twin(entry)}
-                    for entry in rule_program.VOCABULARY
-                    if entry.kind == kind and entry.id in unlocked]
-
         return {
-            'conditions': described(rule_program.CONDITION),
-            'actions': described(rule_program.ACTION),
+            **_entries(unlocked),
             'doctrines': [
                 dict(offered, sentences=[rule_program.sentence(rule)
                                          for rule in offered['rules']])
@@ -802,6 +1039,10 @@ class Campaign:
                     design.get('sprite') or _sprite_of(stats),
                     document['types'])
             name = str(design['name'])
+            if not self._in_workshop(document):
+                raise GameError(
+                    f'an army is begun in Workshop, which winning '
+                    f'{basics()[-1].title} opens')
             if design.get('symbol') is None:
                 design['symbol'] = _symbol_for(name or '?', document['types'])
             if name in _names_taken(document):
@@ -837,13 +1078,13 @@ class Campaign:
         of those names.
         """
         with self._changing() as document:
-            held = self._type(document, name)
             if step is not None:
-                step = self._open_challenge(document, step).key
-                swaps = (document.get('swaps') or {}).get(step) or {}
-                if (not exact and name in swaps
-                        and step not in _uses(document, name)):
-                    held = self._type(document, swaps[name])
+                step = self._army_step(document, step).key
+            held = self._type(document, name)
+            swaps = (document.get('swaps') or {}).get(step) or {}
+            if (not exact and name in swaps
+                    and step not in _uses(document, name)):
+                held = self._type(document, swaps[name])
             family = _family(held)
             given = dict(design or {})
             called = given.pop('name', None)
@@ -927,12 +1168,12 @@ class Campaign:
         them alone, taking no room and proposed for no other step.
         """
         with self._changing() as document:
+            if step is not None:
+                step = self._army_step(document, step).key
             family = _family(self._type(document, name))
             versions = {held['name'] for held in _versions(document, family)}
-            if step is not None:
-                step = self._open_challenge(document, step).key
             left = []
-            for key, formation in document['formations'].items():
+            for key, formation in _army_formations(document).items():
                 if step not in (None, key):
                     continue
                 gone = {unit['name'] for unit in formation['units']
@@ -958,7 +1199,8 @@ class Campaign:
     def formations_using(self, name):
         """The steps whose arranged formation holds a unit of this type."""
         document = self.read()
-        return sorted(key for key, formation in document['formations'].items()
+        return sorted(key for key, formation
+                      in _army_formations(document).items()
                       if any(unit['type'] == name
                              for unit in formation['units']))
 
@@ -989,8 +1231,15 @@ class Campaign:
         return f'{stem}{number}'
 
     @staticmethod
-    def _cost(document, units):
-        costs = {held['name']: cost_of(held) for held in document['types']}
+    def _types_for(document, challenge):
+        """The types a level is fought with: those it gives, or the
+        army's."""
+        return (document['types'] if challenge.given is None
+                else challenge.given)
+
+    def _cost(self, document, challenge, units):
+        costs = {held['name']: cost_of(held)
+                 for held in self._types_for(document, challenge)}
         return sum(costs.get(unit['type'], 0) for unit in units)
 
     @staticmethod
@@ -1021,8 +1270,11 @@ class Campaign:
         squares of the default array's two ranks
         for as long as the step's budget pays for another. The first step's
         is one unit on the default array's flag square, carrying the flag.
-        Never over the step's budget or its types.
+        Never over the step's budget or its types. A level of Basics is
+        proposed as it opens.
         """
+        if challenge.given is not None:
+            return copy.deepcopy(challenge.opens_with)
         # one that is kept only for the steps that use it is not proposed
         offered = [held for held in document['types']
                    if not held.get('removed')]
@@ -1030,7 +1282,7 @@ class Campaign:
         if not types:
             return {'units': [], 'flag': None}
         swaps = (document.get('swaps') or {}).get(challenge.key) or {}
-        if challenge.number == 1:
+        if challenge.is_step and challenge.number == 1:
             x, y = self._flag_square()
             first = offered[0]
             first = types.get(swaps.get(first['name']), first)
@@ -1039,10 +1291,7 @@ class Campaign:
             name = self._unit_name(first, ())
             return {'units': [{'type': first['name'], 'name': name,
                                'x': x, 'y': y}], 'flag': name}
-        if challenge.number is None:
-            before = self._formation(document, ladder()[-1])
-        else:
-            before = self._formation(document, ladder()[challenge.number - 2])
+        before = self._formation(document, self._opened_by(challenge))
         units = []
         used = set()
         spent = 0
@@ -1101,14 +1350,16 @@ class Campaign:
         return self._proposal(document, challenge)
 
     def _described(self, document, challenge, formation, arranged):
-        types = {held['name']: held for held in document['types']}
+        types = {held['name']: held
+                 for held in self._types_for(document, challenge)}
         used = sorted({unit['type'] for unit in formation['units']})
         numbers = numbers_among_types(
             (PLAYER_SEAT, unit['type'], unit['name'])
             for unit in formation['units'])
         return {
             'key': challenge.key,
-            'step': challenge.number,
+            'step': challenge.step,
+            'exact': challenge.exact,
             'units': [dict(unit, cost=cost_of(types[unit['type']]),
                            symbol=types[unit['type']]['symbol'],
                            sprite=_sprite_of(types[unit['type']]),
@@ -1117,7 +1368,7 @@ class Campaign:
                       for unit in formation['units']],
             'flag': formation.get('flag'),
             'arranged': arranged,
-            'cost': self._cost(document, formation['units']),
+            'cost': self._cost(document, challenge, formation['units']),
             'budget': challenge.budget,
             'types_used': used,
             'types_allowed': challenge.types,
@@ -1143,8 +1394,12 @@ class Campaign:
         with self._changing() as document:
             challenge = self._open_challenge(document, key)
             formation = self._formation(document, challenge)
+            given = _counted(formation['units'])
             result = {}
             yield document, formation, result
+            if challenge.exact and _counted(formation['units']) != given:
+                raise GameError(f'{challenge.title} gives exactly these '
+                                f'units, and every unit is fought with')
             document['formations'][challenge.key] = formation
             result.update(self._described(document, challenge, formation,
                                           True))
@@ -1159,6 +1414,12 @@ class Campaign:
     def _placeable(self, document, key, name):
         """A type to place on this step, or a refusal: one that was removed
         is kept only for the steps that use it."""
+        challenge = self.challenge(key)
+        if challenge.given is not None:
+            for held in challenge.given:
+                if held['name'] == name:
+                    return held
+            raise GameError(f'{challenge.title} gives no type called {name}')
         held = self._type(document, name)
         if held.get('removed') and str(key) not in _uses(document, name):
             raise GameError(f'{name} has been removed from the army, and is '
@@ -1183,7 +1444,7 @@ class Campaign:
         return x, y
 
     def place(self, key, type_name, x, y):
-        """Place a unit of one of the army's types on a free square of the
+        """Place a unit of one of the level's types on a free square of the
         player's half."""
         with self._arranging(key) as (document, formation, result):
             held = self._placeable(document, key, type_name)
@@ -1254,20 +1515,21 @@ class Campaign:
         budget, its types, what it unlocks, and the opponent - where each
         unit stands, which carries the flag, and each opposing type's
         symbol, attack, health and energy. Never an opposing type's compute
-        or program. A step not yet open is its number and name alone."""
+        or program. A level of Basics says as well what types it gives, with
+        their rules and the words those are read with. A level not yet open
+        is its number, its name and what opens it alone."""
         document = self.read()
         challenge = self.challenge(key)
-        brief = {'key': challenge.key, 'step': challenge.number,
-                 'name': challenge.name}
+        brief = {'key': challenge.key, 'step': challenge.step,
+                 'chapter': CHAPTERS[challenge.chapter],
+                 'level': challenge.number, 'name': challenge.name,
+                 **self._state(document, challenge)}
         if not self._is_open(document, challenge):
-            brief['state'] = 'not yet open'
             return brief
         setup = doctrine_setup(challenge.opponent, challenge.base,
                                OPPONENT_SEAT)
         fielded = {unit['type'] for unit in setup['units']}
-        won = challenge.number in self._won(document)
         brief.update({
-            'state': 'won' if won else 'open',
             'asks': challenge.asks,
             'lesson': challenge.lesson,
             'budget': challenge.budget,
@@ -1295,26 +1557,38 @@ class Campaign:
         })
         if challenge.targets:
             brief['targets'] = dict(challenge.targets)
+        if challenge.given is not None:
+            brief['exact'] = challenge.exact
+            brief['given'] = [
+                dict(_as_fought(held), cost=cost_of(held))
+                for held in challenge.given]
+            # what the cards are read with, whether or not it is unlocked
+            brief['vocabulary'] = _entries({
+                rule[side]['id'] for held in challenge.given
+                for rule in held['rules'] for side in ('when', 'do')})
         return brief
 
     # --- fighting
 
     def _fight_refusal(self, document, challenge, formation):
         """Why this formation cannot be fought at this step, or None."""
-        types = {held['name']: held for held in document['types']}
-        cost = self._cost(document, formation['units'])
+        types = {held['name']: held
+                 for held in self._types_for(document, challenge)}
+        cost = self._cost(document, challenge, formation['units'])
         if cost > challenge.budget:
             return (f'the formation costs {cost} points, '
                     f'{cost - challenge.budget} more than the '
                     f'{challenge.budget} this fight allows')
         used = {unit['type'] for unit in formation['units']}
         if challenge.types is not None and len(used) > challenge.types:
-            return (f'the formation uses {len(used)} types and step '
-                    f'{challenge.number} allows {challenge.types}')
+            return (f'the formation uses {len(used)} types and '
+                    f'{challenge.title} allows {challenge.types}')
         names = {unit['name'] for unit in formation['units']}
         if formation.get('flag') not in names:
             return 'a unit must carry the flag'
-        unlocked = self.unlocked(document)
+        # what is given may use what is still locked
+        unlocked = (self.unlocked(document) if challenge.given is None
+                    else None)
         for name in sorted(used):
             try:
                 rule_program.normalise(types[name]['rules'], unlocked)
@@ -1327,13 +1601,13 @@ class Campaign:
             fight, backend=self.backend,
             base_path=self.store.root(self.account_id))
 
-    def _player_setup(self, document, formation):
+    def _player_setup(self, document, challenge, formation):
         """The player's formation as a setup: the types it uses, each with
         the C its rules become, and the lines each rule stands on."""
         used = {unit['type'] for unit in formation['units']}
         types = []
         fought = []
-        for held in document['types']:
+        for held in self._types_for(document, challenge):
             if held['name'] not in used:
                 continue
             design = {key: held[key] for key in ('name', 'symbol') + DESIGN}
@@ -1431,6 +1705,34 @@ class Campaign:
                         or [])), turns[0])
         return min(int(last) + SHOWN_AFTER, final)
 
+    def _fought(self, document, challenge, formation, fight):
+        """Resolve a level with a formation, as the game named `fight`: the
+        game, how it ended, and what a win of it scores."""
+        mine, fought = self._player_setup(document, challenge, formation)
+        theirs = doctrine_setup(challenge.opponent, challenge.base,
+                                OPPONENT_SEAT)
+        repository = self._resolve(
+            fight, challenge.budget,
+            {OPPONENT_SEAT: theirs, PLAYER_SEAT: mine})
+        outcome = (repository.read_progress() or {}).get('outcome')
+        score = None
+        if self._result(outcome) == WON:
+            score = {'points': self._cost(document, challenge,
+                                          formation['units']),
+                     'turns': int(outcome.get('turn') or 0),
+                     'ticks': self._ticks(repository)}
+        return repository, outcome, score, fought
+
+    def trial(self, challenge, formation):
+        """Fight a level with a formation and keep nothing of it: what a win
+        scores, or None for a fight not won. For measuring a level, whether
+        or not it is one the game ships."""
+        with self._changing() as document:
+            _game, _outcome, score, _types = self._fought(
+                document, challenge, formation, 'trial')
+            self.store.remove_fight(self.account_id, 'trial')
+            return score
+
     def fight(self, key):
         """Fight a step with its formation as it stands.
 
@@ -1449,21 +1751,11 @@ class Campaign:
             # here on, whether it was arranged or proposed
             document['formations'][challenge.key] = formation
 
-            mine, fought = self._player_setup(document, formation)
-            theirs = doctrine_setup(challenge.opponent, challenge.base,
-                                    OPPONENT_SEAT)
             number = int(document.get('fights') or 0) + 1
             fight = f'f{number}'
-            repository = self._resolve(
-                fight, challenge.budget,
-                {OPPONENT_SEAT: theirs, PLAYER_SEAT: mine})
-            outcome = (repository.read_progress() or {}).get('outcome')
+            repository, outcome, score, fought = self._fought(
+                document, challenge, formation, fight)
             result = self._result(outcome)
-            score = None
-            if result == WON:
-                score = {'points': self._cost(document, formation['units']),
-                         'turns': int(outcome.get('turn') or 0),
-                         'ticks': self._ticks(repository)}
 
             document['fights'] = number
             kept = document['steps'].setdefault(challenge.key, {})
@@ -1475,6 +1767,7 @@ class Campaign:
                      'shown_until': self._shown_until(repository, outcome)}
             had = self._stars(challenge.key, kept.get('best') or {})
             opened = None
+            in_workshop = self._in_workshop(document)
             if result == WON:
                 kept['won'] = int(kept.get('won') or 0) + 1
                 best = kept.setdefault('best', {})
@@ -1483,7 +1776,9 @@ class Campaign:
                         best[measure] = value
                 if not kept.get(FIRST_WIN):
                     kept[FIRST_WIN] = entry
-                if (challenge.number is not None
+                if not in_workshop and self._in_workshop(document):
+                    opened = ladder()[0].number
+                if (challenge.is_step
                         and challenge.number not in self._won(document)):
                     document['won'] = self._won(document) + [challenge.number]
                     if challenge.number < last_step():
@@ -1495,8 +1790,9 @@ class Campaign:
                 self.store.remove_fight(self.account_id, replaced['fight'])
             return {
                 'key': challenge.key,
-                'step': challenge.number,
+                'step': challenge.step,
                 'name': challenge.name,
+                'next': (self._next(challenge) if result == WON else None),
                 'result': result,
                 'outcome': outcome,
                 'flag_fell': flag_fell,
@@ -1511,6 +1807,15 @@ class Campaign:
                 'shown_until': entry['shown_until'],
                 **self._tally(document, challenge.key),
             }
+
+    @staticmethod
+    def _next(challenge):
+        """The key of the level that follows this one, or None where the map
+        does: after the last step, and any of Freeplay."""
+        ordered = basics() + ladder()
+        if challenge not in ordered[:-1]:
+            return None
+        return ordered[ordered.index(challenge) + 1].key
 
     # --- a kept fight, watched again
 
@@ -1539,12 +1844,7 @@ class Campaign:
                 'shown_until': (
                     entry.get('shown_until')
                     or self._shown_until(repository, entry['outcome'])),
-                'types': [{
-                    **{key: held[key] for key in ('name', 'symbol') + DESIGN},
-                    'sprite': _sprite_of(held),
-                    'rules': copy.deepcopy(held['rules']),
-                    'sentences': [rule_program.sentence(rule)
-                                  for rule in held['rules']]}
+                'types': [_as_fought(held)
                           for held in entry.get('types') or []],
                 'player': PLAYER_SEAT}
 
@@ -1629,6 +1929,8 @@ def with_reference(campaign, key):
     step can be won, and for anything else that wants to see one fought."""
     challenge = campaign.challenge(key)
     setup = reference_setup(challenge)
+    if challenge.given is not None:
+        return campaign.arrange(key, setup['units'], setup['flag'])
     wanted = {design['name'] for design in setup['types']}
     held = set()
     for design in campaign.army():

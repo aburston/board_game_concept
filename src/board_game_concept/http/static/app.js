@@ -20,7 +20,7 @@ import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
 import { forgetTurns } from './turns.js';
 import { renderCampaign, loadCampaign, freshCampaign, furthest,
-         leaveCampaign } from './campaign.js';
+         leaveCampaign, levelOf } from './campaign.js';
 
 // --- the state
 //
@@ -118,8 +118,8 @@ export function lost() {
 
 // --- the address is the route
 //
-// `#/` is nowhere in particular: a player is sent on to the furthest level of
-// their campaign and anybody else to the lobby. `#/lobby` is the lobby,
+// `#/` is nowhere in particular: a player is sent on to the level they have
+// got to in their campaign and anybody else to the lobby. `#/lobby` is the lobby,
 // `#/setup/<gameno>/<number>` the armoury, and `#/play/<gameno>/<number>` a
 // seat at the board. `#/campaign` is the map of the account's campaign and
 // `#/campaign/level/<key>` one of its levels. The campaign's pages used to be
@@ -384,16 +384,20 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', () => window.setTimeout(letGo, 0), true);
 
 /**
- * What music a screen has, or null: a level its own, and the map, a doctrine
- * and a game that is replayed whichever comes.
+ * What music a screen has, or null: a level its own, and the map and a game
+ * that is replayed whichever comes.
  */
 function musicOf(name) {
   if (!state.account) return null;
   if (name === 'campaign') {
     if (state.account.kind === 'observer') return null;
-    // a level's key is its number, and a doctrine's is a name
-    return state.route.view === 'level' && /^[1-8]$/.test(state.route.key)
-      ? Number(state.route.key) : SHUFFLE;
+    if (state.route.view !== 'level') return SHUFFLE;
+    // a level's theme is that of its place in its chapter, which is known
+    // once the campaign has been read
+    const { overview } = state.campaign;
+    if (!overview) return null;
+    const level = levelOf(overview, state.route.key);
+    return level ? level.level : SHUFFLE;
   }
   return name === 'play' && state.game && state.game.outcome ? SHUFFLE : null;
 }

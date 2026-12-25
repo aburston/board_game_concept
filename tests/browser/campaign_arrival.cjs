@@ -1,13 +1,14 @@
 // Where a player arrives, the map, and the campaign's old addresses.
 //
-// A new player arrives at level one, with the ladder's other levels locked;
-// one who has won two at the third; one who has won them all at the map. The
+// A new player arrives at the first level of Basics, with every other level
+// locked, and turns the map from chapter to chapter; one who has won two
+// levels of Workshop at the third; one who has won them all at the map. The
 // administrator and the observer arrive in the lobby, which stays when it is
 // read again. A seat's address opens the seat. The old addresses lead to the
 // level, without catching the back button, and a locked level says what opens
 // it. The map tells stars and locks in words as well as in pictures.
 
-const { walk, check, signIn, said } = require('./walk.cjs');
+const { walk, check, focused, signIn, said, tabTo } = require('./walk.cjs');
 const { until } = require('./level.cjs');
 
 walk(async (page, args) => {
@@ -20,30 +21,45 @@ walk(async (page, args) => {
     await page.getByRole('button', { name: 'Sign in' }).waitFor();
   };
 
-  // --- registering: a new player is at level one
+  /** Turn the map to a chapter. */
+  const chapter = async (name) => {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.locator(`.map[aria-label="${name}"]`).waitFor();
+  };
+  const heading = () => said(page.locator('.chapter-head'));
+
+  // --- registering: a new player is at the first level of Basics
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Register instead' }).click();
   await page.getByLabel('New username').fill('newcomer');
   await page.getByLabel('New password (8 or more)').fill(password);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
-  await at('#/campaign/level/1');
+  await at('#/campaign/level/basics-1');
   await page.locator('.level-main').waitFor();
-  check((await said(page.locator('.level-top h1'))) === 'Level 1',
-        'level one is not named');
+  check((await said(page.locator('.level-top h1'))) === 'Level 1'
+    && (await said(page.locator('.level-chapter'))) === 'Basics',
+        'level one of Basics is not named');
 
   // --- a locked level, by its address
-  await page.goto(`${base}/#/campaign/level/2`);
-  await page.locator('.not-open').waitFor();
-  check((await said(page.locator('.not-open')))
-    === 'Level 2 is locked: win level 1 first.', 'a locked level says '
-    + await said(page.locator('.not-open')));
-  check(await page.locator('.fight, .board, .shop').count() === 0,
-        'a locked level can be played');
+  for (const [key, says] of [
+    ['basics-2', 'Level 2 of Basics is locked: win level 1 first.'],
+    ['1', 'Level 1 of Workshop is locked: win level 8 of Basics first.'],
+    ['doctrine-advance',
+     'Level 2 of Freeplay is locked: win level 8 of Workshop first.']]) {
+    await page.goto(`${base}/#/campaign/level/${key}`);
+    await page.locator('.not-open', { hasText: says.split(':')[0] }).waitFor();
+    check((await said(page.locator('.not-open'))) === says,
+          `a locked level says ${await said(page.locator('.not-open'))}`);
+    check(await page.locator('.fight, .board, .shop').count() === 0,
+          'a locked level can be played');
+  }
 
   // --- the map: one to play, the rest locked, and nothing to do with those
   await page.getByRole('link', { name: 'MAP' }).click();
   const places = page.locator('.map > .place');
   await places.nth(steps - 1).waitFor();
+  check((await heading()).startsWith('Basics'), 'a new player\'s map is not at '
+    + `Basics: ${await heading()}`);
   check(await places.count() === steps, 'the map has not every level');
   check((await said(places.nth(0))).includes('PLAY'), 'level one is not open');
   for (let index = 1; index < steps; index += 1) {
@@ -53,6 +69,52 @@ walk(async (page, args) => {
     check(await places.nth(index).locator('a, button').count() === 0,
           `level ${index + 1} is locked and can be pressed`);
   }
+  for (const [name, opens, first] of [
+    ['Workshop', 'Win level 8 of Basics', 'Win level 8 of Basics'],
+    ['Freeplay', 'Win level 8 of Workshop', 'Win level 8 of Workshop']]) {
+    await chapter(name);
+    check((await heading()).includes(`${opens} to open it`),
+          `${name} says "${await heading()}"`);
+    check(await places.count() === steps
+      && await page.locator('.place.not-yet-open').count() === steps
+      && await page.locator('.place a').count() === 0,
+          `${name} is not eight locked levels`);
+    check((await said(places.first())).includes(first),
+          `the first of ${name} reads "${await said(places.first())}"`);
+  }
+
+  // --- from the keyboard, with a reader told which chapter is shown
+  await tabTo(page, page.locator('[data-focus="chapter/basics"]'), 'Basics');
+  for (const [key, name] of [['basics', 'Basics'], ['workshop', 'Workshop']]) {
+    if (key !== 'basics') await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.locator(`.map[aria-label="${name}"]`).waitFor();
+    await until(async () => await focused(page) === `chapter/${key}`,
+                `the keyboard staying on the way to ${name}`);
+    const told = await page.locator('#told').textContent();
+    check(told.startsWith(`${name}. `), `a reader is told "${told}"`);
+    check(await page.locator(`[data-focus="chapter/${key}"]`)
+      .getAttribute('aria-pressed') === 'true', `${name} is not said to be up`);
+  }
+
+  // --- a chapter turned to while the map is still being read stays
+  await page.locator('.to-lobby').click();
+  await page.locator('.campaign-entry .campaign-link').waitFor();
+  let answer;
+  const held = new Promise((go) => { answer = go; });
+  await page.route('**/campaign', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.locator('.campaign-entry .campaign-link').click();
+  await chapter('Workshop');
+  const read = page.waitForResponse('**/campaign');
+  answer();
+  await read;
+  await page.waitForTimeout(300);
+  check((await heading()).startsWith('Workshop'),
+        `a slow answer turned the map to ${await heading()}`);
+  await page.unroute('**/campaign');
 
   // --- to the lobby and back, the lobby staying when it is read again
   await page.locator('.to-lobby').click();
@@ -61,7 +123,7 @@ walk(async (page, args) => {
   await entry.waitFor();
   await page.reload();
   await entry.waitFor();
-  check((await said(entry)).includes(`You have reached level 1 of ${steps}.`),
+  check((await said(entry)).includes('You have reached level 1 of Basics.'),
         `the lobby says "${await said(entry)}"`);
   check(await page.locator('h2', { hasText: `Game ${args.gameno}` }).count()
     === 1, 'the games are not listed beside the campaign');
@@ -82,8 +144,13 @@ walk(async (page, args) => {
   check(await places.nth(1).getByRole('img', { name: '3 of 3 stars' }).count()
     === 1, 'level two is not said to have all its stars');
   check((await said(places.nth(2))).includes('PLAY'), 'level three is not open');
-  check(await page.locator('.doctrines').count() === 0,
-        'the doctrines are offered before the last level is won');
+  await chapter('Freeplay');
+  check(await page.locator('.place a').count() === 0,
+        'Freeplay is offered before the last level is won');
+  await page.locator('.to-lobby').click();
+  await entry.waitFor();
+  check((await said(entry)).includes('You have reached level 3 of Workshop.'),
+        `the lobby says "${await said(entry)}"`);
 
   // --- the old addresses, with the back button not caught by them
   for (const [old, now] of [
@@ -112,14 +179,20 @@ walk(async (page, args) => {
   await at(`#/setup/${args.gameno}/1`);
   await out();
 
-  // --- one who has won them all: the map, with the doctrines after it
+  // --- one who has won them all: the map, at Freeplay
   await signIn(page, base, 'master', password);
   await at('#/campaign');
-  const doctrines = page.locator('.doctrines > .place');
-  await doctrines.first().waitFor();
-  check(await page.locator('.doctrines .stars').count() === 0,
-        'a doctrine has stars');
-  await doctrines.first().locator('a').click();
+  await places.first().waitFor();
+  check((await heading()).startsWith('Freeplay')
+    && await page.locator('.place a').count() === steps,
+        `the map is at ${await heading()}`);
+  check(await page.locator('.map .stars').count() === 0, 'a doctrine has stars');
+  await page.locator('.to-lobby').click();
+  await entry.waitFor();
+  check((await said(entry)).includes('You have reached Freeplay, with 0 of its 8'),
+        `the lobby says "${await said(entry)}"`);
+  await entry.locator('.campaign-link').click();
+  await places.first().locator('a').click();
   await page.locator('.level-main').waitFor();
   check(await page.locator('.level-top .stars').count() === 0,
         'a doctrine\'s level has stars');

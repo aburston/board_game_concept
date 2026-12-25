@@ -1,0 +1,53 @@
+# Level five: a unit that never moves still shuts a column.
+#
+# Two Heavies march straight ahead, one of them down the column the flag
+# stands in. A Wall set in front of the flag holds it for long enough; both
+# open at the side, where they hold nothing.
+level: 5
+name: Hold the Way
+asks: Heavies march down two columns. Shut the one that matters.
+lesson: >-
+  A Wall cannot walk or strike. What it can do is stand in the way: a Heavy
+  that only walks forward has to break it first, and that takes time your
+  other units can use. Your flag is in a Heavy's column with nothing before
+  it. From here on you may also take units back and place others, as many as
+  your points allow.
+budget: 160
+targets: {points: 140, turns: 14, ticks: 5200}
+new: {type: Wall, rules: null}
+opponent:
+  name: The March
+  doctrine: two Heavies that walk straight ahead, a Runner that hunts the enemy flag, and a Keep carrying their own
+  rebuild: true
+  types:
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/advance8.c}
+    - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Heavy, heavy1, 2, 1]
+    - [Heavy, heavy2, 5, 1]
+    - [Runner, runner1, 7, 1]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+opens_with:
+  units:
+    - [Wall, wall1, 1, 1]
+    - [Keep, keep1, 5, 1]
+    - [Pawn, pawn1, 7, 1]
+    - [Wall, wall2, 1, 0]
+    - [Line, line1, 2, 0]
+    - [Line, line2, 4, 0]
+    - [Runner, runner1, 5, 0]
+    - [Pawn, pawn2, 6, 0]
+  flag: keep1
+reference:
+  units:
+    - [Wall, wall1, 5, 2]
+    - [Keep, keep1, 5, 1]
+    - [Pawn, pawn1, 7, 1]
+    - [Wall, wall2, 1, 0]
+    - [Line, line1, 2, 0]
+    - [Line, line2, 4, 0]
+    - [Runner, runner1, 5, 0]
+    - [Pawn, pawn2, 6, 0]
+  flag: keep1
