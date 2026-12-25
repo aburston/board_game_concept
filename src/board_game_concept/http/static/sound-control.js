@@ -67,7 +67,8 @@ function build() {
     }
     box.append(element('label', {}, name, slider));
   }
-  box.append(element('p', { class: 'small muted' },
+  // where there is a keyboard to press it on: `keys` is not shown to a finger
+  box.append(element('p', { class: 'keys small muted' },
     element('kbd', {}, 'M'), ' turns it off and on'));
 }
 

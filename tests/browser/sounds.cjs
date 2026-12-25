@@ -16,7 +16,8 @@ const forget = (page) => page.evaluate(() => performance.clearMarks());
 const FIGHTING = ['strike', 'explosion', 'flag'];
 const fighting = (list) => list.filter((each) => FIGHTING.includes(each));
 
-walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
+walk(async (page, { base, username, password, seat, part, quiet, loser,
+                    phone }) => {
   const speaker = page.locator('.speaker:visible');
   const panel = page.locator('#sound-panel');
   const slider = page.locator('#sound-panel input[name="effects"]');
@@ -344,6 +345,15 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
     return;
   }
 
+  // --- the control under a finger, which has no M to press
+  if (part === 'finger') {
+    await speaker.tap();
+    await slider.waitFor();
+    check(!(await panel.locator('kbd').isVisible()),
+          'a phone is told of a key it has not got');
+    return;
+  }
+
   // --- the control
   // as it was kept before there was music, which begins at its own volume
   const music = page.locator('#sound-panel input[name="music"]');
@@ -356,6 +366,10 @@ walk(async (page, { base, username, password, seat, part, quiet, loser }) => {
   check(await slider.inputValue() === '80' && await music.inputValue() === '40',
         `an old entry is read as ${await slider.inputValue()
         } and ${await music.inputValue()}`);
+  if (!phone) {
+    check(await panel.locator('kbd').isVisible(),
+          'nothing says that M turns it off');
+  }
   await music.fill('70');
   check(await slider.inputValue() === '80', 'the music moves the effects');
   await slider.fill('50');
