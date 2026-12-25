@@ -176,13 +176,17 @@ def test_what_is_heard_and_how_it_is_turned_down(served, part):
 
 
 @pytest.mark.parametrize('part', ['fight', 'long', 'speeds', 'brought in',
-                                  'stalled', 'screens'])
+                                  'stalled', 'screens', 'themes'])
 def test_the_music_and_the_turns_keep_together(served, part):
     app, base, base_path = served
     a_stock_game(base_path, 'stock')
     GameHarness(base_path, gameno='open').create(
         army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
-    a_campaign(app, base_path, 'listener').add_type(RUNNER, [FORWARD])
+    listener = a_campaign(app, base_path, 'listener')
+    listener.add_type(RUNNER, [FORWARD])
+    if part == 'themes':
+        # every level may be opened, and the doctrines after them
+        having_said(listener, *range(1, campaigns.last_step() + 1))
     for gameno in ('stock', 'open'):
         authorise(app, gameno, 2, username='listener')
     run_walk('music', base=base, username='listener',

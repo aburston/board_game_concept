@@ -257,14 +257,27 @@ Fighting is heard as units arrive, a strike or an explosion for each square, and
 a flag falling has a sound of its own. Buttons and choices are heard too.
 
 Music plays in the campaign and with a replay, and the turns keep to its beat.
-It is sparse while you build, and fills out when a fight begins. Its melody
-comes from where the armies stand, so the same start always has the same one.
+Each level has the theme of a great composer:
+
+| level | composer | work |
+| --- | --- | --- |
+| 1 | Vivaldi | *Spring*, from The Four Seasons |
+| 2 | Bach | Toccata and Fugue in D minor |
+| 3 | Tchaikovsky | *Swan Lake* |
+| 4 | Brahms | Hungarian Dance No. 5 |
+| 5 | Mozart | *Rondo alla Turca* |
+| 6 | Grieg | *In the Hall of the Mountain King* |
+| 7 | Rossini | *William Tell* overture, the finale |
+| 8 | Beethoven | Symphony No. 5 |
+
+It is quiet while you build, and a fight begins it from the first note, with a
+beat. The map, a doctrine and a replay shuffle all eight.
 
 The speaker button at the top of every screen sets the music and the effects
 apart, and `M` turns all sound off and on. Your browser remembers both. It
 allows no sound until you have pressed something on the page.
 
-To hear every sound on its own, run `python -m http.server` in this directory
+To hear every theme and every sound on its own, run `python -m http.server` in this directory
 and open <http://localhost:8000/tests/browser/listen.html>.
 
 If the server stops answering — restarted under an open tab, a laptop closed,

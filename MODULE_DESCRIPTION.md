@@ -575,8 +575,10 @@ it.
     loud, and when it is heard), `sound-control.js` (the speaker button, its
     panel, `M`, and hearing what is pressed), `music.js` (what the music plays
     on each step, a plain function; the tempo is `TEMPO` in `beat.js`, which
-    moves the music and the turns together), `soundtrack.js` (the music being
-    played, whose clock the turns follow), `sprites.js` (every picture, as rows of
+    moves the music and the turns together), `themes.js` (the eight
+    composers' themes, written out a bar to a line, and the shuffle of them),
+    `soundtrack.js` (which theme is being played and since when, and the clock
+    the turns follow), `sprites.js` (every picture, as rows of
     characters: the sprites, digits, icons, marks and heading letters),
     `blocks.js` (a number as countable blocks, for the board and the lists),
     `lobby.js`, `armoury.js` (designing types

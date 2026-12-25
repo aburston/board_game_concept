@@ -3,7 +3,8 @@
 // Every kick leaves a mark at the moment it is heard, and every sound of a
 // fight one of its own. Turns are watched as they come on the screen, and set
 // against them: at every speed, with answers that are slow, when the music is
-// brought in while they play, and where there is no more of it.
+// brought in while they play, and where there is no more of it. A theme leaves
+// a mark as it begins, which says which level's it is.
 
 const { walk, check, signIn, turnShown } = require('./walk.cjs');
 const { hand, openLevel, until } = require('./level.cjs');
@@ -235,6 +236,82 @@ walk(async (page, { base, username, password, seat, part }) => {
             `without music turn ${turn} took ${Math.round(
               at - later[index].at)} ms`);
     });
+    return;
+  }
+
+  if (part === 'themes') {
+    // the levels whose themes have begun, in order, and when
+    const begun = () => page.evaluate(() => performance
+      .getEntriesByType('mark')
+      .filter(({ name }) => name.startsWith('music:theme:'))
+      .map(({ name, startTime }) => ({ level: Number(name.slice(12)),
+                                       at: startTime })));
+    const last = async () => (await begun()).pop();
+    await page.goto(`${base}/#/campaign`);
+    await page.locator('.place:visible').first().waitFor();
+    await until(async () => (await begun()).length, 'a theme on the map');
+    for (let level = 1; level <= 8; level += 1) {
+      await openLevel(page, base, level);
+      const from = await page.evaluate(() => performance.now());
+      await until(async () => (await last()).level === level,
+                  `the theme of level ${level}`, 3500);
+      check((await last()).at < from + 2300,
+            `the theme of level ${level} was more than a bar in coming`);
+    }
+    // a level's own stays, and a doctrine's is dealt from the shuffle
+    let had = (await begun()).length;
+    await page.goto(`${base}/#/campaign`);
+    await page.locator('.doctrines > .place a').first().waitFor();
+    await until(async () => (await begun()).length === had + 1,
+                'another theme on the map');
+    check((await last()).level !== 8, 'a theme followed itself');
+    had += 1;
+    await page.locator('.doctrines > .place a').first().click();
+    await page.locator('.level-main').waitFor();
+    await page.goto(`${base}/#/play/stock/${seat}`);
+    await page.locator('.turn-label').waitFor();
+    await page.waitForTimeout(2300);
+    check((await begun()).length === had,
+          'from the map to a doctrine and a replay the theme changed');
+
+    // a replay begins it again with its first turn, and a speed does not
+    const { level } = await last();
+    await page.keyboard.press('Home');
+    await turnShown(page, 0);
+    await watch(page);
+    await play();
+    await passed(page, 2);
+    await page.locator('.speed').selectOption('4');
+    await passed(page, 8);
+    // `watch` cleared what there was before it
+    const again = await begun();
+    check(again.length === 1 && again[0].level === level,
+          `playing began ${JSON.stringify(again)}, after level ${level}'s`);
+    const [first] = await marks(page, 'music:kick');
+    check(Math.abs(again[0].at - first) < 5,
+          'the theme did not begin with the first beat');
+
+    // and so does a fight, twice, over a beat that goes on
+    await openLevel(page, base, 1);
+    await until(async () => (await last()).level === 1, 'level 1 again');
+    await page.waitForTimeout(700);
+    await page.evaluate(() => performance.clearMarks());
+    for (const round of [1, 2]) {
+      if (round === 1) await hand(page).press('fight');
+      await page.locator('.skip').waitFor();
+      await page.locator('.result').waitFor({ timeout: 25000 });
+      const themes = await begun();
+      check(themes.length === round && themes.every(
+        (each) => each.level === 1), `fight ${round} began ${
+        JSON.stringify(themes)}`);
+      if (round === 1) {
+        await page.waitForTimeout(2300);
+        await page.locator('[data-focus="again"]').click();
+      }
+    }
+    const kicks = await marks(page, 'music:kick');
+    kicks.forEach((at) => check(Math.abs(off(at, kicks)) < 12,
+                                'a second fight shifted the beat'));
     return;
   }
 
