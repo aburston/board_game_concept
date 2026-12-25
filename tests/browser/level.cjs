@@ -23,9 +23,16 @@ async function until(look, what, patience = 8000) {
 }
 
 /** Wait until a side that is turning in has. */
-const turnedIn = (page) => page.evaluate(() => Promise.all(
-  document.getAnimations().filter((each) => each.animationName)
-    .map((each) => each.finished.catch(() => {})))).then(() => {});
+// A window made another size is told so on its next frame, and what is on it is
+// divided into pages then, before it is painted: so that is waited for first.
+const turnedIn = (page) => page.evaluate(async () => {
+  const frame = () => new Promise((go) => { requestAnimationFrame(go); });
+  await frame();
+  await frame();
+  await Promise.all(document.getAnimations()
+    .filter((each) => each.animationName)
+    .map((each) => each.finished.catch(() => {})));
+});
 
 const NAMES = { attack: 'attack', health: 'health', energy: 'energy',
                 compute: 'compute' };
