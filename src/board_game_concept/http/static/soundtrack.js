@@ -10,9 +10,13 @@
 // ones may have been read by then.
 
 import { BEAT, halfFrom, lead, timeOf, unled } from './beat.js';
-import { BAR, STEPS_A_BEAT, melody, notesAt, openness } from './music.js';
+import { BAR, STEPS_A_BEAT, THEME, notesAt, openness } from './music.js';
 import { audio, audioTime, pageTime, volumes, whenSounded } from './sound.js';
+import { THEMES, shuffle } from './themes.js';
 import { sound } from './voices.js';
+
+/** What a screen has that is no one level's: any of the themes, by chance. */
+export const SHUFFLE = 'shuffle';
 
 // a step, in the audio's seconds
 const STEP = BEAT / STEPS_A_BEAT / 1000;
@@ -25,17 +29,19 @@ const WATCH = 200;
 // how many turns there has been fighting for after the last with any
 const LINGERS = 4;
 
-let wanted = false;     // whether the screen that is up has music
+let wanted = null;      // what music the screen that is up has, or null
 let way = null;         // the nodes it goes out by, made once for a context
 let zero = null;        // when step 0 was, in the audio's seconds, or null
 let next = 0;           // the first step not yet placed
 let timer = null;
 let leaves = null;      // when it will have faded, or null
 
-let tune = null;
-let theme = null;       // the theme that is playing, or null
+const deal = shuffle();
+let chosen = null;      // what the theme that is playing was chosen for
+let theme = null;       // the theme that is playing
 let began = 0;          // the step it began on
-let coming = null;      // the one that is to follow it, and from which step
+// from which step a theme is to begin and whether it is another, or null
+let changes = null;
 // from which step turns play and there is fighting, and until which
 const never = () => ({ from: Infinity, until: Infinity });
 let turns = never();
@@ -46,7 +52,7 @@ const within = (span, step) => step >= span.from && step < span.until;
 const stepTime = (step) => zero + step * STEP;
 /** The next bar to begin, as the theme that is playing counts them. */
 function nextBar() {
-  const first = theme ? began + theme.pickup : 0;
+  const first = began + theme.pickup;
   return first + Math.ceil((next - first) / BAR) * BAR;
 }
 
@@ -90,7 +96,7 @@ function freshVoices(time) {
 }
 
 const BY = { kick: 'drums', hat: 'drums', clap: 'drums', pulse: 'filter',
-             melody: 'filter', arpeggio: 'filter', octave: 'filter', drone: 'pump',
+             melody: 'filter', octave: 'filter', drone: 'pump',
              bass: 'pump' };
 
 /** Place the notes of a step, or those of it that `wants` says. */
@@ -100,7 +106,7 @@ function place(step, how, wants = () => true) {
   way.filter.frequency.setTargetAtTime(
     350 * 2 ** (openness(step) * 2.4), time, STEP);
   if (volumes.off || !volumes.music) return;
-  for (const each of notesAt(how.theme ? step - began : step, how)) {
+  for (const each of notesAt(step - began, how)) {
     if (!wants(each)) continue;
     sound(context, way.voices[BY[each.part]] || way.drums, time,
           { ...each, length: each.length * STEP });
@@ -113,7 +119,7 @@ function place(step, how, wants = () => true) {
   }
 }
 
-const knownAt = (step) => ({ theme, tune, playing: within(turns, step),
+const knownAt = (step) => ({ theme, playing: within(turns, step),
                              fighting: within(blows, step) });
 
 // where the two clocks were when last looked at, and whether the audio's went
@@ -142,6 +148,7 @@ function stop() {
   zero = null;
   leaves = null;
   clocks = null;
+  chosen = null;
   turns = never();
   blows = never();
   unled();
@@ -163,26 +170,31 @@ function look() {
   const late = Math.ceil((context.currentTime - zero) / STEP);
   next = Math.max(next, late);
   while (stepTime(next) < context.currentTime + AHEAD) {
-    if (coming && next >= coming.from) startTheme(coming.theme, next);
+    if (isOver(next)) startTheme(next, !changes || changes.another);
     place(next, knownAt(next));
     next += 1;
   }
 }
 
-/** Play a theme from its first note, on a step that begins a beat. */
-function startTheme(which, step) {
-  theme = which;
-  began = step;
-  coming = null;
-  freshVoices(Math.max(stepTime(step), way.context.currentTime));
-}
+/**
+ * Whether another theme is due on a step: one was asked for, or a shuffled one
+ * has ended. A level's goes round. It begins on a beat, though the music was
+ * not looked to in time and has left some steps out.
+ */
+const isOver = (step) => step % STEPS_A_BEAT === 0 && (changes === null
+  ? chosen === SHUFFLE && step - began >= THEME : step >= changes.from);
 
-/** Play a theme from the next bar on, or at once where nothing is played. */
-export function playTheme(which) {
-  if (timer === null) {
-    theme = which;
-    began = 0;
-  } else coming = { theme: which, from: nextBar() };
+/** Play from the first note: another theme, or the same one again. */
+function startTheme(step, another) {
+  if (another) {
+    theme = chosen === SHUFFLE ? deal(theme)
+      : THEMES.find(({ level }) => level === chosen);
+  }
+  began = step;
+  changes = null;
+  const time = Math.max(stepTime(step), way.context.currentTime);
+  freshVoices(time);
+  performance.mark(`music:theme:${theme.level}`, { startTime: pageTime(time) });
 }
 
 /** Begin on the beat the turns are being shown on, if any are. */
@@ -191,7 +203,7 @@ function begin() {
   wayFor(context, into);
   zero = audioTime(timeOf(halfFrom(performance.now() + 200, 2)));
   next = 0;
-  began = 0;
+  startTheme(0, true);
   since = Infinity;
   timer = window.setInterval(look, LOOK);
   look();
@@ -205,22 +217,34 @@ function fadeTo(value, seconds) {
 }
 
 /**
- * Say whether the screen that is up has music. Asked at every draw, and where
- * nothing has changed nothing is done.
+ * Say what music the screen that is up has: the number of a level, `SHUFFLE`,
+ * or null for none. Asked at every draw, and where nothing has changed nothing
+ * is done.
  */
-export function wantMusic(is) {
-  wanted = is;
+export function wantMusic(which) {
+  wanted = which;
   const { context } = audio() || {};
   if (!context || context.state !== 'running') return;
-  if (wanted && timer === null) {
+  if (wanted === null) {
+    if (timer !== null && leaves === null) {
+      leaves = context.currentTime + FADE;
+      fadeTo(0, FADE);
+    }
+    return;
+  }
+  if (timer === null) {
+    chosen = wanted;
     begin();
     fadeTo(1, 0.8);
-  } else if (wanted && leaves !== null) {
+    return;
+  }
+  if (leaves !== null) {
     leaves = null;
     fadeTo(1, 0.8);
-  } else if (!wanted && timer !== null && leaves === null) {
-    leaves = context.currentTime + FADE;
-    fadeTo(0, FADE);
+  }
+  if (chosen !== wanted) {
+    chosen = wanted;
+    changes = { from: nextBar(), another: true };
   }
 }
 
@@ -243,38 +267,30 @@ whenSounded({
 
 // --- what it is told of the turns
 
-/** The armies as a fight begins, which its melody is taken from. */
-export function musicFrom(units) {
-  tune = units.length ? melody(units) : null;
-}
-
 /** Turns will play, the first shown at this moment. */
 export function turnsPlay(at) {
   if (timer === null) return;
   const from = Math.max(Math.round((audioTime(at) - zero) / STEP), 0);
-  // still playing out the bar of the last, it only goes on
+  // still playing out the bar of the last, its drums only go on
   const already = turns;
   turns = { from, until: Infinity };
   since = Infinity;
   blows = never();
-  if (theme) {
-    // from its first note, whatever of it was placed already: that went out
-    // by the nodes that are closed here
-    startTheme(coming ? coming.theme : theme, from);
-    for (let step = from; step < next; step += 1) {
-      const drummed = within(already, step);
-      place(step, knownAt(step),
-            ({ part }) => !drummed || BY[part] !== 'drums');
-    }
+  // from its first note. It is told of a beat or so before, and what is until
+  // then goes on as it was
+  const another = Boolean(changes && changes.another);
+  if (from > next) {
+    changes = { from, another };
     return;
   }
-  // some of its steps may be placed already, without what comes in now
+  // or of a moment before, and some of it is placed: that went out by the nodes
+  // that are closed here
+  startTheme(from, another);
   for (let step = from; step < next; step += 1) {
-    if (within(already, step)) continue;
+    const drummed = within(already, step);
     place(step, knownAt(step),
-          ({ part }) => !['drone', 'pulse'].includes(part));
+          ({ part }) => !drummed || BY[part] !== 'drums');
   }
-  if (already.until > from) turns.from = Math.min(already.from, from);
 }
 
 /** A turn is shown, with fighting in it or none. */

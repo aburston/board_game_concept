@@ -270,3 +270,26 @@ export const THEMES = WRITTEN.map((theme) => ({
     return [first, second];
   }),
 }));
+
+/**
+ * The themes in an order left to chance: answers a function that deals one.
+ *
+ * All of them are dealt before any is again. `heard` is the one that was
+ * playing, whoever chose it, and is never dealt to follow itself.
+ */
+export function shuffle(random = Math.random) {
+  let bag = [];
+  const fill = () => {
+    bag = THEMES.slice();
+    for (let at = bag.length - 1; at > 0; at -= 1) {
+      const other = Math.floor(random() * (at + 1));
+      [bag[at], bag[other]] = [bag[other], bag[at]];
+    }
+  };
+  return (heard = null) => {
+    // the last of them was heard just now, on a level: that was its turn
+    if (!bag.length || (bag.length === 1 && bag[0] === heard)) fill();
+    if (bag[0] === heard) bag.push(bag.shift());
+    return bag.shift();
+  };
+}

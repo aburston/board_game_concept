@@ -17,7 +17,7 @@ import { wantsStillness } from './board.js';
 import { marksFrom } from './play.js';
 import { play as playSound } from './sound.js';
 import { soundsOf } from './sounds.js';
-import { musicFrom, turnPlayed, turnsPlay, turnsStop } from './soundtrack.js';
+import { turnPlayed, turnsPlay, turnsStop } from './soundtrack.js';
 import { BEAT, HALF, arrival, begin, dueAfter, halfFrom, isLed, timeOf } from './beat.js';
 
 // --- the last thing asked for
@@ -282,23 +282,13 @@ export function play(game) {
   const rest = turns.filter((turn) => at === last || turn > at);
   if (!watched || !rest.length) return;
   begin();
-  // the melody is of the first turn the armies are on, wherever it is played
-  // from. Without it there is only no melody
-  const { reader } = watched;
-  const opening = reader.readTurn(turns.find((turn) => turn > 0) || turns[0],
-                                  false, null)
-    .then((answer) => musicFrom(answer.turn.units), () => musicFrom([]));
   halt = march({
     turns: rest,
     // the first comes on the next beat, and not on this one
     at: performance.now() + 1,
     beats: () => beatsAt(state.replay.speed),
-    read: async (turn) => {
-      const answer = watched.reader.readTurn(turn, state.replay.known,
-                                             state.replay.seat || null);
-      await opening;
-      return answer;
-    },
+    read: (turn) => watched.reader.readTurn(turn, state.replay.known,
+                                            state.replay.seat || null),
     asking: () => `${Boolean(state.replay.known)}/${state.replay.seat || ''}`,
     show: (record) => {
       // it was stopped, or its screen is gone
@@ -343,11 +333,7 @@ export function showThrough({ read, turns, until, beats, show, done, failed }) {
   let last = null;
   let stop = march({
     turns: all, asking: () => '', beats: () => beats, failed,
-    read: async (turn) => {
-      const answer = await read(turn);
-      if (turn === all[0]) musicFrom(answer.turn.units);
-      return answer;
-    },
+    read,
     show: (record) => {
       hear(record, last, arrival(beats));
       last = record.turn;

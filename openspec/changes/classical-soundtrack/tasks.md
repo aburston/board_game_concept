@@ -11,18 +11,18 @@
 ## 2. Beginning a theme
 
 - [x] 2.1 Count steps from where the theme began, begin it again as turns begin to play, and close what is held from before. Verify under Node that a fight begun on each beat of a bar has the theme's first note within a beat of its first turn and no drone of the old chord after it
-- [ ] 2.2 Verify in `music.cjs` that the kicks stay 500 ms apart through a fight begun, ended and begun again, and that a replay's change of speed does not begin the theme again
-- [ ] 2.3 Fit the test of two fights alike for ten turns to a level's theme. Verify that the notes of the ten are the same in both
+- [x] 2.2 Verify in `music.cjs` that the kicks stay 500 ms apart through a fight begun, ended and begun again, and that a replay's change of speed does not begin the theme again
+- [x] 2.3 Fit the test of two fights alike for ten turns to a level's theme. Verify that the notes of the ten are the same in both
 
 ## 3. Which theme
 
-- [ ] 3.1 Write the shuffle as a function of a random source. Verify under Node over a thousand rounds that each eight are all different and that none follows itself
-- [ ] 3.2 Have each screen say a level's number, the shuffle, or nothing, change theme at the next bar, and take out `melody(units)`, the parts it was played by, `musicFrom` and the reading of the opening turn. Verify in `music.cjs`, from a mark left as a theme begins, that each level opened has its own, that the map, a replay and a doctrine have the shuffle's, that the map to a replay keeps the one playing, and that the lobby is still silent
-- [ ] 3.3 Deal the next as a shuffled theme ends after sixteen bars, and let a level's go round. Verify under Node with a stand-in clock over five minutes
+- [x] 3.1 Write the shuffle as a function of a random source. Verify under Node over a thousand rounds that each eight are all different and that none follows itself
+- [x] 3.2 Have each screen say a level's number, the shuffle, or nothing, change theme at the next bar, and take out `melody(units)`, the parts it was played by, `musicFrom` and the reading of the opening turn. Verify in `music.cjs`, from a mark left as a theme begins, that each level opened has its own, that the map, a replay and a doctrine have the shuffle's, that the map to a replay keeps the one playing, and that the lobby is still silent
+- [x] 3.3 Deal the next as a shuffled theme ends after sixteen bars, and let a level's go round. Verify under Node with a stand-in clock over five minutes
 
 ## 4. Saying so
 
-- [ ] 4.1 Describe the music in `README.md` with the eight works, the changed modules in `MODULE_DESCRIPTION.md`, and what tests each requirement in `SPEC_COVERAGE.md`. Verify that nothing there still says the melody comes from the armies
+- [x] 4.1 Describe the music in `README.md` with the eight works, the changed modules in `MODULE_DESCRIPTION.md`, and what tests each requirement in `SPEC_COVERAGE.md`. Verify that nothing there still says the melody comes from the armies
 
 ## 5. The whole of it
 

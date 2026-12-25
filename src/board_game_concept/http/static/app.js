@@ -13,7 +13,7 @@
 import * as api from './api.js';
 import { play as playSound } from './sound.js';
 import { inPanel, putSoundAway } from './sound-control.js';
-import { wantMusic } from './soundtrack.js';
+import { SHUFFLE, wantMusic } from './soundtrack.js';
 import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
@@ -383,11 +383,19 @@ window.addEventListener('keydown', (event) => {
 }, true);
 window.addEventListener('keyup', () => window.setTimeout(letGo, 0), true);
 
-/** Whether a screen has music: the campaign, and a game that is replayed. */
-function hasMusic(name) {
-  if (!state.account) return false;
-  if (name === 'campaign') return state.account.kind !== 'observer';
-  return name === 'play' && Boolean(state.game && state.game.outcome);
+/**
+ * What music a screen has, or null: a level its own, and the map, a doctrine
+ * and a game that is replayed whichever comes.
+ */
+function musicOf(name) {
+  if (!state.account) return null;
+  if (name === 'campaign') {
+    if (state.account.kind === 'observer') return null;
+    // a level's key is its number, and a doctrine's is a name
+    return state.route.view === 'level' && /^[1-8]$/.test(state.route.key)
+      ? Number(state.route.key) : SHUFFLE;
+  }
+  return name === 'play' && state.game && state.game.outcome ? SHUFFLE : null;
 }
 
 export function render() {
@@ -433,7 +441,7 @@ export function render() {
   }
   const screen = screens[name] || renderLobby;
   main.replaceChildren(screen());
-  wantMusic(hasMusic(name));
+  wantMusic(musicOf(name));
   // drawn here rather than by a screen, because losing the server is not
   // something one screen has and the others do not
   if (state.offline) main.prepend(renderOffline());

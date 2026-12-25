@@ -1,8 +1,9 @@
 """The music, run under Node: `music.js` is a function from a step to notes.
 
 That it keeps time with the turns is held in a browser, by `music.cjs`. Here
-is what it plays: that nothing is left to chance, that it is in one key, that
-every army has a melody of its own, and that it does not go round too soon.
+is what it plays: that every level has its composer and the rest a shuffle, that
+a fight begins its theme, that nothing strays from the key but where the
+composer does, and that it does not go round too soon.
 """
 
 import json
@@ -31,7 +32,7 @@ def ask(tmp_path, body, given=None):
         "import fs from 'node:fs';\n"
         "const music = await import('./music.js');\n"
         "const beat = await import('./beat.js');\n"
-        "const { THEMES, chordOf, numberOf } = await import('./themes.js');\n"
+        "const { THEMES, shuffle, numberOf } = await import('./themes.js');\n"
         "const given = JSON.parse(fs.readFileSync('given.json', 'utf8'));\n"
         f"const out = await (async () => {{ {body} }})();\n"
         "console.log(JSON.stringify(out));\n")
@@ -41,88 +42,16 @@ def ask(tmp_path, body, given=None):
     return json.loads(done.stdout)
 
 
-def standing(step):
-    """A level as its fight begins: its opponent and its reference army."""
-    units = []
-    ours = campaigns.reference_setup(step)
-    theirs = campaigns.doctrine_setup(step.opponent, step.base,
-                                      campaigns.OPPONENT_SEAT)
-    for player, setup in ((1, theirs), (2, ours)):
-        designs = {design['name']: design for design in setup['types']}
-        for unit in setup['units']:
-            design = designs[unit['type']]
-            units.append({'player': player, 'x': unit['x'], 'y': unit['y'],
-                          **{key: design[key]
-                             for key in ('attack', 'health', 'energy')}})
-    return units
-
-
 STEPS = [step for step in campaigns.ladder() if step.number]
-
-
-def test_every_move_of_every_army_is_another_melody(tmp_path):
-    """Each unit of each level's army, taken to each square nobody is on."""
-    same = ask(tmp_path, """
-      const same = [];
-      for (const units of given) {
-        const was = JSON.stringify(music.melody(units));
-        units.forEach((unit, index) => {
-          for (let x = 0; x < 8; x += 1) for (let y = 0; y < 8; y += 1) {
-            if (units.some((each) => each.x === x && each.y === y)) continue;
-            const moved = units.map((each, at) => (
-              at === index ? { ...each, x, y } : each));
-            if (JSON.stringify(music.melody(moved)) === was) {
-              same.push([given.indexOf(units), index, x, y]);
-            }
-          }
-        });
-      }
-      return same;""", [standing(step) for step in STEPS])
-    assert same == []
-
-
-def test_a_melody_is_the_same_for_the_same_start(tmp_path):
-    """In whatever order its units are listed, and as either seat is told."""
-    one, other = ask(tmp_path, """return [music.melody(given),
-        music.melody(given.slice().reverse())];""", standing(STEPS[-1]))
-    assert one == other
-    assert any(one)
-
-
-def test_every_melody_has_notes_enough_and_they_are_in_the_key(tmp_path):
-    tunes = ask(tmp_path, "return given.map(music.melody);",
-                [standing(step) for step in STEPS])
-    for tune in tunes:
-        notes = [each['note'] for each in tune if each]
-        assert len(notes) >= 5
-        assert len(set(notes)) >= 3
-        assert {note % 12 for note in notes} <= {9, 0, 2, 4, 7}
-
-
-def test_all_there_is_to_hear_is_in_the_key(tmp_path):
-    stray = ask(tmp_path, """
-      const tune = music.melody(given);
-      const stray = [];
-      for (let step = 0; step < 16 * 48; step += 1) {
-        for (const each of music.notesAt(step, { tune, playing: true,
-                                                 fighting: true })) {
-          if (each.voice !== 'noise' && each.part !== 'kick'
-              && ![9, 11, 0, 2, 4, 5, 7].includes(each.note % 12)) {
-            stray.push([step, each.part, each.note]);
-          }
-        }
-      }
-      return stray;""", standing(STEPS[0]))
-    assert stray == []
 
 
 # how much of the time each pitch is sounding above the bass, over two minutes
 HELD = """
-  const held = (tune, how) => {
+  const held = (theme, how) => {
     const on = {};
     const steps = 16 * 64;
     for (let step = 0; step < steps; step += 1) {
-      for (const each of music.notesAt(step, { tune, ...how })) {
+      for (const each of music.notesAt(step, { theme, ...how })) {
         if (['kick', 'hat', 'clap', 'drone', 'bass'].includes(each.part)) {
           continue;
         }
@@ -136,53 +65,6 @@ HELD = """
 """
 
 
-@pytest.mark.parametrize('how, most', [
-    ('{}', 0.25), ('{ playing: true }', 0.45),
-    ('{ playing: true, fighting: true }', 0.5)])
-def test_no_note_is_there_all_the_time_and_none_is_shrill(tmp_path, how, most):
-    """A pitch that hardly stops is heard as a whine over everything else."""
-    for held in ask(tmp_path, HELD + f"""
-          return given.map((units) => held(music.melody(units), {how}));""",
-                    [standing(step) for step in STEPS]):
-        assert max(share for _, share in held) <= most, held
-        assert max(note for note, _ in held) <= 91
-
-
-@pytest.mark.parametrize('playing', ['false', 'true'])
-def test_no_eight_bars_are_followed_by_the_same_eight(tmp_path, playing):
-    again = ask(tmp_path, f"""
-      const how = {{ tune: music.melody(given), playing: {playing} }};
-      const bar = (number) => JSON.stringify(Array.from({{ length: 16 }},
-        (_, at) => music.notesAt(number * 16 + at, how)));
-      const bars = Array.from({{ length: 112 }}, (_, number) => bar(number));
-      return Array.from({{ length: 96 }}, (_, from) => from).filter((from) =>
-        bars.slice(from, from + 8).join() === bars.slice(from + 8, from + 16)
-          .join());""", standing(STEPS[0]))
-    assert again == []
-
-
-def test_what_comes_in_as_turns_play_and_with_fighting(tmp_path):
-    sparse, playing, fighting = ask(tmp_path, """
-      const tune = music.melody(given);
-      const parts = (how) => [...new Set(Array.from({ length: 64 }, (_, step) =>
-        music.notesAt(step, { tune, ...how })).flat()
-        .map((each) => each.part))].sort();
-      return [parts({}), parts({ playing: true }),
-              parts({ playing: true, fighting: true })];""",
-                                    standing(STEPS[0]))
-    assert sparse == ['drone', 'pulse']
-    assert playing == ['bass', 'drone', 'kick', 'melody', 'pulse']
-    assert set(fighting) - set(playing) == {'hat', 'clap', 'arpeggio'}
-
-
-def test_there_is_a_kick_on_every_beat(tmp_path):
-    kicks = ask(tmp_path, """
-      return Array.from({ length: 32 }, (_, step) => step).filter((step) =>
-        music.notesAt(step, { playing: true }).some(
-          (each) => each.part === 'kick'));""")
-    assert kicks == list(range(0, 32, 4))
-
-
 def test_the_music_is_told_nothing_of_what_is_to_come():
     """It has no import by which it could ask, and what is told of a turn is
     told as the turn is shown."""
@@ -192,7 +74,8 @@ def test_the_music_is_told_nothing_of_what_is_to_come():
     assert 'import' not in source('music.js').replace('important', '')
     imported = {line.split("'")[1] for line in source('soundtrack.js')
                 .splitlines() if "from './" in line}
-    assert imported == {'./beat.js', './music.js', './sound.js', './voices.js'}
+    assert imported == {'./beat.js', './music.js', './sound.js',
+                        './themes.js', './voices.js'}
     turns = source('turns.js')
     assert turns.count('turnPlayed(') == 1
     said = turns.index('turnPlayed(')
@@ -208,7 +91,7 @@ def test_two_fights_alike_so_far_sound_alike_so_far(tmp_path):
         cancelScheduledValues() {}, setValueAtTime() {},
         linearRampToValueAtTime() {} });
       const node = () => ({ gain: param(), Q: param(), frequency: param(),
-                            connect() {} });
+                            connect() {}, disconnect() {} });
       export const context = { state: 'running', currentTime: 0,
         createGain: node, createBiquadFilter: node };
       export const volumes = { off: false, music: 1, effects: 1 };
@@ -236,8 +119,7 @@ def test_two_fights_alike_so_far_sound_alike_so_far(tmp_path):
         played.length = 0;
         beat.unled();
         beat.begin(0);
-        track.musicFrom(given);
-        track.wantMusic(true);
+        track.wantMusic(given);
         for (; time < 20000; time += 25) {
           context.currentTime = time / 1000;
           if (look) look();
@@ -249,7 +131,7 @@ def test_two_fights_alike_so_far_sound_alike_so_far(tmp_path):
           if (turn === fought.length) track.turnsStop();
         }
         // fade it out, for the next to begin from nothing
-        track.wantMusic(false);
+        track.wantMusic(null);
         context.currentTime = 60;
         look();
         return played.slice();
@@ -261,7 +143,7 @@ def test_two_fights_alike_so_far_sound_alike_so_far(tmp_path):
       const early = (list) => list.filter(([at]) => at < 5950);
       return [early(short), early(long),
               JSON.stringify(short) === JSON.stringify(long)];""",
-                            standing(STEPS[1]))
+                            2)
     assert len(one) > 50
     assert one == other
     assert not whole
@@ -281,9 +163,6 @@ def test_two_clocks_that_run_apart_are_kept_together(tmp_path):
       }
       return worst;""")
     assert worst < 10
-
-
-# --- the themes
 
 
 def test_there_is_a_composer_for_every_level(tmp_path):
@@ -337,8 +216,7 @@ def test_a_theme_leaves_the_key_only_by_its_own_strays(tmp_path):
 @pytest.mark.parametrize('how', ['{}', '{ playing: true }',
                                  '{ playing: true, fighting: true }'])
 def test_no_note_of_a_theme_is_held_too_long_or_shrill(tmp_path, how):
-    for held in ask(tmp_path, HELD.replace('(tune, how)', '(theme, how)')
-                    .replace('{ tune, ...how }', '{ theme, ...how }') + f"""
+    for held in ask(tmp_path, HELD + f"""
           return THEMES.map((theme) => held(theme, {how}));"""):
         assert max(share for _, share in held) <= 0.5, held
         assert max(note for note, _ in held) <= 91
@@ -397,9 +275,9 @@ def test_the_themes_ask_for_nothing():
         assert 'import' not in file.read()
 
 
-def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
-    """The first note is within a beat of the first turn, nothing of what was
-    played before goes on under it, and the kicks do not shift."""
+def a_player(tmp_path):
+    """`soundtrack.js` itself, with stand-ins for the audio it plays to: what
+    is sounded is put down in `played`, with the node it went out by."""
     shutil.copy(os.path.join(STATIC, 'soundtrack.js'), tmp_path)
     (tmp_path / 'sound.js').write_text("""
       const node = () => {
@@ -422,6 +300,12 @@ def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
       export const sound = (context, out, time, { part, note, length }) =>
         played.push({ at: Math.round(time * 1000), out, part, note, length });
       """)
+
+
+def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
+    """The first note is within a beat of the first turn, nothing of what was
+    played before goes on under it, and the kicks do not shift."""
+    a_player(tmp_path)
     wrong = ask(tmp_path, """
       let time = 0;
       let look = null;
@@ -434,22 +318,22 @@ def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
       const track = await import('./soundtrack.js');
       const wrong = [];
       for (const theme of THEMES) for (let late = 0; late < 9; late += 1) {
+        // told of a moment before, or of most of a beat
+        const notice = [100, 150, 350, 575][late % 4];
         time = 0;
         context.currentTime = 0;
         played.length = 0;
         beat.unled();
         beat.begin(0);
-        track.playTheme(theme);
-        track.wantMusic(true);
+        track.wantMusic(theme.level);
         const first = 4000 + late * 500;
         for (; time < 14000; time += 25) {
           context.currentTime = time / 1000;
           look();
-          // it is told a moment before, as `turns.js` does
-          if (time === first - 100) track.turnsPlay(first);
+          if (time === first - notice) track.turnsPlay(first);
           if (time === first + 3000) track.turnsStop();
         }
-        track.wantMusic(false);
+        track.wantMusic(null);
         context.currentTime = 60;
         look();
         const heard = played.filter((each) => each.at < each.out.closed * 1000);
@@ -476,3 +360,76 @@ def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
       }
       return wrong;""")
     assert wrong == []
+
+
+def test_the_shuffle_deals_every_theme_before_any_again(tmp_path):
+    """Over a thousand rounds, and with levels opened in between."""
+    rounds, follows, orders = ask(tmp_path, """
+      let seed = 7;
+      const random = () => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      };
+      const deal = shuffle(random);
+      const dealt = [];
+      for (let at = 0; at < 8000; at += 1) {
+        dealt.push(deal(dealt[at - 1] || null));
+      }
+      const rounds = Array.from({ length: 1000 }, (_, round) => new Set(
+        dealt.slice(round * 8, round * 8 + 8)).size);
+      const between = shuffle(random);
+      let last = null;
+      let follows = 0;
+      for (let at = 0; at < 8000; at += 1) {
+        if (at % 3 === 0) last = THEMES[Math.floor(random() * 8)];
+        const next = between(last);
+        if (next === last) follows += 1;
+        last = next;
+      }
+      dealt.forEach((each, at) => { if (each === dealt[at - 1]) follows += 1; });
+      return [rounds, follows, new Set(Array.from({ length: 1000 },
+        (_, round) => dealt.slice(round * 8, round * 8 + 8)
+          .map((each) => each.level).join())).size];""")
+    assert set(rounds) == {8}
+    assert follows == 0
+    assert orders > 900
+
+
+def test_which_theme_is_played_over_five_minutes(tmp_path):
+    """The shuffle's change as each ends, on the beat; a level's comes within a
+    bar of the level being opened, and goes round for as long as it is up."""
+    a_player(tmp_path)
+    shuffled, level = ask(tmp_path, """
+      let time = 0;
+      let look = null;
+      const begun = [];
+      Object.defineProperty(globalThis, 'performance', { value: {
+        now: () => time, mark: (name, { startTime }) => {
+          if (name.startsWith('music:theme:')) {
+            begun.push([Number(name.slice(12)), Math.round(startTime)]);
+          }
+        } } });
+      globalThis.window = { setInterval: (call) => { look = call; return 1; },
+                            clearInterval: () => { look = null; } };
+      const { context } = await import('./sound.js');
+      const track = await import('./soundtrack.js');
+      beat.begin(0);
+      const until = (end, wanted) => {
+        for (; time < end; time += 25) {
+          context.currentTime = time / 1000;
+          track.wantMusic(wanted);
+          look();
+        }
+      };
+      until(300000, track.SHUFFLE);
+      const shuffled = begun.splice(0);
+      until(400000, 6);
+      return [shuffled, begun];""")
+    assert len(shuffled) == 10
+    assert len({number for number, _ in shuffled[:8]}) == 8
+    gaps = {after[1] - before[1]
+            for before, after in zip(shuffled, shuffled[1:])}
+    assert gaps == {32000}
+    assert [number for number, _ in level] == [6]
+    assert 300000 <= level[0][1] <= 302200
+    assert level[0][1] % 500 == shuffled[0][1] % 500

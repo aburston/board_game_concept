@@ -59,10 +59,16 @@ const up = () => {
   return new Promise((go) => { setTimeout(go, 80); });
 };
 
+// what the page asks for, as a screen of the game does
+const which = () => {
+  const theme = engine.themes.THEMES[now.theme];
+  return theme ? theme.level : engine.soundtrack.SHUFFLE;
+};
+
 const music = add(at('transport'), 'MUSIC', async () => {
   now.music = !now.music;
   await up();
-  engine.soundtrack.wantMusic(now.music);
+  engine.soundtrack.wantMusic(now.music ? which() : null);
   if (!now.music) turns(false);
   draw();
 });
@@ -71,7 +77,7 @@ const turns = async (is) => {
   if (is) {
     now.music = true;
     await up();
-    engine.soundtrack.wantMusic(true);
+    engine.soundtrack.wantMusic(which());
     const first = engine.beat.halfFrom(performance.now() + 1, 2);
     engine.soundtrack.turnsPlay(engine.beat.timeOf(first));
     now.shown = first - 2;
@@ -84,21 +90,23 @@ const fighting = add(at('transport'), 'FIGHTING', () => {
   draw();
 });
 const { THEMES } = engine.themes;
-engine.soundtrack.playTheme(THEMES[0]);
 const tunes = THEMES.map((theme, index) => add(at('tunes'),
   `${theme.level}. ${theme.composer}: ${theme.work}`, async () => {
-    // from its first note, whatever was playing
     now.theme = index;
-    engine.soundtrack.playTheme(theme);
-    if (now.turns) {
-      await turns(true);
-      return;
-    }
     now.music = true;
     await up();
-    engine.soundtrack.wantMusic(true);
+    engine.soundtrack.wantMusic(which());
+    // while turns play, from its first note and not from the next bar
+    if (now.turns) await turns(true);
     draw();
   }));
+tunes.push(add(at('tunes'), 'Shuffled, as on the map', async () => {
+  now.theme = THEMES.length;
+  now.music = true;
+  await up();
+  engine.soundtrack.wantMusic(which());
+  draw();
+}));
 for (const name of Object.keys(engine.sounds.SOUNDS)) {
   add(at('sounds'), name, async () => {
     await up();

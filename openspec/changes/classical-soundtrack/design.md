@@ -113,7 +113,7 @@ octave would pass the highest pitch the tests allow it is left out.
 
 `soundtrack.js` holds a bag of the eight in a random order, deals from it, and
 fills it again when it is empty, swapping the first with another if it is the one
-just heard. It is a function of a random source handed to it, so a test can give
+just heard, on a level too. It is a function of a random source handed to it, so a test can give
 it one that is known. It lasts as long as the page.
 
 This is the page's music and not a turn's resolution, which stays free of
