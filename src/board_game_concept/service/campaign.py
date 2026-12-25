@@ -19,9 +19,14 @@ The document:
     won         the steps won, in order
     types       the army, in the order its types were added: name, symbol,
                 sprite, attack, health, energy, compute and rules. One kept
-                from before sprites could be chosen names none
+                from before sprites could be chosen names none. A version
+                of a type is a type of its own that also says its `family`,
+                its `version` and the one it was `made_from`; one that is
+                `removed` is kept only for the steps that use it
     formations  by step key: units (type, name, x, y) and the flag carrier.
                 A step with none here has not been arranged, and is proposed
+    swaps       by step key: which version takes the place of which on a
+                step it was made on. Absent until a version is made
     steps       by step key: how often fought and won, the best points,
                 turns and ticks of any win, and the two kept fights. A step's
                 stars are worked out from its bests and kept nowhere
@@ -307,7 +312,7 @@ def _name_for(sprite, types):
     """A name for a type that was given none: its sprite's, with a number
     after it where the army has a type of that name."""
     stem = sprite.capitalize()
-    taken = {held['name'] for held in types}
+    taken = _names_taken({'types': types})
     number = 1
     while (name := stem if number == 1 else f'{stem}{number}') in taken:
         number += 1
@@ -327,15 +332,125 @@ def _symbol_for(name, types):
     return letters[0]
 
 
-def _stem(type_name, units):
+def _stem(held, units):
     """What a new unit of this type is named from: what the type's units in
     the formation already are, which is not the type's own name once it has
     been renamed, so that their order - and a program's number is a place in
     it - goes on as it was."""
+    plain = _family(held).lower()
     for unit in units:
-        if unit['type'] == type_name:
-            return re.sub(r'\d+$', '', unit['name']) or type_name.lower()
-    return type_name.lower()
+        if unit['type'] == held['name']:
+            return re.sub(r'\d+$', '', unit['name']) or plain
+    return plain
+
+
+# ------------------------------------------------------- versions of a type
+
+def _family(held):
+    """The name of the type this one is a version of: its own, for the
+    first."""
+    return held.get('family') or held['name']
+
+
+def _version(held):
+    return int(held.get('version') or 1)
+
+
+def roman(number):
+    """A number of 1 or more in Roman numerals."""
+    written = ''
+    for value, letters in ((1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'),
+                           (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'),
+                           (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'),
+                           (1, 'I')):
+        while number >= value:
+            written += letters
+            number -= value
+    return written
+
+
+def _version_name(family, version):
+    return family if version == 1 else f'{family}-{roman(version)}'
+
+
+def _versions(document, family):
+    """Every version of a type the army holds, in the order they were
+    made."""
+    return [held for held in document['types'] if _family(held) == family]
+
+
+def _names_taken(document, but=None):
+    """Every name that is a type's, or was the first of versions still
+    held, leaving out one family."""
+    return {name for held in document['types'] if _family(held) != but
+            for name in (held['name'], _family(held))}
+
+
+def _uses(document, name):
+    """The steps that use this version: whose kept formation holds a unit of
+    it, or that it was made on. A step merely proposed uses nothing."""
+    return ({key for key, formation in document['formations'].items()
+             if any(unit['type'] == name for unit in formation['units'])}
+            | {key for key, swaps in (document.get('swaps') or {}).items()
+               if name in swaps.values()})
+
+
+def _family_uses(document, family):
+    return set().union(*(_uses(document, held['name'])
+                         for held in _versions(document, family)))
+
+
+def _change_names(document, names):
+    """Call versions by other names wherever a formation, a swap or another
+    version names them: `names` maps the old to the new."""
+    for formation in document['formations'].values():
+        for unit in formation['units']:
+            unit['type'] = names.get(unit['type'], unit['type'])
+    for swaps in (document.get('swaps') or {}).values():
+        # where two come to one name, the later version's is what the step
+        # was last given
+        renamed = {names.get(old, old): names.get(new, new)
+                   for old, new in swaps.items()}
+        swaps.clear()
+        swaps.update(renamed)
+    for held in document['types']:
+        if held.get('made_from') in names:
+            held['made_from'] = names[held['made_from']]
+
+
+def _make_version(document, step, held, changed):
+    """Give a step a version of its own of a type, with a changed design,
+    and answer it. Its units of the old one become units of the new."""
+    family = _family(held)
+    versions = _versions(document, family)
+    number = max(_version(each) for each in versions) + 1
+    taken = _names_taken(document, but=family)
+    while _version_name(family, number) in taken:
+        number += 1
+    name = _version_name(family, number)
+    made = dict(copy.deepcopy(held), **{
+        key: changed[key] for key in DESIGN + ('sprite', 'rules')},
+        name=name, family=family, version=number, made_from=held['name'])
+    # beside the others of its family, so that the last type of the army is
+    # still of the family most recently added
+    document['types'].insert(
+        document['types'].index(versions[-1]) + 1, made)
+
+    swaps = document.setdefault('swaps', {}).setdefault(step, {})
+    formation = document['formations'].get(step) or {'units': []}
+    standing = [unit for unit in formation['units']
+                if unit['type'] == held['name']]
+    # a version brought in from another step and never stood here takes
+    # nobody's place: it is only said to have been made here
+    if standing or held['name'] in swaps.values() or held['name'] not in swaps:
+        swaps.update({old: name for old, new in swaps.items()
+                      if new == held['name']})
+        swaps[held['name']] = name
+    else:
+        swaps[name] = name
+    for unit in standing:
+        unit['type'] = name
+    return made
 
 
 def _design(given):
@@ -496,6 +611,13 @@ class Campaign:
             return None
         return ladder()[self._furthest(document) - 1].types
 
+    @staticmethod
+    def _holds(document):
+        """How many types the army holds: the versions of one are one, and
+        one kept only for the steps that use it is none."""
+        return len({_family(held) for held in document['types']
+                    if not held.get('removed')})
+
     def challenge(self, key, document=None):
         """A step or an offered doctrine by its key, or a refusal."""
         key = str(key)
@@ -553,7 +675,7 @@ class Campaign:
             'finished': self._finished(document),
             'unlocked': [entry.id for entry in rule_program.VOCABULARY
                          if entry.id in self.unlocked(document)],
-            'types': len(document['types']),
+            'types': self._holds(document),
             'room': room,
             'next_room': self._next_room(document),
         }
@@ -563,7 +685,7 @@ class Campaign:
         step before it opens; or None when the army has room now or the
         ladder is done."""
         room = self.room(document)
-        if room is None or len(document['types']) < room:
+        if room is None or self._holds(document) < room:
             return None
         return self._furthest(document) + 1
 
@@ -602,7 +724,7 @@ class Campaign:
 
     def army_view(self):
         """The army as its account designs it: every type with what it
-        costs, the steps whose arranged formations hold a unit of it, and
+        costs, the steps that use it, which version it is and of what, and
         what its rule program costs; how many types the army may hold; and
         the step that makes room for another when it is full. No C and no
         machine word: those are asked for by name."""
@@ -611,10 +733,11 @@ class Campaign:
         for held in document['types']:
             described = dict(copy.deepcopy(held), cost=cost_of(held),
                              sprite=_sprite_of(held))
-            described['used_in'] = sorted(
-                key for key, formation in document['formations'].items()
-                if any(unit['type'] == held['name']
-                       for unit in formation['units']))
+            described.update(
+                family=_family(held), version=_version(held),
+                made_from=held.get('made_from'),
+                removed=bool(held.get('removed')),
+                used_in=sorted(_uses(document, held['name'])))
             described['price'] = (
                 rule_program.price(held, held['rules'])
                 if int(held['compute']) > 0 else None)
@@ -681,10 +804,10 @@ class Campaign:
             name = str(design['name'])
             if design.get('symbol') is None:
                 design['symbol'] = _symbol_for(name or '?', document['types'])
-            if any(held['name'] == name for held in document['types']):
+            if name in _names_taken(document):
                 raise GameError(f'the army already has a type called {name}')
             room = self.room(document)
-            if room is not None and len(document['types']) >= room:
+            if room is not None and self._holds(document) >= room:
                 furthest = self._furthest(document)
                 raise GameError(
                     f'the army holds {room} '
@@ -695,53 +818,142 @@ class Campaign:
             document['types'].append(held)
             return dict(held, cost=cost_of(held))
 
-    def change_type(self, name, design=None, rules=None):
+    def change_type(self, name, design=None, rules=None, step=None,
+                    exact=False):
         """Change a type's name, symbol, sprite, statistics or program. What
         is not named is left as it was, and nothing is changed if any of it
         is refused.
 
-        A type that is renamed keeps its units in every formation, under the
-        names they have: the number a program knows its unit by is a place in
-        the order of those names.
+        With no `step` the change is made to the type wherever it is used.
+        Made on a step, a change to its statistics or its program is that
+        step's alone: where another step uses the type, this one is given a
+        version of its own with the change, and the answer says which steps
+        keep the old one, `kept_by`. A name the step has a version in place
+        of means that version, unless `exact` says the one named is meant.
+
+        A name, a symbol and a sprite are every version's. A type that is
+        renamed keeps its units in every formation, under the names they
+        have: the number a program knows its unit by is a place in the order
+        of those names.
         """
         with self._changing() as document:
             held = self._type(document, name)
-            wanted = dict(held, sprite=_sprite_of(held))
-            for key in ('name', 'symbol', 'sprite') + DESIGN:
-                if design and design.get(key) is not None:
-                    wanted[key] = design[key]
+            if step is not None:
+                step = self._open_challenge(document, step).key
+                swaps = (document.get('swaps') or {}).get(step) or {}
+                if (not exact and name in swaps
+                        and step not in _uses(document, name)):
+                    held = self._type(document, swaps[name])
+            family = _family(held)
+            given = dict(design or {})
+            called = given.pop('name', None)
+            called = (family if called in (None, held['name'])
+                      else str(called))
+            wanted = dict(held, name=called, sprite=_sprite_of(held))
+            for key in ('symbol', 'sprite') + DESIGN:
+                if given.get(key) is not None:
+                    wanted[key] = given[key]
             wanted_rules = held['rules'] if rules is None else rules
             if int(wanted['compute']) <= 0 and rules is None:
                 # a type that loses its controller loses its program with it
                 wanted_rules = []
             changed = checked_type(wanted, wanted_rules,
                                    self.unlocked(document))
-            if changed['name'] != name:
-                if any(other['name'] == changed['name']
-                       for other in document['types']):
-                    raise GameError('the army already has a type called '
-                                    f"{changed['name']}")
-                for formation in document['formations'].values():
-                    for unit in formation['units']:
-                        if unit['type'] == name:
-                            unit['type'] = changed['name']
-            held.clear()
-            held.update(changed)
+            self._dress(document, family, changed)
+
+            differs = any(changed[key] != held[key]
+                          for key in DESIGN + ('rules',))
+            others = (_uses(document, held['name']) - {step}
+                      if step is not None else set())
+            if differs and others:
+                made = _make_version(document, step, held, changed)
+                return dict(made, cost=cost_of(made), kept_by=sorted(others))
+            held.update({key: changed[key] for key in DESIGN + ('rules',)})
             return dict(held, cost=cost_of(held))
 
-    def remove_type(self, name):
-        """Take a type out of the army, and its units out of every
-        formation. A formation whose flag carrier goes is left with none."""
+    @staticmethod
+    def _dress(document, family, changed):
+        """Give every version of a type this name, symbol and sprite, each
+        keeping its numeral, or refuse a name that is another type's."""
+        versions = _versions(document, family)
+        names = {}
+        if changed['name'] != family:
+            names = {held['name']: _version_name(changed['name'],
+                                                 _version(held))
+                     for held in versions}
+            taken = _names_taken(document, but=family)
+            clash = sorted(({changed['name']} | set(names.values())) & taken)
+            if clash:
+                raise GameError(
+                    f'the army already has a type called {clash[0]}')
+            _change_names(document, names)
+        for held in versions:
+            held.update(symbol=changed['symbol'], sprite=changed['sprite'])
+            if names:
+                held['name'] = names[held['name']]
+                if 'family' in held:
+                    held['family'] = changed['name']
+
+    def put_everywhere(self, name):
+        """Put a version's design into the one it was made from, which takes
+        its place wherever it is used. The version is then no longer held."""
         with self._changing() as document:
-            held = self._type(document, name)
-            document['types'].remove(held)
-            for formation in document['formations'].values():
+            made = self._type(document, name)
+            source = next((held for held in document['types']
+                           if held['name'] == made.get('made_from')), None)
+            if source is None:
+                raise GameError(
+                    f'{name} was not made from a type the army still has')
+            source.update({key: copy.deepcopy(made[key])
+                           for key in DESIGN + ('rules',)})
+            document['types'].remove(made)
+            for swaps in (document.get('swaps') or {}).values():
+                # what stood for either stands for the one that is left
+                if made['name'] in swaps:
+                    swaps[source['name']] = swaps.pop(made['name'])
+            _change_names(document, {made['name']: source['name']})
+            for swaps in (document.get('swaps') or {}).values():
+                if swaps.get(source['name']) == source['name']:
+                    del swaps[source['name']]
+            return dict(source, cost=cost_of(source))
+
+    def remove_type(self, name, step=None):
+        """Take a type out of the army in every version, and answer the steps
+        whose formations its units left. A formation whose flag carrier goes
+        is left with none.
+
+        With no `step` its units leave every formation. Removed on a step
+        they leave that one's, and where others use the type it is kept for
+        them alone, taking no room and proposed for no other step.
+        """
+        with self._changing() as document:
+            family = _family(self._type(document, name))
+            versions = {held['name'] for held in _versions(document, family)}
+            if step is not None:
+                step = self._open_challenge(document, step).key
+            left = []
+            for key, formation in document['formations'].items():
+                if step not in (None, key):
+                    continue
                 gone = {unit['name'] for unit in formation['units']
-                        if unit['type'] == name}
+                        if unit['type'] in versions}
+                if gone:
+                    left.append(key)
                 formation['units'] = [unit for unit in formation['units']
-                                      if unit['type'] != name]
+                                      if unit['name'] not in gone]
                 if formation.get('flag') in gone:
                     formation['flag'] = None
+            for key, swaps in (document.get('swaps') or {}).items():
+                if step in (None, key):
+                    for old in [old for old, new in swaps.items()
+                                if old in versions or new in versions]:
+                        del swaps[old]
+            for held in _versions(document, family):
+                if _uses(document, held['name']):
+                    held['removed'] = True
+                else:
+                    document['types'].remove(held)
+            return sorted(left)
 
     def formations_using(self, name):
         """The steps whose arranged formation holds a unit of this type."""
@@ -768,8 +980,8 @@ class Campaign:
     # --- formations
 
     @staticmethod
-    def _unit_name(type_name, units):
-        stem = _stem(type_name, units)
+    def _unit_name(held, units):
+        stem = _stem(held, units)
         taken = {unit['name'] for unit in units}
         number = 1
         while f'{stem}{number}' in taken:
@@ -804,22 +1016,27 @@ class Campaign:
     def _proposal(self, document, challenge):
         """A formation for a step its account has not arranged.
 
-        The formation of the step before, then units of the type most
-        recently added on the free squares of the default array's two ranks
+        The formation of the step before, in the versions this step has been
+        given, then units of the type most recently added on the free
+        squares of the default array's two ranks
         for as long as the step's budget pays for another. The first step's
         is one unit on the default array's flag square, carrying the flag.
         Never over the step's budget or its types.
         """
-        types = {held['name']: held for held in document['types']}
+        # one that is kept only for the steps that use it is not proposed
+        offered = [held for held in document['types']
+                   if not held.get('removed')]
+        types = {held['name']: held for held in offered}
         if not types:
             return {'units': [], 'flag': None}
-        newest = document['types'][-1]
+        swaps = (document.get('swaps') or {}).get(challenge.key) or {}
         if challenge.number == 1:
             x, y = self._flag_square()
-            first = document['types'][0]
+            first = offered[0]
+            first = types.get(swaps.get(first['name']), first)
             if cost_of(first) > challenge.budget:
                 return {'units': [], 'flag': None}
-            name = self._unit_name(first['name'], ())
+            name = self._unit_name(first, ())
             return {'units': [{'type': first['name'], 'name': name,
                                'x': x, 'y': y}], 'flag': name}
         if challenge.number is None:
@@ -839,17 +1056,19 @@ class Campaign:
             return spent + cost_of(types[type_name]) <= challenge.budget
 
         for unit in before['units']:
-            if fits(unit['type']):
-                units.append(dict(unit))
-                used.add(unit['type'])
-                spent += cost_of(types[unit['type']])
+            type_name = swaps.get(unit['type'], unit['type'])
+            if fits(type_name):
+                units.append(dict(unit, type=type_name))
+                used.add(type_name)
+                spent += cost_of(types[type_name])
+        newest = self._newest(offered, swaps, before)
         taken = {(unit['x'], unit['y']) for unit in units}
         for x, y in self._fill_squares():
             if (x, y) in taken:
                 continue
             if not fits(newest['name']):
                 break
-            name = self._unit_name(newest['name'], units)
+            name = self._unit_name(newest, units)
             units.append({'type': newest['name'], 'name': name,
                           'x': x, 'y': y})
             taken.add((x, y))
@@ -859,6 +1078,20 @@ class Campaign:
         if flag not in {unit['name'] for unit in units}:
             flag = None
         return {'units': units, 'flag': flag}
+
+    @staticmethod
+    def _newest(offered, swaps, before):
+        """What a step's proposal is filled in with: the type most recently
+        added, in the version made on this step, or else the one the step
+        before uses, or else the first the army holds."""
+        family = _family(offered[-1])
+        versions = {held['name']: held for held in offered
+                    if _family(held) == family}
+        for name in (list(reversed(swaps.values()))
+                     + [unit['type'] for unit in reversed(before['units'])]):
+            if name in versions:
+                return versions[name]
+        return next(iter(versions.values()))
 
     def _formation(self, document, challenge):
         """A step's formation: as arranged, or proposed."""
@@ -923,6 +1156,15 @@ class Campaign:
                 return unit
         raise GameError(f'the formation has no unit called {name}')
 
+    def _placeable(self, document, key, name):
+        """A type to place on this step, or a refusal: one that was removed
+        is kept only for the steps that use it."""
+        held = self._type(document, name)
+        if held.get('removed') and str(key) not in _uses(document, name):
+            raise GameError(f'{name} has been removed from the army, and is '
+                            f'kept only for the steps that use it')
+        return held
+
     @staticmethod
     def _square_refusal(formation, x, y, moving=None):
         try:
@@ -944,9 +1186,9 @@ class Campaign:
         """Place a unit of one of the army's types on a free square of the
         player's half."""
         with self._arranging(key) as (document, formation, result):
-            self._type(document, type_name)
+            held = self._placeable(document, key, type_name)
             x, y = self._square_refusal(formation, x, y)
-            name = self._unit_name(type_name, formation['units'])
+            name = self._unit_name(held, formation['units'])
             formation['units'].append({'type': type_name, 'name': name,
                                        'x': x, 'y': y})
         return result
@@ -982,11 +1224,11 @@ class Campaign:
             formation['units'] = []
             formation['flag'] = None
             for unit in units:
-                self._type(document, unit['type'])
+                held = self._placeable(document, key, unit['type'])
                 x, y = self._square_refusal(formation, unit['x'], unit['y'])
                 taken = {held['name'] for held in formation['units']}
                 name = unit.get('name') or self._unit_name(
-                    unit['type'], formation['units'])
+                    held, formation['units'])
                 if name in taken:
                     raise GameError(f'two units are called {name}')
                 formation['units'].append({'type': unit['type'],

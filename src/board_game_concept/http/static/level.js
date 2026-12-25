@@ -28,8 +28,8 @@ import { play as playSound } from './sound.js';
 import { speakerButton } from './sound-control.js';
 import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
          stepTurn, turnWanted, watchThrough } from './turns.js';
-import { choose, readListing, renderOver, renderWorkshop,
-         typesInReach } from './workshop.js';
+import { choose, namesOffered, numeralOf, readListing, renderOver,
+         renderWorkshop, typesInReach } from './workshop.js';
 
 // how many beats a turn of a fight is, and that as the speed one plays at when
 // it is studied
@@ -72,6 +72,10 @@ export function freshLevel() {
     studied: null,      // the unit being studied, as `player/name`
     studiedType: null,  // and its type, for when it is gone from the board
     making: false,      // whether a new type has been asked for
+    // what was made of versions of a type since the level was opened
+    notice: null,       // the version just made: `name`, `family`, `kept_by`
+    everywhere: [],     // the types whose edits are for every level
+    brought: null,      // the version brought in from another level
   };
 }
 
@@ -96,11 +100,16 @@ function hold(army, formation) {
   held.army = structuredClone(army);
   held.formation = structuredClone(formation);
   const level = here();
-  const names = army.types.map((type) => type.name);
+  const names = namesOffered();
   if (level.type && !names.includes(level.type)) closeOver();
   if (!names.includes(level.type)) {
     const [first] = (formation && formation.units) || [];
-    level.type = (first && first.type) || names[0] || null;
+    // the level's own version of what was shown, if there is one
+    const was = army.types.find((type) => type.name === level.type);
+    const own = was && army.types.find((type) => type.family === was.family
+      && names.includes(type.name));
+    level.type = (own && own.name) || (first && first.type) || names[0]
+      || null;
   }
   const units = (formation && formation.units) || [];
   if (!units.some((unit) => unit.name === level.picked)) level.picked = null;
@@ -144,17 +153,24 @@ let changes = 0;
 /**
  * Change something: `show` puts it on the screen now, and `send` has it kept
  * when its turn comes. A change of the same `key` as the last one waiting
- * takes its place, so that holding a button down asks once.
+ * takes its place, so that holding a button down asks once. `who` is the type
+ * it is about, given to `send`: its `name` is what the type is called by then,
+ * which a change before it may have made another version's.
  */
-export function change(key, send, show, focus) {
+export function change(key, send, show, focus, who = null) {
   if (show) show();
   changes += 1;
   const last = waiting[waiting.length - 1];
-  if (key && last && last.key === key) last.send = send;
-  else waiting.push({ key, send });
+  if (key && last && last.key === key) Object.assign(last, { send, who });
+  else waiting.push({ key, send, who });
   if (!running) running = keepAll().finally(() => { running = null; });
   if (focus) state.campaign.focus = focus;
   set({});
+}
+
+/** What waits to be asked of one version is asked of another. */
+export function askOf(old, name) {
+  for (const { who } of waiting) if (who && who.name === old) who.name = name;
 }
 
 /** Whether everything that was changed is kept, once it is known. */
@@ -167,7 +183,7 @@ async function keepAll() {
     while (waiting.length) {
       const next = waiting.shift();
       try {
-        await next.send();
+        await next.send(next.who);
         // with nothing after it, what is on the screen is what is kept
         if (!waiting.length) {
           const { army, formation } = state.campaign;
@@ -332,8 +348,8 @@ function flip() {
 /** Leave the level: nothing it was showing goes on. */
 export function leaveLevel() {
   endFight();
-  here().phase = 'building';
-  here().result = null;
+  Object.assign(here(), { phase: 'building', result: null, notice: null,
+                          everywhere: [], brought: null });
 }
 
 // --- the fight
@@ -573,9 +589,9 @@ window.addEventListener('keydown', (event) => {
 
 // --- the formation, on the board
 
-const changeFormation = (send, show, focus) => {
+const changeFormation = (send, show, focus, who) => {
   const { key } = here();
-  change(null, () => send(key), show, focus);
+  change(null, (now) => send(key, now), show, focus, who);
 };
 
 const unitOf = (name) => state.campaign.formation.units.find(
@@ -661,7 +677,8 @@ function press(x, y) {
     set({});
   } else if (level.type) {
     playSound('drop');
-    changeFormation((key) => api.placeUnit(key, level.type, x, y));
+    changeFormation((key, who) => api.placeUnit(key, who.name, x, y), null,
+                    null, { name: level.type });
   } else {
     refuse('Choose a sprite first: that makes your first type.');
   }
@@ -924,7 +941,7 @@ function renderToPlace() {
   const { types, turner } = typesInReach('place');
   for (const type of types) {
     const on = !level.reading && type.name === level.type;
-    row.append(button(spritePicture(type.sprite), () => {
+    row.append(button([spritePicture(type.sprite), numeralOf(type)], () => {
       state.campaign.focus = `place/${type.name}`;
       choose(type.name);
     }, { class: `tab${on ? ' on' : ''}`, title: type.name,
@@ -969,7 +986,7 @@ export function trouble(formation) {
       + `allows ${formation.types_allowed}: take back every unit of one.`;
   }
   if (!formation.units.length) {
-    return state.campaign.army.types.length
+    return namesOffered().length
       ? 'No unit is on the board: choose a square of your half to place one.'
       : 'Choose a sprite to make your first type.';
   }

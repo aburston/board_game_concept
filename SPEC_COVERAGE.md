@@ -179,6 +179,8 @@ army, formation and fight pages and the walks that held them.
 | `web-interface` — where a player arrives, the map, the old addresses | `campaign_arrival` |
 | `web-interface` — a level is one screen whose board does not move | `campaign_screen`, with one type and with eight, at 1280 and at 360 wide |
 | `web-interface` — the workshop, its cards, the push, the meter, what is folded, new icons once | `campaign_workshop`; `test_rule_editor.py` for the words of a card |
+| `campaign-army`, `campaign-progress` — an edit on one step makes a version and leaves the others, what is proposed, room, removal, a version put everywhere | `test_campaign_service.py`, with a won step fought again turn for turn on both backends; `test_campaign_http.py` for the routes |
+| `web-interface` — a new version announced, meant for every level, and which versions are offered | `campaign_versions`; `campaign_workshop` for a removal |
 | `web-interface` — cards ordered by mouse, by finger and by keyboard | `campaign_order` |
 | `web-interface` — what is changed is kept, and a fight waits for it | `campaign_kept` |
 | `web-interface` — the formation on the level's board, and an enemy read there | `campaign_formation` |

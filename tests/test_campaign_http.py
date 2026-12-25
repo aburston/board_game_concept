@@ -829,3 +829,39 @@ def test_targets_stars_and_the_showing_are_served(ada):
     kept = ada.get('/campaign/steps/1/fights/first_win').get_json()['fight']
     assert kept['shown_until'] == fight['shown_until']
     assert kept['types'][0]['rules'] == FORWARD
+
+
+# ------------------------------------------------------- versions of a type
+
+def test_a_type_is_changed_and_removed_on_one_step(ada):
+    ada.win(1)
+    [held] = ada.get('/campaign/army').get_json()['army']['types']
+    assert (held['family'], held['version'], held['removed'],
+            held['made_from']) == (held['name'], 1, False, None)
+    name = held['name']
+    path = f'/campaign/army/{name}'
+    # a number is as good a step as its key
+    made = ada.put(path, {'health': 5, 'step': 2}).get_json()['type']
+    assert (made['name'], made['made_from'], made['kept_by']) == (
+        f'{name}-II', name, ['1'])
+    # the same edit under the old name finds the version that was made
+    again = ada.put(path, {'health': 6, 'step': '2'}).get_json()['type']
+    assert again['name'] == f'{name}-II' and 'kept_by' not in again
+    third = ada.put(path, {'health': 7, 'step': '2', 'exact': True})
+    assert third.get_json()['type']['name'] == f'{name}-III'
+    assert 'step 3 is not open' in refused(
+        ada.put(path, {'health': 7, 'step': '3'}))
+    refused(ada.delete(f'{path}?step=3'))
+    refused(ada.delete(f'{path}?step=nothing'), 404)
+
+    held = ada.post(f'{path}-II/everywhere').get_json()['type']
+    assert (held['name'], held['health']) == (name, 6)
+    refused(ada.post(f'{path}/everywhere'))
+    refused(ada.post('/campaign/army/Nobody/everywhere'))
+
+    left = ada.delete(f'{path}?step=2').get_json()
+    assert left == {'removed': name, 'left': []}
+    [kept] = ada.get('/campaign/army').get_json()['army']['types']
+    assert kept['removed'] and kept['used_in'] == ['1']
+    assert ada.delete(path).get_json()['left'] == ['1']
+    assert ada.get('/campaign/army').get_json()['army']['types'] == []

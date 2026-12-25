@@ -77,18 +77,28 @@ def register_routes(app):
 
     @app.put(f'{PREFIX}/army/<name>')
     def change_type(name):
-        """Change a type's symbol, statistics or rules; what the body does
-        not name is left as it was."""
+        """Change a type's name, symbol, sprite, statistics or rules; what
+        the body does not name is left as it was. `step` is the step it is
+        changed on, which is given a version of its own where another uses
+        the type; without it the type is changed for every step."""
         campaign = _campaign()
         body = _body()
-        held = campaign.change_type(name, body, _rules(body))
+        step = body.get('step')
+        held = campaign.change_type(
+            name, body, _rules(body), step=None if step is None else str(step),
+            exact=body.get('exact') is True)
         return jsonify({'type': held})
+
+    @app.post(f'{PREFIX}/army/<name>/everywhere')
+    def put_everywhere(name):
+        """Put a version's design into the one it was made from, for every
+        step that uses either."""
+        return jsonify({'type': _campaign().put_everywhere(name)})
 
     @app.delete(f'{PREFIX}/army/<name>')
     def remove_type(name):
-        campaign = _campaign()
-        left = campaign.formations_using(name)
-        campaign.remove_type(name)
+        """Remove a type: from the step `?step=` names, or from every one."""
+        left = _campaign().remove_type(name, step=request.args.get('step'))
         return jsonify({'removed': name, 'left': left})
 
     @app.get(f'{PREFIX}/army/<name>/c')

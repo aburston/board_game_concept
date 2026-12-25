@@ -247,7 +247,7 @@ walk(async (page, { base, username, veteran, password }) => {
   await press('looks');
   await press('remove');
   await page.locator('.confirm-remove').waitFor();
-  check(/Remove Spook|will leave the formation of level/.test(
+  check(/Remove Spook|units will leave this level/.test(
     await said(page.locator('.confirm-remove'))), 'removal is not explained');
   await press('remove/keep');
   check((await army(page)).types.length === 3, 'keeping it removed it');
@@ -256,10 +256,10 @@ walk(async (page, { base, username, veteran, password }) => {
   await until(async () => (await army(page)).types.length === 2, 'it removed');
   await control('tab/add').waitFor();
 
-  // --- a type in use: which formations lose units by it
+  // --- a type in use: which level loses units by it, and which keep them
   await press('looks');
   await press('remove');
-  check(/units will leave the formation of level [\d, ]+\./.test(
+  check(/units will leave this level\. Level 2 keeps them\./.test(
     await said(page.locator('.confirm-remove'))),
         `a type in use: "${await said(page.locator('.confirm-remove'))}"`);
 });

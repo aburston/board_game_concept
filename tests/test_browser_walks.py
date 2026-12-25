@@ -360,6 +360,17 @@ def test_what_is_changed_is_kept_and_a_fight_waits_for_it(served):
              password=PLAYER_PASSWORD)
 
 
+def test_a_type_edited_on_one_level_is_left_alone_on_the_others(served):
+    app, base, base_path = served
+    campaign = having_said(a_campaign(app, base_path, 'refiner'),
+                           *range(1, 5))
+    campaign.add_type(RUNNER, [FORWARD])
+    for key in ('2', '3', '4'):
+        campaign.arrange(key, [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    run_walk('campaign_versions', base=base, username='refiner',
+             password=PLAYER_PASSWORD)
+
+
 def test_a_formation_is_arranged_on_the_levels_board(served):
     app, base, base_path = served
     a_campaign(app, base_path, 'arranger').add_type(RUNNER, [FORWARD])

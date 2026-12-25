@@ -158,4 +158,7 @@ Formations already spoiled stay so until their player changes them.
 
 To roll back, install the version before. It reads versions as separate types
 and ignores `swaps`. It counts each towards room, so an account may be unable to
-add a type until it removes some. A task checks this.
+add a type until it removes some. This was checked on both backends: a campaign
+saved with versions opened, was edited and fought in the version before with
+nothing done to it first. That version offers a removed type again, proposes the
+last version on levels not arranged, and drops the marker from a type it edits.

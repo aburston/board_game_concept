@@ -540,7 +540,8 @@ it.
     account the token proves and never by a game number; nothing is decided
     there, each route asks `service/campaign.py`. The campaign:
     `GET /campaign`. The army: `GET /campaign/army`, `POST /campaign/army`,
-    `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`; a type's C
+    `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`,
+    `POST /campaign/army/<name>/everywhere`; a type's C
     and machine code, each only on its own route,
     `GET /campaign/army/<name>/c` and `GET /campaign/army/<name>/machine`;
     what may be chosen, `GET /campaign/vocabulary`; and a rule list priced

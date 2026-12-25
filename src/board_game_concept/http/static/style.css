@@ -725,6 +725,14 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .tab { padding: 0.3rem 0.35rem; border-color: var(--line); background: var(--page); }
 .tab.on { border-color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
 .tab .sprite-picture { width: 39px; height: 26px; display: block; }
+.tab:has(.numeral) { position: relative; }
+.numeral { position: absolute; right: 0; bottom: 0; padding: 0 0.2rem; background: var(--card); color: var(--ink); font-size: 0.75rem; line-height: 1rem; font-weight: 700; }
+.shop > .new-version { display: grid; gap: 0.35rem; font-size: 0.9rem; }
+.new-version .answers { display: flex; gap: 0.5rem; }
+.version { display: flex; align-items: center; gap: 0.6rem; }
+.version .sprite-picture { width: 39px; height: 26px; flex: none; }
+.version > span { min-width: 0; overflow-wrap: anywhere; }
+.version > button { margin-left: auto; flex: none; }
 .tab.turn-row { min-height: 2.55rem; color: var(--accent); font-weight: 700; }
 .tab.add { height: 2.55rem; color: var(--accent); border-color: var(--accent); border-style: dashed; font-weight: 700; font-size: 0.85rem; }
 .sprites { display: flex; flex-wrap: wrap; gap: 5px; }

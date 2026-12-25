@@ -187,10 +187,17 @@ export const readArmy = () => get('/campaign/army');
 
 export const addCampaignType = (design) => post('/campaign/army', design);
 
-export const changeCampaignType = (name, changes) =>
-  put(typePath(name), changes);
+// changed or removed on the level `step`, or on every one where it is null.
+// `exact` is that the version named is meant, whatever the level has in place
+// of it
+export const changeCampaignType = (name, changes, step, exact) =>
+  put(typePath(name), { ...changes, ...(step === null ? {} : { step }),
+                        ...(exact ? { exact } : {}) });
 
-export const removeCampaignType = (name) => remove(typePath(name));
+export const putEverywhere = (name) => post(`${typePath(name)}/everywhere`);
+
+export const removeCampaignType = (name, step) =>
+  remove(`${typePath(name)}?step=${encodeURIComponent(step)}`);
 
 // the C a type's rules became and the machine code that compiled to, each
 // read only when somebody opens it

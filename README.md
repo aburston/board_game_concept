@@ -446,6 +446,16 @@ units is the game, and a level is one screen to do it on:
   starts from one of the game's own doctrines, and **The C** and **Machine
   code** show what the cards become. `RULE_LANGUAGE.md` lists every icon, what it means and
   what it costs.
+* **Versions** keep the levels apart. Change a type's blocks or cards on one
+  level while another level uses it, and this level gets a version of its own:
+  `Runner-II` beside `Runner`. A notice says so and which levels keep the old
+  one, so a level you have won stays as you won it; **Change it everywhere**
+  means the change for all of them, until you leave the level. A name, a symbol
+  and a sprite are every version's. All the versions of a type take the room of
+  one, though a level that holds two of them counts two. The workshop offers
+  those the level uses; press the type's name to see the others and **Use
+  here** to bring one in. Removing a type takes it from the level you are on,
+  and it is kept for the levels that still use it.
 * **Hint** says what the level teaches, and what its stars ask.
 
 Nothing here scrolls. Where the workshop holds more than there is room for, a
@@ -489,10 +499,11 @@ for anything the campaign or the game refuses.
 | route | what it answers |
 | --- | --- |
 | `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won, the best points, turns and ticks and the `stars` those earn; what is unlocked; how many types the army holds and may hold |
-| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps whose formations use it |
+| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps that use it, `used_in`. A version of a type names its `family`, its `version` and the type it was `made_from`; one that is `removed` is kept only for the steps that use it |
 | `POST /campaign/army` | add a type: `attack`, `health`, `energy` and `compute`, with a `sprite`, a `name`, a `symbol` and `rules` if wanted. A name left out is taken from the sprite, and a symbol from the name |
-| `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation |
-| `DELETE /campaign/army/<name>` | remove a type, and its units from every formation; `left` names the steps they left |
+| `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation. With `step`, a change to its statistics or rules is that step's alone: where another step uses the type the answer is a new version, with the steps that keep the old one as `kept_by`, and the step's units become units of it. A name the step has a version in place of means that version, unless `exact` is true. Without `step` it is changed for every step |
+| `POST /campaign/army/<name>/everywhere` | put a version's design into the type it was made from, for every step that uses either; the version is then gone |
+| `DELETE /campaign/army/<name>` | remove a type in every version, and its units from every formation; `left` names the steps they left. With `?step=<key>` its units leave that step alone, and the type is kept for the others that use it |
 | `GET /campaign/army/<name>/c` | the C the type's rules became, line by line with its ticks and the lines each rule stands on |
 | `GET /campaign/army/<name>/machine` | the machine code that C compiled to |
 | `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for and, for a forced move, the move it is the `twin` of; and the stock doctrines it may start from |
