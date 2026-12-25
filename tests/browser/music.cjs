@@ -64,6 +64,15 @@ walk(async (page, { base, username, password, seat, part }) => {
     const Real = window.AudioContext;
     window.AudioContext = class extends Real {
       constructor(...given) { super(...given); window.contexts.push(this); }
+
+      // one that says it runs, and whose clock stands still
+      get currentTime() { return window.still || super.currentTime; }
+
+      getOutputTimestamp() {
+        return window.still ? { contextTime: window.still,
+                                performanceTime: performance.now() }
+          : super.getOutputTimestamp();
+      }
     };
     // and how far anything is turned down, which is how room is made
     window.dips = [];
@@ -121,6 +130,30 @@ walk(async (page, { base, username, password, seat, part }) => {
     await page.waitForTimeout(1200);
     check(!(await marks(page, 'music:kick')).length,
           'the kick goes on with no turns playing');
+    return;
+  }
+
+  if (part === 'stalled') {
+    await openLevel(page, base, 1);
+    await page.waitForTimeout(700);
+    const stall = (is) => page.evaluate((so) => {
+      window.still = 0;
+      if (so) window.still = window.contexts[0].currentTime;
+    }, is);
+    await stall(true);
+    await watch(page);
+    await hand(page).press('fight');
+    await passed(page, 3, 6000);
+    // and comes back, on whatever beat the turns have by then
+    await stall(false);
+    await page.locator('.result').waitFor({ timeout: 25000 });
+    const turns = await page.evaluate(() => window.seen);
+    turns.slice(1).forEach(({ turn, at }, index) => {
+      const took = at - turns[index].at;
+      check(turn === turns[index].turn + 1 && took < 1100,
+            `turn ${turn} came ${Math.round(took)} ms after ${
+              turns[index].turn}`);
+    });
     return;
   }
 

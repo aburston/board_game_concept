@@ -175,7 +175,7 @@ def test_what_is_heard_and_how_it_is_turned_down(served, part):
 
 
 @pytest.mark.parametrize('part', ['fight', 'long', 'speeds', 'brought in',
-                                  'screens'])
+                                  'stalled', 'screens'])
 def test_the_music_and_the_turns_keep_together(served, part):
     app, base, base_path = served
     a_stock_game(base_path, 'stock')

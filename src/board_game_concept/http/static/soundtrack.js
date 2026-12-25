@@ -20,6 +20,8 @@ const STEP = BEAT / STEPS_A_BEAT / 1000;
 const AHEAD = 0.12;
 const LOOK = 25;
 const FADE = 1.5;
+// how long the audio's clock is watched before it is said to stand still
+const WATCH = 200;
 // how many turns there has been fighting for after the last with any
 const LINGERS = 4;
 
@@ -87,11 +89,32 @@ function place(step, how, wants = () => true) {
 const knownAt = (step) => ({ tune, playing: within(turns, step),
                              fighting: within(blows, step) });
 
+// where the two clocks were when last looked at, and whether the audio's went
+// on between then and the time before
+let clocks = null;
+
+/**
+ * Whether the audio's clock is going. It can say that it runs and stand still,
+ * where a device has gone or a machine is too busy, and turns that waited for
+ * a beat of it would then wait for ever.
+ */
+function goes(context) {
+  const page = performance.now();
+  const time = context.currentTime * 1000;
+  const gone = clocks ? page - clocks.page : Infinity;
+  if (gone > 5 * WATCH) clocks = { page, time, going: true };
+  else if (gone >= WATCH) {
+    clocks = { page, time, going: time - clocks.time > gone / 2 };
+  }
+  return clocks.going;
+}
+
 function stop() {
   window.clearInterval(timer);
   timer = null;
   zero = null;
   leaves = null;
+  clocks = null;
   turns = never();
   blows = never();
   unled();
@@ -99,7 +122,7 @@ function stop() {
 
 function look() {
   const { context } = audio() || {};
-  if (!context || context.state !== 'running') {
+  if (!context || context.state !== 'running' || !goes(context)) {
     // it is held where it is, and the page keeps the time meanwhile
     unled();
     return;
