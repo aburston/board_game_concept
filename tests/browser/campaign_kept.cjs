@@ -13,6 +13,39 @@ walk(async (page, { base, username, password }) => {
   await openLevel(page, base, 1);
   const { press, figure } = hand(page);
 
+  // --- a level seen before is on the screen before it is read again, and a
+  // fight begun there by then is not put off by what comes in. What comes
+  // may say how it ends, and that is not told yet
+  await page.goto(`${base}/#/lobby`);
+  await page.locator('.campaign-entry').waitFor();
+  let answered = 0;
+  const late = (wait) => async (route) => {
+    if (route.request().method() === 'GET') {
+      await new Promise((go) => { setTimeout(go, wait); });
+      const answer = await route.fetch().catch(() => null);
+      if (!answer) return;
+      await route.fulfill({ response: answer }).catch(() => {});
+      answered += 1;
+    } else await route.continue();
+  };
+  const [who, all] = [late(400), late(500)];
+  await page.route('**/accounts/current', who);
+  await page.route(/\/campaign$/, all);
+  await openLevel(page, base, 1);
+  const stars = () => page.locator('.level-top .stars').first()
+    .getAttribute('aria-label');
+  const atFirst = await stars();
+  await press('fight');
+  await until(() => answered >= 2, 'the level being read again');
+  await page.waitForTimeout(100);
+  check(await page.locator('.skip').count() === 1,
+        'reading the level put off the fight begun on it');
+  check(await stars() === atFirst, 'the stars told how the fight ends');
+  await skipped(page);
+  await page.unroute('**/accounts/current', who);
+  await page.unroute(/\/campaign$/, all);
+  await press('workshop');
+
   // --- a slow server, a hurried player
   const sent = [];
   const slow = async (route) => {

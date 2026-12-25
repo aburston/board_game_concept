@@ -18,6 +18,7 @@ import { state, tell, element, button, link } from './app.js';
 import { freshLevel, leaveLevel, loadLevel, renderLevel, renderStars,
          settled } from './level.js';
 import { dividePages, pagerOf, renderPages } from './pages.js';
+import { inPanel } from './sound-control.js';
 import { markPicture, spritePicture } from './sprites.js';
 
 /** A campaign nobody has opened yet. */
@@ -69,7 +70,8 @@ function restoreFocus() {
   const asked = held.focus;
   const wanted = asked || (now && now.dataset && now.dataset.focus);
   held.focus = null;
-  if (!wanted) return;
+  // the volume keeps the keyboard whatever is drawn beneath it
+  if (!wanted || inPanel(now)) return;
   const caret = now && now.tagName === 'INPUT' && now.type === 'text'
     ? now.selectionStart : null;
   // once the screen that is being built has been put on the page

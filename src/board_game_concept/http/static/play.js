@@ -25,9 +25,11 @@
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
+import { play as playSound } from './sound.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
-import { gameWatched, pause, play, readerWatched, showTurn, stepTurn,
-         watchThrough } from './turns.js';
+import { arrival } from './beat.js';
+import { beatsAt, gameWatched, pause, play, readerWatched, showTurn, shownAt,
+         stepTurn, watchThrough } from './turns.js';
 
 const WAIT_BUDGET = 25;
 
@@ -171,14 +173,23 @@ function renderReplayBoard(game, record) {
     showPlayers: watching || (game.players || []).length > 2,
     // which of its two pictures a sprite is drawn with
     turn: record.turn,
+    // and how its units come into it
+    record: `${game.gameno}/${game.number}`,
+    began: shownAt(),
+    arrival: state.replay.playing ? arrival(beatsAt(state.replay.speed))
+      : undefined,
     // a click on any unit opens its trace, where this seat is entitled to
     // one, and otherwise says what the unit is
     onUnit: (unit) => {
+      playSound('choose');
       const key = `${unit.player}/${unit.name}`;
       set({ selected: state.selected.includes(key) ? [] : [key],
             cursor: { x: unit.x, y: unit.y } });
     },
-    onSquare: (x, y) => set({ selected: [], cursor: { x, y } }),
+    onSquare: (x, y) => {
+      playSound('choose');
+      set({ selected: [], cursor: { x, y } });
+    },
   }));
   const bubble = renderBubble(game, record);
   if (bubble) {
@@ -236,10 +247,12 @@ function renderControls(game, record) {
   row.append(replay.playing
     ? button('❚❚ pause', () => pause(),
              { class: 'control primary', title: 'pause (space)',
-               'aria-label': 'pause', 'aria-pressed': 'true' })
+               'aria-label': 'pause', 'aria-pressed': 'true',
+               'data-sound': 'press' })
     : button('▶ play', () => play(game),
              { class: 'control primary', title: 'play (space)',
-               'aria-label': 'play', 'aria-pressed': 'false' }));
+               'aria-label': 'play', 'aria-pressed': 'false',
+               'data-sound': 'press' }));
   row.append(button('step ▶', () => { pause(); stepTurn(game, 1); },
                     { class: 'control', title: 'next turn (→)',
                       'aria-label': 'next turn' }));
@@ -1121,7 +1134,8 @@ function renderKeys(watching) {
                                       : ' what my army knew · ',
     element('kbd', {}, 'W A S D'), ' move about the board · ',
     element('kbd', {}, 'Enter'), ' read the unit under the cursor · ',
-    element('kbd', {}, 'Esc'), ' put it down'));
+    element('kbd', {}, 'Esc'), ' put it down · ',
+    element('kbd', {}, 'M'), ' sound off and on'));
   card.append(element('p', { class: 'small muted' },
     'Nothing is ordered here: every move in the record was a controller\'s, '
     + 'running its type\'s program. Click a unit, or press Enter over it, to '
@@ -1157,6 +1171,7 @@ export function handleKey(event) {
   }
   if (event.key === ' ') {
     event.preventDefault();
+    playSound('press');
     return replay.playing ? pause() : play(game);
   }
   if (event.key === '+' || event.key === '=') {
@@ -1200,6 +1215,7 @@ export function handleKey(event) {
 
   if (event.key === 'Enter') {
     event.preventDefault();
+    playSound('choose');
     const here = ((replay.record && replay.record.units) || []).find(
       (unit) => unit.x === state.cursor.x && unit.y === state.cursor.y);
     return set({ selected: here ? [`${here.player}/${here.name}`] : [] });

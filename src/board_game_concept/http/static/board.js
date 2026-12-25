@@ -1,11 +1,12 @@
 // The board: one <svg>, squares drawn once, a <g> per unit positioned by
 // transform.
 //
-// Moving a unit between turns is a change of that transform, and the CSS
-// transition on it is the whole animation - no timeline, no frame loop, no
-// library. `prefers-reduced-motion` turns it off. The replay leans on this:
-// drawing the next turn's record moves every unit from its old square to its
-// new one, which is what makes a turn visible rather than only its result.
+// The page is drawn anew for every turn, so no element is there before and
+// after a unit moves. What is remembered is the slide: where each unit stood
+// on the turn before, and when this one was shown. Each new element is
+// animated from the one square to the other, and a board drawn again on the
+// way goes on from where the slide had got to. `prefers-reduced-motion` turns
+// it off. It is what makes a turn visible rather than only its result.
 //
 // This file draws what the view gives it and never decides what to conceal.
 // A seat's published view already holds only what that seat may see, and a
@@ -20,7 +21,9 @@
 // and nothing more, and the box, the double-click and the arrow that an order
 // used to be drawn with are gone with the orders.
 
+import { HALF } from './beat.js';
 import { drawOnBoard } from './blocks.js';
+import { play } from './sound.js';
 import { MARKS, drawNumber, drawPicture, drawSprite } from './sprites.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -63,8 +66,62 @@ export function frameFor(turn, still) {
   return still ? 0 : Math.abs(Number(turn) || 0) % 2;
 }
 
-function wantsStillness() {
+export function wantsStillness() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// --- a slide into a turn
+
+// the turn last drawn: of which record it is, where its units stand, and the
+// slide into it, or null where they were placed at once
+let drawn = null;
+
+/**
+ * How the units come into the turn being drawn: `{from, began, length}`, or
+ * null where they are placed at once.
+ *
+ * Only a turn next to the one last drawn of the same record is slid into: a
+ * unit does not cross a board it was never seen to cross.
+ */
+function slideInto(units, { record, turn, began, arrival }) {
+  if (record === undefined || record === null) {
+    drawn = null;
+    return null;
+  }
+  if (!drawn || drawn.record !== record || drawn.turn !== turn) {
+    const near = drawn && drawn.record === record
+      && Math.abs(drawn.turn - turn) === 1 && !wantsStillness();
+    drawn = {
+      record, turn,
+      places: new Map(units.map((unit) => [
+        `${unit.player}/${unit.name}`, [unit.x, unit.y]])),
+      slide: near ? { from: drawn.places, began,
+                      length: arrival === undefined ? HALF : arrival } : null,
+    };
+  }
+  return drawn.slide;
+}
+
+/** Set a board that is on the page going, from where its slide has got to. */
+function setSliding(root, slide) {
+  const gone = performance.now() - slide.began;
+  if (!root.isConnected || gone >= slide.length) {
+    root.classList.remove('arriving');
+    return;
+  }
+  for (const group of root.querySelectorAll('.unit')) {
+    const from = slide.from.get(group.dataset.key);
+    const to = [Number(group.dataset.x), Number(group.dataset.y)];
+    if (!from || (from[0] === to[0] && from[1] === to[1])) continue;
+    const at_ = ([x, y]) => ({ transform:
+      `translate(${PAD + x * SQUARE}px, ${PAD + y * SQUARE}px)` });
+    // it gathers speed, so that it is seen to arrive
+    const moving = group.animate([at_(from), at_(to)], {
+      duration: slide.length, easing: 'cubic-bezier(0.4, 0, 0.8, 0.7)' });
+    moving.currentTime = Math.max(gone, 0);
+  }
+  window.setTimeout(() => root.classList.remove('arriving'),
+                    slide.length - gone);
 }
 
 function svg(tag, attributes) {
@@ -95,12 +152,15 @@ export function emptySymbol(board) {
  * this is, which unit is chosen, where the keyboard cursor is, and what to do
  * when a square or a unit is chosen. `known` is the board as an army knew it,
  * drawn over the squares: unknown squares and remembered enemies, from the
- * record's map.
+ * record's map. For a turn of a record, `record` is anything that stands for
+ * which record it is, `began` when the turn was shown, and `arrival` how long
+ * its units take to come.
  */
 export function renderBoard(board, units, options) {
   const settings = options || {};
   const mine = settings.mine;
   const selected = new Set(settings.selected || []);
+  const slide = slideInto(units, settings);
   const width = board.size_x * SQUARE + PAD * 2;
   const height = board.size_y * SQUARE + PAD * 2;
 
@@ -109,7 +169,9 @@ export function renderBoard(board, units, options) {
     // nothing to it and every unit was drawn as an enemy. It is told to
     // colour by player instead
     class: 'board' + (settings.watching ? ' watching' : '')
-      + (settings.known ? ' known' : ''),
+      + (settings.known ? ' known' : '')
+      // what was fought is marked once the units are there
+      + (slide ? ' arriving' : ''),
     viewBox: `0 0 ${width} ${height}`,
     width,
     height,
@@ -218,8 +280,8 @@ export function renderBoard(board, units, options) {
         + (unit.pending ? ' pending' : ''),
       transform: placeOf(unit.x, unit.y),
     });
-    // a unit keeps its element across redraws of the replay by its key, so
-    // the browser can animate it from where it was to where it is
+    // a unit is known from one turn to the next by its key, which is how it
+    // is slid from where it was to where it is
     group.dataset.key = `${unit.player}/${unit.name}`;
     // where it stands, said rather than left to be read back out of the
     // transform. The squares under it carry theirs for the same reason
@@ -295,6 +357,8 @@ export function renderBoard(board, units, options) {
       height: SQUARE,
     }));
   }
+  // once it is on the page, and before it is painted
+  if (slide) queueMicrotask(() => setSliding(root, slide));
   return root;
 }
 
@@ -463,6 +527,7 @@ function makeDraggable(root, group, unit, settings) {
     const dx = here.x - gesture.from.x;
     const dy = here.y - gesture.from.y;
     if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!gesture.moved) play('lift');
     gesture.moved = true;
     group.classList.add('dragging');
     group.setAttribute('transform',

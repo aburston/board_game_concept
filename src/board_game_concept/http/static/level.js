@@ -16,21 +16,25 @@
 // the screen: nothing that draws may look there.
 
 import * as api from './api.js';
-import { state, set, say, tell, lost, element, button, link, signOutButton,
+import { state, set, refuse, say, tell, lost, element, button, link, signOutButton,
          freshReplay } from './app.js';
+import { BEAT, HALF } from './beat.js';
 import { renderBoard, describeUnit } from './board.js';
 import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { faceOf } from './rules.js';
 import { dividePages } from './pages.js';
-import { forgetTurns, pause, play, showThrough, showTurn, stepTurn,
-         turnWanted, watchThrough } from './turns.js';
+import { play as playSound } from './sound.js';
+import { speakerButton } from './sound-control.js';
+import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
+         stepTurn, turnWanted, watchThrough } from './turns.js';
 import { choose, readListing, renderOver, renderWorkshop,
          typesInReach } from './workshop.js';
 
-// how long a turn is shown, in thousandths of a second, and as the speed a
-// studied fight plays at
-const BEAT = 500;
+// how many beats a turn of a fight is, and that as the speed one plays at when
+// it is studied
+const BEATS = 1;
+const SPEED = 1000 / (BEATS * BEAT);
 
 const OURS = 2;
 const THEIRS = 1;
@@ -200,7 +204,7 @@ function notKept(error) {
     say('That change is not kept: the server did not answer.');
     lost();
   } else {
-    say(error.message);
+    refuse(error);
   }
 }
 
@@ -236,14 +240,15 @@ export async function loadLevel(key) {
   const held = state.campaign;
   // what was changed on the level before is kept before anything is read
   await settled();
-  endFight();
   const was = held.level;
-  if (was.key === key) {
-    // the very same level and not a copy of it: it is on the screen already,
-    // and what is pressed there while it is read is pressed on this
-    was.phase = 'building';
-    was.result = null;
-  } else held.level = { ...freshLevel(), key, type: was.type };
+  // the very same level is kept and not a copy of it: it is on the screen
+  // already, and what is pressed there while it is read is pressed on this. A
+  // fight found going on it was begun since it was opened, as leaving a level
+  // ends one, and goes on
+  if (was.key !== key) {
+    endFight();
+    held.level = { ...freshLevel(), key, type: was.type };
+  }
   const [{ campaign: overview }, { briefing }] = await Promise.all(
     [api.readCampaign(), api.readBriefing(key)]);
   let read = null;
@@ -259,8 +264,13 @@ export async function loadLevel(key) {
     } while (at !== changes && isUp(key));
   }
   if (!isUp(key)) return;
-  held.overview = overview;
-  held.briefing = briefing;
+  // read since a fight was begun, these may say how it ends. They are read
+  // again once that is told
+  const fighting = ['showing', 'shown'].includes(held.level.phase);
+  if (!fighting) {
+    held.overview = overview;
+    held.briefing = briefing;
+  }
   if (!read) {
     held.formation = null;
     return;
@@ -271,7 +281,7 @@ export async function loadLevel(key) {
   const { level } = held;
   // there is nothing to do on the board before there is a type
   if (!level.side) level.side = level.type ? 'board' : 'shop';
-  if (briefing.unlocks.length > 0 && level.over !== 'icons'
+  if (!fighting && briefing.unlocks.length > 0 && level.over !== 'icons'
       && !(seen()[state.account.username] || []).includes(key)) openOver('icons');
 }
 
@@ -401,7 +411,7 @@ export async function fight() {
     }
     if (held.formation.refusal) {
       build();
-      say(`This cannot be fought yet: ${held.formation.refusal}.`);
+      refuse(`This cannot be fought yet: ${held.formation.refusal}.`);
       return;
     }
     const answer = (await api.fightStep(key)).fight;
@@ -413,7 +423,7 @@ export async function fight() {
       read: (turn) => api.readFightTurn(key, 'latest', turn, false),
       turns: played(fought),
       until: answer.shown_until,
-      beat: BEAT,
+      beats: BEATS,
       show: (record) => {
         level.record = record;
         set({});
@@ -429,13 +439,16 @@ export async function fight() {
 }
 
 /** The last turn is on the screen: say how it ended. */
-async function tellResult() {
+async function tellResult(skipped) {
   const held = state.campaign;
   const level = here();
   level.result = level.withheld.result;
   level.fight = level.withheld.fight;
   level.withheld = null;
   level.phase = 'shown';
+  // after the last turn's own fighting, which a skip does not sound
+  playSound(tuneOf(level.result), { at: skipped ? undefined
+    : shownAt() + 2 * HALF });
   showing = null;
   held.focus = 'onward';
   const { word, why } = verdict(level.result, level.record);
@@ -459,6 +472,10 @@ async function tellResult() {
     say(error.message);
   }
 }
+
+/** The tune a fight's end is told with. */
+const tuneOf = ({ result }) => (['won', 'lost', 'drawn'].includes(result)
+  ? result : 'stalemate');
 
 /** How a fight ended: a word for it, and why in a few more. */
 export function verdict(result, record) {
@@ -502,7 +519,7 @@ export async function study(which, from) {
     level.fight = fought;
     level.picked = null;
     theirSpeed = state.replay.speed;
-    state.replay = freshReplay(played(fought), 1000 / BEAT);
+    state.replay = freshReplay(played(fought), SPEED);
     const game = { number: OURS };
     watchThrough(game, {
       readTurn: async (turn, known) => {
@@ -567,9 +584,10 @@ const unitOf = (name) => state.campaign.formation.units.find(
 function moveTo(name, x, y) {
   const { formation } = state.campaign;
   if (!formation.rows.includes(y) || x < 0 || x >= formation.size_x) {
-    say('That half of the board is the opponent\'s.');
+    refuse('That half of the board is the opponent\'s.');
     return;
   }
+  playSound('drop');
   changeFormation((key) => api.moveUnit(key, name, x, y), () => {
     here().picked = null;
     const unit = unitOf(name);
@@ -608,6 +626,7 @@ function press(x, y) {
   if (level.phase === 'studying') {
     const unit = at(((state.replay.record || {}).units) || []);
     if (unit) {
+      playSound('choose');
       level.studied = `${unit.player}/${unit.name}`;
       level.side = 'shop';
     }
@@ -617,12 +636,14 @@ function press(x, y) {
   const own = at(formation.units);
   const enemy = at(briefing.opponent.units);
   if (enemy) {
+    playSound('choose');
     closeOver();
     level.picked = null;
     level.reading = enemy.type;
     level.side = 'shop';
     set({});
   } else if (own) {
+    playSound(level.picked === own.name ? 'drop' : 'lift');
     level.picked = level.picked === own.name ? null : own.name;
     // what is open of this very type may stay so
     if (level.type !== own.type
@@ -634,14 +655,15 @@ function press(x, y) {
   } else if (level.picked) {
     moveTo(level.picked, x, y);
   } else if (!formation.rows.includes(y)) {
-    say('That half of the board is the opponent\'s.');
+    refuse('That half of the board is the opponent\'s.');
   } else if (level.reading) {
     level.reading = null;
     set({});
   } else if (level.type) {
+    playSound('drop');
     changeFormation((key) => api.placeUnit(key, level.type, x, y));
   } else {
-    say('Choose a sprite first: that makes your first type.');
+    refuse('Choose a sprite first: that makes your first type.');
   }
 }
 
@@ -666,8 +688,11 @@ function onBoardKey(event) {
   } else if (key === 'Enter' || (key === ' ' && !studying)) {
     press(level.cursor.x, level.cursor.y);
     tell(sayAt(level.cursor));
-  } else if (!studying && level.picked && key === 'f') giveFlag(level.picked);
-  else if (!studying && level.picked && key === 'Delete') {
+  } else if (!studying && level.picked && key === 'f') {
+    playSound('choose');
+    giveFlag(level.picked);
+  } else if (!studying && level.picked && key === 'Delete') {
+    playSound('lift');
     takeBack(level.picked);
   } else if (!studying && key === 'Escape' && (level.picked || level.reading)) {
     level.picked = null;
@@ -753,7 +778,7 @@ function renderTop(brief) {
   }
   top.append(element('span', { class: 'level-who small' },
     link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ',
-    state.account.username, ' · ', signOutButton()));
+    state.account.username, ' · ', signOutButton()), speakerButton());
   return top;
 }
 
@@ -795,6 +820,9 @@ function renderStage(brief) {
                      () => Array(brief.size_x).fill('.')),
   }, units, {
     mine: OURS, turn, flags, marks,
+    // a fight being shown or studied, whose units come into each turn
+    record: building ? null : level.fight || (level.withheld || {}).fight,
+    began: shownAt(),
     selected: chosen ? [chosen] : [],
     placeable: building ? formation.rows : undefined,
     anyUnit: true,

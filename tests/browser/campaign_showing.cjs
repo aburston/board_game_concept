@@ -125,10 +125,6 @@ walk(async (page, { base, username, loser, password }) => {
         'the turn before a slow one did not stay up');
   check(turns.slice(3).every(([, at], index) => at - turns[index + 2][1]
     >= 450), 'the turns after a slow one were hurried');
-  const slide = await page.evaluate(() => window.getComputedStyle(
-    document.querySelector('.board .unit')).transitionDuration);
-  check(slide === '0s',
-        `units slide for ${slide} for a reader who asked for stillness`);
   await page.unroute('**/turns/3');
   await page.emulateMedia({ reducedMotion: null });
 
@@ -148,7 +144,8 @@ walk(async (page, { base, username, loser, password }) => {
   await watch(page);
   await page.locator('.turn-now', { hasText: /^Turn/ })
     .waitFor({ timeout: 60000 });
-  const skip = await page.locator('.skip').boundingBox();
+  // drawn again with every turn, and measured again if it was just then
+  const skip = await until(() => page.locator('.skip').boundingBox(), 'skip');
   await page.mouse.move(skip.x + skip.width / 2, skip.y + skip.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(800);

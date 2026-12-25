@@ -7,7 +7,7 @@
 // to think with. Everything else is the server's to refuse, in its own words.
 
 import * as api from './api.js';
-import { state, set, say, tell, element, button } from './app.js';
+import { state, set, say, refuse, tell, element, button } from './app.js';
 import { budgetBlocks, statisticRows } from './blocks.js';
 import { change, closeOver, dragging, openOver, putAway, renderHint,
          renderNewIcons } from './level.js';
@@ -198,7 +198,8 @@ function spriteTray(now, onChoose) {
     tray.append(button(spritePicture(sprite), () => onChoose(sprite), {
       class: 'sprite-choice', 'aria-label': named(sprite), 'data-row': '',
       title: named(sprite), 'data-focus': `sprite/${sprite}`,
-      'aria-pressed': now ? String(sprite === now) : null }));
+      'aria-pressed': now ? String(sprite === now) : null,
+      'data-sound': 'choose' }));
   }
   return tray;
 }
@@ -366,7 +367,7 @@ function renderLooks(type) {
     if (symbol !== type.symbol) wanted.symbol = symbol;
     if (!Object.keys(wanted).length) return;
     if (wanted.name && army.types.some((each) => each.name === name)) {
-      say(`The army already has a type called ${name}.`);
+      refuse(`The army already has a type called ${name}.`);
       return;
     }
     changeType(type, wanted, 'looks/save');
@@ -427,7 +428,7 @@ function renderStatistic(type, statistic) {
   };
   const turn = (wanted, focus) => {
     const why = wrong(wanted);
-    if (why) say(why);
+    if (why) refuse(why);
     else if (wanted !== value) changeType(type, { [statistic]: wanted }, focus);
   };
   const by = (step, sign, verb) => {

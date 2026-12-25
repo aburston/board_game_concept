@@ -278,6 +278,7 @@ function renderCard(ui, options, index) {
   const face = element('div', {
     class: `rule-card${open ? ' open' : ''}`, tabindex: '0',
     role: 'group', 'data-focus': card, 'data-card': index,
+    'data-sound': 'choose',
     'aria-label': `rule ${number} of ${rules.length}: ${
       sentence(vocabulary, rule)}`,
     'aria-keyshortcuts': 'Enter Alt+ArrowUp Alt+ArrowDown Delete',

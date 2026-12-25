@@ -250,6 +250,23 @@ and last turn, `K` toggles the known board, `W` `A` `S` `D` move the cursor
 about the board, `Enter` selects the unit under it and `Esc` clears the
 selection.
 
+### Sound
+
+The browser makes 8-bit sounds and music as it runs: there are no sound files.
+Fighting is heard as units arrive, a strike or an explosion for each square, and
+a flag falling has a sound of its own. Buttons and choices are heard too.
+
+Music plays in the campaign and with a replay, and the turns keep to its beat.
+It is sparse while you build, and fills out when a fight begins. Its melody
+comes from where the armies stand, so the same start always has the same one.
+
+The speaker button at the top of every screen sets the music and the effects
+apart, and `M` turns all sound off and on. Your browser remembers both. It
+allows no sound until you have pressed something on the page.
+
+To hear every sound on its own, run `python -m http.server` in this directory
+and open <http://localhost:8000/tests/browser/listen.html>.
+
 If the server stops answering — restarted under an open tab, a laptop closed,
 a network gone — the page says so and keeps trying, backing off as it goes,
 and picks up where it left off when the server comes back. Nothing committed
