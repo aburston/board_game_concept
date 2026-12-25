@@ -26,6 +26,6 @@
 
 ## 5. The whole of it
 
-- [ ] 5.1 Play the stock game at four turns a second in a phone-sized window with the processor slowed four times. Verify that no note is placed late, and report the longest frame
-- [ ] 5.2 Run both backends' full suites, the walks and flake8. Verify nothing fails that did not before, and report anything that does
+- [x] 5.1 Play the stock game at four turns a second in a phone-sized window with the processor slowed four times. Verify that no note is placed late, and report the longest frame
+- [x] 5.2 Run both backends' full suites, the walks and flake8. Verify nothing fails that did not before, and report anything that does
 - [ ] 5.3 Have the user play three levels, stay on the map for two themes and watch one replay, and agree the result
