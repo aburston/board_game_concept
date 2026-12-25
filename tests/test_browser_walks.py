@@ -147,7 +147,8 @@ def a_game_of_three(base_path, gameno):
 @pytest.mark.parametrize('part', ['press', 'none', 'fighting', 'told',
                                   'result', 'units', 'armoury', 'unkept',
                                   'control',
-                                  'control on a phone'])
+                                  'control on a phone',
+                                  'finger on a phone'])
 def test_what_is_heard_and_how_it_is_turned_down(served, part):
     app, base, base_path = served
     part, _, phone = part.partition(' on a ')
@@ -164,14 +165,14 @@ def test_what_is_heard_and_how_it_is_turned_down(served, part):
         harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
         harness.take_back_default_army([2])
         authorise(app, 'open', 2, username='listener')
-    if part in ('result', 'units', 'control', 'unkept'):
+    if part in ('result', 'units', 'control', 'unkept', 'finger'):
         a_campaign(app, base_path, 'listener').add_type(RUNNER, [FORWARD])
         loser = having_said(a_campaign(app, base_path, 'loser'), 1)
         loser.add_type(RUNNER, [FORWARD])
         loser.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
     run_walk('sounds', base=base, username='listener', loser='loser',
              password=PLAYER_PASSWORD, seat=2, part=part, quiet=quiet,
-             phone='keys' if phone else None)
+             phone=phone and ('finger' if part == 'finger' else 'keys'))
 
 
 @pytest.mark.parametrize('part', ['fight', 'long', 'speeds', 'brought in',

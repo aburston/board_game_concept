@@ -159,7 +159,13 @@ playing. The sound SHALL be heard at the new volume when it is changed.
 Pressing `M` SHALL turn all sound off, or on again at the volume it had, on
 every screen that has the speaker button. It SHALL do nothing of the kind while
 something is being typed. The control SHALL be worked from the keyboard, and
-its state SHALL be said to a reader and shown by more than colour.
+its state SHALL be said to a reader and shown by more than colour. The control
+SHALL say that `M` does this, except where the game is played with a finger.
+
+#### Scenario: A phone has no M
+
+- **WHEN** a player opens the volume on a phone
+- **THEN** it shows both volumes and the switch, and says nothing of a key
 
 #### Scenario: Off and on
 
