@@ -17,7 +17,8 @@ from board_game_concept.http.app import create_app
 from board_game_concept.http import campaign_routes as routes
 from board_game_concept.service import campaign as service
 
-from conftest import make_admin, make_observer, make_player, token_for
+from conftest import (make_admin, make_observer, make_player, past_basics,
+                      token_for)
 from game_harness import DEFAULT_BACKEND
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,6 +42,14 @@ class Asking:
         self.account = account
         self.client = app.test_client()
         self.headers = {'Authorization': f'Bearer {token_for(app, account)}'}
+
+    def in_workshop(self):
+        """The same account at the beginning of Workshop."""
+        past_basics(service.Campaign(
+            routes.make_campaign_store(DEFAULT_BACKEND,
+                                       self.app.config['BASE_PATH']),
+            self.account.account_id))
+        return self
 
     def get(self, path):
         return self.client.get(path, headers=self.headers)
@@ -98,7 +107,13 @@ def _app(tmp_path):
 
 @pytest.fixture(name='ada')
 def _ada(app):
-    return Asking(app, make_player(app, 'ada'))
+    return Asking(app, make_player(app, 'ada')).in_workshop()
+
+
+@pytest.fixture(name='bea')
+def _bea(app):
+    """A new account, which begins at Basics."""
+    return Asking(app, make_player(app, 'bea'))
 
 
 def refused(answer, status=400):
@@ -111,7 +126,7 @@ def refused(answer, status=400):
 
 # ------------------------------------------------------------ whose it is
 
-def test_a_first_visit_finds_step_one_open_and_no_army(ada):
+def test_workshop_begins_with_step_one_open_and_no_army(ada):
     campaign = ada.campaign()
     assert [step['state'] for step in campaign['steps']][:2] == \
         ['open', 'not yet open']
@@ -126,8 +141,9 @@ def test_a_first_visit_finds_step_one_open_and_no_army(ada):
     assert campaign['types'] == 0 and campaign['room'] == 1
     assert campaign['doctrines'] == []
     # a step not yet open says its name and nothing to act on
-    assert set(campaign['steps'][1]) == {'step', 'key', 'name', 'lesson',
-                                         'state'}
+    assert set(campaign['steps'][1]) == {'step', 'key', 'level', 'name',
+                                         'lesson', 'state', 'measures',
+                                         'opened_by'}
 
 
 def test_a_request_that_proves_no_account_is_refused(app):
@@ -158,7 +174,7 @@ def test_the_observer_is_refused(app):
 
 def test_the_administrator_may_hold_a_seat_and_so_has_a_campaign(app):
     administrator = Asking(app, make_admin(app))
-    assert administrator.campaign()['furthest'] == 1
+    assert administrator.campaign()['arrive'] == 'basics-1'
 
 
 def test_an_account_that_must_change_its_password_is_refused(app):
@@ -170,7 +186,7 @@ def test_an_account_that_must_change_its_password_is_refused(app):
 
 
 def test_one_accounts_campaign_is_not_anothers(app, ada):
-    grace = Asking(app, make_player(app, 'grace'))
+    grace = Asking(app, make_player(app, 'grace')).in_workshop()
     assert ada.post('/campaign/army',
                     dict(RUNNER, rules=FORWARD)).status_code == 201
     assert ada.campaign()['types'] == 1
@@ -434,8 +450,10 @@ def test_a_briefing_says_nothing_of_the_opponents_compute_or_programs(ada):
 
 def test_a_step_not_yet_open_is_briefed_as_its_name_alone(ada):
     brief = ada.get('/campaign/steps/3').get_json()['briefing']
-    assert brief == {'key': '3', 'step': 3, 'name': content.read_step(3)[
-        'name'], 'state': 'not yet open'}
+    assert brief == {
+        'key': '3', 'step': 3, 'chapter': 'Workshop', 'level': 3,
+        'name': content.read_step(3)['name'], 'state': 'not yet open',
+        'opened_by': {'key': '2', 'chapter': 'Workshop', 'level': 2}}
     refused(ada.get('/campaign/steps/99'), 404)
     refused(ada.get('/campaign/steps/doctrine-nobody'), 404)
 
@@ -694,8 +712,8 @@ def test_a_type_named_as_the_opponents_reads_only_its_own_program(ada):
 def test_a_fight_is_its_own_accounts_and_nobody_elses(app, ada):
     ada.win(1)
     assert ada.get('/campaign/steps/1/fights/latest/turns').status_code == 200
-    for other in (Asking(app, make_player(app, 'grace')),
-                  Asking(app, make_admin(app))):
+    for other in (Asking(app, make_player(app, 'grace')).in_workshop(),
+                  Asking(app, make_admin(app)).in_workshop()):
         for path in ('/campaign/steps/1/fights/latest',
                      '/campaign/steps/1/fights/latest/turns',
                      '/campaign/steps/1/fights/latest/turns/1',
@@ -829,3 +847,98 @@ def test_targets_stars_and_the_showing_are_served(ada):
     kept = ada.get('/campaign/steps/1/fights/first_win').get_json()['fight']
     assert kept['shown_until'] == fight['shown_until']
     assert kept['types'][0]['rules'] == FORWARD
+
+
+# ------------------------------------------------------- versions of a type
+
+def test_a_type_is_changed_and_removed_on_one_step(ada):
+    ada.win(1)
+    [held] = ada.get('/campaign/army').get_json()['army']['types']
+    assert (held['family'], held['version'], held['removed'],
+            held['made_from']) == (held['name'], 1, False, None)
+    name = held['name']
+    path = f'/campaign/army/{name}'
+    # a number is as good a step as its key
+    made = ada.put(path, {'health': 5, 'step': 2}).get_json()['type']
+    assert (made['name'], made['made_from'], made['kept_by']) == (
+        f'{name}-II', name, ['1'])
+    # the same edit under the old name finds the version that was made
+    again = ada.put(path, {'health': 6, 'step': '2'}).get_json()['type']
+    assert again['name'] == f'{name}-II' and 'kept_by' not in again
+    third = ada.put(path, {'health': 7, 'step': '2', 'exact': True})
+    assert third.get_json()['type']['name'] == f'{name}-III'
+    assert 'step 3 is not open' in refused(
+        ada.put(path, {'health': 7, 'step': '3'}))
+    refused(ada.delete(f'{path}?step=3'))
+    refused(ada.delete(f'{path}?step=nothing'), 404)
+
+    held = ada.post(f'{path}-II/everywhere').get_json()['type']
+    assert (held['name'], held['health']) == (name, 6)
+    refused(ada.post(f'{path}/everywhere'))
+    refused(ada.post('/campaign/army/Nobody/everywhere'))
+
+    left = ada.delete(f'{path}?step=2').get_json()
+    assert left == {'removed': name, 'left': []}
+    [kept] = ada.get('/campaign/army').get_json()['army']['types']
+    assert kept['removed'] and kept['used_in'] == ['1']
+    assert ada.delete(path).get_json()['left'] == ['1']
+    assert ada.get('/campaign/army').get_json()['army']['types'] == []
+
+
+# ------------------------------------------------------- the three chapters
+
+def test_a_new_account_begins_at_basics(bea):
+    campaign = bea.campaign()
+    assert campaign['arrive'] == 'basics-1'
+    assert [(chapter['name'], chapter['open'], len(chapter['levels']))
+            for chapter in campaign['chapters']] == [
+                ('Basics', True, 8), ('Workshop', False, 8),
+                ('Freeplay', False, 8)]
+    assert campaign['chapters'][1]['opened_by'] == {
+        'key': 'basics-8', 'chapter': 'Basics', 'level': 8}
+    assert campaign['chapters'][2]['opened_by'] == {
+        'key': '8', 'chapter': 'Workshop', 'level': 8}
+    assert campaign['basics'] == campaign['chapters'][0]['levels']
+    assert [level['state'] for level in campaign['basics']] == (
+        ['open'] + ['not yet open'] * 7)
+    assert [level['measures'] for level in campaign['basics']] == (
+        [['turns', 'ticks']] * 4 + [['points', 'turns', 'ticks']] * 4)
+    # nothing of Workshop yet
+    assert (campaign['furthest'], campaign['room'], campaign['unlocked'],
+            campaign['doctrines']) == (0, 0, [], [])
+    assert all(step['state'] == 'not yet open' for step in campaign['steps'])
+    assert 'winning level 8 of Basics opens' in refused(
+        bea.post('/campaign/army', dict(RUNNER, rules=FORWARD)))
+
+
+def test_a_basics_level_is_briefed_arranged_and_fought(bea):
+    brief = bea.get('/campaign/steps/basics-1').get_json()['briefing']
+    assert (brief['chapter'], brief['level'], brief['step'],
+            brief['exact']) == ('Basics', 1, None, True)
+    [pawn] = brief['given']
+    assert (pawn['name'], pawn['sprite'], pawn['cost']) == ('Pawn', 'pawn', 10)
+    assert len(pawn['sentences']) == len(pawn['rules']) == 4
+    # what the opponent thinks with is nobody's to read
+    said = json.dumps(brief['opponent'])
+    assert 'compute' not in said and 'program' not in said
+    path = '/campaign/steps/basics-1/formation'
+    formation = bea.get(path).get_json()['formation']
+    assert formation['exact'] and formation['refusal'] is None
+    assert 'every unit is fought with' in refused(
+        bea.post(f'{path}/units', {'type': 'Pawn', 'x': 0, 'y': 7}))
+    assert 'every unit is fought with' in refused(
+        bea.delete(f'{path}/units/pawn1'))
+    fight = bea.post('/campaign/steps/basics-1/fight').get_json()['fight']
+    assert (fight['result'], fight['next'], fight['opened'],
+            fight['stars']) == ('won', 'basics-2', None, ['turns', 'ticks'])
+    assert bea.campaign()['arrive'] == 'basics-2'
+    kept = bea.get(
+        '/campaign/steps/basics-1/fights/latest').get_json()['fight']
+    assert kept['types'][0]['name'] == 'Pawn'
+    for refusal, words in (
+            ('basics-3', 'level 3 of Basics is not open: level 2 of Basics'),
+            ('1', 'step 1 is not open: level 8 of Basics'),
+            ('doctrine-advance', 'is offered once step 8 is won')):
+        assert words in refused(bea.post(f'/campaign/steps/{refusal}/fight'))
+    refused(bea.get('/campaign/steps/basics-9'), 404)
+    refused(bea.get('/campaign/steps/doctrine-screen'), 404)

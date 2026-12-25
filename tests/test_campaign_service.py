@@ -20,6 +20,7 @@ from board_game_concept.service.commands import AddType
 from board_game_concept.service.errors import GameError, NotAuthorised
 from board_game_concept.storage.campaign_store import make_campaign_store
 
+from conftest import past_basics
 from game_harness import DEFAULT_BACKEND, GameHarness
 
 BACKENDS = ('yaml', 'sqlite')
@@ -47,10 +48,15 @@ WALL = {'name': 'Wall', 'symbol': 'W', 'attack': 0, 'health': 10,
         'energy': 0, 'compute': 0}
 
 
-def a_campaign(tmp_path, backend=None, account=ACCOUNT):
+def a_new_campaign(tmp_path, backend=None, account=ACCOUNT):
     backend = backend or DEFAULT_BACKEND
     return service.Campaign(make_campaign_store(backend, str(tmp_path)),
                             account)
+
+
+def a_campaign(tmp_path, backend=None, account=ACCOUNT):
+    """A campaign at the beginning of Workshop."""
+    return past_basics(a_new_campaign(tmp_path, backend, account))
 
 
 @pytest.fixture(name='campaign')
@@ -86,8 +92,7 @@ def an_account(kind, account_id=ACCOUNT):
     return Account('somebody', 'hash', kind, account_id=account_id)
 
 
-def test_a_first_visit_finds_a_campaign_with_step_one_open_and_no_army(
-        campaign):
+def test_workshop_begins_with_step_one_open_and_no_army(campaign):
     overview = campaign.overview()
     assert overview['steps'][0]['state'] == 'open'
     assert [step['state'] for step in overview['steps'][1:]] == (
@@ -707,7 +712,7 @@ def test_a_fight_goes_as_a_multiplayer_game_of_the_same_setups_does(
 
     document = campaign.read()
     step = campaign.challenge('2')
-    mine, _fought = campaign._player_setup(document,
+    mine, _fought = campaign._player_setup(document, step,
                                            document['formations']['2'])
     theirs = service.doctrine_setup(step.opponent, step.base, 1)
     harness = GameHarness(tmp_path / 'multiplayer', backend=backend)
@@ -1003,8 +1008,7 @@ def test_a_fight_asked_for_as_a_game_is_a_game_that_does_not_exist(tmp_path):
     app = create_app(base_path=base, backend=DEFAULT_BACKEND)
     registry.create('lobby', backend=DEFAULT_BACKEND, base_path=base)
     player = make_player(app, 'walker')
-    campaign = service.Campaign(
-        make_campaign_store(DEFAULT_BACKEND, base), player.account_id)
+    campaign = a_campaign(tmp_path, account=player.account_id)
     campaign.add_type(RUNNER, FORWARD)
     for _ in range(3):
         campaign.fight('1')
@@ -1125,7 +1129,7 @@ def test_every_reference_army_wins_its_step(tmp_path, backend):
 
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_a_doctrine_is_fought_once_the_last_step_is_won(tmp_path, backend):
-    """The doctrines other than the last step's opponent are offered once
+    """The doctrines of Freeplay are offered in their order once
     the last step is won, at the default budget with no limit on types, and
     a fight with one is kept and scored as a step's is."""
     campaign = a_campaign(tmp_path, backend)
@@ -1140,9 +1144,8 @@ def test_a_doctrine_is_fought_once_the_last_step_is_won(tmp_path, backend):
 
     having_won(campaign, service.last_step())
     offered = campaign.overview()['doctrines']
-    assert sorted(doctrine['key'] for doctrine in offered) == sorted(
-        f'{service.DOCTRINE}{name}' for name in content.doctrine_names()
-        if name != service.LAST_OPPONENT)
+    assert [doctrine['key'] for doctrine in offered] == [
+        f'{service.DOCTRINE}{name}' for name in service.OPEN_FIGHTS]
     assert {doctrine['budget'] for doctrine in offered} == {320}
     assert {doctrine['types'] for doctrine in offered} == {None}
     assert campaign.overview()['room'] is None
@@ -1477,3 +1480,327 @@ def test_a_forced_move_names_the_move_it_is_the_twin_of(campaign):
     assert len(forced) == 9
     assert {id_ for id_, twin in twins.items() if twin} == forced
     assert all(twins[id_] == id_[len('force_'):] for id_ in forced)
+
+
+# ------------------------------------------------------- versions of a type
+
+def named(campaign):
+    return [held['name'] for held in campaign.army()]
+
+
+def the_type(campaign, name):
+    return next(held for held in campaign.army_view()['types']
+                if held['name'] == name)
+
+
+def standing(campaign, key):
+    """A formation's units without their type: which, where and with what."""
+    return [(unit['name'], unit['x'], unit['y'], unit['number'], unit['flag'])
+            for unit in campaign.formation(key)['units']]
+
+
+def types_on(campaign, key):
+    return sorted({unit['type'] for unit in campaign.formation(key)['units']})
+
+
+@pytest.fixture(name='runners')
+def _runners(campaign):
+    """Four steps won, Runner standing on the first two and on the fourth in
+    kept formations, and the third and fifth not arranged."""
+    having_won(campaign, 1, 2, 3, 4)
+    campaign.add_type(RUNNER, FORWARD)
+    for key in ('1', '2', '4'):
+        campaign.arrange(key, [{'type': 'Runner', 'x': x, 'y': 6}
+                               for x in ((3,) if key == '1' else (3, 4))],
+                         'runner1')
+    return campaign
+
+
+def test_an_edit_on_one_step_makes_a_version_and_leaves_the_others(runners):
+    before = {key: runners.formation(key) for key in '12'}
+    stood = standing(runners, '4')
+    made = runners.change_type('Runner', {'health': 6}, step='4')
+    assert made['name'] == 'Runner-II' and made['made_from'] == 'Runner'
+    assert made['kept_by'] == ['1', '2']
+    assert (made['health'], made['attack'], made['symbol']) == (6, 2, 'r')
+    assert named(runners) == ['Runner', 'Runner-II']
+    assert the_type(runners, 'Runner')['health'] == 4
+    assert {key: runners.formation(key) for key in '12'} == before
+    assert types_on(runners, '4') == ['Runner-II']
+    assert standing(runners, '4') == stood
+    # and going on with it makes no more
+    again = runners.change_type('Runner-II', {'attack': 3}, RESTING, step='4')
+    assert again['name'] == 'Runner-II' and 'kept_by' not in again
+    assert (again['attack'], again['health']) == (3, 6)
+    assert again['rules'] == RESTING
+    assert named(runners) == ['Runner', 'Runner-II']
+
+
+def test_a_type_no_other_step_uses_is_changed_itself(campaign):
+    having_won(campaign, 1)
+    campaign.add_type(RUNNER, FORWARD)
+    campaign.formation('1')               # proposed, which uses nothing
+    made = campaign.change_type('Runner', {'health': 6}, step='2')
+    assert made['name'] == 'Runner' and 'kept_by' not in made
+    campaign.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    campaign.change_type('Runner', {'health': 7}, step='2')
+    assert named(campaign) == ['Runner']
+
+
+def test_an_edit_that_changes_nothing_or_is_refused_makes_no_version(runners):
+    before = runners.read()
+    runners.change_type('Runner', dict(RUNNER), FORWARD, step='4')
+    assert runners.read() == before
+    with pytest.raises(GameError, match='health must be a value'):
+        runners.change_type('Runner', {'health': 40}, step='4')
+    with pytest.raises(GameError, match='step 6 is not open'):
+        runners.change_type('Runner', {'health': 5}, step='6')
+    assert runners.read() == before
+
+
+def test_a_change_with_no_step_named_is_for_every_step(runners):
+    runners.change_type('Runner', {'health': 6})
+    assert named(runners) == ['Runner']
+    assert the_type(runners, 'Runner')['health'] == 6
+
+
+def test_versions_are_numbered_in_roman_and_never_twice(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    # one of a version is a version of the type
+    runners.arrange('5', [{'type': 'Runner-II', 'x': 3, 'y': 7}], None)
+    assert runners.change_type('Runner-II', {'health': 6}, step='5')[
+        'name'] == 'Runner-III'
+    assert runners.change_type('Runner', {'health': 7}, step='2')[
+        'name'] == 'Runner-IV'
+    assert named(runners) == ['Runner', 'Runner-II', 'Runner-III',
+                              'Runner-IV']
+    assert [service.roman(number) for number in (4, 9, 14, 40, 99)] == [
+        'IV', 'IX', 'XIV', 'XL', 'XCIX']
+
+
+def test_a_version_passes_over_a_name_that_is_taken(runners):
+    runners.add_type(dict(LANCE, name='Runner-II'), FORWARD)
+    assert runners.change_type('Runner', {'health': 5}, step='4')[
+        'name'] == 'Runner-III'
+    # and the first of a family has its name while any of it is held
+    with pytest.raises(GameError, match='already has a type called'):
+        runners.add_type(dict(LANCE, name='Runner-III'))
+
+
+def test_a_version_of_a_type_with_the_longest_name(campaign):
+    having_won(campaign, 1)
+    longest = 'R' * service.MAX_NAME
+    campaign.add_type(dict(RUNNER, name=longest), FORWARD)
+    campaign.arrange('1', [{'type': longest, 'x': 3, 'y': 7}], None)
+    assert campaign.change_type(longest, {'health': 5}, step='2')[
+        'name'] == f'{longest}-II'
+    assert campaign.change_type(f'{longest}-II', {'health': 6}, step='2')[
+        'health'] == 6
+
+
+def test_a_name_a_symbol_and_a_sprite_are_every_versions(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    stood = {key: standing(runners, key) for key in '124'}
+    runners.change_type('Runner-II', {'sprite': 'crab', 'symbol': '%'},
+                        step='4')
+    assert named(runners) == ['Runner', 'Runner-II']
+    assert {(held['sprite'], held['symbol']) for held in runners.army()} == {
+        ('crab', '%')}
+    renamed = runners.change_type('Runner-II', {'name': 'Dasher'}, step='4')
+    assert renamed['name'] == 'Dasher-II'
+    assert named(runners) == ['Dasher', 'Dasher-II']
+    assert types_on(runners, '2') == ['Dasher']
+    assert types_on(runners, '4') == ['Dasher-II']
+    assert {key: standing(runners, key) for key in '124'} == stood
+    # it is still a version of it, and can be put everywhere
+    assert runners.put_everywhere('Dasher-II')['name'] == 'Dasher'
+
+
+def test_a_rename_that_would_give_a_version_a_taken_name_is_refused(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    runners.add_type(dict(LANCE, name='Pike-II'), FORWARD)
+    before = runners.read()
+    with pytest.raises(GameError, match='already has a type called Pike-II'):
+        runners.change_type('Runner', {'name': 'Pike', 'attack': 1})
+    assert runners.read() == before
+
+
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_a_step_that_was_won_fights_the_same_whatever_is_edited_since(
+        tmp_path, backend):
+    """What versions are for."""
+    campaign = a_campaign(tmp_path, backend)
+    win(campaign, '1')
+    win(campaign, '2')
+
+    def told(fight):
+        assert fight['result'] == service.WON
+        return fight['score'], [
+            campaign.kept_turn('2', 'latest', turn) for turn in
+            campaign.kept_fight('2', 'latest')['turns']]
+    before = told(campaign.fight('2'))
+    edits = ({'energy': 30}, {'health': 9}, {'attack': 6}, {'compute': 5})
+    for name in named(campaign):
+        on = name
+        for edit in edits:
+            on = campaign.change_type(on, edit, step='3')['name']
+        campaign.change_type(on, rules=[rule('always', 'hold')], step='3')
+        assert on == f'{name}-II'
+    assert told(campaign.fight('2')) == before
+
+
+def test_a_step_not_arranged_is_proposed_with_its_own_version(runners):
+    """A dearer unit is fewer of them, and not a formation over budget."""
+    was = runners.formation('5')
+    made = runners.change_type('Runner', {'energy': 40}, step='5')
+    now = runners.formation('5')
+    assert made['name'] == 'Runner-II'
+    assert not now['arranged'] and now['refusal'] is None
+    assert types_on(runners, '5') == ['Runner-II']
+    assert 0 < len(now['units']) < len(was['units'])
+    assert now['cost'] <= now['budget'] < now['cost'] + made['cost']
+    # and edited on, it is still the same version
+    runners.change_type('Runner-II', {'energy': 12}, step='5')
+    assert len(runners.formation('5')['units']) > len(now['units'])
+    assert named(runners) == ['Runner', 'Runner-II']
+
+
+def test_the_latest_work_goes_on_to_the_next_step(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    assert types_on(runners, '5') == ['Runner-II']
+
+
+def test_a_version_made_on_an_earlier_step_is_not_proposed_later(runners):
+    was = runners.formation('5')
+    runners.change_type('Runner', {'health': 5}, step='2')
+    assert runners.formation('5') == was
+    assert types_on(runners, '3') == ['Runner-II']
+
+
+def test_a_formation_put_back_keeps_the_steps_version(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    assert set(types_on(runners, '4')) == {'Runner-II'}
+    runners.propose('4')
+    assert types_on(runners, '4') == ['Runner-II']
+    assert not runners.formation('4')['arranged']
+    runners.change_type('Runner', {'health': 6}, step='1')
+    runners.propose('1')
+    assert types_on(runners, '1') == ['Runner-III']
+
+
+def test_versions_take_no_room_and_are_each_a_type_of_a_formation(campaign):
+    having_won(campaign, 1)
+    campaign.add_type(RUNNER, FORWARD)
+    campaign.add_type(WALL)
+    campaign.arrange('1', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    assert campaign.overview()['types'] == campaign.overview()['room'] == 2
+    campaign.change_type('Runner', {'health': 1, 'energy': 3}, step='2')
+    assert named(campaign) == ['Runner', 'Runner-II', 'Wall']
+    assert campaign.overview()['types'] == 2
+    assert campaign.army_view()['next_room'] == 3
+    with pytest.raises(GameError, match='holds 2 types'):
+        campaign.add_type(LANCE)
+    formation = campaign.arrange('2', [
+        {'type': 'Runner', 'x': 3, 'y': 7}, {'type': 'Wall', 'x': 1, 'y': 7},
+        {'type': 'Runner-II', 'x': 2, 'y': 7}], 'runner1')
+    assert formation['refusal'] == (
+        'the formation uses 3 types and step 2 allows 2')
+
+
+def test_a_type_removed_on_a_step_is_kept_for_the_others(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    before = runners.formation('2')
+    assert runners.remove_type('Runner-II', step='4') == ['4']
+    assert runners.formation('4')['units'] == []
+    assert runners.formation('4')['flag'] is None
+    assert runners.formation('2') == before
+    assert runners.formation('2')['refusal'] is None
+    # the version nothing uses is gone, and the room is there for another
+    held = runners.army_view()['types']
+    assert [(each['name'], each['removed']) for each in held] == [
+        ('Runner', True)]
+    assert runners.overview()['types'] == 0
+    assert runners.formation('5')['units'] == []
+    # but its name is not, nor may it stand where it does not
+    with pytest.raises(GameError, match='already has a type called Runner'):
+        runners.add_type(RUNNER)
+    for change in (lambda: runners.place('4', 'Runner', 1, 7),
+                   lambda: runners.arrange('4', [
+                       {'type': 'Runner', 'x': 1, 'y': 7}], None)):
+        with pytest.raises(GameError, match='has been removed'):
+            change()
+    # where it stands it may be placed, moved and changed as ever
+    runners.place('2', 'Runner', 1, 7)
+    runners.change_type('Runner', {'health': 6}, step='2')
+    assert types_on(runners, '1') == ['Runner']
+    runners.add_type(LANCE, FORWARD)
+    assert types_on(runners, '5') == ['Lance']
+    # and with the last of them it goes
+    runners.remove_type('Runner', step='1')
+    runners.remove_type('Runner-II', step='2')
+    assert named(runners) == ['Lance']
+    runners.add_type(RUNNER)
+
+
+def test_a_type_removed_with_no_step_named_leaves_every_formation(runners):
+    runners.change_type('Runner', {'health': 5}, step='4')
+    assert runners.remove_type('Runner') == ['1', '2', '4']
+    assert runners.army() == []
+    assert all(not runners.formation(key)['units'] for key in '12345')
+
+
+def test_a_version_is_put_everywhere(runners):
+    runners.fight('1')
+    fought = runners.kept_fight('1', 'latest')
+    runners.change_type('Runner', {'health': 5}, step='4')
+    runners.arrange('5', [{'type': 'Runner-II', 'x': 3, 'y': 7}], 'runner1')
+    runners.change_type('Runner-II', {'health': 8}, step='5')
+    # one edited since gives way to what is put into it
+    runners.change_type('Runner', {'attack': 7})
+    held = runners.put_everywhere('Runner-II')
+    assert (held['name'], held['health'], held['attack']) == ('Runner', 5, 2)
+    assert named(runners) == ['Runner', 'Runner-III']
+    for key in '124':
+        assert types_on(runners, key) == ['Runner']
+    assert types_on(runners, '5') == ['Runner-III']
+    # what was made of the one that is gone is of the one that is left
+    runners.propose('5')
+    assert types_on(runners, '5') == ['Runner-III']
+    assert runners.put_everywhere('Runner-III')['health'] == 8
+    assert types_on(runners, '5') == ['Runner']
+    assert runners.kept_fight('1', 'latest') == fought
+    with pytest.raises(GameError, match='was not made from a type'):
+        runners.put_everywhere('Runner')
+
+
+def test_a_stale_name_is_taken_for_the_steps_own_version(runners):
+    """A second tab, which has not heard of the version the first made."""
+    runners.change_type('Runner', {'health': 5}, step='4')
+    assert runners.change_type('Runner', {'attack': 4}, step='4')[
+        'name'] == 'Runner-II'
+    assert named(runners) == ['Runner', 'Runner-II']
+    # unless it is said to be the one that is meant, as when it is brought in
+    third = runners.change_type('Runner', {'attack': 5}, step='4', exact=True)
+    assert (third['name'], third['health']) == ('Runner-III', 4)
+    assert types_on(runners, '4') == ['Runner-II']
+    assert the_type(runners, 'Runner-III')['used_in'] == ['4']
+
+
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_a_campaign_from_before_versions_is_one_version_of_everything(
+        tmp_path, backend):
+    campaign = a_campaign(tmp_path, backend)
+    campaign.add_type(RUNNER, FORWARD)
+    campaign.fight('1')
+    document = campaign.read()
+    assert set(document) == {'version', 'won', 'types', 'formations', 'steps',
+                             'fights'}
+    assert not {'family', 'made_from', 'removed'} & set(document['types'][0])
+    held = campaign.army_view()['types'][0]
+    assert (held['family'], held['version'], held['made_from'],
+            held['removed'], held['used_in']) == (
+                'Runner', 1, None, False, ['1'])
+    assert campaign.change_type('Runner', {'health': 5}, step='2')[
+        'name'] == 'Runner-II'
+    # and is as it was left under a new store
+    assert named(a_campaign(tmp_path, backend)) == ['Runner', 'Runner-II']

@@ -23,7 +23,8 @@ src/board_game_concept/
     storage/    where a game is kept
     http/       the HTTP tier: `views.py` and the Flask app
     cli/        the three interactive roles
-    campaign/   the campaign's content: the ladder's steps and the doctrines
+    campaign/   the campaign's content: the levels of Basics, the ladder's
+                steps and the doctrines
 ```
 
 Each package depends only on the ones below it. Nothing in `domain` knows that
@@ -180,7 +181,13 @@ not know how it is drawn.
   up, decided, undecided - derived by reading the games tree.
 - **`campaign.py`** - the campaign: one account's army of rule-programmed
   types, a formation of it for each step of the ladder, and what has been
-  won. `Campaign` reads and changes the account's document through a
+  won. It has three chapters of eight, each a `Challenge` with its `chapter`
+  and its `number` there: `basics()`, fought with types the level gives;
+  `ladder()`, the steps, which are the levels of Workshop; and `doctrines()`,
+  those of Freeplay in their order. `_types_for` is the one place that says
+  whether a challenge is fought with given types or with the army, so that a
+  given type and the army's of the same name do not meet; `trial` fights a
+  formation of a level and keeps nothing, for `matches/basics.py`. `Campaign` reads and changes the account's document through a
   `CampaignStore`, holding it for the whole of each change. The army is held
   to what any type is held to by building the type, as `define_type` does,
   and to what the campaign sets: one more type for each step won, and only
@@ -436,7 +443,9 @@ one every older database lacks until it is next written.
 
 ### campaign - what the campaign is made of
 
-Content and no rules: `steps/<n>.yaml`, one file a step, and
+Content and no rules: `basics/<n>.yaml`, one file a level of Basics - the
+stock type it adds, its opponent, the units it opens with and those that win
+it; `steps/<n>.yaml`, one file a step; and
 `doctrines/*.yaml` with the programs their types run under
 `doctrines/programs/`, all of it package data. A doctrine is what a seat
 fields - types, units by column and depth from the seat's own edge, the flag
@@ -465,6 +474,11 @@ pytest
   game of the same setups, what a win opens and scores, the two fights kept
   for a step, a kept turn as a seat is shown one, and every shipped step
   won by its reference army on each backend.
+- `tests/test_campaign_basics.py` - the first chapter: its files and every
+  refusal of a bad one, the given types held to the catalogue and their cards
+  to its programs, what may be done with an exact set and a roster, each
+  level fought as it opens and as it is won, and how hard each is, measured
+  again with `matches/basics.py`.
 - `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
   language: the vocabulary as the published table, every refusal, the C a
   list becomes and that both compilers take it, what each condition and
@@ -540,7 +554,8 @@ it.
     account the token proves and never by a game number; nothing is decided
     there, each route asks `service/campaign.py`. The campaign:
     `GET /campaign`. The army: `GET /campaign/army`, `POST /campaign/army`,
-    `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`; a type's C
+    `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`,
+    `POST /campaign/army/<name>/everywhere`; a type's C
     and machine code, each only on its own route,
     `GET /campaign/army/<name>/c` and `GET /campaign/army/<name>/machine`;
     what may be chosen, `GET /campaign/vocabulary`; and a rule list priced

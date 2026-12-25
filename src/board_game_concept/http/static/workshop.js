@@ -9,7 +9,7 @@
 import * as api from './api.js';
 import { state, set, say, refuse, tell, element, button } from './app.js';
 import { budgetBlocks, statisticRows } from './blocks.js';
-import { change, closeOver, dragging, openOver, putAway, renderHint,
+import { askOf, change, closeOver, dragging, openOver, putAway, renderHint,
          renderNewIcons } from './level.js';
 import { pagerOf, renderPages } from './pages.js';
 import { renderProgramRun, renderTraceDetail } from './play.js';
@@ -27,11 +27,175 @@ const START = { attack: 1, health: 2, energy: 4, compute: 1 };
 
 const named = (sprite) => sprite[0].toUpperCase() + sprite.slice(1);
 
-const typeOf = (name) => state.campaign.army.types.find(
+/** The types this level is fought with: those a level of Basics gives, and
+    otherwise the army. */
+export const typesHere = () => state.campaign.briefing.given
+  || state.campaign.army.types;
+
+const typeOf = (name) => typesHere().find(
   (type) => type.name === name);
 
 const deployed = (name) => state.campaign.formation.units.filter(
   (unit) => unit.type === name);
+
+// --- the versions of a type
+//
+// A type that is edited on one level while another uses it is given a version
+// of its own by the server: `Runner-II` beside `Runner`. The workshop shows
+// those this level uses, and lists the others where the type is named.
+
+/** What a version adds to its type's name: `-II`, or nothing. */
+const suffixOf = (type) => type.name.slice(type.family.length);
+
+/** A version's numeral, to tell it by where it is only a picture. */
+export const numeralOf = (type) => (type.version > 1
+  ? element('span', { class: 'numeral' }, suffixOf(type).slice(1)) : null);
+
+/** Whether this level uses a version: it stands here, or was made here. */
+const isUsed = (type) => {
+  const { formation, level } = state.campaign;
+  return type.used_in.includes(level.key)
+    || Boolean(formation && formation.types_used.includes(type.name));
+};
+
+/**
+ * The versions the workshop offers: of each type those this level uses, or
+ * the last that was made where it uses none, and one brought in by hand. One
+ * that is kept only for other levels is not offered.
+ */
+function typesOffered() {
+  const { army, briefing, level } = state.campaign;
+  // what is given is given whole, and has no versions
+  if (briefing.given) return briefing.given;
+  const { types } = army;
+  return types.filter((type) => {
+    if (isUsed(type)) return true;
+    if (type.removed) return false;
+    if (type.name === level.brought) return true;
+    return !types.some((each) => each.family === type.family
+      && (isUsed(each) || each.version > type.version));
+  });
+}
+
+export const namesOffered = () => typesOffered().map((type) => type.name);
+
+/** Levels by their keys, in words: `level 2`, `levels 2, 3 and Heavies`. */
+function levelsOf(keys) {
+  const { overview } = state.campaign;
+  const names = keys.map((key) => {
+    const doctrine = ((overview || {}).doctrines || [])
+      .find((each) => each.key === key);
+    return doctrine ? doctrine.name : key.replace(/^doctrine-/, '');
+  });
+  const last = names.pop();
+  return `level${names.length ? 's' : ''} ${names.length
+    ? `${names.join(', ')} and ${last}` : last}`;
+}
+
+const capital = (words) => words[0].toUpperCase() + words.slice(1);
+
+/** Go on with a version under another name, on the screen. */
+function goOnAs(level, old, name) {
+  if (level !== state.campaign.level) return;
+  for (const unit of deployed(old)) unit.type = name;
+  const { formation } = state.campaign;
+  formation.types_used = [...new Set(formation.types_used.map(
+    (each) => (each === old ? name : each)))];
+  if (level.type === old) level.type = name;
+  if (level.brought === old) level.brought = null;
+  if (level.listing && level.listing.name === old) level.listing.name = name;
+  level.pages[`type/${name}`] = level.pages[`type/${old}`];
+}
+
+/** Send a change of a type, and hear whether it made a version. */
+async function sendChange(level, who, changes) {
+  const { type: held } = await api.changeCampaignType(
+    who.name, changes, who.step, who.exact);
+  if (!held.kept_by) return;
+  const old = who.name;
+  // what was pressed since was pressed on what is now this version
+  askOf(old, held.name);
+  goOnAs(level, old, held.name);
+  if (level !== state.campaign.level || state.campaign.level.key !== who.step
+      || state.route.view !== 'level') return;
+  const { army } = state.campaign;
+  const shown = typeOf(old);
+  // unless it was renamed since, and is read again when that is kept
+  if (shown) {
+    const at = army.types.indexOf(shown);
+    army.types.splice(at, 0, { ...shown, used_in: held.kept_by });
+    Object.assign(shown, { name: held.name, family: held.family,
+                           version: held.version, used_in: [level.key] });
+  }
+  level.notice = { name: held.name, old: held.made_from,
+                   family: held.family, kept_by: held.kept_by };
+  tell(`This level now has ${held.name}. ${capital(levelsOf(held.kept_by))} `
+    + `${held.kept_by.length > 1 ? 'keep' : 'keeps'} ${held.made_from}.`);
+}
+
+/** Mean what was edited here for every level, and what is edited yet. */
+function changeEverywhere() {
+  const { level } = state.campaign;
+  const { name, family } = level.notice;
+  level.notice = null;
+  level.everywhere.push(family);
+  change(null, async (who) => {
+    const made = typeOf(who.name);
+    const { type: held } = await api.putEverywhere(who.name);
+    askOf(who.name, held.name);
+    goOnAs(level, who.name, held.name);
+    if (level !== state.campaign.level) return;
+    if (made) {
+      const { types } = state.campaign.army;
+      const source = typeOf(held.name);
+      if (source) types.splice(types.indexOf(source), 1);
+      Object.assign(made, { name: held.name, version: held.version || 1,
+        used_in: [...new Set([...made.used_in,
+                              ...(source ? source.used_in : [])])] });
+    }
+    tell(`${held.name} is changed on every level.`);
+  }, null, 'tab', { name });
+}
+
+/** What was made of the last edit, while the player goes on. */
+function renderNotice() {
+  const { notice } = state.campaign.level;
+  if (!notice) return null;
+  const many = notice.kept_by.length > 1;
+  return element('div', { class: 'notice new-version' },
+    element('p', {}, element('strong', {}, `${notice.name} is this level's.`),
+      ` ${capital(levelsOf(notice.kept_by))} ${many ? 'keep' : 'keeps'} ${
+        notice.old}.`),
+    element('p', { class: 'answers' },
+      button('Change it everywhere', changeEverywhere,
+             { class: 'small', 'data-focus': 'version/everywhere' }),
+      button('OK', () => {
+        state.campaign.level.notice = null;
+        state.campaign.focus = 'tab';
+        set({});
+      }, { class: 'small', 'data-focus': 'version/away',
+           'aria-label': 'put the notice away' })));
+}
+
+/** The versions of a type that other levels use and this does not. */
+function renderVersions(type) {
+  const { army, level } = state.campaign;
+  const offered = namesOffered();
+  const others = army.types.filter((each) => each.family === type.family
+    && !each.removed && !offered.includes(each.name));
+  return others.map((each) => element('p', { class: 'version' },
+    spritePicture(each.sprite),
+    element('span', {}, element('strong', {}, each.name),
+      element('span', { class: 'small muted' }, each.used_in.length
+        ? ` · ${levelsOf(each.used_in)}` : ' · no level')),
+    button('Use here', () => {
+      choose(each.name);
+      level.brought = each.name;
+      state.campaign.focus = 'tab';
+      set({});
+    }, { class: 'small', 'data-focus': `version/${each.name}`,
+         'aria-label': `use ${each.name} on this level` })));
+}
 
 /** Rows and the pages they take, remembered by `key` while the level is
     open. */
@@ -75,11 +239,15 @@ export function renderWorkshop() {
     if (level.over) closeOver();
     shop.append(renderTabs());
     if (level.reading) shop.append(...renderEnemy(level.reading));
-    else if (type) shop.append(...renderType(type));
+    else if (type && state.campaign.briefing.given) {
+      shop.append(...renderGiven(type));
+    } else if (type) shop.append(...renderType(type));
     else {
       shop.append(element('h2', {}, 'Your first type'), renderSprites());
     }
   }
+  const notice = renderNotice();
+  if (notice) shop.append(notice);
   shop.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !level.over) return;
     event.preventDefault();
@@ -123,8 +291,8 @@ const ROW = 8;
 /** The types there is a row for, the chosen one among them until another row
     is turned to, and the button that turns to it, if there are others. */
 export function typesInReach(where) {
-  const { level, army } = state.campaign;
-  const { types } = army;
+  const { level } = state.campaign;
+  const types = typesOffered();
   if (types.length <= ROW) return { types, turner: null };
   const many = ROW - 1;
   const rows = Math.ceil(types.length / many);
@@ -143,18 +311,20 @@ export function typesInReach(where) {
 }
 
 function renderTabs() {
-  const { level, army } = state.campaign;
+  const { level, army, briefing } = state.campaign;
   const row = element('div', { class: 'tabs', role: 'group',
                                'aria-label': 'your types' });
   const { types, turner } = typesInReach('tab');
   for (const type of types) {
     const on = !level.reading && type.name === level.type;
-    row.append(button(spritePicture(type.sprite), () => choose(type.name), {
+    row.append(button([spritePicture(type.sprite), numeralOf(type)],
+                      () => choose(type.name), {
       class: `tab${on ? ' on' : ''}`, 'aria-label': type.name,
       title: type.name, 'aria-pressed': on ? 'true' : 'false',
       'data-focus': on ? 'tab' : `tab/${type.name}` }));
   }
   if (turner) row.append(turner);
+  if (briefing.given) return row;
   if (army.next_room) {
     row.append(element('span', { class: 'small muted army-full' },
       `Level ${army.next_room} makes room for another type.`));
@@ -208,11 +378,13 @@ function spriteTray(now, onChoose) {
 
 /** Change some of a type: on the screen now, and kept when its turn comes. */
 function changeType(type, changes, focus) {
-  const { formation } = state.campaign;
+  const { formation, level, army } = state.campaign;
   const [first] = Object.keys(changes);
-  const { name } = type;
+  const { name, family } = type;
+  const who = { name, step: level.everywhere.includes(family) ? null
+    : level.key, exact: level.brought === name };
   change(`${name}/${Object.keys(changes).join()}`,
-    () => api.changeCampaignType(name, changes), () => {
+    (now) => sendChange(level, now, changes), () => {
       if (first in STATISTICS) {
         const by = changes[first] - type[first];
         type.cost += by;
@@ -222,16 +394,30 @@ function changeType(type, changes, focus) {
         }
       }
       if (changes.rules) type.price = null;
-      if (changes.name) {
-        for (const unit of deployed(name)) unit.type = changes.name;
-        formation.types_used = formation.types_used.map(
-          (each) => (each === name ? changes.name : each));
-        const { level } = state.campaign;
-        level.type = changes.name;
-        level.pages[`type/${changes.name}`] = level.pages[`type/${name}`];
+      const { name: called, ...rest } = changes;
+      Object.assign(type, rest);
+      // a name, a symbol and a sprite are every version's
+      for (const each of army.types.filter((one) => one.family === family)) {
+        for (const look of ['symbol', 'sprite']) {
+          if (look in changes) each[look] = changes[look];
+        }
+        if (called) {
+          const { notice } = level;
+          const next = called + suffixOf(each);
+          goOnAs(level, each.name, next);
+          if (notice && notice.name === each.name) notice.name = next;
+          if (notice && notice.old === each.name) notice.old = next;
+          Object.assign(each, { name: next, family: called });
+        }
       }
-      Object.assign(type, changes);
-    }, focus);
+      if (called) {
+        if (level.notice && level.notice.family === family) {
+          level.notice.family = called;
+        }
+        level.everywhere = level.everywhere.map(
+          (each) => (each === family ? called : each));
+      }
+    }, focus, who);
 }
 
 /** What the cards of a type are drawn with, all of them or one. */
@@ -336,7 +522,7 @@ function renderName(type) {
     element('strong', { class: 'name' }, type.name),
     element('span', { class: 'small muted' }, `×${many}`),
     button('Edit', () => {
-      level.looks = { name: type.name, symbol: type.symbol };
+      level.looks = { name: type.family, symbol: type.symbol };
       opener('looks')();
     }, { class: 'small', 'data-focus': 'looks',
          'aria-label': `name, look or remove ${type.name}` }));
@@ -363,33 +549,39 @@ function renderLooks(type) {
     const name = level.looks.name.trim();
     const { symbol } = level.looks;
     const wanted = {};
-    if (name !== type.name) wanted.name = name;
+    if (name !== type.family) wanted.name = name;
     if (symbol !== type.symbol) wanted.symbol = symbol;
     if (!Object.keys(wanted).length) return;
-    if (wanted.name && army.types.some((each) => each.name === name)) {
+    if (wanted.name && army.types.some((each) => (
+      [each.name, each.family].includes(name)))) {
       refuse(`The army already has a type called ${name}.`);
       return;
     }
     changeType(type, wanted, 'looks/save');
   });
-  const rows = [form, spriteTray(type.sprite,
+  const rows = [form, ...renderVersions(type), spriteTray(type.sprite,
     (sprite) => changeType(type, { sprite }, `sprite/${sprite}`))];
 
   if (level.removing) {
-    const levels = type.used_in.map((key) => (
-      key.startsWith('doctrine-') ? key.slice('doctrine-'.length) : key));
+    const { family } = type;
+    const keep = [...new Set(army.types.filter((each) => each.family === family)
+      .flatMap((each) => each.used_in))].filter((key) => key !== level.key)
+      .sort();
     rows.push(element('div', { class: 'notice confirm-remove',
                                role: 'alert' },
-      element('p', {}, levels.length
-        ? `${type.name}'s units will leave the formation of level `
-          + `${levels.join(', ')}.` : `Remove ${type.name} and its cards?`),
+      element('p', {}, keep.length
+        ? `${family}'s units will leave this level. ${capital(levelsOf(keep))} ${
+          keep.length > 1 ? 'keep' : 'keeps'} them.`
+        : `Remove ${family} and its cards?`),
       element('p', {},
-        button(`Remove ${type.name}`, () => {
-          change(null, () => api.removeCampaignType(type.name), () => {
-            army.types.splice(army.types.indexOf(type), 1);
-            closeOver();
-            level.type = army.types.length ? army.types[0].name : null;
-          }, 'tab');
+        button(`Remove ${family}`, () => {
+          change(null, (who) => api.removeCampaignType(who.name, who.step),
+            () => {
+              army.types = army.types.filter((each) => each.family !== family);
+              closeOver();
+              level.notice = null;
+              [level.type = null] = namesOffered();
+            }, 'tab', { name: type.name, step: level.key });
         }, { class: 'danger', 'data-focus': 'remove/confirm' }), ' ',
         button('Keep it', () => {
           level.removing = false;
@@ -473,7 +665,8 @@ function renderBudget() {
       left < 0 ? element('strong', {}, `${-left} over`)
         : element('strong', {}, `${left} left`),
       ` of ${formation.budget} points`,
-      formation.types_allowed && formation.types_allowed > 1
+      // how many of those that are given are used is nothing to keep to
+      !state.campaign.briefing.given && formation.types_allowed > 1
         ? ` · ${used} of ${formation.types_allowed} types` : ''));
 }
 
@@ -492,6 +685,28 @@ function renderStock(type) {
   }
   return renderOver('stock', element('h2', {}, 'Stock doctrines'), rows,
                     { focus: 'stock' });
+}
+
+/** A type the level gives: what it is and its cards, to be read. */
+function renderGiven(type) {
+  const { briefing, formation } = state.campaign;
+  const many = deployed(type.name).length;
+  const rows = [statisticRows(type)];
+  // the sentence of whichever card is pointed at, as an army's type has
+  const saying = type.rules.length
+    ? element('p', { class: 'saying', 'aria-hidden': 'true' }) : null;
+  if (!formation.exact) rows.push(renderBudget());
+  if (type.rules.length) {
+    rows.push(rules.renderCardsRun(ui, briefing.vocabulary, type.rules, null,
+      (sentence) => { saying.textContent = sentence; }));
+  } else {
+    rows.push(element('p', { class: 'small muted no-controller' },
+      'It cannot think: it stands where it is put.'));
+  }
+  return [element('div', { class: 'type-name' }, spritePicture(type.sprite),
+    element('strong', { class: 'name' }, type.name),
+    element('span', { class: 'small muted' }, `×${many}`)),
+  paged(`type/${type.name}`, rows, saying)];
 }
 
 // --- the C and the machine code, read when they are asked for
@@ -545,7 +760,8 @@ function renderEnemy(name) {
 }
 
 function renderStudied() {
-  const { level, vocabulary } = state.campaign;
+  const { briefing, level } = state.campaign;
+  const vocabulary = briefing.vocabulary || state.campaign.vocabulary;
   const { record } = state.replay;
   if (!record || !level.studied) {
     return [element('p', { class: record ? 'muted' : 'waiting' },

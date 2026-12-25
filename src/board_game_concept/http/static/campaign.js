@@ -1,7 +1,7 @@
 // The campaign: where it is entered, its map, and what its screens are drawn
 // from.
 //
-// The levels are one map, under `#/campaign`, and each is one screen of its
+// The levels are one map, a chapter to a page, under `#/campaign`, and each is one screen of its
 // own under `#/campaign/level/<key>`, which `level.js` draws. Everything a
 // screen shows is what the server said: which levels are open, what a card
 // costs, whether a formation may be fought and why not. Nothing here knows a
@@ -14,9 +14,9 @@
 // once the screen is drawn, unless something else was asked for.
 
 import * as api from './api.js';
-import { state, tell, element, button, link } from './app.js';
+import { state, set, tell, element, button, link } from './app.js';
 import { freshLevel, leaveLevel, loadLevel, renderLevel, renderStars,
-         settled } from './level.js';
+         settled, wayTo } from './level.js';
 import { dividePages, pagerOf, renderPages } from './pages.js';
 import { inPanel } from './sound-control.js';
 import { markPicture, spritePicture } from './sprites.js';
@@ -30,19 +30,30 @@ export function freshCampaign() {
     briefing: null,     // the level on the screen
     formation: null,    // and its formation
     level: freshLevel(),
-    map: {},            // which page of the map is shown
+    map: {},            // which chapter of the map is shown, and its page
     focus: null,        // the control to give the keyboard to
   };
 }
 
 export const levelHash = (key) => `#/campaign/level/${encodeURIComponent(key)}`;
 
-/** Where a player is sent who asked for nowhere in particular: the furthest
-    level open to them, or the map once all of them are won. */
+/** Where a player is sent who asked for nowhere in particular: the level the
+    server says they have got to, or the map once there is none. */
 export async function furthest() {
   const { campaign } = await api.readCampaign();
-  return campaign.finished ? '#/campaign' : levelHash(campaign.furthest);
+  return campaign.arrive ? levelHash(campaign.arrive) : '#/campaign';
 }
+
+/** A level as the map has it, or null. */
+export const levelOf = (overview, key) => overview.chapters
+  .flatMap((chapter) => chapter.levels).find((level) => level.key === key)
+  || null;
+
+/** The chapter a player has got to: that of the level they are sent to, and
+    once there is none the last. */
+export const chapterReached = ({ chapters, arrive }) => chapters.find(
+  (chapter) => chapter.levels.some((level) => level.key === arrive))
+  || chapters[chapters.length - 1];
 
 export async function loadCampaign(route) {
   if (state.account.kind === 'observer') return;
@@ -53,7 +64,9 @@ export async function loadCampaign(route) {
   // what was changed on the level just left is kept before this is read
   await settled();
   state.campaign.overview = (await api.readCampaign()).campaign;
-  state.campaign.map = {};
+  // it may be drawn already, from what was known: a chapter that was turned to
+  // since is the one that is wanted
+  if (!state.campaign.map.chapter) state.campaign.map = {};
 }
 
 export function leaveCampaign() {
@@ -124,51 +137,67 @@ function renderMap() {
       state.busy ? 'Loading' : 'The campaign could not be read.'), elsewhere);
     return wrap;
   }
-  const list = element('ol', { class: 'map' });
-  for (const step of overview.steps) list.append(renderPlace(step));
-  const rows = [list];
-  if (overview.finished) {
-    rows.push(element('div', { 'data-row': '', 'data-heads': '' },
-      element('h2', {}, 'Doctrines'),
-      element('p', { class: 'small muted' },
-        'Every level is won. These are the other armies of the game, '
-        + 'fought at the full budget with as many types as you like.')));
-    const offered = element('ol', { class: 'map doctrines' });
-    for (const doctrine of overview.doctrines) {
-      offered.append(renderPlace({ ...doctrine, step: null,
-        state: doctrine.wins ? 'won' : 'open' }));
-    }
-    rows.push(offered);
-  }
   // it opens where the player has got to
-  map.find = (row) => row.dataset.level === String(overview.furthest);
-  wrap.append(renderPages({ element, button }, {
-    rows, foot: elsewhere, held: map,
-    onTurn: (page, count) => tell(`Page ${page} of ${count}`) }));
+  const chapter = overview.chapters.find((each) => each.key === map.chapter)
+    || chapterReached(overview);
+  const ways = element('div', { class: 'chapters', role: 'group',
+                                'aria-label': 'chapters' });
+  for (const each of overview.chapters) {
+    ways.append(button([each.open ? null : markPicture('lock'), each.name],
+      () => {
+        map.chapter = each.key;
+        state.campaign.focus = `chapter/${each.key}`;
+        tell(`${each.name}. ${saysOf(each)}`);
+        set({});
+      }, { class: `chapter${each === chapter ? ' on' : ''}`,
+           'aria-pressed': String(each === chapter),
+           'data-focus': `chapter/${each.key}` }));
+  }
+  const list = element('ol', { class: 'map', 'aria-label': chapter.name });
+  for (const level of chapter.levels) list.append(renderPlace(level));
+  const pages = map.pages || (map.pages = {});
+  const held = pages[chapter.key] || (pages[chapter.key] = {});
+  held.find = (row) => row.dataset.level === overview.arrive;
+  wrap.append(ways,
+    element('div', { class: 'chapter-head' }, element('h2', {}, chapter.name),
+            element('p', { class: 'small muted' }, saysOf(chapter))),
+    renderPages({ element, button }, {
+      rows: [list], foot: elsewhere, held,
+      onTurn: (page, count) => tell(`Page ${page} of ${count}`) }));
   queueMicrotask(dividePages);
   return wrap;
 }
 
+const SAYS = {
+  basics: 'Learn the board with units you are given.',
+  workshop: 'Design an army of your own.',
+  freeplay: 'Eight more armies to beat, in any order.',
+};
+
+/** What a chapter is, or what opens it. */
+const saysOf = (chapter) => (chapter.open ? SAYS[chapter.key]
+  : `Win level ${chapter.opened_by.level} of ${
+    chapter.opened_by.chapter} to open it.`);
+
 function renderPlace(level) {
   const place = element('li', { class: `place ${level.state.replace(/ /g, '-')}`,
                                 'data-level': level.key, 'data-row': '' });
-  const number = level.step
-    ? element('strong', { class: 'place-number' },
-              element('span', { class: 'said' }, 'Level '), String(level.step))
-    : null;
+  const number = element('strong', { class: 'place-number' },
+    element('span', { class: 'said' }, 'Level '), String(level.level));
   const name = element('span', { class: 'place-name' }, level.name);
   if (level.state === 'not yet open') {
     place.append(element('div', { class: 'place-card' }, number,
       markPicture('lock'), element('span', { class: 'said' }, 'locked: '),
       name, element('span', { class: 'small' },
-                    `Win level ${level.step - 1}`)));
+                    `Win ${wayTo(level.opened_by, level.key)}`)));
     return place;
   }
   const won = level.state === 'won';
   place.append(element('a', { class: 'place-card', href: levelHash(level.key),
                               'data-focus': `level/${level.key}` },
     number, spritePicture(level.sprite), name,
-    won && level.step ? renderStars(level.stars.length)
+    won && level.measures.length
+      ? renderStars(level.stars.length, level.measures.length)
       : element('span', { class: 'place-says' }, won ? 'WON' : '▶ PLAY')));
   return place;
 }

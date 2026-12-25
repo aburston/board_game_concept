@@ -1,0 +1,60 @@
+# Level seven: a blow costs energy, so strike hard and then rest.
+#
+# Four Heavies hunt the flag. The Lance strikes for eight, which nearly fells
+# one, and is spent when it has. The level opens without one: a Wall that is
+# doing nothing makes way for it.
+level: 7
+name: Out of Breath
+asks: Four Heavies. Find something that hits as hard as they do.
+lesson: >-
+  Every blow costs as much energy as it does harm, and energy comes back two
+  a turn. A Lance strikes for eight, nearly enough to fell a Heavy at once,
+  and then has to rest. Your army opens without one. Take back something that
+  is not helping, a Wall perhaps, and put a Lance in its place.
+budget: 265
+targets: {points: 250, turns: 12, ticks: 7000}
+new: {type: Lance, rules: hunter}
+opponent:
+  name: Four Heavies
+  doctrine: four Heavies that hunt the enemy flag, and a Keep carrying their own
+  rebuild: true
+  types:
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/hunter8.c}
+    - {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Heavy, heavy1, 2, 1]
+    - [Heavy, heavy2, 3, 1]
+    - [Heavy, heavy3, 4, 1]
+    - [Heavy, heavy4, 5, 1]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+opens_with:
+  units:
+    - [Runner, runner1, 1, 1]
+    - [Line, line1, 2, 1]
+    - [Scout, scout1, 3, 1]
+    - [Line, line2, 4, 1]
+    - [Wall, wall1, 5, 1]
+    - [Wall, wall2, 6, 1]
+    - [Keep, keep2, 0, 0]
+    - [Pawn, pawn1, 1, 0]
+    - [Keep, keep1, 2, 0]
+    - [Pawn, pawn2, 4, 0]
+    - [Runner, runner2, 5, 0]
+    - [Line, line3, 6, 0]
+  flag: keep1
+reference:
+  units:
+    - [Runner, runner1, 1, 1]
+    - [Line, line1, 2, 1]
+    - [Scout, scout1, 3, 1]
+    - [Line, line2, 4, 1]
+    - [Wall, wall1, 5, 1]
+    - [Lance, lance1, 6, 1]
+    - [Keep, keep2, 0, 0]
+    - [Pawn, pawn1, 1, 0]
+    - [Keep, keep1, 2, 0]
+    - [Pawn, pawn2, 4, 0]
+    - [Runner, runner2, 5, 0]
+    - [Line, line3, 6, 0]
+  flag: keep1

@@ -18,6 +18,8 @@ from board_game_concept.domain import rule_program
 from board_game_concept.service import campaign as service
 from board_game_concept.storage.campaign_store import make_campaign_store
 
+from conftest import past_basics
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, os.pardir, 'src', 'board_game_concept', 'http',
                      'static', 'rules.js')
@@ -68,7 +70,8 @@ def _asked(tmp_path_factory):
     """What Node made of every rule, with the vocabulary of a campaign that
     has the whole of it unlocked."""
     base = tmp_path_factory.mktemp('campaign')
-    campaign = service.Campaign(make_campaign_store('sqlite', str(base)), 1)
+    campaign = past_basics(
+        service.Campaign(make_campaign_store('sqlite', str(base)), 1))
     document = campaign.read()
     document['won'] = [step.number for step in service.ladder()]
     campaign.store.write(1, document)

@@ -11,13 +11,13 @@ step can be won.
 
 ### Requirement: The Campaign Is A Ladder Of Steps On The Default Board
 
-A campaign SHALL be eight steps in a fixed order, the same for every
+Workshop SHALL be a ladder of eight steps in a fixed order, the same for every
 account, each fought on a board of the default size. A step SHALL have a
 number, a name and a statement of what it teaches.
 
 #### Scenario: Reading the ladder
 
-- **WHEN** an account reads its campaign
+- **WHEN** an account reads the Workshop chapter
 - **THEN** it reads eight steps in order, each with its number, name and what it teaches
 
 #### Scenario: Every step is on the default board
@@ -81,7 +81,7 @@ stay unlocked.
 
 #### Scenario: The first step's vocabulary
 
-- **WHEN** an account begins its campaign
+- **WHEN** Workshop opens to an account
 - **THEN** the conditions `always` and `my energy is below` and the actions `step forward, not onto my own` and `sleep` are unlocked and nothing else is
 
 #### Scenario: Reaching a step unlocks its vocabulary
@@ -93,6 +93,11 @@ stay unlocked.
 
 - **WHEN** an account may fight the last step
 - **THEN** every condition and action of the vocabulary is unlocked
+
+#### Scenario: Before Workshop
+
+- **WHEN** an account has not won the last level of Basics
+- **THEN** nothing is unlocked
 
 ### Requirement: A Step Is Briefed Before It Is Fought
 
@@ -143,21 +148,26 @@ system's own tests SHALL prove it.
 
 ### Requirement: The Doctrines Are Offered After The Ladder
 
-Once the last step has been won, the scripted doctrines other than the stock
-army SHALL each be offered as an open fight at the default budget, with no
-limit on the number of types. Every one SHALL be offered at once; winning
+Once the last step has been won, eight scripted doctrines SHALL each be offered as an open fight at the default budget, with no
+limit on the number of types. They SHALL be in a fixed order from the easiest,
+and SHALL be neither the stock army nor two that play alike. Every one SHALL be offered at once; winning
 one SHALL unlock nothing, and none SHALL be offered before the last step is
 won.
 
 #### Scenario: After the last step
 
 - **WHEN** an account has won the last step
-- **THEN** each doctrine is offered to be fought, in any order
+- **THEN** eight doctrines are offered, and may be fought in any order
 
 #### Scenario: Before the last step
 
 - **WHEN** an account has not won the last step
 - **THEN** no doctrine may be fought
+
+#### Scenario: A doctrine no longer offered
+
+- **WHEN** an account that has fought Screen reads its campaign
+- **THEN** Screen is not among its levels, and everything else it has won and kept is as it was
 
 ### Requirement: A Step Publishes Three Targets
 
@@ -197,3 +207,20 @@ line SHALL be readable with the briefing of a step that is open.
 
 - **WHEN** an account reads the briefing of a step it may fight
 - **THEN** it reads one line of at most sixty characters and the longer statement of what the step teaches
+
+### Requirement: The Campaign Has Three Chapters
+
+A campaign SHALL be three chapters in a fixed order - Basics, Workshop and
+Freeplay - each of eight levels numbered from one. Basics SHALL be the levels of
+`campaign-basics`, Workshop the eight steps, and Freeplay the eight doctrines
+offered after them. Every level SHALL have a key that no other has.
+
+#### Scenario: Reading the campaign
+
+- **WHEN** an account reads its campaign
+- **THEN** it reads three chapters in order, each with its name and its eight levels, and whether each level is won, open or not yet open
+
+#### Scenario: Two levels of one number
+
+- **WHEN** an account wins the third level of Basics
+- **THEN** the third step of Workshop is neither won nor opened by it

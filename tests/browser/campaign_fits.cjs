@@ -57,18 +57,19 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await page.setViewportSize({ width, height });
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
-    await pages('the map');
-    if (short) {
-      check(await page.locator('.doctrines .place').count() > 0,
-            'the doctrines are not on the map');
+    for (const chapter of ['basics', 'workshop', 'freeplay']) {
+      await page.locator(`[data-focus="chapter/${chapter}"]`).click();
+      check(await page.locator('.place').count() === 8,
+            `${chapter} has not its eight levels`);
+      await pages(`the map of ${chapter}`);
     }
     await page.goto(`${base}/#/lobby`);
     await page.locator('.campaign-entry').waitFor();
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
-    // with every level won it is the last
-    check(await page.locator('.place[data-level="8"], [data-level="8"] .place')
-      .first().isVisible(),
+    // with every level won it is Freeplay
+    check(await page.locator(short ? '.map[aria-label="Freeplay"] .place'
+      : '.place[data-level="8"]').first().isVisible(),
           'the level the player has got to is not in sight');
 
     await openLevel(page, base, 8);

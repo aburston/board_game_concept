@@ -257,7 +257,8 @@ Fighting is heard as units arrive, a strike or an explosion for each square, and
 a flag falling has a sound of its own. Buttons and choices are heard too.
 
 Music plays in the campaign and with a replay, and the turns keep to its beat.
-Each level has the theme of a great composer:
+Each level has the theme of a great composer, the same for its place in every
+chapter:
 
 | level | composer | work |
 | --- | --- | --- |
@@ -271,7 +272,7 @@ Each level has the theme of a great composer:
 | 8 | Beethoven | Symphony No. 5 |
 
 It is quiet while you build, and a fight begins it from the first note, with a
-beat. The map, a doctrine and a replay shuffle all eight.
+beat. The map and a replay shuffle all eight.
 
 The speaker button at the top of every screen sets the music and the effects
 apart, and `M` turns all sound off and on. Your browser remembers both. It
@@ -419,22 +420,37 @@ TLS, as below.
 # The campaign
 
 The campaign is the game for one person, against the game itself, and it is
-where a player who signs in arrives: at the furthest level they have reached,
-ready to play. The lobby, and with it the games played against people, is
+where a player who signs in arrives: at the level they have got to, ready to
+play. The lobby, and with it the games played against people, is
 behind the **Multiplayer** link. The administrator and the observer arrive in
 the lobby; the observer, which is shared, has no campaign.
 
-There are eight levels, from a single unit walking at a flag post to the whole
-stock army at the full 320 points, each on the full 8×8 board. Designing your
-units is the game, and a level is one screen to do it on:
+It has three chapters of eight levels, each on the full 8×8 board:
+
+* **Basics** teaches the board and how a fight plays itself, with units you are
+  given. Their blocks and cards are there to be read and cannot be changed: a
+  level is won by where the units stand, which carries the flag and, from the
+  fifth, which of them you take. It goes from one Pawn to a whole army of
+  sixteen, each level adding one type and harder than the last.
+* **Workshop** is where you design your own, from a single unit walking at a
+  flag post to the whole stock army at the full 320 points.
+* **Freeplay** is eight more armies the game ships, at the full budget with as
+  many types as you like, beaten in any order.
+
+A level is opened by winning the one before it, Workshop by the last level of
+Basics and Freeplay by the last of Workshop. There is no other way on.
+
+A level is one screen:
 
 * **the board** shows the opponent where it will stand and your own units
   where you have put them. Press a unit and then a square to move it, or drag
   it; press an empty square to put another of the chosen type there; press a
   unit to give it the flag or take it back. Press one of the opponent's to read
   its attack, health and energy. How it thinks is never shown.
+  On the first four levels of Basics every unit is fought with: they are moved
+  and given the flag, and none is added or taken back.
 * **the workshop**, beside the board, holds one type at a time, with a tab for
-  each. A type begins as a sprite you choose. Its attack, health, energy and
+  each. In Basics it shows the types you are given; after that, a type begins as a sprite you choose. Its attack, health, energy and
   compute are blocks you press or raise and lower, and beneath them are the
   points you have left. Everything is kept as you change it.
 * **its cards** are its program. Each has two icons: when, and what to do. A
@@ -446,6 +462,16 @@ units is the game, and a level is one screen to do it on:
   starts from one of the game's own doctrines, and **The C** and **Machine
   code** show what the cards become. `RULE_LANGUAGE.md` lists every icon, what it means and
   what it costs.
+* **Versions** keep the levels apart. Change a type's blocks or cards on one
+  level while another level uses it, and this level gets a version of its own:
+  `Runner-II` beside `Runner`. A notice says so and which levels keep the old
+  one, so a level you have won stays as you won it; **Change it everywhere**
+  means the change for all of them, until you leave the level. A name, a symbol
+  and a sprite are every version's. All the versions of a type take the room of
+  one, though a level that holds two of them counts two. The workshop offers
+  those the level uses; press the type's name to see the others and **Use
+  here** to bring one in. Removing a type takes it from the level you are on,
+  and it is kept for the levels that still use it.
 * **Hint** says what the level teaches, and what its stars ask.
 
 Nothing here scrolls. Where the workshop holds more than there is room for, a
@@ -462,20 +488,20 @@ letters too large to fit, the page scrolls instead.
 second; how it ends is told when it ends. **SKIP** goes to the end. A win opens
 the next level and its new icons and, for most levels, makes room for another
 type; it earns up to three stars, for points spent, turns taken and thinking
-done, and a star once earned is kept. Losing costs nothing: **TRY AGAIN** puts
+done, and a star once earned is kept. The first four levels of Basics have two,
+as there is nothing to spend, and Freeplay has none. Losing costs nothing: **TRY AGAIN** puts
 everything back as you left it. **Study it** goes through the fight turn by
 turn: choose any of your units to see which of its cards it acted on and what
 became of the others. The latest fight and the first win of every level are
 kept to be studied.
 
-**◀ MAP** shows every level with its stars, and which are still locked, a page
-at a time where they do not all fit. Any
-level you have opened can be played again. After the eighth, the other armies
-the game ships are offered on the map as open fights at the full budget, and
-your army may hold as many types as you like.
+**◀ MAP** shows a chapter at a time, with a button for each: its levels with
+their stars, and which are still locked, a page at a time where they do not all
+fit. Any level you have opened can be played again.
 
-Each level has an address, `#/campaign/level/<number>`, and the map is
-`#/campaign`.
+Each level has an address, `#/campaign/level/<key>`, and the map is
+`#/campaign`. A level of Basics has the key `basics-1` to `basics-8`, a level of
+Workshop its number, and one of Freeplay `doctrine-<name>`.
 
 ## The campaign over HTTP
 
@@ -488,16 +514,17 @@ for anything the campaign or the game refuses.
 
 | route | what it answers |
 | --- | --- |
-| `GET /campaign` | the ladder: each step won, open or not yet open, with how often it was fought and won, the best points, turns and ticks and the `stars` those earn; what is unlocked; how many types the army holds and may hold |
-| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps whose formations use it |
+| `GET /campaign` | the three `chapters`, each with its name, whether it is `open`, what it is `opened_by` and its `levels`: each won, open or not yet open, with its `level` in the chapter, the `measures` it has stars for, how often it was fought and won, the best points, turns and ticks and the `stars` those earn. `arrive` is the key of the level the player has got to, or null once the last step is won. `basics` and `steps` are the levels of Basics and of Workshop, and `doctrines` those of Freeplay once it is open. Also what is unlocked, and how many types the army holds and may hold |
+| `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps that use it, `used_in`. A version of a type names its `family`, its `version` and the type it was `made_from`; one that is `removed` is kept only for the steps that use it |
 | `POST /campaign/army` | add a type: `attack`, `health`, `energy` and `compute`, with a `sprite`, a `name`, a `symbol` and `rules` if wanted. A name left out is taken from the sprite, and a symbol from the name |
-| `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation |
-| `DELETE /campaign/army/<name>` | remove a type, and its units from every formation; `left` names the steps they left |
+| `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation. With `step`, a change to its statistics or rules is that step's alone: where another step uses the type the answer is a new version, with the steps that keep the old one as `kept_by`, and the step's units become units of it. A name the step has a version in place of means that version, unless `exact` is true. Without `step` it is changed for every step |
+| `POST /campaign/army/<name>/everywhere` | put a version's design into the type it was made from, for every step that uses either; the version is then gone |
+| `DELETE /campaign/army/<name>` | remove a type in every version, and its units from every formation; `left` names the steps they left. With `?step=<key>` its units leave that step alone, and the type is kept for the others that use it |
 | `GET /campaign/army/<name>/c` | the C the type's rules became, line by line with its ticks and the lines each rule stands on |
 | `GET /campaign/army/<name>/machine` | the machine code that C compiled to |
 | `GET /campaign/vocabulary` | the conditions and actions the campaign has unlocked, with whatever number or signal each asks for and, for a forced move, the move it is the `twin` of; and the stock doctrines it may start from |
 | `POST /campaign/rules/check` | what `rules` would cost a type of this `design`: each rule's sentence and ticks, the most a turn can cost, the cap, and the compute that would carry it. Nothing is kept |
-| `GET /campaign/steps/<key>` | a step's briefing: the one line it `asks`, its lesson, the `targets` its stars are earned within, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program |
+| `GET /campaign/steps/<key>` | a step's briefing: the one line it `asks`, its lesson, the `targets` its stars are earned within, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program. It says the `chapter` and the `level` in it; a level not yet open says no more than that, its name and what it is `opened_by`. A level of Basics has as well the types it gives, `given`, with their rules and sentences, the `vocabulary` those are read with, and whether its units are an `exact` set |
 | `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
 | `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
 | `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
@@ -505,14 +532,16 @@ for anything the campaign or the game refuses.
 | `PUT /campaign/steps/<key>/formation/units/<unit>` | move a unit: `x`, `y` |
 | `DELETE /campaign/steps/<key>/formation/units/<unit>` | take a unit back |
 | `PUT /campaign/steps/<key>/formation/flag` | choose the flag carrier: `unit` |
-| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, the targets it `met`, the `new_stars` it earned, the step it opened, and the last turn worth showing, `shown_until` |
+| `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, the targets it `met`, the `new_stars` it earned, the step it `opened`, the key of the level a win leads to as `next`, or null for the map, and the last turn worth showing, `shown_until` |
 | `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score, its turns, the last worth showing, and the account's types with the rules and sprites they fought with |
 | `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
 | `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it |
 | `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on |
 
-`<key>` is a step's number, or `doctrine-<name>` for one of the doctrines
-offered once the last step is won. A fight is a real game, resolved by the
+`<key>` is `basics-1` to `basics-8` for a level of Basics, a step's number for
+one of Workshop, or `doctrine-<name>` for one of the doctrines of Freeplay. A
+step is a level of Workshop: the army and its types belong to those and to
+Freeplay, and no type can be added before the first step is open. A fight is a real game, resolved by the
 code that resolves any game, but it is not one of the server's games: it is
 kept in the campaign's own tree and no `/games` route lists or reads it.
 
@@ -788,6 +817,11 @@ head which rules they were played under. `tests/test_match_harness.py`
 checks every doctrine's army and programs against the game's own rules
 without playing a game; `pytest -m slow tests/test_match_harness.py` plays
 a short game through the real roles as well.
+
+`python matches/basics.py` measures how hard each level of the campaign's Basics
+is: the share of two hundred formations, drawn from what the level allows, that
+win it. `tests/test_campaign_basics.py` holds the shares it answers and that each
+is less than the last.
 
 # Console scripts
 

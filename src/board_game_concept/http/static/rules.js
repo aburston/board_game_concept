@@ -635,9 +635,11 @@ const DID = { 'acted on': 'did this', 'tried and passed on': 'tried',
 /**
  * The cards a unit fought with and what a turn did with each. `rules` are the
  * rules it was fought with and `trace` what the turn recorded of the unit,
- * or null where it did not think. Nothing here can be changed.
+ * or null where it did not think. Nothing here can be changed. Where there is
+ * an `onPoint` it is told the sentence of whichever card is pointed at, by a
+ * pointer, a finger or the keyboard.
  */
-export function renderCardsRun(ui, vocabulary, rules, trace) {
+export function renderCardsRun(ui, vocabulary, rules, trace, onPoint) {
   const { element } = ui;
   const box = element('div', { class: 'cards run' });
   const list = element('ol', { class: 'card-list' });
@@ -647,14 +649,21 @@ export function renderCardsRun(ui, vocabulary, rules, trace) {
     const text = (trace && trace.rules && trace.rules[index]
       && trace.rules[index].sentence) || sentence(vocabulary, rule);
     const said = ran ? DID[ran.status] || ran.status : '';
-    list.append(element('li', { 'data-row': '' }, element('div', {
-      class: `rule-card${mark ? ` ${mark.css}` : ''}`, title: text },
-      element('span', { class: 'said' },
-              `rule ${index + 1} of ${rules.length}: ${text}`),
+    const words_ = `rule ${index + 1} of ${rules.length}: ${text}`;
+    const face = element('div', {
+      class: `rule-card${mark ? ` ${mark.css}` : ''}`,
+      ...(onPoint ? { tabindex: '0', 'data-focus': `card/${index}`,
+                      role: 'group', 'aria-label': words_ }
+        : { title: text }) },
+      onPoint ? null : element('span', { class: 'said' }, words_),
       ...renderFace(ui, vocabulary, rule),
       ran ? element('span', { class: 'did small' },
         element('span', { class: 'sign', 'aria-hidden': 'true' }, mark.sign),
-        ` ${said}`) : null)));
+        ` ${said}`) : null);
+    for (const pointed of onPoint ? ['pointerenter', 'click', 'focus'] : []) {
+      face.addEventListener(pointed, () => onPoint(text));
+    }
+    list.append(element('li', { 'data-row': '' }, face));
   });
   box.append(list);
   return box;

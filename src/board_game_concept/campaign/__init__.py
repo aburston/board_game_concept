@@ -1,9 +1,10 @@
-"""What the campaign is made of: the steps of the ladder and the doctrines.
+"""What the campaign is made of: Basics, the steps and the doctrines.
 
-Content and no rules. A step is a file under `steps/` and a doctrine a file
+Content and no rules. A level of Basics is a file under `basics/`, a step -
+a level of Workshop - a file under `steps/` and a doctrine a file
 under `doctrines/`, with the programs a doctrine's types run beside it under
 `doctrines/programs/`; all of it is package data, so an installed game has
-the same ladder a checkout has. `service/campaign.py` is what fights them
+the same levels a checkout has. `service/campaign.py` is what fights them
 and `matches/arena.py` what plays one doctrine against another.
 
 **A doctrine** is what a seat fields: `name` and `doctrine` for a reader;
@@ -16,11 +17,20 @@ files are named relative to the doctrine file.
 
 **A step** adds what the ladder needs: `step`, its number; `asks`, one line
 saying what it asks, and `lesson`, what it teaches; `targets`, the points,
-turns and ticks a win is held to for its three stars; `budget` and `types`, what the player fights it with; `unlocks`, the
-vocabulary it opens; `opponent`, a doctrine written in place or the name of
-a doctrine file; and `reference`, an army of rule-programmed types with a
-formation, which wins the step within all three targets and is the proof that it
-can be.
+turns and ticks a win is held to for its three stars; `budget` and `types`,
+what the player fights it with; `unlocks`, the vocabulary it opens;
+`opponent`, a doctrine written in place or the name of a doctrine file; and
+`reference`, an army of rule-programmed types with a formation, which wins the
+step within all three targets and is the proof that it can be.
+
+**A level of Basics** is fought with units the game gives. It has a step's
+name, `asks`, `lesson`, `targets` and `opponent`, and: `level`, its number;
+`new`, the stock `type` it adds to those of the level before and the `rules`
+that type runs, by the name of a doctrine of `rule_program` or null for a type
+that does not think; `opens_with`, the `units` and `flag` it opens with;
+`reference`, the units and flag that win every star; and `budget`, for a
+level whose units are chosen from its types. A level with no budget gives the
+units it opens with, no more and no fewer, and has no target for points.
 """
 
 from pathlib import Path
@@ -28,6 +38,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent
+BASICS = ROOT / 'basics'
 STEPS = ROOT / 'steps'
 DOCTRINES = ROOT / 'doctrines'
 
@@ -55,6 +66,16 @@ def read_doctrine(name):
 def read_program(name, base=DOCTRINES):
     """The text of a program file a doctrine names, relative to `base`."""
     return (Path(base) / name).read_text(encoding='utf-8')
+
+
+def basics_numbers():
+    """The numbers of the levels of Basics the game ships, in order."""
+    return sorted(int(path.stem) for path in BASICS.glob('*.yaml'))
+
+
+def read_basics(number):
+    """A level of Basics as its file's content."""
+    return _read(BASICS / f'{int(number)}.yaml')
 
 
 def step_numbers():

@@ -1,0 +1,36 @@
+# Level three: the first takes the blow, and the second lands one.
+#
+# The Keep's one blow destroys anything here and costs it all its energy: it
+# needs five turns to strike again. The Pawn opens in its column with the
+# flag and is the first to reach it.
+level: 3
+name: Two Together
+asks: Their Keep strikes once, then rests. Who goes first?
+lesson: >-
+  The Keep's blow destroys any unit you have, and then it must rest for five
+  turns before the next. So the first unit to reach it is lost, and the ones
+  just behind it are safe to strike. Your Pawn gets there first, with your
+  flag. Send another ahead of it, or give the flag to one that comes later.
+targets: {turns: 11, ticks: 2400}
+new: {type: Line, rules: hunter}
+opponent:
+  name: The Heavy Hand
+  doctrine: a Keep carrying the flag, asleep until struck, whose one blow destroys any unit and takes five turns to save for again
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 10, health: 6, energy: 10, compute: 8, program: programs/warden.c}
+  units:
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+opens_with:
+  units:
+    - [Line, line1, 1, 1]
+    - [Pawn, pawn1, 3, 1]
+    - [Runner, runner1, 5, 0]
+  flag: pawn1
+reference:
+  units:
+    - [Line, line1, 2, 3]
+    - [Pawn, pawn1, 3, 1]
+    - [Runner, runner1, 5, 0]
+  flag: pawn1

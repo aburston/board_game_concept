@@ -34,7 +34,7 @@ multiplayer game SHALL give the same turns and the same outcome.
 
 ### Requirement: A Step Is Unlocked By One Win
 
-The first step SHALL be open to every campaign. Each later step SHALL become
+The first step SHALL be open once Workshop is. Each later step SHALL become
 open when the step before it is won for the first time, a win being a game
 decided in the player's favour: a draw, and a game stopped undecided, SHALL
 NOT be a win. A step once open SHALL stay open whatever is fought, lost or
@@ -63,13 +63,19 @@ changed afterwards.
 ### Requirement: An Open Step May Be Fought Again
 
 An account SHALL be able to fight any open step, and any doctrine offered to
-it, as often as it likes, with its army as it then is and that step's
-formation.
+it, as often as it likes, with that step's formation. A formation fought
+unchanged SHALL be fought with the versions of its types it holds, whatever has
+been edited on other steps since.
 
 #### Scenario: Returning to an earlier step
 
 - **WHEN** an account that may fight the sixth step fights the second
-- **THEN** the second step is fought with the army as it now is, under the second step's budget and types
+- **THEN** the second step is fought with the versions its formation holds, under the second step's budget and types
+
+#### Scenario: A win can be repeated
+
+- **WHEN** an account wins the second step, edits every type it used on later steps, and fights the second again without changing it
+- **THEN** the fight goes as the win did, turn for turn
 
 ### Requirement: Fights Are Kept To Be Watched Again
 
@@ -139,7 +145,7 @@ account SHALL be refused as any unproven request is.
 #### Scenario: A first visit
 
 - **WHEN** a registered account reads its campaign for the first time
-- **THEN** it has one, with the first step open and an empty army
+- **THEN** it has one, with the first level of Basics open and an empty army
 
 #### Scenario: Another account's campaign
 
@@ -203,8 +209,8 @@ or decided.
 
 ### Requirement: A Step's Stars Are Earned From Its Bests
 
-For each step a campaign SHALL report three stars, one for each target, each
-earned when the best of that measure is no more than the target. Stars SHALL
+For each step and each level of Basics a campaign SHALL report a star for each
+target it has, each earned when the best of that measure is no more than the target. Stars SHALL
 be worked out from the bests the campaign keeps, so that each may be earned by
 a different win, none is lost by a later fight, and wins made before there
 were stars count.
@@ -228,6 +234,11 @@ were stars count.
 
 - **WHEN** an account whose campaign was kept before targets were published reads it
 - **THEN** each step it has won has the stars its bests earn
+
+#### Scenario: A level with two targets
+
+- **WHEN** a Basics level that has targets for turns and ticks alone is won within both
+- **THEN** it has two stars of two
 
 ### Requirement: A Fight Says Which Stars It Earned
 
@@ -285,3 +296,26 @@ programs.
 
 - **WHEN** an account reads a kept fight
 - **THEN** no opposing type's compute or program is in it
+
+### Requirement: A Chapter Opens The Next
+
+The first level of Basics SHALL be open to every campaign, and each later one
+SHALL open when the one before it is first won, and in no other way. Winning the last level of Basics
+SHALL open the first step of Workshop, and winning the last step SHALL open all
+of Freeplay. Until Workshop is open an account SHALL be refused a type in its
+army, being told which level opens it.
+
+#### Scenario: From Basics to Workshop
+
+- **WHEN** an account wins the eighth level of Basics for the first time
+- **THEN** the first step of Workshop may be fought and a type may be added
+
+#### Scenario: Trying to go ahead
+
+- **WHEN** a new account that has won two levels of Basics asks to fight the fourth, the first step or a doctrine
+- **THEN** each is refused, saying what must be won first
+
+#### Scenario: A type too soon
+
+- **WHEN** a new account adds a type to its army
+- **THEN** it is refused, saying that winning Basics opens it

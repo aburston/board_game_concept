@@ -5,6 +5,7 @@
 
 import * as api from './api.js';
 import { state, set, say, go, load, element, button, link } from './app.js';
+import { chapterReached, levelOf } from './campaign.js';
 
 export function renderLobby() {
   const wrap = element('div', {});
@@ -30,27 +31,28 @@ export function renderLobby() {
 }
 
 /**
- * The way into the campaign, saying how far up the ladder the account has
- * got. Drawn from what the server said of the campaign when the lobby was
+ * The way into the campaign, saying which chapter and level the account has
+ * got to. Drawn from what the server said of the campaign when the lobby was
  * loaded; where that could not be read the entry is offered all the same.
  */
 function renderCampaignEntry() {
   const card = element('div', { class: 'card campaign-entry' });
   card.append(element('h2', {}, 'Campaign'));
   const overview = state.campaign.overview;
-  let reached = 'Design an army a type at a time, a level at a time.';
+  let reached = 'Learn the board, then design an army, a level at a time.';
+  let begun = false;
   if (overview) {
-    const steps = overview.steps.length;
-    const won = overview.steps.filter((step) => step.state === 'won').length;
-    reached = overview.finished
-      ? `You have won all ${steps} levels.`
-      : `You have reached level ${overview.furthest} of ${steps}`
-        + (won ? `, with ${won} won.` : '.');
+    const { name, levels } = chapterReached(overview);
+    const at = levelOf(overview, overview.arrive);
+    const won = levels.filter((level) => level.state === 'won').length;
+    reached = at ? `You have reached level ${at.level} of ${name}.`
+      : `You have reached ${name}, with ${won} of its ${levels.length} levels `
+        + 'won.';
+    begun = overview.arrive !== overview.chapters[0].levels[0].key;
   }
   card.append(element('p', { class: 'campaign-reached' }, reached));
   card.append(element('p', {},
-    link(overview && overview.furthest > 1 ? 'Continue the campaign'
-                                           : 'Open the campaign',
+    link(begun ? 'Continue the campaign' : 'Open the campaign',
          '#/campaign', { class: 'primary-link campaign-link' })));
   return card;
 }

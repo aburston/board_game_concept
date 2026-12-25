@@ -1,0 +1,33 @@
+# Level one: a fight plays itself.
+#
+# One Pawn against one unit that walks at it with the flag. It is won from
+# every square of the half, so whatever a beginner does first is right, and
+# what they see is the whole of the game: units move by their own cards,
+# meet, strike, and a flag that falls ends it.
+level: 1
+name: Press Fight
+asks: Press FIGHT, and watch your Pawn meet their flag.
+lesson: >-
+  Your units fight on their own. You choose where they stand, press FIGHT,
+  and watch. The one with the flag matters most: destroy theirs and you win,
+  lose yours and you lose. Your Pawn's cards are beside the board. It does
+  the first one it can, every turn.
+targets: {turns: 7, ticks: 550}
+new: {type: Pawn, rules: vanguard}
+opponent:
+  name: The Stray
+  doctrine: one weak unit that carries its flag at the enemy
+  rebuild: true
+  types:
+    - {name: Stray, symbol: s, attack: 1, health: 2, energy: 3, compute: 4, program: programs/hunter3.c}
+  units:
+    - [Stray, stray1, 3, 0]
+  flag: stray1
+opens_with:
+  units:
+    - [Pawn, pawn1, 3, 0]
+  flag: pawn1
+reference:
+  units:
+    - [Pawn, pawn1, 3, 0]
+  flag: pawn1

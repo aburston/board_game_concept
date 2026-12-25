@@ -1,0 +1,58 @@
+# Level six: scouting before striking.
+#
+# Two Heavies strike whatever comes within two squares of them. The Scout
+# walks into squares nobody has seen and strikes nothing; a row further
+# forward it is what the Heavies come out for, and the way behind them is
+# open.
+level: 6
+name: Find the Way
+asks: Two Heavies lie in wait. Send the Scout out to find them.
+lesson: >-
+  A Scout strikes nothing. It walks into squares your army has not seen, and
+  shares what it finds. Their Heavies wait beside the flag and go for
+  whatever comes close, so let that be the Scout and not your Lines. Set it
+  out in front, near the middle, and watch which way they go.
+budget: 210
+targets: {points: 200, turns: 12, ticks: 6500}
+new: {type: Scout, rules: explorer}
+opponent:
+  name: Lying in Wait
+  doctrine: two Heavies that strike whatever comes within two squares, two Runners that hunt the enemy flag, and a small Keep carrying their own
+  rebuild: true
+  types:
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.c}
+    - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
+    - {name: Keep, symbol: K, attack: 1, health: 4, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Heavy, heavy1, 2, 1]
+    - [Heavy, heavy2, 4, 1]
+    - [Runner, runner1, 1, 1]
+    - [Runner, runner2, 6, 1]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+opens_with:
+  units:
+    - [Pawn, pawn1, 0, 1]
+    - [Wall, wall1, 1, 1]
+    - [Line, line1, 2, 1]
+    - [Keep, keep1, 3, 1]
+    - [Runner, runner1, 4, 1]
+    - [Scout, scout1, 5, 1]
+    - [Pawn, pawn2, 7, 1]
+    - [Runner, runner2, 0, 0]
+    - [Line, line2, 3, 0]
+    - [Line, line3, 7, 0]
+  flag: keep1
+reference:
+  units:
+    - [Pawn, pawn1, 0, 1]
+    - [Wall, wall1, 1, 1]
+    - [Line, line1, 2, 1]
+    - [Keep, keep1, 3, 1]
+    - [Runner, runner1, 4, 1]
+    - [Scout, scout1, 4, 2]
+    - [Pawn, pawn2, 7, 1]
+    - [Runner, runner2, 0, 0]
+    - [Line, line2, 3, 0]
+    - [Line, line3, 7, 0]
+  flag: keep1

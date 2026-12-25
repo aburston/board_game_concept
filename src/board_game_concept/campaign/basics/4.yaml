@@ -1,0 +1,42 @@
+# Level four: who carries the flag, and what stands before it.
+#
+# Two Runners hunt the flag, which opens on a Pawn at the front. On the Keep
+# behind it, it outlasts them.
+level: 4
+name: Guard the Flag
+asks: Two Runners want your flag. Who should carry it?
+lesson: >-
+  Their Runners go straight for your flag, wherever it is. Your Pawn carries
+  it, out in front, and falls to two blows. The Keep has the most health of
+  your units and stays where it is put. Press a unit to give it the flag, and
+  leave something between it and the Runners.
+targets: {turns: 10, ticks: 3400}
+new: {type: Keep, rules: warden}
+opponent:
+  name: Two Raiders
+  doctrine: two Runners that hunt the enemy flag, and a small Keep at home carrying their own
+  rebuild: true
+  types:
+    - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
+    - {name: Keep, symbol: K, attack: 1, health: 4, energy: 5, compute: 8, program: programs/warden.c}
+  units:
+    - [Runner, runner1, 2, 1]
+    - [Runner, runner2, 5, 1]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
+opens_with:
+  units:
+    - [Line, line1, 2, 1]
+    - [Pawn, pawn1, 3, 1]
+    - [Runner, runner1, 4, 1]
+    - [Line, line2, 5, 1]
+    - [Keep, keep1, 3, 0]
+  flag: pawn1
+reference:
+  units:
+    - [Line, line1, 2, 1]
+    - [Pawn, pawn1, 3, 1]
+    - [Runner, runner1, 4, 1]
+    - [Line, line2, 5, 1]
+    - [Keep, keep1, 3, 0]
+  flag: keep1
