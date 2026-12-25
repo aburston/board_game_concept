@@ -135,10 +135,10 @@ make room for a flag falling, an explosion and the tune of a result.
 
 ### Requirement: Every Level Has A Composer's Theme
 
-Each of the campaign's eight levels SHALL have the theme of one well-known work,
-always the same for that level, and no two levels SHALL share a composer. In
-order they SHALL be by Vivaldi, Bach, Tchaikovsky, Brahms, Mozart, Grieg, Rossini
-and Beethoven.
+Each of the eight levels of a chapter SHALL have the theme of one well-known
+work, always the same for that level, and no two levels of a chapter SHALL share
+a composer. In each chapter they SHALL be, in order,
+by Vivaldi, Bach, Tchaikovsky, Brahms, Mozart, Grieg, Rossini and Beethoven.
 
 #### Scenario: Opening a level
 
@@ -155,9 +155,14 @@ and Beethoven.
 - **WHEN** a player goes from level 4 to level 5
 - **THEN** the theme changes from Brahms to Mozart within one bar, with no gap in the beat
 
+#### Scenario: The same place in another chapter
+
+- **WHEN** a player opens the sixth level of Basics, of Workshop or of Freeplay
+- **THEN** the music is *In the Hall of the Mountain King*
+
 ### Requirement: Other Screens Shuffle The Themes
 
-Where music plays and no numbered level is open, the themes SHALL come in an
+Where music plays and no level is open, the themes SHALL come in an
 order left to chance. All eight SHALL be heard before any is heard again, and no
 theme SHALL follow itself. One SHALL give way to the next as it ends, after no
 less than thirty seconds unless a replay is played or a level is opened.
@@ -174,8 +179,8 @@ less than thirty seconds unless a replay is played or a level is opened.
 
 #### Scenario: A doctrine
 
-- **WHEN** a player who has won every level opens a doctrine
-- **THEN** its music is taken from the shuffle
+- **WHEN** a player who has won every step opens a doctrine
+- **THEN** its music is the theme of its place in Freeplay, and is not taken from the shuffle
 
 ### Requirement: A Fight Begins Its Theme From The First Note
 
