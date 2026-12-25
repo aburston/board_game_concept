@@ -33,4 +33,4 @@
 
 - [x] 6.1 Record eight fights at once through an offline render of the way out. Verify that no sample reaches full scale
 - [ ] 6.2 Have the user play a level through and agree the volumes against one another
-- [ ] 6.3 Run both backends' full suites, the walks and flake8. Verify nothing fails that did not before, and report anything that does
+- [x] 6.3 Run both backends' full suites, the walks and flake8. Verify nothing fails that did not before, and report anything that does

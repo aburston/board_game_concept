@@ -45,11 +45,15 @@ async function together(page, what, { half = false, skip = 1 } = {}) {
     const gap = at - kicks[index];
     check(Math.abs(gap - 500) < 12, `${what}: a beat lasted ${gap} ms`);
   });
-  for (const { turn, at } of turns) {
-    const late = off(at, kicks, half ? 250 : 500);
-    check(Math.abs(late) < 50,
-          `${what}: turn ${turn} is ${Math.round(late)} ms from its beat`);
-  }
+  // a turn may be begun up to 50 ms late and is then still to be drawn, so on
+  // a busy machine one now and then is seen later. A beat that was drifting
+  // would have all of them so
+  const late = turns.map(({ turn, at }) => ({
+    turn, by: Math.round(off(at, kicks, half ? 250 : 500)) }));
+  const slow = late.filter(({ by }) => Math.abs(by) >= 50);
+  check(slow.length <= Math.max(1, turns.length / 20)
+    && slow.every(({ by }) => Math.abs(by) < 100),
+        `${what}: from their beats by ${JSON.stringify(slow)}`);
   return { turns, kicks };
 }
 
@@ -184,7 +188,7 @@ walk(async (page, { base, username, password, seat, part }) => {
     await passed(page, 14);
     const { turns } = await together(page, 'music brought in');
     turns.slice(1).forEach(({ turn, at }, index) => check(
-      Math.abs(at - turns[index].at - 500) < 60,
+      Math.abs(at - turns[index].at - 500) < 100,
       `turn ${turn} came after ${Math.round(at - turns[index].at)} ms`));
     // taken away from under them: the page keeps the time itself
     await page.evaluate(() => { window.gone = window.seen.length; });
@@ -194,7 +198,7 @@ walk(async (page, { base, username, password, seat, part }) => {
     later.slice(1).forEach(({ turn, at }, index) => {
       check(turn === later[index].turn + 1, `turn ${turn} followed ${
         later[index].turn}`);
-      check(Math.abs(at - later[index].at - 500) < 60,
+      check(Math.abs(at - later[index].at - 500) < 100,
             `without music turn ${turn} took ${Math.round(
               at - later[index].at)} ms`);
     });

@@ -24,4 +24,4 @@
 ## 4. The whole of it
 
 - [x] 4.1 Measure frame times playing the stock game at four turns a second in a phone-sized window with the processor slowed four times. Verify that turns stay on the beat, and report the longest frame
-- [ ] 4.2 Run both backends' full suites, the walks and flake8. Verify nothing fails that did not before, and report anything that does
+- [x] 4.2 Run both backends' full suites, the walks and flake8. Verify nothing fails that did not before, and report anything that does
