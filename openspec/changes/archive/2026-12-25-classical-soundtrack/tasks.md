@@ -6,7 +6,7 @@
 - [x] 1.2 Give `notesAt` a theme and the step within it, with the parts as the design's table has them, beside the melody the game still plays. Verify in `test_music.py` that the same inputs give the same notes, that the theme is there while sparse and louder while turns play, that there is a kick on every beat, and that `music.js` and `themes.js` import nothing
 - [x] 1.3 Write out the other seven. Verify that there are eight composers over levels 1 to 8, that every note is in A minor or C major or among the theme's `strays`, that no eight bars are followed by the same eight, and that no theme passes the limits on held and high notes
 - [x] 1.4 Give the listening page a button for each theme in place of the armies. Verify that each plays there sparse, with turns and with fighting
-- [ ] 1.5 Have the user listen to all eight and settle wrong notes, loudness, and whether the Toccata stays or gives way to the Badinerie. If it gives way, change the proposal and the design before going on
+- [x] 1.5 Have the user listen to all eight and settle wrong notes, loudness, and whether the Toccata stays or gives way to the Badinerie. If it gives way, change the proposal and the design before going on
 
 ## 2. Beginning a theme
 
