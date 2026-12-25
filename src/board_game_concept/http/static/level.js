@@ -240,14 +240,15 @@ export async function loadLevel(key) {
   const held = state.campaign;
   // what was changed on the level before is kept before anything is read
   await settled();
-  endFight();
   const was = held.level;
-  if (was.key === key) {
-    // the very same level and not a copy of it: it is on the screen already,
-    // and what is pressed there while it is read is pressed on this
-    was.phase = 'building';
-    was.result = null;
-  } else held.level = { ...freshLevel(), key, type: was.type };
+  // the very same level is kept and not a copy of it: it is on the screen
+  // already, and what is pressed there while it is read is pressed on this. A
+  // fight found going on it was begun since it was opened, as leaving a level
+  // ends one, and goes on
+  if (was.key !== key) {
+    endFight();
+    held.level = { ...freshLevel(), key, type: was.type };
+  }
   const [{ campaign: overview }, { briefing }] = await Promise.all(
     [api.readCampaign(), api.readBriefing(key)]);
   let read = null;
@@ -263,8 +264,13 @@ export async function loadLevel(key) {
     } while (at !== changes && isUp(key));
   }
   if (!isUp(key)) return;
-  held.overview = overview;
-  held.briefing = briefing;
+  // read since a fight was begun, these may say how it ends. They are read
+  // again once that is told
+  const fighting = ['showing', 'shown'].includes(held.level.phase);
+  if (!fighting) {
+    held.overview = overview;
+    held.briefing = briefing;
+  }
   if (!read) {
     held.formation = null;
     return;
@@ -275,7 +281,7 @@ export async function loadLevel(key) {
   const { level } = held;
   // there is nothing to do on the board before there is a type
   if (!level.side) level.side = level.type ? 'board' : 'shop';
-  if (briefing.unlocks.length > 0 && level.over !== 'icons'
+  if (!fighting && briefing.unlocks.length > 0 && level.over !== 'icons'
       && !(seen()[state.account.username] || []).includes(key)) openOver('icons');
 }
 
