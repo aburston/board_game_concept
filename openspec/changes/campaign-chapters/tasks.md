@@ -5,8 +5,7 @@
 - [ ] 1.1 Give every challenge a chapter and a number within it, and go through each use of `number`, `last_step` and `ladder` in `service/campaign.py`; verify the existing campaign tests pass, changed only where a new account now begins in Basics
 - [ ] 1.2 Read Basics files, refusing a bad one as in design decision 4; verify by tests of each refusal, that each level gives the types of the one before and one more, and that the files are in an installed package
 - [ ] 1.3 Open levels, Workshop and Freeplay as `campaign-progress` says, and refuse a type before Workshop is open; verify by tests of a new account, each chapter's last win, every attempt to go ahead refused, and winning Basics 3 leaving step 3 as it was
-- [ ] 1.4 Keep the place of a campaign begun before; verify on both backends with documents of one holding a type, one that has only fought, one that has won three steps, one that has won all, and one never used, and after removing the only type
-- [ ] 1.5 Offer eight doctrines in a fixed order, without Screen; verify by a test with a campaign that has fought Screen, and that the match harness still plays it
+- [ ] 1.4 Offer eight doctrines in a fixed order, without Screen; verify by a test of the list, and that the match harness still plays it
 
 ## 2. Given units
 
@@ -28,7 +27,7 @@
 ## 4. The map and the way in
 
 - [ ] 4.1 Draw a page for each chapter with the way to the others; verify by browser tests of a new player, one in the middle, one who has finished, the keyboard and a reader's words, and that nothing scrolls at 1280 by 800 or 360 by 640
-- [ ] 4.2 Send a player where `arrive` says, after signing in and from the old addresses, and say the chapter in the lobby; verify by browser tests for a new account and one begun before
+- [ ] 4.2 Send a player where `arrive` says, after signing in and from the old addresses, and say the chapter in the lobby; verify by browser tests of an account in each chapter
 - [ ] 4.3 Go on from a win by `next`; verify by browser tests of the last level of Basics, the last of Workshop, and a level of Freeplay
 
 ## 5. A Basics level's screen
@@ -44,8 +43,7 @@
 - [ ] 6.2 Look at a Basics level and each chapter's map at 1280, 768 and 360 wide; verify nothing is cut off
 - [ ] 6.3 Rewrite the campaign part of `README.md` for three chapters, and the table in `SPEC_COVERAGE.md`; verify the README by following it
 - [ ] 6.4 Run both backends' full suites and flake8; verify nothing fails that did not before, and report anything that does
-- [ ] 6.5 Open a campaign saved by this version with the version before it; verify it loads and fights, or record what it needs
-- [ ] 6.6 Run `openspec validate campaign-chapters --strict`; verify it passes
+- [ ] 6.5 Run `openspec validate campaign-chapters --strict`; verify it passes
 
 ## Workflow follow-up
 

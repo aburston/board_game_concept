@@ -38,21 +38,22 @@ The campaign becomes **three chapters of eight levels**:
 - **Freeplay is the doctrines, named and put in order**, easiest first, all open
   at once. Screen is no longer offered: it plays as Advance does with two units
   moved. It stays in the game for the match series that uses it.
-- **Nobody loses their place.** A campaign begun before this change has
-  Workshop open and everything it had won, and may play Basics or not. A new
-  player must finish Basics to open Workshop.
+- **Everybody begins at Basics.** Workshop opens when Basics is finished, for a
+  campaign begun before this change as for a new one. Nothing is done to carry
+  earlier progress over.
 - **The map is a page for each chapter**, and each chapter's eight levels have
   the eight composers' themes in the same order.
 - Stars: Basics levels 5 to 8 have three. Levels 1 to 4 have two, for turns and
   thinking, as every formation there costs the same. Freeplay has none, as now.
 
-**BREAKING**: a new account's first level is a Basics level and its army cannot
-be begun until Workshop opens. Clients that fight step 1 on a new account are
-refused, and told which level opens it.
+**BREAKING**: every account's first level is a Basics level and its army cannot
+be begun until Workshop opens. Campaigns begun before are not carried over: they
+are shut out of Workshop until Basics is won. Clients that fight step 1 before
+then are refused, and told which level opens it.
 
 Not in this change:
 
-- Skipping Basics on a new account.
+- Skipping Basics.
 - Stars, targets or proofs of winning for Freeplay.
 - Carrying the units of Basics into the player's army.
 - New rules, sprites, icons or music, or any change to a Workshop level.
@@ -68,8 +69,7 @@ Not in this change:
 
 - `campaign-ladder`: the campaign is three chapters; the eight steps are the
   second; eight doctrines in a fixed order are the third.
-- `campaign-progress`: what opens each chapter, where campaigns begun before
-  stand, and stars where a level has two targets.
+- `campaign-progress`: what opens each chapter, and stars where a level has two targets.
 - `web-interface`: the map by chapters, where a player arrives, a level whose
   units are given, and what follows a chapter's last win.
 - `soundtrack`: a theme belongs to a level's place in its chapter.
@@ -82,7 +82,7 @@ Not in this change:
   places, and has to know its chapter as well.
 - **HTTP API**: Basics levels are served by the routes steps have, under keys of
   their own. Answers gain fields and lose none.
-- **Storage**: one optional field. Nothing is converted.
+- **Storage**: no new field. Nothing is converted.
 - **Web interface**: `campaign.js`, `level.js`, `workshop.js`, `lobby.js`,
   `app.js`.
 - **Order**: built on `campaign-type-versions`, which must be finished first.

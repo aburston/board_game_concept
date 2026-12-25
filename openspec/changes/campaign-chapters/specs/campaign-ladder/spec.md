@@ -19,17 +19,6 @@ offered after them. Every level SHALL have a key that no other has.
 - **WHEN** an account wins the third level of Basics
 - **THEN** the third step of Workshop is neither won nor opened by it
 
-### Requirement: Steps Keep Their Keys
-
-Each step and each doctrine SHALL keep the key it had before there were
-chapters, so that a kept formation, score or fight, and an address that names
-one, still belongs to the same level.
-
-#### Scenario: A campaign from before
-
-- **WHEN** an account whose campaign was kept before there were chapters reads it
-- **THEN** each step it won is won in Workshop, with its stars, formation and kept fights
-
 ## MODIFIED Requirements
 
 ### Requirement: The Campaign Is A Ladder Of Steps On The Default Board

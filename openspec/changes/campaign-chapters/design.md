@@ -23,10 +23,12 @@ See `proposal.md` for why, and `specs/` for what is required. In the specs a
 
 - A formation of given units is arranged, fought, scored and kept by the code
   that does so for any other.
-- No kept campaign is converted, and none loses anything.
+- One rule for what is open, the same for every account.
 
 **Non-Goals:**
 
+- Carrying over campaigns begun before there were chapters, or going back to the
+  version before with one begun since.
 - A general system of chapters read from files. There are three, and they
   differ in kind.
 - Making Basics hard for somebody who has played before.
@@ -42,24 +44,18 @@ every challenge a `number` from 1 to 8 within it. Code that asks whether
 about thirty such lines, and each is a place where Basics 3 could be taken for
 step 3, so all are looked at and none is left to a default.
 
-*Instead of*: numbering all levels 1 to 24. Steps would need new keys, which
-kept campaigns and addresses use, and the vocabulary's step numbers would shift.
+*Instead of*: numbering all levels 1 to 24. Steps would need new keys, and the
+vocabulary's step numbers would shift, for nothing a player sees.
 
 ### 2. Keys, and what is won
 
 Basics levels have keys `basics-1` to `basics-8`. A Basics level is won when its
-tally counts a win, so `won` stays a list of steps, readable by the version
-before.
+tally counts a win, so `won` stays a list of steps.
 
 ### 3. Whether Workshop is open
 
-Open when `basics-8` is won, or when the document has `workshop: true`. That
-field is written the first time a campaign from before is read that holds a type,
-has fought a step or has won one. It is kept, and not worked out each time,
-because removing the only type would otherwise shut the chapter.
-
-A campaign that was opened before and never used is a new one: it has nothing to
-lose by beginning at Basics.
+Open when `basics-8` is won, and in no other way. It is worked out from the
+tallies, so nothing is kept for it.
 
 ### 4. A Basics level's file
 
@@ -140,8 +136,7 @@ wrong place is easy to beat.
 ### 8. Freeplay's order
 
 A fixed list of names, not the directory's. Screen is left out of it and stays
-in `doctrines/`, where `matches/` and its tests use it. Its kept fights stay on
-disk, reachable by nothing.
+in `doctrines/`, where `matches/` and its tests use it.
 
 The order begins as Garrison, Advance, Runners, Heavies, Bulwark, Lancers,
 Executioner, Fugitive. The reference army of step 8 beats the first five and
@@ -179,13 +174,9 @@ for it instead of reading it out of the address.
   after people have played it.
 - [A change to the rules makes a level unwinnable, or its opening win] → the
   tests of both fight every level.
-- [Somebody had a best on Screen] → it is no longer shown. Nothing is deleted.
+- [Somebody was part way through] → they begin at Basics. This was decided: the
+  change does not have to keep earlier campaigns going.
 
 ## Migration Plan
 
-Nothing is converted. `workshop: true` is added to campaigns begun before, when
-first read.
-
-To roll back, install the version before. It ignores the field and Basics'
-tallies. An account that never finished Basics finds step 1 open, as it always
-was there. A task checks this.
+None. Campaigns begun before are not provided for.

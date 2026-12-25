@@ -25,23 +25,6 @@ army, being told which level opens it.
 - **WHEN** a new account adds a type to its army
 - **THEN** it is refused, saying that winning Basics opens it
 
-### Requirement: A Campaign Begun Before Keeps Its Place
-
-A campaign that held a type or had fought a step before there was a Basics
-chapter SHALL have Workshop open, whatever it has won of Basics, and SHALL go on
-having it open whatever it does afterwards. Its first level of Basics SHALL be
-open as it is to any other.
-
-#### Scenario: A player in the middle
-
-- **WHEN** an account that had won three steps before reads its campaign
-- **THEN** the fourth step may be fought, and the first level of Basics may be too
-
-#### Scenario: An army emptied afterwards
-
-- **WHEN** such an account, having won nothing, removes its only type
-- **THEN** the first step may still be fought
-
 ## MODIFIED Requirements
 
 ### Requirement: A Step Is Unlocked By One Win
