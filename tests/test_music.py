@@ -24,13 +24,14 @@ pytestmark = pytest.mark.skipif(NODE is None, reason='node is not installed')
 def ask(tmp_path, body, given=None):
     """Run `body` with the module as `music` and `given`, for its answer."""
     (tmp_path / 'package.json').write_text('{"type": "module"}')
-    for name in ('music.js', 'beat.js'):
+    for name in ('music.js', 'beat.js', 'themes.js'):
         shutil.copy(os.path.join(STATIC, name), tmp_path)
     (tmp_path / 'given.json').write_text(json.dumps(given))
     (tmp_path / 'run.js').write_text(
         "import fs from 'node:fs';\n"
         "const music = await import('./music.js');\n"
         "const beat = await import('./beat.js');\n"
+        "const { THEMES, chordOf, numberOf } = await import('./themes.js');\n"
         "const given = JSON.parse(fs.readFileSync('given.json', 'utf8'));\n"
         f"const out = await (async () => {{ {body} }})();\n"
         "console.log(JSON.stringify(out));\n")
@@ -280,3 +281,198 @@ def test_two_clocks_that_run_apart_are_kept_together(tmp_path):
       }
       return worst;""")
     assert worst < 10
+
+
+# --- the themes
+
+
+def test_there_is_a_composer_for_every_level(tmp_path):
+    themes = ask(tmp_path, "return THEMES;")
+    assert [theme['level'] for theme in themes] == [
+        step.number for step in STEPS]
+    assert [theme['composer'] for theme in themes] == [
+        'Vivaldi', 'Bach', 'Tchaikovsky', 'Brahms', 'Mozart', 'Grieg',
+        'Rossini', 'Beethoven']
+
+
+def test_every_theme_is_sixteen_whole_bars(tmp_path):
+    for theme in ask(tmp_path, "return THEMES;"):
+        assert [len(bar.split()) for bar in theme['lead']] == [16] * 16, theme
+        assert len(theme['chords']) == 16
+        assert len(theme['harmony']) == 32
+        for part in ('bass', 'hat', 'clap'):
+            assert len(theme[part]) == 16
+        assert theme['pickup'] in (0, 4)
+        # and what is heard first is heard within a beat
+        order = range(256 - theme['pickup'], 256 - theme['pickup'] + 4)
+        assert any(theme['begins'][at % 256] for at in order), theme['work']
+
+
+def test_a_theme_leaves_the_key_only_by_its_own_strays(tmp_path):
+    """The tune by those it lists, and what is under it by its chords, which
+    are made of no others."""
+    stray = ask(tmp_path, """
+      const stray = [];
+      for (const theme of THEMES) {
+        const own = theme.strays.map((name) => numberOf(`${name}4`) % 12);
+        const used = new Set();
+        for (let at = 0; at < music.THEME * 3; at += 1) {
+          for (const each of music.notesAt(at, { theme, playing: true,
+                                                 fighting: true })) {
+            if (each.voice === 'noise' || each.part === 'kick') continue;
+            const pitch = each.note % 12;
+            if ([9, 11, 0, 2, 4, 5, 7].includes(pitch)) continue;
+            used.add(pitch);
+            if (!own.includes(pitch)) stray.push([theme.work, at, each]);
+          }
+        }
+        for (const pitch of own) {
+          if (!used.has(pitch)) stray.push([theme.work, 'unused', pitch]);
+        }
+      }
+      return stray;""")
+    assert stray == []
+
+
+@pytest.mark.parametrize('how', ['{}', '{ playing: true }',
+                                 '{ playing: true, fighting: true }'])
+def test_no_note_of_a_theme_is_held_too_long_or_shrill(tmp_path, how):
+    for held in ask(tmp_path, HELD.replace('(tune, how)', '(theme, how)')
+                    .replace('{ tune, ...how }', '{ theme, ...how }') + f"""
+          return THEMES.map((theme) => held(theme, {how}));"""):
+        assert max(share for _, share in held) <= 0.5, held
+        assert max(note for note, _ in held) <= 91
+
+
+@pytest.mark.parametrize('playing', ['false', 'true'])
+def test_no_eight_bars_of_a_theme_follow_themselves(tmp_path, playing):
+    """Nor do the tune's own, whatever is under them."""
+    again = ask(tmp_path, f"""
+      const again = [];
+      for (const theme of THEMES) {{
+        for (const only of [false, true]) {{
+          const bar = (number) => JSON.stringify(Array.from({{ length: 16 }},
+            (_, at) => music.notesAt(number * 16 + at,
+                                     {{ theme, playing: {playing} }})
+              .filter((each) => !only || each.part === 'melody')));
+          const bars = Array.from({{ length: 112 }}, (_, at) => bar(at));
+          for (let from = 0; from < 96; from += 1) {{
+            if (bars.slice(from, from + 8).join()
+                === bars.slice(from + 8, from + 16).join()) {{
+              again.push([theme.work, only, from]);
+            }}
+          }}
+        }}
+      }}
+      return again;""")
+    assert again == []
+
+
+def test_a_theme_is_thin_until_turns_play_and_fuller_with_fighting(tmp_path):
+    for sparse, playing, fighting, quiet, loud, kicks in ask(tmp_path, """
+          return THEMES.map((theme) => {
+            const all = (how) => Array.from({ length: music.THEME },
+              (_, at) => music.notesAt(at, { theme, ...how }));
+            const parts = (how) => [...new Set(all(how).flat()
+              .map((each) => each.part))].sort();
+            const gain = (how) => all(how).flat()
+              .filter((each) => each.part === 'melody')
+              .reduce((sum, each) => sum + each.gain, 0);
+            const how = { playing: true };
+            return [parts({}), parts(how), parts({ ...how, fighting: true }),
+                    gain({}), gain(how), all(how).map((notes, at) => [notes, at])
+                      .filter(([notes]) => notes.some(
+                        (each) => each.part === 'kick'))
+                      .map(([, at]) => at)];
+          });"""):
+        assert sparse == ['drone', 'melody', 'pulse']
+        assert playing == ['bass', 'drone', 'kick', 'melody', 'pulse']
+        assert set(fighting) - set(playing) == {'hat', 'clap', 'octave'}
+        assert loud > 2 * quiet > 0
+        assert kicks == list(range(0, 256, 4))
+
+
+def test_the_themes_ask_for_nothing():
+    with open(os.path.join(STATIC, 'themes.js'), encoding='utf-8') as file:
+        assert 'import' not in file.read()
+
+
+def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
+    """The first note is within a beat of the first turn, nothing of what was
+    played before goes on under it, and the kicks do not shift."""
+    shutil.copy(os.path.join(STATIC, 'soundtrack.js'), tmp_path)
+    (tmp_path / 'sound.js').write_text("""
+      const node = () => {
+        const made = { closed: Infinity, connect() {}, disconnect() {} };
+        const param = () => ({ value: 0, cancelScheduledValues() {},
+          setValueAtTime() {}, linearRampToValueAtTime() {},
+          setTargetAtTime(to, at) { if (to === 0) made.closed = at; } });
+        return Object.assign(made, { gain: param(), Q: param(),
+                                     frequency: param() });
+      };
+      export const context = { state: 'running', currentTime: 0,
+        createGain: node, createBiquadFilter: node };
+      export const volumes = { off: false, music: 1, effects: 1 };
+      export const audio = () => ({ context, into: { music: {} } });
+      export const audioTime = (at) => at / 1000;
+      export const pageTime = (at) => at * 1000;
+      export const whenSounded = () => {};""")
+    (tmp_path / 'voices.js').write_text("""
+      export const played = [];
+      export const sound = (context, out, time, { part, note, length }) =>
+        played.push({ at: Math.round(time * 1000), out, part, note, length });
+      """)
+    wrong = ask(tmp_path, """
+      let time = 0;
+      let look = null;
+      Object.defineProperty(globalThis, 'performance', { value: {
+        now: () => time, mark() {} } });
+      globalThis.window = { setInterval: (call) => { look = call; return 1; },
+                            clearInterval: () => { look = null; } };
+      const { context } = await import('./sound.js');
+      const { played } = await import('./voices.js');
+      const track = await import('./soundtrack.js');
+      const wrong = [];
+      for (const theme of THEMES) for (let late = 0; late < 9; late += 1) {
+        time = 0;
+        context.currentTime = 0;
+        played.length = 0;
+        beat.unled();
+        beat.begin(0);
+        track.playTheme(theme);
+        track.wantMusic(true);
+        const first = 4000 + late * 500;
+        for (; time < 14000; time += 25) {
+          context.currentTime = time / 1000;
+          look();
+          // it is told a moment before, as `turns.js` does
+          if (time === first - 100) track.turnsPlay(first);
+          if (time === first + 3000) track.turnsStop();
+        }
+        track.wantMusic(false);
+        context.currentTime = 60;
+        look();
+        const heard = played.filter((each) => each.at < each.out.closed * 1000);
+        const lead = heard.filter((each) => each.part === 'melody'
+          && each.at >= first).map((each) => [each.at - first, each.note]);
+        const from = music.THEME - theme.pickup;
+        const start = Array.from({ length: 24 }, (_, at) => [at,
+          theme.begins[(from + at) % music.THEME]]).filter(([, each]) => each)
+          .flatMap(([at, { note }]) => [[at * 125, note], [at * 125, note]]);
+        const same = JSON.stringify(lead.slice(0, start.length))
+          === JSON.stringify(start);
+        const over = heard.some((each) => each.at < first && each.part !== 'kick'
+          && each.at + each.length * 1000 > first + 1
+          && each.out.closed * 1000 > first + 1);
+        const kicks = [...new Set(played.filter((each) => each.part === 'kick')
+          .map((each) => each.at))];
+        const even = kicks[0] === first
+          && kicks.every((at, index) => at === first + index * 500)
+          && kicks[kicks.length - 1] < first + 3000 + 2000;
+        if (!same || over || !even || start[0][0] >= 500) {
+          wrong.push([theme.work, late, same, over, kicks,
+                      lead.slice(0, 6), start.slice(0, 6)]);
+        }
+      }
+      return wrong;""")
+    assert wrong == []

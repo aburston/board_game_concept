@@ -100,7 +100,7 @@ the wait, and in a fight of three bars the opening is all there is time for.
 | part | now | after |
 | --- | --- | --- |
 | drone | four chords, always | the theme's chords |
-| pulse | a line over the chords, always | the same line over the theme's chords, resting where the lead is sounding |
+| pulse | a line over the chords, always | the same line over the theme's chords, resting where the lead strikes a note |
 | melody | from the armies, while turns play | the lead: always, one thin voice while sparse, two in full voice while turns play |
 | bass | three sixteenths after each beat | the theme's rhythm |
 | hat, clap | fixed, with fighting | the theme's places, with fighting |
@@ -132,6 +132,15 @@ of `turns.js`, which was only for the melody.
 `music.js` still imports nothing and `themes.js` imports nothing. The theme is
 handed over, and the test that the music cannot ask what is to come still holds
 by looking at imports.
+
+### Where the notes come from
+
+The Bach, Mozart, Grieg and Beethoven were checked against the public-domain
+scores of the Mutopia Project. *Spring*, *Swan Lake*, the Hungarian Dance and
+*William Tell* could not be: they are written from memory, bars 5 to 8 of the
+Hungarian Dance with the least certainty. The second halves of *Swan Lake*, the
+Hungarian Dance, *Mountain King* and *William Tell* are variations and not the
+works' next strains.
 
 ## Risks / Trade-offs
 
