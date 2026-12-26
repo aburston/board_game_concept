@@ -258,6 +258,10 @@ not know how it is drawn.
   fights a campaign keeps are ordinary games in an ordinary repository
   under `<base>/campaigns/<account>/games/`, which the registry, listing
   `<base>/games`, never sees.
+- **`deployment.py`** - where a deployment keeps its things and on which
+  backend: `default_base_path` (`BOARD_GAME_HOME`), `default_backend`
+  (`BOARD_GAME_BACKEND`) and `make_repository`. The roles and the server both
+  ask, so it is below both; `cli/session.py` names them too.
 - **`lock.py`** - holding a game while it is read or written on the YAML
   backend. An advisory lock on a file in the game's root: a caller holding
   it for writing excludes every other holder, and readers may hold it
@@ -317,6 +321,14 @@ not know how it is drawn.
   that address as a QR code on the terminal (via `segno`) so a phone across
   the room scans the host's screen instead of typing an IP. Loopback gets
   no code, since nothing else could reach it.
+
+- **`embedded.py`** - the same app served from inside another program, for one
+  player: `start(home)` serves on `127.0.0.1:45679` from a thread and returns
+  the address and a token for the one local account, made the first time. It
+  gives the `admin` and `observer` accounts passwords nobody knows, since any
+  app on a phone can reach a loopback port. What the Android app under
+  `android/` runs; it imports nothing from `cli/`, so neither `requests` nor
+  `segno` has to be there.
 
 ### cli - the three roles
 

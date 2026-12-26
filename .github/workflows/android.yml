@@ -80,16 +80,27 @@ jobs:
           | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
+        mkdir -p "$ANDROID_AVD_HOME"
         bin=$ANDROID_HOME/cmdline-tools/latest/bin
         image='system-images;android-35;google_apis;x86_64'
         yes | $bin/sdkmanager --install emulator platform-tools "$image" > /dev/null
         echo no | $bin/avdmanager create avd -n phone -k "$image" -d pixel_6
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
         nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio \
           -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 \
           > /tmp/emulator.log 2>&1 &
-        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-        timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device shell \
-          'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+        phone=$!
+        for _ in $(seq 100); do
+          booted=$(timeout 10 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r') || true
+          [ "$booted" = 1 ] && exit 0
+          kill -0 $phone || break
+          sleep 3
+        done
+        echo 'the emulator did not start' && tail -50 /tmp/emulator.log && exit 1
+      env:
+        # where both of them look: left alone, the one makes the phone in one
+        # place and the other looks for it in another
+        ANDROID_AVD_HOME: /tmp/avd
     - name: Drive the app
       run: node android/drive.cjs /tmp/first.apk /tmp/second.apk
     - name: What the phone said

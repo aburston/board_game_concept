@@ -409,6 +409,44 @@ Also check the address itself against Settings, Wi-Fi, your network. If the
 banner printed one starting `10.` or `100.`, that is the mobile network's
 address, not the Wi-Fi's; name the Wi-Fi address with `--host` instead.
 
+## Playing on an Android phone
+
+The campaign is also an app: one file, with everything it needs inside it. It
+needs no other app, no account and no network, then or later. On the phone,
+open this link, or point its camera at the code from another screen:
+
+**[Download the Android app](https://github.com/aburston/board_game_concept/releases/download/android-latest/board-game-concept.apk)**
+
+![A QR code of the download link](art/android-app.svg)
+
+ 1. **Open the downloaded file.** Android asks before installing anything that
+    did not come from its store.
+ 2. **Allow it.** Tap **Settings** in what it says and turn on **Allow from
+    this source** - for the browser, or whatever opened the file, and not for
+    the whole phone. Go back and tap **Install**. If Play Protect says it does
+    not know the app, tap **More details** and then **Install anyway**.
+ 3. **Open it.** It goes straight to your campaign. There is nothing to sign
+    in to.
+
+It wants Android 7 or later on a 64-bit ARM phone, which is nearly any phone
+of the last several years. A phone that has gone years without updates to its
+**Android System WebView** may need that updated first.
+
+To update it, install it again from the same link: the new one goes over the
+old one and your campaign is kept. Uninstalling the app deletes the campaign.
+Android's settings show which build you have, under the app's version.
+
+The app is for one person, and answers to nothing outside the phone: nobody
+can join a game on it, and it cannot join one elsewhere. To host a game from a
+phone, use Termux, as in
+[Hosting from an Android phone](#hosting-from-an-android-phone).
+
+Whose work is in it, and on what terms, is under **Licences**: press and hold
+the app's icon. The same text is
+[beside the download](https://github.com/aburston/board_game_concept/releases/download/android-latest/THIRD_PARTY_NOTICES.txt).
+
+`android/README.md` says how it is built.
+
 ## Serving it properly
 
 `bgcapiserver` runs Flask's development server, which is fine for a laptop or

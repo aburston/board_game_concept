@@ -1,5 +1,6 @@
 """The server the Android app runs inside itself, without the Android."""
 
+import io
 import os
 import re
 import socket
@@ -8,6 +9,7 @@ import sys
 
 import pytest
 import requests
+import segno
 
 from board_game_concept.http import embedded
 from board_game_concept.http.auth import SESSION_COOKIE
@@ -167,3 +169,24 @@ def test_nothing_below_the_command_line_imports_it(layer):
             continue
         with open(os.path.join(PACKAGE, layer, name), encoding='utf-8') as f:
             assert not importing.search(f.read()), f'{layer}/{name}'
+
+
+def test_the_app_is_not_built_with_what_it_leaves_out():
+    with open(os.path.join(ROOT, 'android', 'app', 'requirements.txt'),
+              encoding='utf-8') as asked:
+        named = {re.split('==', line)[0].strip().lower().replace('-', '_')
+                 for line in asked if line.strip() and line[0] != '#'}
+    assert 'flask' in named
+    assert not named & set(LEFT_OUT)
+
+
+def test_the_readmes_code_is_the_readmes_link():
+    """The picture is committed, so it could come to say something else."""
+    with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as readme:
+        link = re.search(r'\[Download the Android app\]\((.*?)\)',
+                         readme.read()).group(1)
+    drawn = io.BytesIO()
+    segno.make(link, error='m').save(drawn, kind='svg', scale=6, border=4,
+                                     dark='#000', light='#fff')
+    with open(os.path.join(ROOT, 'art', 'android-app.svg'), 'rb') as picture:
+        assert picture.read() == drawn.getvalue()
