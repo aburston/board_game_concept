@@ -1,0 +1,87 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+// every phone that runs a current Android is arm64, and each ABI is another
+// copy of the interpreter; an emulator on a PC wants -Pabis=x86_64
+def abis = (findProperty("abis") ?: "arm64-v8a").split(",").toList()
+
+// CI says which build this is: a later one always installs over an earlier
+def buildNumber = (findProperty("buildNumber") ?: "1").toInteger()
+def buildCommit = findProperty("buildCommit") ?: "local"
+
+android {
+    namespace "io.github.aburston.boardgameconcept"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "io.github.aburston.boardgameconcept"
+        minSdk 24
+        targetSdk 35
+        versionCode buildNumber
+        versionName "0.1.0-${buildCommit}"
+        ndk {
+            abiFilters.addAll(abis)
+        }
+    }
+
+    // not a secret: see android/README.md
+    signingConfigs {
+        shared {
+            storeFile file("../sideload.keystore")
+            storePassword "sideload"
+            keyAlias "sideload"
+            keyPassword "sideload"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
+        release {
+            signingConfig signingConfigs.shared
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip {
+            options "--no-deps"
+            install "-r", "requirements.txt"
+        }
+    }
+    sourceSets {
+        main {
+            // the package as it is in the repository, not a copy of it
+            srcDir "../../src"
+            exclude "**/*.egg-info/**", "**/__pycache__/**"
+        }
+    }
+}
+
+// Chaquopy brings a list of certificate authorities, for programs that make
+// secure connections. This one makes none, and the list is under a licence
+// (MPL-2.0) nothing else here is, so the app goes out with an empty one. The
+// file has to be there, because the runtime copies it as it starts
+tasks.configureEach {
+    if (it.name ==~ /generate.+PythonMiscAssets/) {
+        doLast {
+            def list = outputs.files.asFileTree.matching {
+                include "**/cacert.pem"
+            }.singleFile
+            list.text = "# left empty: the app makes no secure connections\n"
+        }
+    }
+}
+
+apply from: "notices.gradle"

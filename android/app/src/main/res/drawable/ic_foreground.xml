@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the page's own icon, from static/index.html -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="27"
+    android:viewportHeight="27">
+    <group android:translateX="5.5" android:translateY="5.5">
+        <path
+            android:fillColor="#f6f0e4"
+            android:pathData="M7 4h2v1h-2zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM6 7h4v1h-4zM6 8h4v1h-4zM6 9h4v1h-4zM7 10h2v1h-2z" />
+        <path
+            android:fillColor="#5b86c4"
+            android:pathData="M7 5h2v1h-2zM7 6h2v1h-2z" />
+        <path
+            android:fillColor="#ff5252"
+            android:pathData="M3 7h1v1h-1zM12 7h1v1h-1zM2 8h2v1h-2zM5 8h1v1h-1zM10 8h1v1h-1zM12 8h2v1h-2zM2 9h4v1h-4zM10 9h4v1h-4zM2 10h3v1h-3zM6 10h1v1h-1zM9 10h1v1h-1zM11 10h3v1h-3zM2 11h1v1h-1zM7 11h2v1h-2zM13 11h1v1h-1z" />
+    </group>
+</vector>

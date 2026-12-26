@@ -1,0 +1,152 @@
+// THIRD_PARTY_NOTICES.txt: whose work is in the app, and on what terms.
+//
+// Made from what the build is about to put in the file rather than from a list
+// kept by hand: every Python package installed into it brings its licence in
+// its .dist-info, and every native library has to be one that
+// ../notices/native-libraries.txt accounts for. Anything unaccounted for stops
+// the build by name, and so does a package that requirements.txt does not ask
+// for.
+
+import java.util.zip.ZipFile
+
+abstract class WriteNotices extends DefaultTask {
+    @InputDirectory abstract DirectoryProperty getPackages()
+    @InputDirectory abstract DirectoryProperty getRuntime()
+    @InputDirectory abstract DirectoryProperty getLibraries()
+    @InputDirectory abstract DirectoryProperty getTexts()
+    @InputFile abstract RegularFileProperty getRequirements()
+    @InputFile abstract RegularFileProperty getOwnLicence()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+
+    private static final String RULE = "=" * 78
+
+    static String normal(String name) {
+        name.toLowerCase().replaceAll(/[-_.]+/, "-")
+    }
+
+    /** {path: text or null} for every file under these directories, and in
+        the archives among them. Text only where it is wanted. */
+    Map<String, String> held(File root) {
+        def found = [:]
+        def wanted = { it =~ /\.dist-info\// }
+        root.eachFileRecurse { file ->
+            if (!file.isFile()) return
+            def path = root.toPath().relativize(file.toPath()).toString()
+            if (file.name.endsWith(".imy")) {
+                // an ABI with nothing of its own gives an archive of nothing
+                if (file.length() <= 22) return
+                new ZipFile(file).withCloseable { zip ->
+                    zip.entries().findAll { !it.directory }.each {
+                        found[it.name] = wanted(it.name)
+                            ? zip.getInputStream(it).getText("UTF-8") : null
+                    }
+                }
+            } else {
+                found[path] = wanted(path) ? file.getText("UTF-8") : null
+            }
+        }
+        return found
+    }
+
+    @TaskAction
+    void write() {
+        def packaged = held(packages.get().asFile)
+        def runtimeHeld = held(runtime.get().asFile)
+        def everything = packaged + runtimeHeld +
+            held(libraries.get().asFile)
+
+        def asked = requirements.get().asFile.readLines()
+            .collect { it.replaceAll(/#.*/, "").trim() }.findAll()
+            .collect { normal(it.split("==")[0]) } as Set
+        def sections = distributions(packaged)
+        def uninvited = sections*.name.collect { normal(it) } - asked
+        if (uninvited) {
+            throw new GradleException("the app would contain packages that " +
+                "requirements.txt does not name: ${uninvited.join(', ')}")
+        }
+        sections += distributions(runtimeHeld)
+
+        def texts = texts.get().asFile
+        accountFor(everything.keySet(), new File(texts, "native-libraries.txt"))
+
+        def out = new StringBuilder()
+        out << "Board Game Concept\n\n" << ownLicence.get().asFile.text.trim()
+        out << "\n\n\nThis app contains the work of others, listed here with " +
+            "the terms each is\ndistributed under.\n"
+        texts.listFiles().findAll { it.name =~ /^\d.*\.txt$/ }
+            .sort { it.name }.each {
+                out << "\n\n${RULE}\n" << it.getText("UTF-8").trim() << "\n"
+            }
+        sections.sort { it.name.toLowerCase() }.each {
+            out << "\n\n${RULE}\n${it.name} ${it.version}\n\n${it.text}\n"
+        }
+        new File(outputDir.get().asFile, "THIRD_PARTY_NOTICES.txt")
+            .setText(out.toString(), "UTF-8")
+    }
+
+    /** What each installed package says of itself, or a refusal naming the
+        ones that carry no licence. */
+    static List<Map> distributions(Map<String, String> files) {
+        def byPackage = files.findAll { it.value != null }
+            .groupBy { (it.key =~ /^(.*?\.dist-info)\//)[0][1] }
+        def silent = []
+        def all = byPackage.collect { where, held ->
+            def told = held["${where}/METADATA".toString()] ?: ""
+            def field = { (told =~ /(?m)^${it}: (.*)$/).with {
+                it.find() ? it.group(1).trim() : "" } }
+            def name = field("Name") ?: where
+            def licences = held.findAll {
+                it.key.substring(where.length()) =~
+                    /(?i)\/(licen[cs]e|copying|notice|authors)[^\/]*$|\/licenses\/.+/
+            }.values()*.trim().findAll().unique()
+            if (!licences) silent << name
+            [name: name, version: field("Version"),
+             text: licences.join("\n\n")]
+        }
+        if (silent) {
+            throw new GradleException("no licence text could be found for: " +
+                silent.sort().join(", "))
+        }
+        return all
+    }
+
+    static void accountFor(Set<String> paths, File accounts) {
+        def known = accounts.readLines().collect { it.trim() }
+            .findAll { it && !it.startsWith("#") }.collect { it.split(/\s+/).toList() }
+        known.each { line ->
+            def notice = line[1]
+            if (notice != "package" &&
+                    !new File(accounts.parentFile, notice).exists()) {
+                throw new GradleException("${accounts.name} names ${notice}, " +
+                    "which is not there")
+            }
+        }
+        def unknown = paths.findAll { it.endsWith(".so") }
+            .collect { it.tokenize("/").last() }
+            .findAll { library -> !known.any { library ==~ it[0] } }
+        if (unknown) {
+            throw new GradleException("${accounts.name} does not say what " +
+                "these are: ${unknown.unique().sort().join(', ')}")
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def name = variant.name.capitalize()
+        def python = layout.buildDirectory.dir("python")
+        def task = tasks.register("write${name}Notices", WriteNotices) {
+            dependsOn "generate${name}PythonRequirementsAssets",
+                "generate${name}PythonMiscAssets",
+                "generate${name}PythonJniLibs"
+            packages = python.map { it.dir("pip/${variant.name}") }
+            runtime = python.map { it.dir("assets/misc/${variant.name}") }
+            libraries = python.map { it.dir("jniLibs/${variant.name}") }
+            texts = rootProject.layout.projectDirectory.dir("notices")
+            requirements = layout.projectDirectory.file("requirements.txt")
+            ownLicence = rootProject.layout.projectDirectory.file("../LICENSE")
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(
+            task, { it.outputDir })
+    }
+}

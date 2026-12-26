@@ -1,0 +1,7 @@
+SQLite
+Licence: Public domain
+
+The database the game, the account and the campaign are kept in.
+
+The authors of SQLite have dedicated all of its code and documentation to the
+public domain: https://www.sqlite.org/copyright.html
