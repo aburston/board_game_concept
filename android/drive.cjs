@@ -54,6 +54,14 @@ function words() {
   return shell('cat', '/sdcard/screen.xml');
 }
 
+/** Where the page is on the glass. */
+function placed() {
+  const [left, top, right, bottom] = words().match(
+    /class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+    .slice(1).map(Number);
+  return { left, top, right, bottom };
+}
+
 const launch = () => shell('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => shell('am', 'force-stop', APP);
 
@@ -84,11 +92,9 @@ async function touch(page, selector, along = 0.5) {
     return { x: (box.x + box.width * part) * window.devicePixelRatio,
              y: (box.y + box.height / 2) * window.devicePixelRatio };
   }, [selector, along]), `${selector} to be there to touch`);
-  const dumped = words();
-  const [, left, top] = dumped.match(
-    /class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/);
-  shell('input', 'tap', String(Math.round(at.x + Number(left))),
-        String(Math.round(at.y + Number(top))));
+  const { left, top } = placed();
+  shell('input', 'tap', String(Math.round(at.x + left)),
+        String(Math.round(at.y + top)));
 }
 
 const turnNow = (page) => page.evaluate(() => Number(
@@ -131,9 +137,10 @@ async function win(ask, level) {
   const took = Date.now() - began;
   assert.equal(fought.body.fight && fought.body.fight.result, 'won',
                `level ${level.key}: ${JSON.stringify(fought.body)}`);
-  // how often a level has been fought is not part of how it was
-  const { fought: times, ...fight } = fought.body.fight;
-  said.push(fight);
+  // how it went, and not what it was to a campaign that may have won the
+  // level before
+  const { result, outcome, score, flag_fell: fell, met } = fought.body.fight;
+  said.push({ result, outcome, score, fell, met });
   const list = await ask('GET', `${step}/fights/latest/turns`);
   const { turns } = list.body;
   for (const each of turns) {
@@ -163,6 +170,12 @@ async function main() {
 
   let page = await open(device);
   picture('first-launch');
+  const [, width, height] = shell('wm', 'size').match(/(\d+)x(\d+)/)
+    .map(Number);
+  const at = placed();
+  assert.ok(at.left === 0 && at.right === width && at.top > 0
+    && at.bottom < height, `the page is not between the system's bars: ${
+    JSON.stringify({ ...at, width, height })}`);
 
   // --- a level, by touch
   if (!(await page.evaluate(() => window.location.hash)).includes('level')) {
