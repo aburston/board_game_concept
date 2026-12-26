@@ -208,5 +208,5 @@ runtime copies it as it starts.
 - Every level of Basics and Workshop resolves on an emulator (x86_64, hardware
   accelerated, on a CI runner) in at most about 260 ms, turn for turn as on a
   desktop, and the app opens in 4 to 10 seconds there. A phone will be slower;
-  the times on one are still to be taken, and nothing suggests they matter.
+  it was not timed on one, but its player reported nothing amiss.
 - `hashlib.scrypt` is there: the local account's password is hashed with it.

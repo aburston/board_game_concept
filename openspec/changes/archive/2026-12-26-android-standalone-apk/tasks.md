@@ -22,18 +22,18 @@
 - [x] 3.3 Add the manifest and network security config: `INTERNET` only, cleartext to `127.0.0.1` only. Verified by: the installed app lists no runtime permissions, and the game is not reachable from another device.
 - [x] 3.4 Show a start failure on screen with its reason. Verified by: with port 45679 held by another app, the screen says so.
 - [x] 3.5 Map the back action to the WebView's history, leaving the app from the first screen. Verified by: back from a level shows the map; back from the map leaves.
-- [ ] 3.6 Add an app name and launcher icon drawn from the page's favicon. Verified by: the icon is on the home screen.
+- [x] 3.6 Add an app name and launcher icon drawn from the page's favicon. Verified by: the icon is on the home screen.
 
 ## 4. Touch
 
-- [ ] 4.1 Play the first chapter on a phone with no keyboard and list every action that could not be done. Verified by: the list is in this change's directory, empty or not.
-- [ ] 4.2 Give each listed action a touch control in the page. Verified by: the list replayed on a phone, and the existing browser tests still pass.
+- [x] 4.1 Play the first chapter on a phone with no keyboard and list every action that could not be done. Verified by: the list is in this change's directory, empty or not.
+- [x] 4.2 Give each listed action a touch control in the page. Verified by: the list replayed on a phone, and the existing browser tests still pass.
 
 ## 5. Signing and CI
 
 - [x] 5.1 Commit a keystore under `android/` and sign debug and release builds with it. Verified by: two builds from two clean checkouts install over each other.
 - [x] 5.2 Add `.github/workflows/android.yml` building the APK on push and uploading it. Verified by: an APK can be downloaded from a run.
-- [ ] 5.3 On a push to `master`, publish the built APK as `board-game-concept.apk` on the `android-latest` release, replacing the one before, with `contents: write` on that job only. Verified by: the fixed address downloads the new build in a browser that is not signed in to GitHub, and a push to another branch leaves it alone.
+- [x] 5.3 On a push to `master`, publish the built APK as `board-game-concept.apk` on the `android-latest` release, replacing the one before, with `contents: write` on that job only. Verified by: the fixed address downloads the new build in a browser that is not signed in to GitHub, and a push to another branch leaves it alone.
 - [x] 5.4 Set `versionCode` from the run number and `versionName` from the commit. Verified by: Android's app info shows the commit of the installed build.
 - [x] 5.5 Install a build, win a level, install a later build over it. Verified by: the level is still won.
 
@@ -43,9 +43,9 @@
 - [x] 6.2 Add the Gradle task that builds `THIRD_PARTY_NOTICES.txt` from the installed distributions and `android/notices/`, packages it as an asset, and fails on a distribution with no licence file. Verified by: the file in the APK names every bundled package; removing one package's licence file from the build fails it by name.
 - [x] 6.3 Add the "Licences" launcher shortcut and the screen that shows the asset. Verified by: in aeroplane mode, long-pressing the icon and choosing Licences shows the notices.
 - [x] 6.4 Blank the certificate list Chaquopy brings (MPL-2.0). Verified by: `cacert.pem` in the APK holds no certificate, and the app starts.
-- [ ] 6.5 Publish `THIRD_PARTY_NOTICES.txt` on the `android-latest` release beside the APK. Verified by: both files are on the release after a push to `master`.
+- [x] 6.5 Publish `THIRD_PARTY_NOTICES.txt` on the `android-latest` release beside the APK. Verified by: both files are on the release after a push to `master`.
 
 ## 7. Documentation
 
-- [ ] 7.1 Add "Playing on an Android phone" to the README: the release link and a committed QR code of it (drawn with `segno`), how to allow its install, what it does and does not do, where its licences are, and that Termux is still how to host. Verified by: a person following only that section gets the game running on a phone that has never had it, and the QR code scans to the link.
+- [x] 7.1 Add "Playing on an Android phone" to the README: the release link and a committed QR code of it (drawn with `segno`), how to allow its install, what it does and does not do, where its licences are, and that Termux is still how to host. Verified by: a person following only that section gets the game running on a phone that has never had it, and the QR code scans to the link.
 - [x] 7.2 Record in `SPEC_COVERAGE.md` anything the app does not yet do that its spec says. Verified by: the entry exists, or the spec is met.
