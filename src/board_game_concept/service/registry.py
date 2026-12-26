@@ -15,7 +15,7 @@ answer is a cache with the directory as its source of truth, not a table.
 import os
 
 from ..domain import army
-from ..cli import session as session_module
+from ..storage import deployment
 from .errors import GameError
 
 
@@ -37,7 +37,7 @@ def game_numbers(base_path=None):
     is here without anything having been told about it, and a game that has
     been removed is not.
     """
-    root = os.path.join(base_path or session_module.default_base_path(),
+    root = os.path.join(base_path or deployment.default_base_path(),
                         'games')
     try:
         entries = os.listdir(root)
@@ -54,7 +54,7 @@ def describe(gameno, backend=None, base_path=None):
     bad directory does not make the whole lobby unusable.
     """
     try:
-        repository = session_module.make_repository(
+        repository = deployment.make_repository(
             gameno, backend=backend, base_path=base_path)
         size = repository.read_board()
         recorded = repository.read_progress()
@@ -158,7 +158,7 @@ def create(gameno, backend=None, base_path=None):
         raise GameError('a game needs a number')
     if exists(gameno, base_path):
         raise GameError(f'game {gameno} already exists')
-    repository = session_module.make_repository(
+    repository = deployment.make_repository(
         gameno, backend=backend, base_path=base_path)
     repository.ensure()
     repository.write_board(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y)

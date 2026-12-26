@@ -1,0 +1,14 @@
+# Which component each native library in the app is of: a pattern matched
+# against the library's whole file name, and the notice that covers it - a file
+# beside this one, or `package` for a library that came with a Python package
+# and is covered by that package's own licence. A library no line matches fails
+# the build: find out what it is, add its notice, and name it here.
+libchaquopy_java\.so                      50-chaquopy.txt
+chaquopy\.so                              50-chaquopy.txt
+libpython3(\.\d+)?\.so                    10-cpython.txt
+.+\.cpython-\d+-[\w-]+\.so               10-cpython.txt
+lib(crypto|ssl)_(python|chaquopy)\.so     20-openssl.txt
+libsqlite3_(python|chaquopy)\.so          24-sqlite.txt
+_yaml\.so                                 package
+_speedups\.so                             package
+libyaml-0\.so                             package

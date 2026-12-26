@@ -49,7 +49,7 @@ import re
 import string
 
 from .. import campaign as content
-from ..cli import session as session_module
+from ..storage import deployment
 from ..domain import Player, UnitType, army, placement, rule_program
 from ..domain.events import players_in
 from ..domain.program import ProgramError
@@ -1597,7 +1597,7 @@ class Campaign:
         return None
 
     def _repository(self, fight):
-        return session_module.make_repository(
+        return deployment.make_repository(
             fight, backend=self.backend,
             base_path=self.store.root(self.account_id))
 

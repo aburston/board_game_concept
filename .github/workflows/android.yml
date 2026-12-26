@@ -1,0 +1,140 @@
+# The Android app: built on every push, driven on an emulator, and published
+# from the default branch at one address that does not change. Apart from the
+# Python workflow, so that neither turns the other red.
+name: Android app
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+        cache: gradle
+    # the same Python the app has, to compile what goes in it
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - name: Build the app
+      working-directory: android
+      run: >
+        ./gradlew --no-daemon assembleRelease
+        -PbuildNumber=${{ github.run_number }}
+        -PbuildCommit=$(git rev-parse --short HEAD)
+    - name: Gather what is given out
+      run: |
+        mkdir out
+        cp android/app/build/outputs/apk/release/app-release.apk out/board-game-concept.apk
+        unzip -p out/board-game-concept.apk assets/THIRD_PARTY_NOTICES.txt > out/THIRD_PARTY_NOTICES.txt
+    - uses: actions/upload-artifact@v4
+      with:
+        name: board-game-concept-android
+        path: out/
+        if-no-files-found: error
+
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+        cache: gradle
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Build it twice, for the emulator
+      working-directory: android
+      run: |
+        ./gradlew assembleDebug -Pabis=x86_64 -PbuildNumber=1 -PbuildCommit=first
+        cp app/build/outputs/apk/debug/app-debug.apk /tmp/first.apk
+        ./gradlew assembleDebug -Pabis=x86_64 -PbuildNumber=2 -PbuildCommit=second
+        cp app/build/outputs/apk/debug/app-debug.apk /tmp/second.apk
+        ./gradlew --stop
+    - name: What the drive is run with
+      run: |
+        pip install .
+        npm install --no-save --prefix android playwright@1.63.0
+      env:
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    - name: Start an emulator
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+          | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        mkdir -p "$ANDROID_AVD_HOME"
+        bin=$ANDROID_HOME/cmdline-tools/latest/bin
+        image='system-images;android-35;google_apis;x86_64'
+        yes | $bin/sdkmanager --install emulator platform-tools "$image" > /dev/null
+        echo no | $bin/avdmanager create avd -n phone -k "$image" -d pixel_6
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+        nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio \
+          -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 \
+          > /tmp/emulator.log 2>&1 &
+        phone=$!
+        for _ in $(seq 100); do
+          booted=$(timeout 10 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r') || true
+          [ "$booted" = 1 ] && exit 0
+          kill -0 $phone || break
+          sleep 3
+        done
+        echo 'the emulator did not start' && tail -50 /tmp/emulator.log && exit 1
+      env:
+        # where both of them look: left alone, the one makes the phone in one
+        # place and the other looks for it in another
+        ANDROID_AVD_HOME: /tmp/avd
+    - name: Drive the app
+      run: node android/drive.cjs /tmp/first.apk /tmp/second.apk
+    - name: What the phone said
+      if: failure()
+      run: |
+        adb logcat -d | grep -iE 'BoardGameConcept|python|AndroidRuntime|chromium' | tail -200
+        tail -50 /tmp/emulator.log
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: drive-pictures
+        path: android/build/drive/
+
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: [build, drive]
+    runs-on: ubuntu-latest
+    # the only job that may write anything, and all it writes is the release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-latest
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: board-game-concept-android
+        path: out
+    - name: Replace what the address gives
+      run: |
+        notes="The Android app, built from ${GITHUB_SHA}. Download board-game-concept.apk on a phone and open it; the README says what to allow."
+        gh release view "$TAG" > /dev/null 2>&1 \
+          || gh release create "$TAG" --target "$GITHUB_SHA" --title 'Android app' --notes "$notes"
+        gh release upload "$TAG" out/board-game-concept.apk out/THIRD_PARTY_NOTICES.txt --clobber
+        gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true
+        gh release edit "$TAG" --title 'Android app' --notes "$notes"

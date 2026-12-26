@@ -11,45 +11,16 @@ import os
 import sys
 import time
 
-from .. import YamlGameRepository
 from ..service import commands
 from ..service.errors import AccountError, GameDataError, GameError
+# where a game is kept and which backend keeps it, which the server asks as
+# well as the roles; named here too because this is where callers look for it
+from ..storage.deployment import (  # pylint: disable=unused-import
+    BACKEND_ENV, COMPILED_DEFAULT_BACKEND, HOME_ENV, default_backend,
+    default_base_path, make_repository)
 from ..storage.lock import GameIsBusy
-from ..storage.sqlite_repository import SqliteGameRepository
 from .backend import HttpSession, LocalSession
 from .parser import ParseError, parse
-
-
-# the compiled-in default is SQLite. `BOARD_GAME_BACKEND` overrides it so
-# the test suite can run the roles under either backend without every test
-# having to pass `--backend` through its subprocess call
-BACKEND_ENV = 'BOARD_GAME_BACKEND'
-COMPILED_DEFAULT_BACKEND = 'sqlite'
-
-
-def default_backend():
-    return os.environ.get(BACKEND_ENV, COMPILED_DEFAULT_BACKEND)
-
-
-def make_repository(gameno, backend=None, base_path=None):
-    """Which backend a role puts behind its `LocalSession`.
-
-    The three CLI binaries call this rather than picking a class themselves,
-    so a `--backend` argument added here reaches them without three edits.
-    Default is SQLite; a caller who wants the YAML directory layout asks
-    for it by name (or through the `BOARD_GAME_BACKEND` env var).
-
-    `base_path` names the directory `games/` lives under; the CLI binaries
-    let it default to the process working directory, and the HTTP tier
-    passes the base path it was configured for.
-    """
-    if backend is None:
-        backend = default_backend()
-    if backend == 'sqlite':
-        return SqliteGameRepository(gameno, base_path=base_path)
-    if backend == 'yaml':
-        return YamlGameRepository(gameno, base_path=base_path)
-    raise ValueError(f"unknown backend: {backend}")
 
 
 def add_backend_argument(parser):
@@ -64,23 +35,6 @@ def add_backend_argument(parser):
         help="which storage backend to use "
              f"(default: {COMPILED_DEFAULT_BACKEND}, "
              f"or ${BACKEND_ENV} when set)")
-
-
-# where games and accounts are kept. The directory the caller is in, unless
-# they name one - which is what `bgcapiserver` needs, because an installed
-# command is run from wherever the operator happens to be and would otherwise
-# put a credentials database there, and a different one tomorrow
-HOME_ENV = 'BOARD_GAME_HOME'
-
-
-def default_base_path():
-    """Where games and accounts live when nobody has said.
-
-    `$BOARD_GAME_HOME` if it is set, and the working directory otherwise -
-    so the behaviour every role has always had is unchanged until somebody
-    asks for something else, and one setting moves all of it together.
-    """
-    return os.environ.get(HOME_ENV) or os.getcwd()
 
 
 SERVER_ENV = 'BOARD_GAME_SERVER'

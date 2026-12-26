@@ -13,8 +13,7 @@ import time
 
 from flask import Flask, jsonify, request
 
-from ..cli import backend as backend_module
-from ..cli import session as session_module
+from ..storage import deployment
 from ..service import games as game_ops
 from ..service import identity, replay
 from ..service.commands import as_record as _AS_RECORD, from_record
@@ -97,7 +96,7 @@ def _account_store_factory(base_path, backend=None, account_store=None):
     if account_store is not None:
         account_store.ensure()
         return lambda: account_store
-    resolved = backend or session_module.default_backend()
+    resolved = backend or deployment.default_backend()
     make_account_store(resolved, base_path).ensure()
     return lambda: make_account_store(resolved, base_path)
 
@@ -108,7 +107,7 @@ def create_app(base_path=None, backend=None, account_store=None):
     `base_path` is what `YamlGameRepository`/`SqliteGameRepository` take:
     the directory the `games/` tree lives under. Defaults to the process
     working directory, matching the CLI binaries. `backend` overrides the
-    default backend chosen by `session_module.default_backend()`.
+    default backend chosen by `deployment.default_backend()`.
 
     `account_store` is where accounts, seats and tokens are kept. It is one
     store for the whole server rather than one per game, and it is ensured
@@ -120,7 +119,7 @@ def create_app(base_path=None, backend=None, account_store=None):
     # it is a plain file - no build step, no package manager, nothing
     # generated
     app = Flask(__name__, static_folder='static', static_url_path='/static')
-    app.config['BASE_PATH'] = base_path or session_module.default_base_path()
+    app.config['BASE_PATH'] = base_path or deployment.default_base_path()
     app.config['BACKEND'] = backend
     app.config['ACCOUNT_STORE_FACTORY'] = _account_store_factory(
         app.config['BASE_PATH'], backend, account_store)
@@ -129,7 +128,7 @@ def create_app(base_path=None, backend=None, account_store=None):
         # each request builds its own repository - opening one is cheap and
         # sharing a connection across requests would mean holding a
         # transaction the request cannot see the boundary of
-        return session_module.make_repository(
+        return deployment.make_repository(
             gameno, backend=app.config['BACKEND'],
             base_path=app.config['BASE_PATH'])
 
@@ -236,7 +235,7 @@ def create_app(base_path=None, backend=None, account_store=None):
         try:
             data = _load_game(gameno, number)
             seat = request.args.get('seat')
-            record = backend_module._type_record(
+            record = views_module.type_record(
                 data, type_name, int(number),
                 seat=int(seat) if seat and seat.isdigit() else None)
             return jsonify({'program': replay.program_view(record)})

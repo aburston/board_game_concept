@@ -17,6 +17,7 @@ The words are also chosen here rather than in the renderer: a state of 1 is
 
 from ..domain import Empty, UnitType, budget, placement
 from ..domain.sprites import drawn_as, numbers_among_types, sprite_for
+from ..service.errors import GameError
 
 # what the stored numbers mean, said the way a player says them
 DIRECTION_WORDS = {
@@ -382,3 +383,28 @@ def placement_view(player_number, players, board):
     """
     return placement.area(player_number, list(players),
                           board.size_x, board.size_y)
+
+
+def type_record(game, type_name, player_number, seat=None):
+    """The stored record of a type this session may read the program of.
+
+    A player reads their own types; a session that sees everything reads
+    any. An enemy's is never read by a player: contact discloses a type's
+    attack, health and energy and nothing of how it thinks, which is why a
+    seat's game holds no enemy program to begin with.
+
+    Two seats may each hold a type of one name, as two stock armies do, so
+    a session that sees everything may say whose it means with `seat`. A
+    player's `seat` is ignored: theirs is the only one they may read.
+    """
+    players = game.getPlayers() or {}
+    if game.seesEverything():
+        owners = sorted(players) if seat is None else [
+            number for number in sorted(players) if number == seat]
+    else:
+        owners = [player_number] if player_number in players else []
+    for number in owners:
+        record = (players[number].get('types') or {}).get(type_name)
+        if record is not None:
+            return record
+    raise GameError(f"there is no type of yours called {type_name}")

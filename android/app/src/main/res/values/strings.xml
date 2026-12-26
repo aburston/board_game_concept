@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Board Game Concept</string>
+    <string name="licences">Licences</string>
+    <string name="starting">Starting the game…</string>
+    <string name="not_started">The game could not be started.\n\n%1$s</string>
+</resources>

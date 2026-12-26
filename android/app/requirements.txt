@@ -1,0 +1,15 @@
+# What the server inside the app runs, and nothing else. Installed with
+# --no-deps, so everything is named: a package that starts needing another
+# fails the build's own launch test rather than quietly bringing it along.
+# `requests` and what it brings, and `segno`, are the command line's and are
+# left out - tests/test_embedded_server.py holds the server to that.
+Flask==3.1.2
+Werkzeug==3.1.4
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+itsdangerous==2.2.0
+click==8.3.1
+blinker==1.9.0
+PyYAML==6.0.3
+# the parser and emitter in C that PyYAML uses where it finds them
+chaquopy-libyaml==0.2.5

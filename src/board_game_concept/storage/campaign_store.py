@@ -49,7 +49,7 @@ class CampaignStore:
         if base_path is None:
             # imported here rather than at the top: `cli.session` imports
             # the storage modules, so a module-level import would be a cycle
-            from ..cli.session import default_base_path
+            from .deployment import default_base_path
             base_path = default_base_path()
         self.base_path = base_path
 
@@ -207,7 +207,7 @@ def make_campaign_store(backend=None, base_path=None):
     """The campaign store for this backend: the one that drives the
     deployment's games and accounts drives its campaigns."""
     if backend is None:
-        from ..cli.session import default_backend
+        from .deployment import default_backend
         backend = default_backend()
     if backend == 'yaml':
         return YamlCampaignStore(base_path)

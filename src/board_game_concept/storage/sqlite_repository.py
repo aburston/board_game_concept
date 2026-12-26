@@ -64,7 +64,7 @@ class SqliteGameRepository(GameRepository):
         if base_path is None:
             # imported here rather than at the top: `cli.session` imports
             # this module, so a module-level import would be a cycle
-            from ..cli.session import default_base_path
+            from .deployment import default_base_path
             base_path = default_base_path()
         self.gameno = gameno
         self.root = os.path.join(base_path, 'games', f'_{gameno}')
