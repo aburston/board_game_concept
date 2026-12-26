@@ -24,7 +24,12 @@ plain files - so it can be put in one installable file that is the game.
 - **The APK is built by CI.** A workflow builds it on every push and keeps it
   as a downloadable artifact, signed with one fixed key so that a newer build
   installs over an older one without losing the campaign.
-- **A README section** on getting the APK onto a phone.
+- **One link that is always the current build.** Every push to `master`
+  publishes the APK on a GitHub release at an address that does not change,
+  so a phone downloads the bare file with one tap: no GitHub account, no
+  archive to unpack, nothing that expires.
+- **A README section** on getting the APK onto a phone, carrying that link
+  and a QR code of it.
 - Not in this change: hosting a game for other phones from the app, joining
   somebody else's server from the app, the Play Store, and iOS. Termux
   remains the way to host from a phone.

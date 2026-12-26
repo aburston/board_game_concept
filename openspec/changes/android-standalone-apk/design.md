@@ -92,6 +92,26 @@ key and is another change.
 SDK): `./gradlew assembleDebug`, upload the APK. Separate so that a broken
 Android build does not turn the Python suite red.
 
+**A rolling release, `android-latest`, for the link.** On a push to `master`
+the workflow, after the build succeeds, replaces the one asset of a release
+tagged `android-latest`, so the address is always
+`https://github.com/aburston/board_game_concept/releases/download/android-latest/board-game-concept.apk`.
+The repository is public, so that needs no login. The job needs
+`contents: write`, and only that job is given it. *Instead of* a release per
+version tag, which needs somebody to tag and has nothing to offer until they
+do; versioned releases can be added beside it later without moving the link.
+*Instead of* the Actions artifact alone, which needs a GitHub login, arrives
+as a zip and expires - it is kept, for builds of other branches.
+
+**The README's QR code is a committed SVG**, drawn once with `segno` (already
+a dependency) from that fixed address. It never needs redrawing because the
+address never changes.
+
+**The app says which build it is.** `versionName` carries the short commit
+hash and `versionCode` the workflow's run number, so a newer build always
+installs over an older one and "which one have I got" has an answer under
+the app's entry in Android's settings.
+
 ## Risks / Trade-offs
 
 - [`hashlib.scrypt` or another stdlib piece is missing from the embedded
@@ -111,6 +131,11 @@ Android build does not turn the Python suite red.
   when the build's asset hash changes; checked by the update task.
 - [The page has keyboard-only actions] → audited on a phone; fixes go into
   the page, where a browser on a phone gains them too.
+- [A rolling release moves its tag, which some tooling dislikes] → nothing
+  in this repository reads tags; accepted.
+- [A broken build is published to everybody with the link] → only a build
+  that succeeded is published, and the Python suite is not a gate on it;
+  accepted while the audience is the author and friends.
 - [The APK is ~25-40 MB] → accepted; it is an interpreter.
 
 ## Open Questions

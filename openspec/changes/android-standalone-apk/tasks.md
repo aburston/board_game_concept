@@ -31,9 +31,11 @@
 
 - [ ] 5.1 Commit a keystore under `android/` and sign debug and release builds with it. Verified by: two builds from two clean checkouts install over each other.
 - [ ] 5.2 Add `.github/workflows/android.yml` building the APK on push and uploading it. Verified by: an APK can be downloaded from a run.
-- [ ] 5.3 Install a build, win a level, install a later build over it. Verified by: the level is still won.
+- [ ] 5.3 On a push to `master`, publish the built APK as `board-game-concept.apk` on the `android-latest` release, replacing the one before, with `contents: write` on that job only. Verified by: the fixed address downloads the new build in a browser that is not signed in to GitHub, and a push to another branch leaves it alone.
+- [ ] 5.4 Set `versionCode` from the run number and `versionName` from the commit. Verified by: Android's app info shows the commit of the installed build.
+- [ ] 5.5 Install a build, win a level, install a later build over it. Verified by: the level is still won.
 
 ## 6. Documentation
 
-- [ ] 6.1 Add "Playing on an Android phone" to the README: where the APK is, how to allow its install, what it does and does not do, and that Termux is still how to host. Verified by: a person following only that section gets the game running.
+- [ ] 6.1 Add "Playing on an Android phone" to the README: the release link and a committed QR code of it (drawn with `segno`), how to allow its install, what it does and does not do, and that Termux is still how to host. Verified by: a person following only that section gets the game running on a phone that has never had it, and the QR code scans to the link.
 - [ ] 6.2 Record in `SPEC_COVERAGE.md` anything the app does not yet do that its spec says. Verified by: the entry exists, or the spec is met.

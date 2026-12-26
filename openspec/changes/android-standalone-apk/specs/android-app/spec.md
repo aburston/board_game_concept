@@ -134,3 +134,34 @@ installs over any earlier one.
 
 - **WHEN** a build from one commit is installed and then a build from a later commit
 - **THEN** the second installs over the first
+
+### Requirement: The Current Build Has One Lasting Address
+
+The current build of the default branch SHALL be published at one address
+that does not change from build to build. Following it on a phone SHALL
+download the installable file itself - not an archive holding it - without
+signing in to anything, and it SHALL NOT stop working with age. The README
+SHALL give that address, as a link and as a QR code of it, with what a person
+has to allow on a phone to install from it.
+
+A build of any other branch SHALL NOT replace what that address gives.
+
+#### Scenario: Followed on a clean phone
+
+- **WHEN** a person who has no GitHub account opens the address in a phone's browser
+- **THEN** the installable file is downloaded, and tapping it offers to install the app
+
+#### Scenario: A newer build
+
+- **WHEN** a commit is pushed to the default branch and its build succeeds
+- **THEN** the same address gives the build of that commit
+
+#### Scenario: A push to another branch
+
+- **WHEN** a commit is pushed to a branch that is not the default branch
+- **THEN** the address still gives the default branch's build
+
+#### Scenario: A build that fails
+
+- **WHEN** a commit is pushed to the default branch and its build fails
+- **THEN** the address still gives the last build that succeeded
