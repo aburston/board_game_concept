@@ -69,7 +69,11 @@ const stop = () => shell('am', 'force-stop', APP);
 async function open(device) {
   const began = Date.now();
   launch();
-  const view = await device.webView({ pkg: APP }, { timeout: 90000 });
+  // by its process, since the page of one just stopped is still listed
+  const view = await until(() => {
+    const pid = Number(shell('pidof', APP).trim());
+    return device.webViews().find((each) => each.pid() === pid);
+  }, 'the app to have a page', 90000);
   const page = await view.page();
   await until(() => page.evaluate(
     () => window.location.hash.startsWith('#/campaign')
