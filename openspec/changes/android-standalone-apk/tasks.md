@@ -1,0 +1,39 @@
+# Tasks
+
+## 1. Spike: prove it runs
+
+- [ ] 1.1 Make a throwaway Chaquopy project that pip-installs this repository, starts `create_app` on `127.0.0.1` and loads it in a WebView. Verified by: the sign-in page is drawn on a phone or emulator.
+- [ ] 1.2 In the spike, register an account, sign in and fight the longest campaign level. Verified by: it resolves, `hashlib.scrypt` works, and the time it took is written into design.md.
+- [ ] 1.3 Record the Python version, minimum Android version and any dependency that needed pinning in design.md, closing its open question. Verified by: design.md has no open question.
+
+## 2. The embedded server
+
+- [ ] 2.1 Add `src/board_game_concept/http/embedded.py` with `start(home)`: serves the app on `127.0.0.1:45679` from a daemon thread and returns its URL. Verified by: a pytest that starts it against a temporary directory and fetches `/`.
+- [ ] 2.2 Have `start` make the local player on first use and return a fresh session token each call. Verified by: pytest - the token reads the campaign; a second `start` on the same directory returns the same account with its progress; the account is an ordinary player.
+- [ ] 2.3 Make a start that cannot bind raise an error whose message says the port is in use. Verified by: pytest with the port already held.
+- [ ] 2.4 Describe the module in `MODULE_DESCRIPTION.md`. Verified by: the entry exists.
+
+## 3. The Android project
+
+- [ ] 3.1 Add `android/` with the Gradle wrapper, Chaquopy, `arm64-v8a` (and `x86_64` for debug), pip-installing the repository root, with package data extracted. Verified by: `./gradlew assembleDebug` produces an APK.
+- [ ] 3.2 Write the activity: start Python, call `embedded.start` with the app's files directory, set the `bgc_session` cookie, load the URL in a full-screen WebView with JavaScript and DOM storage on. Verified by: the app opens on the campaign with no sign-in screen.
+- [ ] 3.3 Add the manifest and network security config: `INTERNET` only, cleartext to `127.0.0.1` only. Verified by: the installed app lists no runtime permissions, and the game is not reachable from another device.
+- [ ] 3.4 Show a start failure on screen with its reason. Verified by: with port 45679 held by another app, the screen says so.
+- [ ] 3.5 Map the back action to the WebView's history, leaving the app from the first screen. Verified by: back from a level shows the map; back from the map leaves.
+- [ ] 3.6 Add an app name and launcher icon drawn from the page's favicon. Verified by: the icon is on the home screen.
+
+## 4. Touch
+
+- [ ] 4.1 Play the first chapter on a phone with no keyboard and list every action that could not be done. Verified by: the list is in this change's directory, empty or not.
+- [ ] 4.2 Give each listed action a touch control in the page. Verified by: the list replayed on a phone, and the existing browser tests still pass.
+
+## 5. Signing and CI
+
+- [ ] 5.1 Commit a keystore under `android/` and sign debug and release builds with it. Verified by: two builds from two clean checkouts install over each other.
+- [ ] 5.2 Add `.github/workflows/android.yml` building the APK on push and uploading it. Verified by: an APK can be downloaded from a run.
+- [ ] 5.3 Install a build, win a level, install a later build over it. Verified by: the level is still won.
+
+## 6. Documentation
+
+- [ ] 6.1 Add "Playing on an Android phone" to the README: where the APK is, how to allow its install, what it does and does not do, and that Termux is still how to host. Verified by: a person following only that section gets the game running.
+- [ ] 6.2 Record in `SPEC_COVERAGE.md` anything the app does not yet do that its spec says. Verified by: the entry exists, or the spec is met.

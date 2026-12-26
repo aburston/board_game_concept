@@ -1,0 +1,119 @@
+# Design
+
+## Context
+
+The game is a Flask app (`http/app.py`) serving a JSON contract and a static
+page with no build step. Its dependencies are Flask, PyYAML, requests and
+segno; nothing in `src/` needs a compiler. Storage is SQLite files under
+`$BOARD_GAME_HOME`, or the working directory. Package data - `schema.sql`,
+`accounts.sql`, `unit.h`, the campaign YAML, `static/` - is opened by path
+beside the module that uses it. The campaign requires a usable account
+(`campaign_routes.py`), and the page signs in with a `bgc_session` cookie.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One APK, sideloaded, that plays the campaign offline.
+- No fork: the app runs the same package and the same page, unmodified.
+- Everything Python is testable on a desktop without an Android toolchain.
+
+**Non-Goals:**
+
+- Hosting for or joining other devices, the Play Store, iOS.
+- A native interface. The page is the interface.
+- Speed. Resolving a fight in CPython on a phone is expected to be slower
+  than on a laptop; it is measured (task 1) and only acted on if it is bad.
+
+## Decisions
+
+**Embed Python with Chaquopy, in an ordinary Gradle project under
+`android/`.** It is a Gradle plugin on Maven Central, builds in minutes with
+a stock Android SDK, and installs this repository with pip at build time.
+*Instead of* python-for-android/Buildozer, which compiles CPython with the
+NDK on every clean build and is hard to keep green in CI, and *instead of*
+Pyodide, which has no server for the page to be a client of.
+
+**A real server on loopback, and a WebView pointed at it.** The activity
+starts Python, calls `embedded.start(home)`, and loads the address it
+returns. *Instead of* answering the WebView's requests in-process through
+`shouldInterceptRequest`, which would need no socket but is not given the
+body of a POST, so the contract cannot be served through it.
+
+**A fixed port, 45679.** The page's `localStorage` (volume, what has been
+seen) is keyed by origin, and an origin includes the port: a port picked
+fresh each launch would forget both each launch. One above `bgcapiserver`'s
+so that a Termux server on the same phone does not collide. If it is taken
+the app says so (see the spec) rather than moving.
+
+**`http/embedded.py` owns everything that is not Android.** One function:
+given a home directory, set `BOARD_GAME_HOME`, build the app with
+`create_app`, serve it with Werkzeug's `make_server(..., threaded=True)` on a
+daemon thread bound to `127.0.0.1`, make the local player if there is none,
+mint a session token, and return `(url, token)`. It uses
+`service.accounts.register` and `mint_token` as they are - no new route, no
+special account kind. The Kotlin side is then about eighty lines: start
+Python, call this, put the token in the WebView's cookie jar as
+`bgc_session`, load the URL, handle back, show an error.
+
+**The local player's password is random, kept nowhere, and never used.** The
+app mints a fresh token each launch from the account itself, which only code
+running inside the app can do. Signing out in the page is undone by the next
+launch. *Instead of* a flag that turns authentication off, which would be a
+second way for the server to behave.
+
+**Package data is extracted, not read from the zip.** Chaquopy imports from
+an archive; the package opens its data by filesystem path. `extractPackages`
+for `board_game_concept` (and Flask, should it need it) puts real files where
+`__file__` says they are. *Instead of* rewriting every reader onto
+`importlib.resources`, which is a wider change than this one needs.
+
+**WebView settings the page depends on:** JavaScript on, DOM storage on
+(`localStorage`), media playback without a gesture left off (the page already
+waits for a press), and a network security config allowing cleartext to
+`127.0.0.1` only. `INTERNET` is the one permission - a loopback socket needs
+it - and it is not one the user is asked for.
+
+**One ABI, `arm64-v8a`,** plus `x86_64` in debug builds for emulators. Every
+phone that can run a current Android is arm64, and each ABI adds a copy of
+the interpreter.
+
+**Signing: one keystore committed under `android/`, used for every build.**
+An APK signed by a different key will not install over an earlier one, and
+uninstalling deletes the campaign; CI's default debug key is different on
+every runner. The keystore is not a secret and is documented as not one: it
+proves only that two builds came from this repository's build, which is all
+that sideloading needs. *Instead of* a repository secret, which forks and a
+local build would not have, and which would give them APKs that cannot
+update each other. A Play Store release, if there ever is one, takes a real
+key and is another change.
+
+**CI: a separate workflow**, `android.yml`, on `ubuntu-latest` (which has the
+SDK): `./gradlew assembleDebug`, upload the APK. Separate so that a broken
+Android build does not turn the Python suite red.
+
+## Risks / Trade-offs
+
+- [`hashlib.scrypt` or another stdlib piece is missing from the embedded
+  interpreter] → Task 1 is a spike that proves a sign-in and a fight inside
+  an APK before anything else is written. If scrypt is absent, Werkzeug's
+  pbkdf2 method is the fallback for the local account.
+- [PyYAML or MarkupSafe has no Android wheel for the chosen Python] → both
+  run pure-Python; the spike settles which Python version to pin.
+- [A fight is slow on a phone] → measured in the spike on the longest
+  campaign level. Not addressed in this change unless it is unplayable.
+- [Android stops the process in the background] → nothing is held in memory
+  that matters: every commit is in SQLite before it is answered, and the
+  activity restarts the server when it is recreated.
+- [Any app on the phone can connect to a loopback port] → it would still need
+  a session token, which is in the WebView's private cookie jar. Accepted.
+- [Extracted package data is stale after an update] → Chaquopy re-extracts
+  when the build's asset hash changes; checked by the update task.
+- [The page has keyboard-only actions] → audited on a phone; fixes go into
+  the page, where a browser on a phone gains them too.
+- [The APK is ~25-40 MB] → accepted; it is an interpreter.
+
+## Open Questions
+
+- Which Python version Chaquopy is pinned to - whichever the spike shows has
+  wheels for every dependency, 3.10 or later.
