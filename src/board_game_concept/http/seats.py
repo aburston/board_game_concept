@@ -7,7 +7,7 @@ game's own repository says which numbers exist, and this never writes to it.
 
 from flask import jsonify
 
-from ..cli import session as session_module
+from ..storage import deployment
 from ..service import accounts
 from ..service.errors import AccountError, GameDataError
 from .auth import authenticated, error_response, require_account, store
@@ -17,7 +17,7 @@ def register_routes(app):
     """Mount the seat routes on this app."""
 
     def _repository(gameno):
-        return session_module.make_repository(
+        return deployment.make_repository(
             gameno, backend=app.config['BACKEND'],
             base_path=app.config['BASE_PATH'])
 

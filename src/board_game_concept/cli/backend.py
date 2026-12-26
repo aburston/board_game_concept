@@ -254,7 +254,8 @@ class LocalSession(Session):
 
     def getProgram(self, type_name):
         return replay.program_view(
-            _type_record(self._game, type_name, self.player_number))
+            views_module.type_record(
+                self._game, type_name, self.player_number))
 
     def turnNumbers(self):
         return list(self._game.repository.turn_numbers())
@@ -537,31 +538,6 @@ class HttpSession(Session):
     def _eliminated_from(players):
         return {number for number, info in players.items()
                 if info.get('status') == 'eliminated'}
-
-
-def _type_record(game, type_name, player_number, seat=None):
-    """The stored record of a type this session may read the program of.
-
-    A player reads their own types; a session that sees everything reads
-    any. An enemy's is never read by a player: contact discloses a type's
-    attack, health and energy and nothing of how it thinks, which is why a
-    seat's game holds no enemy program to begin with.
-
-    Two seats may each hold a type of one name, as two stock armies do, so
-    a session that sees everything may say whose it means with `seat`. A
-    player's `seat` is ignored: theirs is the only one they may read.
-    """
-    players = game.getPlayers() or {}
-    if game.seesEverything():
-        owners = sorted(players) if seat is None else [
-            number for number in sorted(players) if number == seat]
-    else:
-        owners = [player_number] if player_number in players else []
-    for number in owners:
-        record = (players[number].get('types') or {}).get(type_name)
-        if record is not None:
-            return record
-    raise GameError(f"there is no type of yours called {type_name}")
 
 
 class _HttpBoard:

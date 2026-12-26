@@ -144,7 +144,7 @@ def make_account_store(backend=None, base_path=None):
     way to ask for one of each - a deployment is one thing or the other, and a
     mixed one would be two answers to the question of where its state lives.
 
-    The backend name is the one `cli/session.py` resolves for games, so
+    The backend name is the one `deployment.py` resolves for games, so
     `--backend` and `BOARD_GAME_BACKEND` steer both without being asked twice.
     """
     # imported here because each implementation imports this module for the

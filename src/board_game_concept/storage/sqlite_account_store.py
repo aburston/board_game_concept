@@ -19,8 +19,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..domain import account as account_rules
 from ..domain.account import Account, Kind
-from ..cli.session import default_base_path
 from .account_store import AccountStore
+from .deployment import default_base_path
 from .lock import GameIsBusy
 
 
