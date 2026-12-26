@@ -260,6 +260,13 @@ async function main() {
   assert.deepEqual(await wins(page), before);
   picture('opened-again');
   say('signed out and stopped, it opens signed in with everything still won');
+  const inFront = () => shell('dumpsys', 'activity', 'activities')
+    .split('\n').some((line) => /ResumedActivity/.test(line)
+      && line.includes(APP));
+  assert.ok(inFront(), 'the app is not in front');
+  shell('input', 'keyevent', 'KEYCODE_BACK');
+  await until(() => !inFront(), 'back to leave the app');
+  say('back leaves the app from its first screen');
 
   // --- a newer build over it
   adb('install', '-r', second);

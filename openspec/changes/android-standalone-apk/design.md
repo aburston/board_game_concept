@@ -187,9 +187,10 @@ runtime copies it as it starts.
   the page, where a browser on a phone gains them too.
 - [A rolling release moves its tag, which some tooling dislikes] → nothing
   in this repository reads tags; accepted.
-- [A broken build is published to everybody with the link] → only a build
-  that succeeded is published, and the Python suite is not a gate on it;
-  accepted while the audience is the author and friends.
+- [A broken build is published to everybody with the link] → only a build that
+  succeeded, and whose twin was driven through the whole campaign on an
+  emulator, is published. The Python suite is not a gate on it; accepted while
+  the audience is the author and friends.
 - [A dependency of Flask starts needing one of the left-out packages] → the
   import-blocking test fails on the desktop before a phone sees it.
 - [The list of libraries bundled inside the interpreter is incomplete] →
@@ -204,4 +205,8 @@ runtime copies it as it starts.
 - Python 3.13, with Chaquopy 17.2.0 and the Android Gradle plugin 8.13.2:
   the newest Python for which PyYAML and MarkupSafe both have Chaquopy wheels.
 - Android 7 (API 24) or later, which is what that Python needs.
-- @@TIME@@
+- Every level of Basics and Workshop resolves on an emulator (x86_64, hardware
+  accelerated, on a CI runner) in at most about 260 ms, turn for turn as on a
+  desktop, and the app opens in 4 to 10 seconds there. A phone will be slower;
+  the times on one are still to be taken, and nothing suggests they matter.
+- `hashlib.scrypt` is there: the local account's password is hashed with it.
