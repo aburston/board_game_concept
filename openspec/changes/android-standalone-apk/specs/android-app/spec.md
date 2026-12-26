@@ -165,3 +165,59 @@ A build of any other branch SHALL NOT replace what that address gives.
 
 - **WHEN** a commit is pushed to the default branch and its build fails
 - **THEN** the address still gives the last build that succeeded
+
+### Requirement: The App Carries The Notices Of What It Contains
+
+The installable file SHALL contain a notices file naming every third-party
+component distributed in it, each with its licence and the copyright notice
+and licence text that licence requires to accompany a copy, and the game's
+own licence. The notices SHALL be readable on the phone from the installed
+app, with no network, and SHALL be published beside the installable file
+wherever that is published.
+
+#### Scenario: Read on the phone
+
+- **WHEN** a person asks the installed app for its licences, in aeroplane mode
+- **THEN** the notices are shown, naming each component and giving its licence text
+
+#### Scenario: What is named
+
+- **WHEN** the notices of a build are read
+- **THEN** they name the interpreter, the libraries bundled with it, the embedding runtime and every Python package in that build
+
+#### Scenario: Beside the download
+
+- **WHEN** a build is published at the lasting address
+- **THEN** the notices for that build are published with it
+
+### Requirement: The Notices Are Made From The Build
+
+The notices SHALL be made from what the build actually put in the
+installable file, not from a list kept by hand. A build SHALL fail rather
+than produce an installable file containing a third-party package the
+notices do not cover.
+
+#### Scenario: A component with no notice
+
+- **WHEN** a build would include a third-party package for which no licence text can be found
+- **THEN** the build fails and names the package
+
+### Requirement: The App Contains Only What It Runs
+
+The installable file SHALL NOT contain a third-party package the app does not
+use. In particular it SHALL NOT contain the HTTP client the command-line
+roles use, the certificate bundle that client brings with it, or the QR code
+library the server's terminal banner uses.
+
+The game's server SHALL start and serve the whole contract with those
+packages absent.
+
+#### Scenario: What is in the file
+
+- **WHEN** the installable file is built
+- **THEN** it contains none of `requests`, `certifi`, `urllib3`, `idna`, `charset-normalizer` or `segno`
+
+#### Scenario: The server without them
+
+- **WHEN** the server the app runs is started where none of those packages can be imported
+- **THEN** it starts, and a campaign step can be fought to its end

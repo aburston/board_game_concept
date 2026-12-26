@@ -28,6 +28,16 @@ plain files - so it can be put in one installable file that is the game.
   publishes the APK on a GitHub release at an address that does not change,
   so a phone downloads the bare file with one tap: no GitHub account, no
   archive to unpack, nothing that expires.
+- **The APK carries the notices of what is in it.** Shipping an APK is
+  redistributing the interpreter and the libraries in binary form, which
+  `pip install` never did, and their licences ask that their notices travel
+  with them. The APK holds one notices file naming every component in it
+  with its licence text, readable on the phone and published beside the APK.
+- **The APK holds only what the app runs.** `requests` (with `certifi`,
+  `urllib3`, `idna` and `charset-normalizer`) is the command-line roles'
+  HTTP client and `segno` draws a terminal banner; the app uses neither and
+  ships neither. That also keeps the one weak-copyleft component, `certifi`
+  (MPL-2.0), out of what is distributed.
 - **A README section** on getting the APK onto a phone, carrying that link
   and a QR code of it.
 - Not in this change: hosting a game for other phones from the app, joining
@@ -67,6 +77,10 @@ operations that exist)
 - The web page may need touch equivalents for anything in the campaign that
   is keyboard-only today; an audit is a task, and what it finds is fixed in
   the page for every browser, not for the app alone.
+- `default_base_path` and `HOME_ENV` move from `cli/session.py` to a module
+  below `cli/`. Today `storage/sqlite_account_store.py` imports them from
+  `cli/`, which is a layer above it and drags `requests` into the server;
+  the names stay importable from `cli/session.py`, so nothing else changes.
 - New build-time dependencies, for the APK only: the Android SDK, the Android
   Gradle plugin and Chaquopy. `pip install .` and its dependencies are
   unchanged.
