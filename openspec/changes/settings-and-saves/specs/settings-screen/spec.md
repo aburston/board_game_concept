@@ -61,26 +61,27 @@ beneath where it was.
 - **WHEN** settings has been opened and closed by its button, on a level opened from the map, and the player goes back
 - **THEN** the map is shown
 
-### Requirement: Settings Holds The Sound And The Saves
+### Requirement: Settings Holds The Sound And The Save Being Played
 
 Settings SHALL hold the volume controls that `game-sound` describes and, for an
-account that has a campaign, the saves that `campaign-saves` describes. Each
-SHALL work whether or not the other can.
+account that has a campaign, which save is being played, how far it has got, a way
+to choose another and a way to clear it. Each part SHALL work whether or not the
+other can. Over the screen where a save is chosen it SHALL hold the sound alone.
 
 #### Scenario: A player
 
 - **WHEN** a player opens settings
-- **THEN** it shows the volume of the music and of the effects, the switch for all sound, and three saves
+- **THEN** it shows the volume of the music and of the effects, the switch for all sound, and the save being played with its level and stars
 
 #### Scenario: The observer
 
 - **WHEN** the observer opens settings
-- **THEN** it shows the sound and no saves
+- **THEN** it shows the sound and no save
 
 #### Scenario: The server does not answer
 
 - **WHEN** settings is opened while the server cannot be reached
-- **THEN** the volume can be changed, and where the saves would be it says they cannot be read
+- **THEN** the volume can be changed, and where the save would be it says it cannot be read
 
 ### Requirement: Settings Fits The Window
 
@@ -90,8 +91,8 @@ be cut off.
 
 #### Scenario: On a phone
 
-- **WHEN** settings is opened in a window of 360 by 640 with three saves begun
-- **THEN** the volume, all three saves and the way to close are in view
+- **WHEN** settings is opened in a window of 360 by 640
+- **THEN** the volume, the save and the way to close are in view
 
 #### Scenario: Asking before clearing
 
@@ -107,4 +108,4 @@ pressing it did.
 #### Scenario: From the keyboard
 
 - **WHEN** a player uses only the keyboard
-- **THEN** they can open settings, change both volumes, begin, play and clear a save, and close it
+- **THEN** they can open settings, change both volumes, go to choose another save, clear the one being played, and close it

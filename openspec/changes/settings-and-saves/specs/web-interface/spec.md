@@ -22,32 +22,33 @@ seat SHALL lead to where a player arrives.
 #### Scenario: By its address
 
 - **WHEN** the lobby's address is opened on a server that does not offer multiplayer
-- **THEN** the furthest level open to the player is shown
+- **THEN** the player is where a save is chosen
 
 ## MODIFIED Requirements
 
 ### Requirement: A Player Arrives In The Campaign
 
 A player who signs in, or opens the interface at no particular address, SHALL
-arrive at the furthest level of Basics or Workshop open to them, or at the map
-once the last of Workshop is won. The observer and
+arrive where a save is chosen, and from there at the furthest level of Basics or
+Workshop open in the save they choose, or at the map
+once the last of Workshop is won in it. The observer and
 the administrator SHALL arrive in the lobby. An address that names a screen
 SHALL open that screen. Where multiplayer is offered the campaign SHALL offer the
 way to the lobby and the lobby the way to the campaign.
 
 #### Scenario: A new player
 
-- **WHEN** a player signs in for the first time
+- **WHEN** a player signs in for the first time and chooses a save
 - **THEN** the first level of Basics is shown
 
 #### Scenario: A returning player
 
-- **WHEN** a player who has won three levels of Workshop signs in
+- **WHEN** a player who has won three levels of Workshop in a save chooses it
 - **THEN** the fourth is shown, whatever they have won of Basics
 
 #### Scenario: A player who has won them all
 
-- **WHEN** a player who has won the last level of Workshop signs in
+- **WHEN** a player who has won the last level of Workshop in a save chooses it
 - **THEN** the map is shown, at Freeplay
 
 #### Scenario: The administrator and the observer

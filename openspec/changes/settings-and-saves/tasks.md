@@ -31,10 +31,10 @@ the saves (2 and 3), and the screen (4 and 5, of which 5 needs 3).
 - [ ] 4.4 Fit it to the window. Verified by: a walk at 360 by 640, 640 by 360, 900 by 480 and 1280 by 800, and screenshots looked at for each.
 - [ ] 4.5 Rewrite the README's Sound section and the entry for `sound-control.js` in `MODULE_DESCRIPTION.md`. Verified by: neither speaks of a speaker button, and a search of the source and the docs finds no other that does.
 
-## 5. Saves on the settings screen
+## 5. Choosing a save
 
-- [ ] 5.1 Show the three saves, and play or begin one, waiting for changes not yet kept. Verified by: a walk that begins save 2, wins a level, goes back to save 1 and finds each at its own level with its own stars, and the observer shown no saves.
-- [ ] 5.2 Clear a save after its question. Verified by: a walk that keeps it, then clears another and then the one being played, by touch and from the keyboard alone, and finds the volume unchanged.
+- [ ] 5.1 Open on the screen where a save is chosen, play or begin one from it, and lead back to it from the map and settings, with changes not yet kept waited for. Verified by: a walk that begins save 2, wins a level, drops out, plays save 1 and finds each at its own level with its own stars, reloads a level and stays on it, and the observer shown no saves. The walks that arrived at a level now choose a save first.
+- [ ] 5.2 Clear a save after its question, any where a save is chosen and the one being played from settings. Verified by: a walk that keeps it, then clears another and then the one being played, by touch and from the keyboard alone, and finds the volume unchanged.
 - [ ] 5.3 Send the game's id with every campaign request, and when it is refused say so and load the save being played. Verified by: a walk with two tabs, one changing saves and one clearing, in which the other tab changes nothing.
 - [ ] 5.4 Keep what cards have been shown as new by game. Verified by: a walk in which a cleared save shows them as new again, and one that starts with the old key and does not.
 - [ ] 5.5 Say what a reader needs of the list, the question and what was done. Verified by: the walks read the names of the controls and what is announced.
@@ -43,7 +43,7 @@ the saves (2 and 3), and the screen (4 and 5, of which 5 needs 3).
 ## 6. The whole
 
 - [ ] 6.1 Play from an account kept by the version before, on each backend: update, find it as save 1, begin save 2, restart the server, and clear save 1. Verified by: a test that starts from files written by that version.
-- [ ] 6.2 In `android/drive.cjs`, open settings, begin a second save, close and reopen the app, change back, clear one, and close settings with the phone's back. Verified by: the drive passes in the Android workflow.
+- [ ] 6.2 In `android/drive.cjs`, open settings, choose a save when it opens, begin a second, close and reopen the app, change back, clear one, and close settings with the phone's back. Verified by: the drive passes in the Android workflow.
 - [ ] 6.3 Add the new and changed requirements to `SPEC_COVERAGE.md`. Verified by: every one names the test that holds it, or says that none does.
 - [ ] 6.4 Run the Python suite on both backends, flake8 and `openspec validate settings-and-saves --strict`. Verified by: all pass.
 

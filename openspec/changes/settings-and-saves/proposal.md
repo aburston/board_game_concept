@@ -24,16 +24,19 @@ Android app does not offer at all.
 
 - An account has **three saves**, each a whole campaign of its own: levels won,
   stars and best scores for every level, army, formations and kept fights.
-- Settings lists them, each with the level reached and the stars earned, and
-  marks the one being played. A player can **play** another, or **begin** a new
-  game in an empty one. The others stay exactly as they were left.
+- **The game opens on a screen that asks which to play**, showing each save's
+  level reached and stars earned. Choosing one plays on from there; choosing an
+  empty one begins a new game. A player can leave it at any time and choose
+  another, and the others stay exactly as they were left.
+- The map and settings both lead back to that screen.
 - Saves are kept as they are played. There is nothing to press to save.
 - The campaign an account has today becomes its first save, with nothing lost.
 
 **Clearing**
 
-- Any save can be **cleared**, after a second press that says what will be lost.
-  Clearing the one being played starts it again at the first level of Basics.
+- Any save can be **cleared**, from the screen that lists them, or from settings for
+  the one being played, after a second press that says what will be lost.
+  Clearing from settings starts that save again at the first level of Basics.
   There is no undo.
 - Clearing never touches the other saves, the volume, the account, or
   multiplayer games.
@@ -44,10 +47,10 @@ Android app does not offer at all.
   screen leads to the campaign. The browser version keeps it. Turning it on
   again in the app later is one setting; no multiplayer code is removed.
 
-### Assumptions to check
+### Settled with the user
 
-- "Up to 3 saves" is taken as three separate games that save themselves, not as
-  snapshots of one game to go back to. The design says why.
+- The saves are three separate campaigns that save themselves, chosen between at
+  the beginning. They are not several saves of one campaign.
 - Clearing is one save at a time. There is no button that clears all three.
 
 Not in this change: naming or copying saves, moving them between devices,
@@ -60,7 +63,7 @@ undoing a clear, new sounds or music, and any other setting.
 - `settings-screen`: how settings is opened and closed, what is on it, and what
   happens to the screen beneath.
 - `campaign-saves`: an account's three saves - what each keeps, which is being
-  played, beginning, changing and clearing them.
+  played, choosing one when the game opens, leaving it for another, and clearing them.
 
 ### Modified Capabilities
 
@@ -69,7 +72,8 @@ undoing a clear, new sounds or music, and any other setting.
 - `campaign-progress`: an account has up to three campaigns, one of them being
   played, where it had one.
 - `web-interface`: settings during a fight, playback waiting behind it, and
-  multiplayer offered only where the server offers it.
+  multiplayer offered only where the server offers it. A player arrives where a
+  save is chosen.
 - `android-app`: the app offers no multiplayer.
 
 ## Impact
@@ -82,7 +86,7 @@ undoing a clear, new sounds or music, and any other setting.
 - **HTTP API**: three new routes under `/campaign/saves`, and an optional `save`
   on every campaign request. `GET /campaign` and the account's answers each gain
   a field; nothing served today is lost.
-- **Web interface**: a new `settings.js`; changes to `sound-control.js`, `app.js`,
+- **Web interface**: new `settings.js` and `saves.js`; changes to `sound-control.js`, `app.js`,
   `api.js`, `campaign.js`, `level.js`, `turns.js`, `sprites.js`, `style.css` and
   `index.html`.
 - **Android**: one argument in `http/embedded.py`; `android/drive.cjs` checks it.

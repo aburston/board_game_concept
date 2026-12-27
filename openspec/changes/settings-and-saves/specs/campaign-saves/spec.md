@@ -17,7 +17,7 @@ and everything the campaign shows, changes and fights SHALL be that save's.
 #### Scenario: A new account
 
 - **WHEN** an account reads its campaign for the first time
-- **THEN** save 1 is being played, at the first level of Basics, and saves 2 and 3 are empty
+- **THEN** it is save 1's, at the first level of Basics, and saves 2 and 3 are empty
 
 #### Scenario: A fourth
 
@@ -54,7 +54,7 @@ SHALL be the same after the game or the server is started again.
 #### Scenario: Closing the game
 
 - **WHEN** a player wins a level in save 2 and closes the game straight after the result is shown
-- **THEN** opening it again plays save 2, with that win and its stars
+- **THEN** opening it again shows save 2 as the one last played, with that win and its stars
 
 #### Scenario: Either backend
 
@@ -70,7 +70,7 @@ its stars out of those there are, for each chapter and in all.
 
 #### Scenario: Reading the list
 
-- **WHEN** a player whose save 1 has reached level 4 of Workshop opens settings while playing save 2
+- **WHEN** a player whose save 1 has reached level 4 of Workshop reads the list while playing save 2
 - **THEN** save 1 shows Workshop, level 4 and its stars, save 2 is marked as being played, and save 3 is shown as empty
 
 #### Scenario: A finished game
@@ -82,6 +82,44 @@ its stars out of those there are, for each chapter and in all.
 
 - **WHEN** what is kept of one save is damaged
 - **THEN** that save says so and can be cleared, and the others are listed and played as usual
+
+### Requirement: A Save Is Chosen When The Game Is Opened
+
+A player who opens the interface at no particular address, or signs in there,
+SHALL be asked which save to play before anything of a campaign is shown. All
+three SHALL be shown, each with the chapter and level it has reached and its
+stars, or as empty, and the one last played SHALL be marked and have the keyboard.
+
+#### Scenario: A new player
+
+- **WHEN** a player opens the game for the first time
+- **THEN** three empty saves are shown, and one press on any of them begins a game in it
+
+#### Scenario: A returning player
+
+- **WHEN** a player who last played save 2 opens the game
+- **THEN** all three saves are shown with how far each has got, and one press plays save 2 from the furthest level open in it
+
+#### Scenario: Reloading a level
+
+- **WHEN** the page is reloaded on a level
+- **THEN** that level is shown, in the save being played, and no save is asked for
+
+### Requirement: A Save Can Be Left For Another
+
+The map and settings SHALL each lead to the screen where a save is chosen.
+Leaving a save SHALL ask nothing and lose nothing, and coming back to that screen
+SHALL show what was won since.
+
+#### Scenario: Dropping out
+
+- **WHEN** a player wins a level in save 1, goes to the map and from there to the saves
+- **THEN** save 1 shows the new level reached and its stars, and either of the others can be chosen
+
+#### Scenario: Which save this is
+
+- **WHEN** a player is on the map
+- **THEN** it says the number of the save being played
 
 ### Requirement: Another Save Can Be Played
 
@@ -108,19 +146,20 @@ won.
 ### Requirement: A Save Can Be Cleared
 
 A player SHALL be able to clear any save that holds a game. Everything it held
-SHALL be gone and SHALL NOT be able to be read again. Clearing the save being
-played SHALL begin it again at the first level of Basics and show that level;
-clearing another SHALL leave it empty and the player where they are.
+SHALL be gone and SHALL NOT be able to be read again, and no other save SHALL be
+changed. Clearing the save being played from settings SHALL show the first level
+of Basics, begun again; clearing one where a save is chosen SHALL leave it empty
+and the player where they are.
 
 #### Scenario: Starting again
 
-- **WHEN** a player who has reached Freeplay clears the save they are playing
+- **WHEN** a player who has reached Freeplay clears the save they are playing from settings
 - **THEN** the first level of Basics is shown, every other level is locked, and there are no stars, types or kept fights
 
 #### Scenario: Clearing another save
 
-- **WHEN** a player playing save 1 clears save 3
-- **THEN** save 3 is empty and save 1 is still being played, unchanged
+- **WHEN** a player who last played save 1 clears save 3 where a save is chosen
+- **THEN** save 3 is shown as empty and save 1 is unchanged and still the one last played
 
 #### Scenario: What is not cleared
 
@@ -151,7 +190,7 @@ answer that keeps it SHALL be the one the keyboard is on.
 
 #### Scenario: Thinking better of it
 
-- **WHEN** the player answers that they will keep it, or closes settings
+- **WHEN** the player answers that they will keep it, or closes or leaves the screen that asks
 - **THEN** nothing is cleared
 
 ### Requirement: What Is Meant For One Save Is Not Done To Another
@@ -184,4 +223,4 @@ the one being played, with everything it had.
 #### Scenario: Updating the game
 
 - **WHEN** a player who has won all of Basics updates the server or the app and opens the game
-- **THEN** they are where they were, and settings shows that game as save 1 and two empty saves
+- **THEN** nothing they had is missing, and that game is shown as save 1, beside two empty saves

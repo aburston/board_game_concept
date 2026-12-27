@@ -103,11 +103,27 @@ refusing.
 Clearing an empty save is not an error. Stars come from the code that gives them
 to the map, so the two cannot disagree.
 
-**An unreadable save** is caught for the list alone. Where it is the one being
-played the campaign fails as it does today, and settings, which reads only the
-list, is how the player gets out of it.
+A save with nothing kept is `empty`, whether or not it is the one being played.
 
-### The screen
+**An unreadable save** is caught for the list alone. Where it is the one being
+played the campaign fails as it does today, and the screen where a
+save is chosen, which reads only the list, is how the player gets out of it.
+
+### Choosing a save
+
+**A screen of its own, `#/saves`, where a player arrives.** `#/` leads there
+instead of to the furthest level. It is drawn by `saves.js` from the list alone,
+so nothing of a campaign is read, or begun, before one is chosen. Choosing calls
+`play` and goes on to where that save has got to. An address of a level still
+opens it in the save being played: a reload is not a new beginning. The map has a
+link to it that says which save this is. *Instead of* going straight into the last
+save and changing from settings, as first planned: saves are separate campaigns,
+and the user wants the choice to be the first thing.
+
+It is not part of the map's music, which `soundtrack` gives to the map, a level
+and a replay.
+
+### The settings screen
 
 **A `<dialog>` opened with `showModal()`, in the page where the panel was.** It
 survives redraws beneath it as the panel does, and the browser makes the rest of
@@ -123,20 +139,22 @@ in a dialog, so each is given the check `inPanel` is today, renamed `inSettings`
 address; `popstate` closes the dialog, and the close button and `Escape` go back
 through it. The address does not change, so no `hashchange` fires and nothing is
 loaded. The app needs no Java for it: `goBack()` is what it already calls.
-Playing or clearing the current save replaces that entry with `#/` and loads.
+Going to choose a save, or clearing this one, replaces that
+entry with where it leads and loads.
 
 **A fight waits behind it by the wait it already has.** `seen()` in `turns.js`
 waits for "not hidden and settings not open". The turn comes back on the beat as
 it does from another tab. Music is not stopped, unlike in a hidden page, or there
 would be nothing to set its volume by.
 
-**A module of its own.** `settings.js` has the dialog, the button and the saves.
+**A module of its own.** `settings.js` has the dialog and the button; the question about clearing is `saves.js`'s
+and is asked in both places.
 `sound-control.js` keeps the switch, the sliders, `M`, and hearing what is
 pressed, and gives `settings.js` its controls to place. The button is a gear, with
 the crossed-out speaker beside it when sound is off, both drawn in `sprites.js`.
 
-**The question replaces the row it is about**, inside the dialog, with KEEP and
-CLEAR. *Instead of* `window.confirm`, which cannot be styled or put the keyboard
+**The question replaces what it is about**, the save's row or its part of settings,
+with KEEP and CLEAR. *Instead of* `window.confirm`, which cannot be styled or put the keyboard
 on the safe answer. Pending changes are waited for with `settled()` before a save
 is played or cleared; if they cannot be kept, nothing is changed and it says so.
 

@@ -16,7 +16,7 @@ kept in the app from before SHALL be left as they are and not deleted.
 #### Scenario: An app updated while in the lobby
 
 - **WHEN** the app was last closed on the lobby and is opened again after an update
-- **THEN** the campaign is shown
+- **THEN** the player is asked which save to play
 
 #### Scenario: The same version in a browser
 
