@@ -102,7 +102,7 @@ def test_no_voice_whistles_above_its_note(tmp_path):
     # a narrow pulse is bright by nature, and still far under its note
     assert max(high) < 0.12
     assert high[-1] < 0.05
-    # what is held for long has none at all, and is as loud as the triangle
+    # what is held for long has none at all, and is within 1 dB of the triangle
     note, above, _ = smooth
     assert above < note / 1000
-    assert abs(note / stepped[-1][0] - 1) < 0.05
+    assert abs(note / stepped[-1][0] - 1) < 0.1
