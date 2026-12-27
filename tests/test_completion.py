@@ -8,6 +8,7 @@ has its own test at the end and needs a pseudo-terminal.
 
 import os
 import pty
+import re
 import shutil
 import select
 import subprocess
@@ -357,12 +358,19 @@ class TestInstallingIt:
             readline.set_completer_delims(before[1])
 
 
+# what moves the cursor or rings the bell, and puts no letter on the screen.
+# Some line editors finish `sh` by sending the cursor to where it stands and
+# writing `ow`, others by writing `ow` alone; a person sees `show` either way
+NOT_LETTERS = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]|[\x07\r]')
+
+
 @pytest.mark.backend('yaml')
 class TestCompletingAtARealPrompt:
     """The wiring into `readline`, which needs a terminal to have any effect."""
 
     def read_for(self, master, seconds, until=None):
-        """Whatever the terminal shows within this long, or sooner if it shows it."""
+        """The letters the terminal is sent within this long, or sooner if
+        they are the ones looked for."""
         deadline = time.monotonic() + seconds
         seen = ''
         while time.monotonic() < deadline:
@@ -372,9 +380,9 @@ class TestCompletingAtARealPrompt:
                     seen += os.read(master, 4096).decode('utf-8', 'replace')
                 except OSError:
                     break
-            if until is not None and until in seen:
+            if until is not None and until in NOT_LETTERS.sub('', seen):
                 break
-        return seen
+        return NOT_LETTERS.sub('', seen)
 
     def test_tab_completes_a_command(self, tmp_path):
         pytest.importorskip('readline')
