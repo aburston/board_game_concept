@@ -134,37 +134,37 @@ after it.
 
 ### Requirement: The Volume Is Within Reach On Every Screen
 
-Every screen of a signed-in account SHALL show a speaker button that says
-whether sound is on, and opens a volume control and a way to turn sound off and
-on. Opening it SHALL NOT move the board, scroll the screen, or stop what is
-playing. The sound SHALL be heard at the new volume when it is changed.
+Every screen of a signed-in account SHALL lead in one press of its settings
+button to the volume controls and a way to turn sound off and on. Opening them
+SHALL NOT move the board or scroll the screen beneath, and SHALL NOT stop the
+music. The sound SHALL be heard at the new volume when it is changed.
 
 #### Scenario: During a fight
 
-- **WHEN** a player opens the control while a fight is being shown and turns the volume down
-- **THEN** the fight goes on, and what is heard next is quieter
+- **WHEN** a player opens settings while a fight is being shown and turns the volume down
+- **THEN** the music goes on, quieter as the volume is moved, and the fight goes on from the same turn when settings is closed
 
 #### Scenario: On a phone
 
 - **WHEN** a level is open in a window of 360 by 640
-- **THEN** the speaker button is on the screen, and nothing scrolls with its control open
+- **THEN** the settings button is on the screen, and nothing scrolls with settings open
 
 #### Scenario: A redraw while the volume is moved
 
-- **WHEN** a turn is drawn while the viewer is dragging the volume
+- **WHEN** the screen beneath is drawn again while the viewer is dragging the volume
 - **THEN** the drag goes on
 
 ### Requirement: Sound Is Turned Off With One Key
 
 Pressing `M` SHALL turn all sound off, or on again at the volume it had, on
-every screen that has the speaker button. It SHALL do nothing of the kind while
+every screen that has the settings button and on settings itself. It SHALL do nothing of the kind while
 something is being typed. The control SHALL be worked from the keyboard, and
 its state SHALL be said to a reader and shown by more than colour. The control
 SHALL say that `M` does this, except where the game is played with a finger.
 
 #### Scenario: A phone has no M
 
-- **WHEN** a player opens the volume on a phone
+- **WHEN** a player opens settings on a phone
 - **THEN** it shows both volumes and the switch, and says nothing of a key
 
 #### Scenario: Off and on
@@ -191,13 +191,13 @@ nothing they SHALL hold for as long as the page is open.
 ### Requirement: Nothing Depends On Sound
 
 Everything a sound tells SHALL also be shown. Where a browser can make no sound,
-or fails to, the game SHALL work as it does in silence, and the speaker button
-SHALL say that there is none. A page hidden from the viewer SHALL be silent.
+or fails to, the game SHALL work as it does in silence, and the settings
+button and the volume controls SHALL say that there is none. A page hidden from the viewer SHALL be silent.
 
 #### Scenario: A browser without sound
 
 - **WHEN** the game is played in a browser that offers no way to make sound
-- **THEN** every screen works, no error is shown, and the speaker button says sound is not available
+- **THEN** every screen works, no error is shown, and the settings button and settings both say sound is not available
 
 #### Scenario: Another tab
 

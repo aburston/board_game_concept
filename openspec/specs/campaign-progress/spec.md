@@ -136,9 +136,10 @@ unlocked, refused or changed by a score, and nothing SHALL be by a star.
 
 ### Requirement: A Campaign Is Its Account's Alone
 
-Every account that may hold a seat SHALL have one campaign, begun the first
-time it is asked for; the observer account, which is shared, SHALL have
-none. A campaign, its army, its formations and its fights SHALL be read and
+Every account that may hold a seat SHALL have a campaign, begun the first
+time it is asked for, and up to three as `campaign-saves` describes, one of them
+being played; the observer account, which is shared, SHALL have
+none. Each campaign, its army, its formations and its fights SHALL be read and
 changed by its own account and by no other, and a request that proves no
 account SHALL be refused as any unproven request is.
 
