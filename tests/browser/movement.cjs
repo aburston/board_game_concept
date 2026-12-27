@@ -240,13 +240,17 @@ walk(async (page, { base, username, password, seat, part }) => {
         }
       }).observe(document.body, { childList: true, subtree: true });
     });
-    await playPause();
-    await turnShown(page, 3);
-    await page.evaluate(() => {
+    // the turn that is up is the one that is up as the key is pressed
+    await page.evaluate(() => window.addEventListener('keydown', (event) => {
+      if (event.key !== 'k') return;
       window.toggled = document.querySelector('.turn-label strong').textContent;
-    });
+    }, true));
+    await watch(page);
+    await playPause();
+    await passed(page, 3);
     await page.keyboard.press('k');
-    await turnShown(page, 7);
+    const pressed = await page.evaluate(() => Number(window.toggled.slice(5)));
+    await passed(page, pressed + 4);
     const wrong = await page.evaluate(() => window.wrong);
     check(!wrong.length, `drawn the other way: ${wrong}`);
     check(await page.locator('.board.known').count() === 1,

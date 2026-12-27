@@ -66,6 +66,10 @@ walk(async (page, { base, username, veteran, password }) => {
   // --- what the server refuses is taken off again, and said
   await press('attack/raise');
   await setTo('energy', 1);
+  // kept first: two presses close together are asked for as one, and what is
+  // put back then is what was kept before them both
+  await until(async () => (await army(page)).types[0].energy === 1,
+              'energy kept at 1');
   await press('energy/lower');
   await until(async () => /energy/i.test(await said(toast)),
               'a refusal in the server\'s words');
