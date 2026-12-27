@@ -14,41 +14,62 @@ const { hand, openLevel } = require('./level.cjs');
 const watch = (page) => page.evaluate(() => {
   const seen = { turns: [], frames: [] };
   window.seen = seen;
-  const look = () => {
+  const step = 44;   // from one square to the next, as the board is drawn
+  // `time` is the frame's own, which is where a slide is drawn as being by then,
+  // and `at` is now, which on a slow machine is a good deal later
+  const look = (time) => {
+    const at = performance.now();
     if (window.seen !== seen) return;
     const label = document.querySelector('.turn-label strong, .turn-now');
     const turn = label && /^Turn \d+$/.test(label.textContent)
       ? Number(label.textContent.slice(5)) : null;
     const last = seen.turns[seen.turns.length - 1];
-    const at = performance.now();
     if (turn !== null && (!last || last.turn !== turn)) {
       seen.turns.push({ turn, at });
     }
     const board = document.querySelector('.board');
     if (board) {
-      let moving = 0;
+      let [moving, between] = [0, 0];
       for (const unit of board.querySelectorAll('.unit')) {
         const css = window.getComputedStyle(unit).transform;
         const is = new DOMMatrix(css === 'none' ? undefined : css);
         const [x, y] = unit.getAttribute('transform').match(/[\d.]+/g)
           .map(Number);
-        if (Math.hypot(is.e - x, is.f - y) > 0.5) moving += 1;
+        const off = Math.hypot(is.e - x, is.f - y);
+        if (off > 0.5) moving += 1;
+        // a unit still on the square it left is not on its way yet
+        if (off > 0.5 && off < step - 0.5) between += 1;
       }
       const mark = board.querySelector('.clash');
-      seen.frames.push({ turn, at, moving, marked: mark
+      seen.frames.push({ turn, at, time, moving, between, marked: mark
         && window.getComputedStyle(mark).visibility === 'visible',
         words: [...board.querySelectorAll('title')].some(
           (each) => /damage|fought|destroyed/.test(each.textContent)) });
     }
     requestAnimationFrame(look);
   };
-  look();
+  look(performance.now());
 });
 const watched = (page) => page.evaluate(() => {
   const { seen } = window;
   window.seen = null;
   return seen;
 });
+
+/**
+ * The least and the most that can have gone by between a turn being drawn and
+ * the first of its frames that `is` true of. A thing that happens between two
+ * frames is only known to be after the one and by the other, so how near these
+ * two are is how fast the machine draws.
+ */
+function within(frames, turn, is) {
+  const first = frames.findIndex((each) => each.turn === turn);
+  const then = frames.findIndex((each, index) => index >= first
+    && each.turn === turn && is(each));
+  if (first < 1 || then < 0) return null;
+  return [then > first ? frames[then - 1].time - frames[first].at : 0,
+          frames[then].at - frames[first - 1].at].map(Math.round);
+}
 
 /** Wait until a turn has been shown, however briefly, since `watch`. */
 const passed = (page, turn) => page.waitForFunction(
@@ -88,10 +109,17 @@ walk(async (page, { base, username, password, seat, part }) => {
       await watch(page);
       await keys();
       await settle();
+      // a slide takes a quarter of a second from when it is first drawn, which
+      // on a slow machine is a while after the key
+      if (slides) await settle();
       const { frames } = await watched(page);
-      const count = frames.filter((each) => each.moving).length;
-      check(slides ? count > 3 : count === 0,
-            `${what}: ${count} frames had a unit between two squares`);
+      // seen on the way at all is a slide and not a jump: how many frames show
+      // it is how fast the machine draws, and says nothing of the game
+      const moving = frames.filter((each) => each.moving).length;
+      const between = frames.filter((each) => each.between).length;
+      check(slides ? between > 0 : moving === 0,
+            `${what}: of ${frames.length} frames ${moving} had a unit off its `
+            + `square, ${between} of them between two`);
       return frames;
     };
     const key = (name) => () => page.keyboard.press(name);
@@ -110,33 +138,33 @@ walk(async (page, { base, username, password, seat, part }) => {
       await page.evaluate(() => { window.began = performance.now(); });
       await key('Enter')();
     }, 'a unit chosen as it moves', true).then((frames) => {
-      const going = frames.filter((each) => each.turn === 2);
-      const lasted = going.filter((each) => each.moving).pop().at
-        - going[0].at;
-      check(lasted > 180 && lasted < 290, `the slide lasted ${lasted} ms`);
+      const lasted = within(frames, 2, (each) => !each.moving);
+      check(lasted, 'the slide was not seen out');
+      check(lasted[1] > 180 && lasted[0] < 290,
+            `the slide lasted between ${lasted.join(' and ')} ms`);
     });
     // what turn 4 fought is marked as the units arrive, and is in words before
     const marks = (frames) => {
       const of = frames.filter((each) => each.turn === 4);
       check(of[0].words, 'what was fought is not in words from the start');
-      const marked = of.find((each) => each.marked);
+      const marked = within(frames, 4, (each) => each.marked);
       check(marked, 'what was fought is never marked');
-      return marked.at - of[0].at;
+      return marked;
     };
     await key('ArrowRight')();
     await turnShown(page, 3);
-    const later = marks(await moves(key('ArrowRight'), 'a battle', true));
-    check(later > 180 && later < 300, `a fight is marked ${later} ms in`);
+    const [after, by] = marks(await moves(key('ArrowRight'), 'a battle', true));
+    check(by > 180 && after < 300, `a fight is marked ${after} to ${by} ms in`);
     await key('Home')();
     await turnShown(page, 0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const still = marks(await moves(async () => {
+    const [still] = marks(await moves(async () => {
       for (const turn of [1, 2, 3, 4]) {
         await key('ArrowRight')();
         await turnShown(page, turn);
       }
     }, 'steps in stillness', false));
-    check(still < 20, `a fight is marked ${still} ms in for stillness`);
+    check(still <= 0, `a fight is marked ${still} ms in for stillness`);
   }
 
   const slowly = () => page.route('**/turns/*', async (route) => {
@@ -212,13 +240,17 @@ walk(async (page, { base, username, password, seat, part }) => {
         }
       }).observe(document.body, { childList: true, subtree: true });
     });
-    await playPause();
-    await turnShown(page, 3);
-    await page.evaluate(() => {
+    // the turn that is up is the one that is up as the key is pressed
+    await page.evaluate(() => window.addEventListener('keydown', (event) => {
+      if (event.key !== 'k') return;
       window.toggled = document.querySelector('.turn-label strong').textContent;
-    });
+    }, true));
+    await watch(page);
+    await playPause();
+    await passed(page, 3);
     await page.keyboard.press('k');
-    await turnShown(page, 7);
+    const pressed = await page.evaluate(() => Number(window.toggled.slice(5)));
+    await passed(page, pressed + 4);
     const wrong = await page.evaluate(() => window.wrong);
     check(!wrong.length, `drawn the other way: ${wrong}`);
     check(await page.locator('.board.known').count() === 1,
