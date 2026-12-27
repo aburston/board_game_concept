@@ -99,8 +99,10 @@ def register_routes(app):
     @app.get(f'{PREFIX}/army')
     def read_army():
         """The army's types with their rules and what they cost, and how
-        many types it may hold."""
-        return jsonify({'army': _campaign().army_view()})
+        many types it may hold. `?step=` is the level whose formation the cards are
+        priced for."""
+        return jsonify({'army': _campaign().army_view(
+            key=request.args.get('step'))})
 
     @app.post(f'{PREFIX}/army')
     def add_type():
@@ -138,15 +140,16 @@ def register_routes(app):
     @app.get(f'{PREFIX}/army/<name>/c')
     def read_c(name):
         """The C a type's rules became, line by line with what each line
-        costs and which lines each rule stands on. Only here."""
-        view = _campaign().program(name)
+        costs and which lines each rule stands on. Only here. `?step=` is the
+        level whose formation it is for."""
+        view = _campaign().program(name, key=request.args.get('step'))
         view.pop('machine', None)
         return jsonify({'program': view})
 
     @app.get(f'{PREFIX}/army/<name>/machine')
     def read_machine(name):
         """The machine code a type's C compiled to. Only here."""
-        view = _campaign().program(name)
+        view = _campaign().program(name, key=request.args.get('step'))
         return jsonify({'type': name, 'machine': view.get('machine')})
 
     @app.get(f'{PREFIX}/vocabulary')
@@ -159,20 +162,26 @@ def register_routes(app):
     def check_rules():
         """What a rule list would cost a type of these statistics: each
         rule's sentence and price, the most a turn can cost and the cap.
-        Nothing is kept."""
+        `step` is the level whose formation it is for. Nothing is kept."""
         campaign = _campaign()
         body = _body()
         design = body.get('design')
         if not isinstance(design, dict):
             raise GameError('the check needs a design')
-        return jsonify({'price': campaign_service.priced(
-            design, _rules(body), campaign.unlocked())})
+        step = body.get('step')
+        return jsonify({'price': campaign.check_rules(
+            design, _rules(body), None if step is None else str(step))})
 
     # --- a step
 
     @app.get(f'{PREFIX}/steps/<key>')
     def read_briefing(key):
         return jsonify({'briefing': _campaign().briefing(key)})
+
+    @app.post(f'{PREFIX}/steps/<key>/ready')
+    def take_ready(key):
+        """Add the types a level offers ready made, in its formation."""
+        return jsonify({'types': _campaign().take_ready(key)}), 201
 
     @app.get(f'{PREFIX}/steps/<key>/formation')
     def read_formation(key):

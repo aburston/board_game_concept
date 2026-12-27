@@ -280,3 +280,16 @@ def past_basics(campaign):
         kept.setdefault('won', 1)
     campaign.store.write(campaign.account_id, document)
     return campaign
+
+
+def past_workshop(campaign, command=0):
+    """The same of Workshop as well, and of so many levels of Command."""
+    from board_game_concept.service.campaign import command_levels, last_step
+
+    past_basics(campaign)
+    document = campaign.read()
+    document['won'] = list(range(1, last_step() + 1))
+    for level in command_levels()[:command]:
+        document['steps'].setdefault(level.key, {}).update(fought=1, won=1)
+    campaign.store.write(campaign.account_id, document)
+    return campaign

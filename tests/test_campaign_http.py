@@ -893,7 +893,7 @@ def test_a_new_account_begins_at_basics(bea):
     assert [(chapter['name'], chapter['open'], len(chapter['levels']))
             for chapter in campaign['chapters']] == [
                 ('Basics', True, 8), ('Workshop', False, 8),
-                ('Freeplay', False, 8)]
+                ('Command', False, 8), ('Freeplay', False, 16)]
     assert campaign['chapters'][1]['opened_by'] == {
         'key': 'basics-8', 'chapter': 'Basics', 'level': 8}
     assert campaign['chapters'][2]['opened_by'] == {

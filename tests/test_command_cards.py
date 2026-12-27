@@ -62,8 +62,8 @@ def test_a_command_card_reads_as_a_sentence(made, said):
     ({'when': ALWAYS, 'do': {'id': 'order', 'value': 'flag'}},
      'needs a squad'),
     (order('Lance', 'dance'), 'an order is one of'),
-    (order('Lance', 'line'), 'number from 1 to 10'),
-    (order('Lance', 'line', 11), 'number from 1 to 10'),
+    (order('Lance', 'line'), 'number from 1 to 8'),
+    (order('Lance', 'line', 9), 'number from 1 to 8'),
     (order('Lance', 'hold', 3), 'names no place'),
     ({'when': ALWAYS, 'do': {'id': 'hold', 'squad': 'Lance'}},
      'is about no squad'),
@@ -134,7 +134,7 @@ def test_every_command_card_compiles(field):
              {'id': 'silence', 'value': 100},
              {'id': 'heard', 'value': 'alarm'}]
     dos = [{'id': 'obey'}, {'id': 'report'}] + [
-        order(squad, each.id, {0: None, 1: 10, 2: [10, 10]}[len(each.place)])['do']
+        order(squad, each.id, {0: None, 1: 8, 2: [8, 8]}[len(each.place)])['do']
         for squad in ('Lance', EVERYONE, 'Gone')
         for each in rules_of.ORDERS.values()]
     for when, do in itertools.product(whens, dos):

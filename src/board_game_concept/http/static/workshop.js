@@ -14,7 +14,8 @@ import { askOf, change, closeOver, dragging, openOver, putAway, renderHint,
 import { pagerOf, renderPages } from './pages.js';
 import { renderProgramRun, renderTraceDetail } from './play.js';
 import * as rules from './rules.js';
-import { SPRITES, STATISTICS, spritePicture, statisticIcon } from './sprites.js';
+import { SPRITES, STATISTICS, ruleIcon, spritePicture, statisticIcon }
+  from './sprites.js';
 
 const ui = { element, button };
 
@@ -83,9 +84,14 @@ export const namesOffered = () => typesOffered().map((type) => type.name);
 function levelsOf(keys) {
   const { overview } = state.campaign;
   const names = keys.map((key) => {
-    const doctrine = ((overview || {}).doctrines || [])
-      .find((each) => each.key === key);
-    return doctrine ? doctrine.name : key.replace(/^doctrine-/, '');
+    for (const chapter of (overview || {}).chapters || []) {
+      const level = chapter.levels.find((each) => each.key === key);
+      if (level && chapter.key === 'freeplay') return level.name;
+      if (level && chapter.key === 'command') {
+        return `${level.level} of ${chapter.name}`;
+      }
+    }
+    return key;
   });
   const last = names.pop();
   return `level${names.length ? 's' : ''} ${names.length
@@ -177,6 +183,34 @@ function renderNotice() {
            'aria-label': 'put the notice away' })));
 }
 
+/** The types the level has ready made, for an army that has nobody to give an
+    order yet, or null. */
+export function renderReady() {
+  const { ready } = state.campaign.briefing;
+  if (!ready || !ready.length) return null;
+  const { key } = state.campaign.level;
+  const names = ready.map((type) => type.name);
+  const take = () => {
+    closeOver();
+    change(null, async () => {
+      const { types } = await api.takeReady(key);
+      const { briefing, level } = state.campaign;
+      if (level.key !== key) return;
+      delete briefing.ready;
+      level.type = types[0].name;
+      level.picked = null;
+      tell(`${names.join(' and ')} are in your army.`);
+    }, null, 'tab');
+  };
+  return element('div', { class: 'notice ready' },
+    element('p', {}, ...ready.map((type) => spritePicture(type.sprite)),
+      element('span', {}, element('strong', {}, names.join(' and ')),
+        ': one to give orders and one to follow them, ready made.')),
+    element('p', { class: 'answers' },
+      button('TAKE THEM', take, { class: 'primary small',
+                                  'data-focus': 'ready' })));
+}
+
 /** The versions of a type that other levels use and this does not. */
 function renderVersions(type) {
   const { army, level } = state.campaign;
@@ -246,7 +280,8 @@ export function renderWorkshop() {
       shop.append(element('h2', {}, 'Your first type'), renderSprites());
     }
   }
-  const notice = renderNotice();
+  const notice = renderNotice()
+    || (level.phase === 'building' && !opened ? renderReady() : null);
   if (notice) shop.append(notice);
   shop.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !level.over) return;
@@ -411,6 +446,10 @@ function changeType(type, changes, focus) {
         }
       }
       if (called) {
+        // what orders it by its name goes on ordering it
+        for (const each of army.types) {
+          each.rules = rules.renamed(each.rules, family, called);
+        }
         if (level.notice && level.notice.family === family) {
           level.notice.family = called;
         }
@@ -420,9 +459,30 @@ function changeType(type, changes, focus) {
     }, focus, who);
 }
 
+/** The squads a card of this type may name, and where everybody stands: a
+    squad is a type, whichever version of it this level uses. */
+function squadsFor(type) {
+  const { army, briefing, formation } = state.campaign;
+  const familyOf = (name) => (typeOf(name) || {}).family;
+  const here = new Set(formation.units.map((unit) => familyOf(unit.type)));
+  const squads = new Map();
+  for (const { family, sprite } of [...typesOffered(), ...army.types.filter(
+    (each) => here.has(each.family))]) {
+    if (family) {
+      squads.set(family, { name: family, sprite, here: here.has(family),
+                           own: family === type.family });
+    }
+  }
+  const at = (own) => ({ x, y }) => ({ x, y, own });
+  return { squads: [...squads.values()],
+           standing: [...formation.units.map(at(true)),
+                      ...briefing.opponent.units.map(at(false))] };
+}
+
 /** What the cards of a type are drawn with, all of them or one. */
 function cardOptions(type) {
-  const { level, vocabulary } = state.campaign;
+  const { level } = state.campaign;
+  const vocabulary = { ...state.campaign.vocabulary, ...squadsFor(type) };
   return {
     vocabulary, rules: type.rules, price: type.price, costs: level.costs,
     open: level.over === 'card' ? level.open : null, onHold: dragging,
@@ -713,12 +773,12 @@ function renderGiven(type) {
 
 /** Read again what is open of the type in the workshop, if anything is. */
 export async function readListing() {
-  const { listing } = state.campaign.level;
+  const { listing, key } = state.campaign.level;
   if (!listing) return;
   try {
     listing.read = listing.which === 'c'
-      ? (await api.readTypeC(listing.name)).program
-      : (await api.readTypeMachine(listing.name)).machine;
+      ? (await api.readTypeC(listing.name, key)).program
+      : (await api.readTypeMachine(listing.name, key)).machine;
   } catch (error) {
     // a type that has lost its cards has neither any more
     if (state.campaign.level.listing !== listing) return;
@@ -759,9 +819,32 @@ function renderEnemy(name) {
       'How it thinks is not shown.')]))];
 }
 
+/** The order that stands for a unit, who gave it and when, and what it told
+    others on this turn. */
+function renderTold(record, { told, sent }) {
+  const box = element('div', { class: 'told' });
+  if (told) {
+    const by = record.units.find((unit) => unit.name === told.by
+      && Number(unit.player) === 2);
+    box.append(element('p', {}, ruleIcon(`order_${told.id}`),
+      element('span', {}, element('strong', {}, `Ordered to ${told.order}`),
+        element('span', { class: 'small muted' }, ` on turn ${told.given} by ${
+          by ? `${by.type} ${by.number}` : told.by}`))));
+  } else {
+    box.append(element('p', { class: 'small muted' }, 'It has no orders.'));
+  }
+  for (const words of sent || []) {
+    box.append(element('p', { class: 'small sent' }, `This turn it ${words}.`));
+  }
+  return box;
+}
+
 function renderStudied() {
   const { briefing, level } = state.campaign;
-  const vocabulary = briefing.vocabulary || state.campaign.vocabulary;
+  const vocabulary = { ...(briefing.vocabulary || state.campaign.vocabulary),
+    // as it was fought with, whatever has become of the army since
+    squads: ((level.fight || {}).types || []).map(({ family, name, sprite }) => (
+      { name: family || name, sprite, here: true })) };
   const { record } = state.replay;
   if (!record || !level.studied) {
     return [element('p', { class: record ? 'muted' : 'waiting' },
@@ -812,6 +895,7 @@ function renderStudied() {
                       'Its cards and how it thinks are not shown.'));
     return all();
   }
+  if (trace && trace.told !== undefined) made.push(renderTold(record, trace));
   const cards = (fought && fought.rules) || [];
   if (trace && trace.slept) {
     made.push(element('p', { class: 'notice small asleep' },

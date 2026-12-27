@@ -65,6 +65,33 @@ def every_rule():
     return [rule_program.normalise([made])[0] for made in rules]
 
 
+def commands():
+    """A rule for every order, and for each condition about a squad."""
+    rules = [{'when': {'id': 'always'},
+              'do': {'id': 'order', 'squad': squad, 'value': order.id,
+                     **({'place': [3, 5][-len(order.place):]
+                         if len(order.place) > 1 else 5}
+                        if order.place else {})}}
+             for order in rule_program.ORDERS.values()
+             for squad in ('Lance', 'everyone')]
+    rules += [{'when': {'id': 'formed_up', 'squad': 'Lance'},
+               'do': {'id': 'obey'}},
+              {'when': {'id': 'fewer_left', 'squad': 'Moth', 'value': 3},
+               'do': {'id': 'report'}}]
+    return [rule_program.normalise([made])[0] for made in rules]
+
+
+# an entry chosen in the place of a part, and what it keeps of it
+PARTS = [
+    ['do', 'order', {'id': 'hold'}],
+    ['do', 'order', {'id': 'order', 'squad': 'Moth', 'value': 'line',
+                     'place': 7}],
+    ['do', 'order', {'id': 'order', 'squad': 'everyone', 'value': 'goto'}],
+    ['when', 'formed_up', {'id': 'fewer_left', 'squad': 'Moth', 'value': 2}],
+    ['when', 'formed_up', {'id': 'always'}],
+]
+
+
 @pytest.fixture(name='asked', scope='module')
 def _asked(tmp_path_factory):
     """What Node made of every rule, with the vocabulary of a campaign that
@@ -74,8 +101,14 @@ def _asked(tmp_path_factory):
         service.Campaign(make_campaign_store('sqlite', str(base)), 1))
     document = campaign.read()
     document['won'] = [step.number for step in service.ladder()]
+    for level in service.command_levels():
+        document['steps'][level.key] = {'fought': 1, 'won': 1}
     campaign.store.write(1, document)
     vocabulary = campaign.vocabulary()
+    vocabulary['squads'] = [
+        {'name': 'Post', 'sprite': 'crab', 'here': True, 'own': True},
+        {'name': 'Moth', 'sprite': 'moth', 'here': False, 'own': False},
+        {'name': 'Lance', 'sprite': 'tank', 'here': True, 'own': False}]
     rules = every_rule()
     known = {entry['id'] for side in ('conditions', 'actions')
              for entry in vocabulary[side]}
@@ -92,6 +125,10 @@ def _asked(tmp_path_factory):
         'kept': [['do', 'sleep', 3], ['do', 'sleep', 'step'],
                  ['when', 'energy_below', 'step_and_strike'],
                  ['do', 'hold', 3]],
+        'commands': commands(),
+        'parts': PARTS,
+        'gone': [{'squad': 'Lance'}, {'squad': 'Moth'}, {'squad': 'Crab'},
+                 {'squad': 'everyone'}, {'id': 'hold'}],
         'statuses': [rule_program.NOT_REACHED, rule_program.PASSED_OVER,
                      rule_program.PASSED_ON, rule_program.ACTED_ON,
                      rule_program.HALTED_HERE, 'something else'],
@@ -182,3 +219,37 @@ def test_each_status_has_a_sign_of_its_own(asked):
 def test_an_entry_the_vocabulary_does_not_offer_is_named_not_lost(asked):
     _given, answer = asked
     assert answer['unknown'] == 'always, not-in-the-vocabulary'
+
+
+# --- the cards of Command
+
+def test_a_command_reads_the_same_in_the_browser_as_on_the_server(asked):
+    given, answer = asked
+    assert answer['commands'] == [rule_program.sentence(made)
+                                  for made in given['commands']]
+    assert ('always, order everyone to go to column 3, row 5'
+            in answer['commands'])
+
+
+def test_a_command_card_starts_with_a_squad_that_is_there(asked):
+    _given, answer = asked
+    assert answer['parts'] == [
+        {'id': 'order', 'squad': 'Lance', 'value': 'flag'},
+        {'id': 'order', 'squad': 'Moth', 'value': 'line', 'place': 7},
+        {'id': 'order', 'squad': 'everyone', 'value': 'goto',
+         'place': [4, 4]},
+        {'id': 'formed_up', 'squad': 'Moth'},
+        {'id': 'formed_up', 'squad': 'Lance'}]
+
+
+def test_a_squad_with_nobody_to_hear_it_is_said_to_be_gone(asked):
+    _given, answer = asked
+    assert answer['gone'] == [None, 'no Moth is on the board',
+                              'there is no Crab in the army', None, None]
+
+
+def test_a_renamed_squad_is_named_so_by_every_card(asked):
+    given, answer = asked
+    assert answer['renamed'] == [
+        rule_program.about_squads([made], {'Lance': 'Spear'})[0]
+        for made in given['commands']]

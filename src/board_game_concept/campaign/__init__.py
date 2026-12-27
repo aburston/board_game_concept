@@ -25,6 +25,13 @@ step within all three targets and is the proof that it can be.
 
 **A level of Command** is written as a step is, with `level` for its number in
 place of `step`. The cards it unlocks are the ones `rule_program` marks with it.
+The first has `ready` besides: a headquarters and a soldier an account may take
+as they are, `types` as a reference's, with the `units` and `flag` they open
+the level in.
+
+**A level of Freeplay's harder half** is written as one of Command, under
+`freeplay/`, with no budget, types or targets: it is fought at the default
+budget with any number of types. The first half is the doctrines.
 
 **A level of Basics** is fought with units the game gives. It has a step's
 name, `asks`, `lesson`, `targets` and `opponent`, and: `level`, its number;
@@ -44,6 +51,7 @@ ROOT = Path(__file__).resolve().parent
 BASICS = ROOT / 'basics'
 STEPS = ROOT / 'steps'
 COMMAND = ROOT / 'command'
+FREEPLAY = ROOT / 'freeplay'
 DOCTRINES = ROOT / 'doctrines'
 
 
@@ -93,10 +101,20 @@ def read_step(number):
 
 
 def command_numbers():
-    """The numbers of the levels of Command written so far, in order."""
+    """The numbers of the levels of Command the game ships, in order."""
     return sorted(int(path.stem) for path in COMMAND.glob('*.yaml'))
 
 
 def read_command(number):
     """A level of Command as its file's content."""
     return _read(COMMAND / f'{int(number)}.yaml')
+
+
+def freeplay_numbers():
+    """The numbers of Freeplay's harder levels, in order."""
+    return sorted(int(path.stem) for path in FREEPLAY.glob('*.yaml'))
+
+
+def read_freeplay(number):
+    """One of Freeplay's harder levels as its file's content."""
+    return _read(FREEPLAY / f'{int(number)}.yaml')

@@ -101,6 +101,11 @@ touching the parts that do not care.
   its input and knows nothing of the campaign: a rule list is compiled by
   the compiler and run by the machine like any C, with no second
   interpreter. `RULE_LANGUAGE.md` is its guide for a player.
+  `COMMAND` are the cards that give, follow and ask about orders. An order is a
+  `say()` of a number that holds the squad and the order, so nothing beneath
+  the rules knows of it. What such a rule becomes depends on who stands in the
+  formation - which number each squad goes by, and who is to be reported to -
+  and that is the `Field` a program is made for.
 - **`army_map.py`** - `ArmyMap`, the board as one army knows it, shared by
   its units: the squares friendly units have stood on and the enemies they
   have fought where they fought them, each stamped with the turn. Filled by
@@ -177,14 +182,18 @@ not know how it is drawn.
   because a sighting lasts one turn, so there is nothing left later to decide
   it with. It also puts the square of a contest onto the attacks thrown inside
   it, which is what lets a board draw where a fight was.
+- **`orders.py`** - what a kept fight says of orders: what each unit of the
+  player's was told, by whom and since when, worked out from the messages the
+  record holds, and what a unit ordered and reported on a turn, in words.
 - **`registry.py`** - which games exist and what state each is in - setting
   up, decided, undecided - derived by reading the games tree.
 - **`campaign.py`** - the campaign: one account's army of rule-programmed
   types, a formation of it for each step of the ladder, and what has been
-  won. It has three chapters of eight, each a `Challenge` with its `chapter`
+  won. It has four chapters, each level a `Challenge` with its `chapter`
   and its `number` there: `basics()`, fought with types the level gives;
   `ladder()`, the steps, which are the levels of Workshop; and `doctrines()`,
-  those of Freeplay in their order. `_types_for` is the one place that says
+  the first half of Freeplay in its order; `command_levels()`, those of
+  Command; and `harder_levels()`, the second half of Freeplay. `_types_for` is the one place that says
   whether a challenge is fought with given types or with the army, so that a
   given type and the army's of the same name do not meet; `trial` fights a
   formation of a level and keeps nothing, for `matches/basics.py`. `Campaign` reads and changes the account's document through a
@@ -509,6 +518,13 @@ pytest
   to its programs, what may be done with an exact set and a roster, each
   level fought as it opens and as it is won, and how hard each is, measured
   again with `matches/basics.py`.
+- `tests/test_command_cards.py`, `test_command_levels.py`,
+  `test_campaign_command.py` - the cards of Command, each on a board; its levels
+  and the harder half of Freeplay, each won by its shipped army and not by a
+  charge, by the cards of Workshop or by Workshop's own armies, over a spread of
+  formations with `tests/command_check.py`; and the chapter in a campaign: what
+  opens and unlocks what, the pair ready made, prices for a formation, a squad
+  renamed, and the orders a kept fight shows.
 - `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
   language: the vocabulary as the published table, every refusal, the C a
   list becomes and that both compilers take it, what each condition and
@@ -593,7 +609,8 @@ it.
     `GET /campaign/army/<name>/c` and `GET /campaign/army/<name>/machine`;
     what may be chosen, `GET /campaign/vocabulary`; and a rule list priced
     before it is kept, `POST /campaign/rules/check`. A step: its briefing,
-    `GET /campaign/steps/<key>`; its formation,
+    `GET /campaign/steps/<key>`; the types it offers ready made,
+    `POST /campaign/steps/<key>/ready`; its formation,
     `GET /campaign/steps/<key>/formation`,
     `PUT /campaign/steps/<key>/formation`,
     `DELETE /campaign/steps/<key>/formation`,

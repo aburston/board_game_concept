@@ -19,17 +19,17 @@
 - [x] 3.1 Make levels 1, 2 and 4, with targets, hints and the ready made pair, and verify each solution by test
 - [x] 3.2 Make levels 5 and 6, and verify each solution by test and by the check of 1.3
 - [x] 3.3 Make levels 7 and 8, and verify each solution by test and by the check of 1.3
-- [ ] 3.4 Make levels 9 to 12 of Freeplay, and verify that a shipped solution beats each and no reference army of Workshop does
-- [ ] 3.5 Make levels 13 to 16 of Freeplay, verify them as in 3.4, and put all eight in order by how many armies and formations beat them
-- [ ] 3.6 Verify by test that no new opponent steps onto its own, no solution halts, and each solution strikes the flag itself
+- [x] 3.4 Make levels 9 to 12 of Freeplay, and verify that a shipped solution beats each and no reference army of Workshop does
+- [x] 3.5 Make levels 13 to 16 of Freeplay, verify them as in 3.4, and put all eight in order by how many armies and formations beat them
+- [x] 3.6 Verify by test that no new opponent steps onto its own, no solution halts, and each solution strikes the flag itself
 
 ## 4. The campaign and the server
 
-- [ ] 4.1 Add the chapter and the second half of Freeplay to what a campaign reports and to what opens what, and verify by test every scenario of the specs changed here
-- [ ] 4.2 Unlock cards and orders by level, and verify by test the refusals and that they may be used on earlier levels
-- [ ] 4.3 Follow a type through cards that name it when it is renamed, removed or given a version, and verify by test
-- [ ] 4.4 Verify by test on both backends that saves made before this change keep every level, star, type and fight
-- [ ] 4.5 Give a kept fight the orders and reports of the player's units, verify by test, and describe the chapter and the cards in the README
+- [x] 4.1 Add the chapter and the second half of Freeplay to what a campaign reports and to what opens what, and verify by test every scenario of the specs changed here
+- [x] 4.2 Unlock cards and orders by level, and verify by test the refusals and that they may be used on earlier levels
+- [x] 4.3 Follow a type through cards that name it when it is renamed, removed or given a version, and verify by test
+- [x] 4.4 Verify by test on both backends that saves made before this change keep every level, star, type and fight
+- [x] 4.5 Give a kept fight the orders and reports of the player's units, verify by test, and describe the chapter and the cards in the README
 
 ## 5. The screen
 

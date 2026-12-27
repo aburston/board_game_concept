@@ -139,3 +139,40 @@ def test_the_examples_are_the_doctrines_shipped():
                             text[heading.end():].split('\n**')[0], re.M)
         assert listed[:len(rules)] == [rules_of.sentence(rule)
                                        for rule in rules], name
+
+
+# --- the cards of Command
+
+def rows_with(icons, columns):
+    """The rows of a table that begin with one of these icons."""
+    rows = [[cell.strip() for cell in line.strip().strip('|').split('|')]
+            for line in guide().splitlines() if line.startswith('| ![](art')]
+    return [row[1:] for row in rows if len(row) == columns
+            and row[0] in {f'![](art/rules/{icon}.svg)' for icon in icons}]
+
+
+def test_every_card_of_command_stands_beside_its_icon_with_its_level():
+    cards = [entry.id for entry in rules_of.COMMAND]
+    told = rows_with(cards, 5)
+    assert [(kind, int(level)) for _, kind, level, _ in told] == [
+        (entry.kind, entry.step - rules_of.LAST_STEP)
+        for entry in rules_of.COMMAND]
+    for (card, _, _, meaning), entry in zip(told, rules_of.COMMAND):
+        assert re.sub(r'\*[^*]+\*', '{}', card) == entry.words
+        assert len(meaning.split()) >= 3, card
+
+
+def test_every_order_is_told_with_its_level():
+    orders = rules_of.ORDERS.values()
+    told = rows_with([f'order_{order.id}' for order in orders], 4)
+    assert [(re.sub(r'\*[^*]+\*', '{}', said), int(level))
+            for said, level, _ in told] == [
+        (order.words, order.step - rules_of.LAST_STEP) for order in orders]
+    assert '1 to 8' in guide() and rules_of.ROW == (1, 8)
+
+
+def test_the_limits_of_command_are_the_modules():
+    text = ' '.join(guide().split())
+    assert 'the first sixteen' in text and rules_of.ASKER_HEARS == 16
+    assert 'as much as 20 points of compute' in text
+    assert rules_of.MAX_COMPUTE == 20

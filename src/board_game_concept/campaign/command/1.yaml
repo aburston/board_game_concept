@@ -25,6 +25,33 @@ opponent:
     - [Keep, keep1, 3, 0]
     - [Wall, wall1, 3, 1]
   flag: keep1
+ready:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 7
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 2, 1]
+    - [Lance, lance2, 3, 1]
+    - [Lance, lance3, 4, 1]
+  flag: post1
 reference:
   types:
     - name: Post

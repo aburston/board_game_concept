@@ -1456,7 +1456,7 @@ def test_a_type_is_not_renamed_to_a_name_the_army_holds(campaign):
     campaign.add_type(LANCE, FORWARD)
     before = campaign.read()
     with pytest.raises(GameError, match='already has a type called Lance'):
-        campaign.change_type('Runner', {'name': 'Lance', 'attack': 1})
+        campaign.change_type('Runner', {'name': 'Lance', 'attack'family': 'Runner', ': 1})
     assert campaign.read() == before
 
 

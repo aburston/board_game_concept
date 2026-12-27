@@ -33,6 +33,9 @@ from .program import MAX_SLEEP, TICKS_PER_COMPUTE, ProgramError, cap
 # how many rules a program may hold
 MAX_RULES = 16
 
+# the most compute a type may have
+MAX_COMPUTE = 20
+
 # the last step of the ladder: every entry is unlocked by it or before it
 LAST_STEP = 8
 
@@ -170,20 +173,25 @@ VOCABULARY = (
 EVERYONE = 'everyone'
 
 # one order: its number in a message, how it reads, the step that unlocks it
-# and the ranges of the place it asks for: none, a row, or a column and a row.
+# the ranges of the place it asks for - none, a row, or a column and a row - and
+# what it is called where it is listed.
 # A row is counted from the army's own edge and a column from the left
-Order = namedtuple('Order', 'id number words step place')
+Order = namedtuple('Order', 'id number words step place label')
 
-ROW = (1, 10)
+# the campaign's board, which is eight by eight
+ROW = (1, 8)
 
 ORDERS = {order.id: order for order in (
-    Order('flag', 1, 'take their flag', 9, ()),
-    Order('hold', 2, 'hold', 9, ()),
-    Order('guard', 3, 'guard my flag', 10, ()),
-    Order('line', 4, 'form a line on row {}', 11, (ROW,)),
-    Order('back', 5, 'fall back', 13, ()),
-    Order('goto', 6, 'go to column {}, row {}', 14, (ROW, ROW)),
-    Order('meet', 7, 'meet the nearest enemy', 15, ()),
+    Order('flag', 1, 'take their flag', 9, (), 'take their flag'),
+    Order('hold', 2, 'hold', 9, (), 'hold'),
+    Order('guard', 3, 'guard my flag', 10, (), 'guard my flag'),
+    Order('line', 4, 'form a line on row {}', 11, (ROW,),
+          'form a line on a row'),
+    Order('back', 5, 'fall back', 13, (), 'fall back'),
+    Order('goto', 6, 'go to column {}, row {}', 14, (ROW, ROW),
+          'go to a square'),
+    Order('meet', 7, 'meet the nearest enemy', 15, (),
+          'meet the nearest enemy'),
 )}
 WORDS = 16              # each squad's orders are this many numbers apart
 REPORT = 1000           # and its reports, this and the number of the squad
@@ -222,10 +230,9 @@ COMMAND = (
                needs=['hear']),
 )
 
-CONDITIONS = {entry.id: entry for entry in VOCABULARY + COMMAND
-              if entry.kind == CONDITION}
-ACTIONS = {entry.id: entry for entry in VOCABULARY + COMMAND
-           if entry.kind == ACTION}
+EVERY = VOCABULARY + COMMAND
+CONDITIONS = {entry.id: entry for entry in EVERY if entry.kind == CONDITION}
+ACTIONS = {entry.id: entry for entry in EVERY if entry.kind == ACTION}
 
 # who stands in a formation, for the cards that name them: `squads` is the
 # number each squad goes by in a message, from 1, by the name of its type;
@@ -250,6 +257,41 @@ def field_of(squad_of, units, rules_of, name):
         unit['name'] for unit in units
         if asks_of_squads(rules_of[unit['type']])))
     return Field(numbers, squad_of[name], askers)
+
+
+def about_squads(rules, renamed):
+    """A rule list with the squads its cards name called by other names:
+    `renamed` maps the old to the new."""
+    return [{side: (dict(part, squad=renamed[part['squad']])
+                    if part.get('squad') in renamed else part)
+             for side, part in rule.items()} for rule in rules]
+
+
+def message(words, squads):
+    """What the three numbers of a message say, as `(squad, order, place)`
+    for an order, `(squad, None, in place)` for a report, or None for a
+    signal. `squads` is the number each squad goes by, as a `Field` has it."""
+    _signal, what, where = words
+    called = {number: squad for squad, number in squads.items()}
+    if what > REPORT:
+        squad = called.get(what - REPORT)
+        return None if squad is None else (squad, None, where > 100)
+    squad = called.get(what // WORDS)
+    order = next((order for order in ORDERS.values()
+                  if order.number == what % WORDS), None)
+    if squad is None or order is None:
+        return None
+    if order.id == 'back':
+        where = None
+    elif len(order.place) == 2:
+        where = [where // 16, where % 16]
+    return squad, order.id, where if order.place else None
+
+
+def order_said(order, place=None):
+    """An order in words, with its place: `form a line on row 5`."""
+    return ORDERS[order].words.format(
+        *(place if isinstance(place, list) else [place]))
 
 
 def twin(entry):
@@ -726,7 +768,7 @@ class RuleError(Exception):
 
 def unlocked_by(step):
     """The ids of every entry unlocked once this step may be fought."""
-    return ({entry.id for entry in VOCABULARY + COMMAND
+    return ({entry.id for entry in EVERY
              if entry.step <= int(step)}
             | {order_id(order.id) for order in ORDERS.values()
                if order.step <= int(step)})
@@ -745,7 +787,7 @@ def unlocked_at(step):
 
 def entries_for(step):
     """What one step unlocks, as vocabulary entries, in the table's order."""
-    return [entry for entry in VOCABULARY + COMMAND
+    return [entry for entry in EVERY
             if entry.step == int(step)]
 
 
@@ -810,15 +852,10 @@ def _checked_place(order, part, number, entry):
             for each, (low, high) in zip(given, order.place)):
         low, high = order.place[0]
         raise RuleError(
-            f"rule {number}: `{_order_words(order)}` takes "
+            f"rule {number}: `{order.label}` takes "
             f"{'a number' if many == 1 else 'a column and a row, each'} from "
             f"{low} to {high}", rule=number, entry=entry)
     return given[0] if many == 1 else given
-
-
-def _order_words(order):
-    """An order's words without the place it names."""
-    return order.words.split(' {}')[0]
 
 
 def _checked_value(entry, part, number):
@@ -896,7 +933,7 @@ def normalise(rules, unlocked=None):
                 if unlocked is not None and order_id(value) not in unlocked:
                     raise RuleError(
                         f"rule {number}: the order "
-                        f"`{_order_words(order)}` is not unlocked "
+                        f"`{order.label}` is not unlocked "
                         f"yet; {unlocked_at(order.step)} unlocks it",
                         rule=number, entry=entry)
                 place = _checked_place(order, part, number, entry)
@@ -913,6 +950,10 @@ def _spelled(number):
 
 def _bare(entry):
     """An entry's words with its argument left out, for naming it."""
+    if entry.squad:
+        return {'order': 'order a squad',
+                'formed_up': 'a squad has formed up',
+                'fewer_left': 'a squad has fewer left'}[entry.id]
     return entry.words.replace(' {}', '').replace('{}', '').strip()
 
 
@@ -944,10 +985,8 @@ def words(part):
         squad = part['squad']
         named = squad if squad == EVERYONE else f'the {squad} squad'
         if entry.id == 'order':
-            place = part.get('place')
             return entry.words.format(
-                named, ORDERS[part['value']].words.format(
-                    *(place if isinstance(place, list) else [place])))
+                named, order_said(part['value'], part.get('place')))
         return entry.words.format(named, part.get('value'))
     shown = _shown(entry, part.get('value'))
     return entry.words if shown is None else entry.words.format(shown)
@@ -1279,7 +1318,7 @@ def compute_for(ticks):
     """The least compute whose cap carries this many ticks, or None where
     no compute a type may have carries them."""
     needed = max(1, -(-int(ticks) // TICKS_PER_COMPUTE))
-    return needed if needed <= 10 else None
+    return needed if needed <= MAX_COMPUTE else None
 
 
 def price(design, rules, field=NOBODY):

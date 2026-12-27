@@ -102,6 +102,33 @@ def test_the_first_step_of_workshop_does_not_need_command():
     assert wins[check.SOLUTION] and not needs_command(wins), wins
 
 
-def test_no_campaign_offers_a_level_until_the_chapter_is_whole():
-    assert not {level.key for level in LEVELS} & {
-        level.key for level in service.levels()}
+# ------------------------------------------------- Freeplay's harder half
+
+HARDER = service.harder_levels()
+
+
+@pytest.mark.parametrize('level', HARDER, ids=name_of)
+def test_a_harder_level_is_beaten_by_an_army_that_commands(level):
+    setup = service.reference_setup(level)
+    costs = {held['name']: service.cost_of(held) for held in setup['types']}
+    assert sum(costs[unit['type']] for unit in setup['units']) <= level.budget
+    assert any(check.commands(held) for held in setup['types'])
+    game, outcome = check.fight(level, setup)
+    assert outcome['winner'] == service.PLAYER_SEAT
+    mine = {unit['name'] for unit in setup['units']}
+    assert not [trace for turn in game.turn_numbers()
+                for trace in game.read_turn(turn).get('traces') or []
+                if trace['unit'] in mine and trace.get('halted')
+                and int(trace['player']) == service.PLAYER_SEAT]
+
+
+@pytest.mark.parametrize('step', service.ladder(), ids=name_of)
+@pytest.mark.parametrize('level', HARDER, ids=name_of)
+def test_no_army_of_workshop_beats_a_harder_level(level, step):
+    assert not check.won(level, service.reference_setup(step))
+
+
+def test_the_harder_levels_are_nine_to_sixteen_at_the_default_budget():
+    assert [level.number for level in HARDER] == list(range(9, 17))
+    assert {level.budget for level in HARDER} == {service.Player.DEFAULT_BUDGET}
+    assert {level.types for level in HARDER} == {None}
