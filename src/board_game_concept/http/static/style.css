@@ -849,7 +849,7 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .place-choice { display: flex; align-items: center; gap: 1rem; }
 .place-numbers { display: grid; gap: 0.5rem; }
 .place-numbers .value-row { max-width: 8.5rem; }
-.place-name { flex: 1 0 100%; }
+.place-choice .place-name { flex: 1 0 100%; }
 .place-board { --squares: 8; display: grid; grid-template-columns: repeat(var(--squares), 1.5rem); grid-auto-rows: 1.5rem; border: 1px solid var(--edge); }
 .place-square { display: grid; place-items: center; border: 1px solid var(--line); background: var(--page); cursor: pointer; }
 .place-square:hover { background: var(--accent-soft); }

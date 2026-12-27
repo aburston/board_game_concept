@@ -43,7 +43,7 @@
 ## 6. Together
 
 - [x] 6.1 Add the new requirements to `SPEC_COVERAGE.md`, and verify each names a test that exists
-- [ ] 6.2 Run the whole suite on both backends, browser walks included, and verify it passes
+- [x] 6.2 Run the whole suite on both backends, browser walks included, and verify it passes
 - [x] 6.3 Play every new level in a browser with its solution, and look at screenshots of Command 1, 3 and 8 and of Freeplay 16
 
 ## Workflow follow-up

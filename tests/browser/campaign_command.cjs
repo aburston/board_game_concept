@@ -109,6 +109,8 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await putAway();
     const before = await page.locator('.rule-card').count();
     await press('card/add');
+    // the notice takes room, and what is beneath it goes over to other pages
+    await page.locator('.new-version').waitFor({ state: 'attached' });
     await press('tray/always');
     await press('tray/order');
     // it is first for a squad that is there, and is no code to type
