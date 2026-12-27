@@ -17,6 +17,13 @@ const KEPT = 'board-game/sound';
 // the volumes a browser that has not been told otherwise begins with
 const FIRST = { effects: 0.5, music: 0.4, off: false };
 
+// how loud each is with its slider all the way up. The music's notes are written
+// quiet, and this brings them up to sit just under the blows of a fight
+const FULL = { effects: 1, music: 1.8 };
+
+// squared, so that the middle of a slider sounds like the middle
+const gainOf = (kind) => FULL[kind] * volumes[kind] ** 2;
+
 const Context = window.AudioContext || window.webkitAudioContext;
 
 let context = null;
@@ -49,8 +56,7 @@ function level() {
   const at = context.currentTime;
   out.master.gain.setTargetAtTime(volumes.off ? 0 : 1, at, 0.008);
   for (const [kind, into] of Object.entries(out.into)) {
-    // squared, so that the middle of a slider sounds like the middle
-    into.gain.setTargetAtTime(volumes[kind] ** 2, at, 0.015);
+    into.gain.setTargetAtTime(gainOf(kind), at, 0.015);
   }
 }
 
@@ -74,7 +80,7 @@ export function start() {
       out = wayOut(context, Object.keys(FIRST).filter((key) => key !== 'off'));
       out.master.gain.value = volumes.off ? 0 : 1;
       for (const [kind, into] of Object.entries(out.into)) {
-        into.gain.value = volumes[kind] ** 2;
+        into.gain.value = gainOf(kind);
       }
     }
     if (context.state !== 'running') {
