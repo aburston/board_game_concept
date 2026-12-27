@@ -96,7 +96,9 @@ async function open(device) {
 /** Touch the middle of what this selector finds, on the glass. */
 async function touch(page, selector, along = 0.5) {
   const at = await until(() => page.evaluate(([wanted, part]) => {
-    const node = document.querySelector(wanted);
+    // what is not shown is on the page all the same, and is nowhere
+    const node = [...document.querySelectorAll(wanted)]
+      .find((each) => each.getClientRects().length);
     if (!node || node.disabled) return null;
     const box = node.getBoundingClientRect();
     if (!box.width) return null;

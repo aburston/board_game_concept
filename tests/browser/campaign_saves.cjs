@@ -19,7 +19,12 @@ walk(async (page, args) => {
   const settings = page.locator('#settings');
   const told = () => page.locator('#told').textContent();
   const open = async () => { await press('settings'); await settings.waitFor(); };
-  const shut = () => settings.waitFor({ state: 'hidden' });
+  // closed, and gone back over the step that opening took, which is not at once
+  const shut = async () => {
+    await settings.waitFor({ state: 'hidden' });
+    await until(() => page.evaluate(() => !window.history.state),
+                'the step on taken back');
+  };
   const win = async (key) => {
     await page.locator('.level-main').waitFor();
     await at(`#/campaign/level/${key}`);
@@ -167,8 +172,6 @@ walk(async (page, args) => {
         await open();
         await close();
         await shut();
-        await until(() => page.evaluate(() => !window.history.state),
-                    'the step on taken back');
         check(new URL(page.url()).hash === hash, `${how} left the ${name}`);
         const after = await page.locator('#screen').innerHTML();
         check(after === screen,
