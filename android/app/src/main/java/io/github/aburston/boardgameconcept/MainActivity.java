@@ -27,13 +27,21 @@ import java.util.concurrent.Executors;
  * The whole app: a browser on the game's own page, served from inside it.
  *
  * Everything about the server is in `board_game_concept/http/embedded.py`.
- * This starts Python, asks that for an address and a token, and shows it.
+ * This starts Python, asks that for an address and what proves us to it, and
+ * shows it.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "BoardGameConcept";
 
     /** `auth.SESSION_COOKIE`, which the page's requests are proved by. */
     private static final String COOKIE = "bgc_session";
+
+    /** `embedded.APP_COOKIE`: without it the server answers nothing, so that
+        the phone's other apps, which can reach it, get nothing from it. */
+    private static final String APP_COOKIE = "bgc_app";
+
+    /** Kept from the page's scripts, and sent with all it asks for. */
+    private static final String KEPT = "; Path=/; HttpOnly; SameSite=Lax";
 
     /** One thread for the process: Python is started once, whatever becomes
         of the screen that asked. */
@@ -66,7 +74,8 @@ public class MainActivity extends Activity {
                         .callAttr("start", home).asList();
                 String url = started.get(0).toString();
                 String token = started.get(1).toString();
-                runOnUiThread(() -> show(url, token));
+                String key = started.get(2).toString();
+                runOnUiThread(() -> show(url, token, key));
             } catch (RuntimeException | LinkageError error) {
                 Log.e(TAG, "the game could not be started", error);
                 String why = error.getMessage();
@@ -77,7 +86,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void show(String url, String token) {
+    private void show(String url, String token, String key) {
         if (isDestroyed()) {
             return;
         }
@@ -104,8 +113,9 @@ public class MainActivity extends Activity {
         frame.addView(page, filling());
 
         CookieManager cookies = CookieManager.getInstance();
+        cookies.setCookie(url, APP_COOKIE + "=" + key + KEPT);
         cookies.setCookie(
-                url, COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Lax",
+                url, COOKIE + "=" + token + KEPT,
                 set -> {
                     if (page != null) {
                         page.loadUrl(url);

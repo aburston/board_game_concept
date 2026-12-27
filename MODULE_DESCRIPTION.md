@@ -324,9 +324,13 @@ not know how it is drawn.
 
 - **`embedded.py`** - the same app served from inside another program, for one
   player: `start(home)` serves on `127.0.0.1:45679` from a thread and returns
-  the address and a token for the one local account, made the first time. It
-  gives the `admin` and `observer` accounts passwords nobody knows, since any
-  app on a phone can reach a loopback port. What the Android app under
+  the address, a token for the one local account, made the first time, and a
+  key. Loopback keeps out the network but not a phone's other apps, and the
+  contract answers some requests with no account - the page, registering,
+  signing in - so every request without the key, in the `bgc_app` cookie, is
+  an empty 403 before the app sees it. The key is new with each server and
+  kept in memory only. The `admin` and `observer` accounts are given
+  passwords nobody knows. What the Android app under
   `android/` runs; it imports nothing from `cli/`, so neither `requests` nor
   `segno` has to be there.
 
