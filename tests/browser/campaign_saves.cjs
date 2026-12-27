@@ -1,7 +1,8 @@
 // The saves and settings: choosing a save on opening the game, leaving it for
 // another, clearing one, and what settings does to the screen beneath it.
 
-const { walk, check, focused, signIn, said, tabTo } = require('./walk.cjs');
+const { walk, check, focused, signIn, said, tabTo,
+        settingsShut } = require('./walk.cjs');
 const { until, hand, kept, openLevel, skipped } = require('./level.cjs');
 
 walk(async (page, args) => {
@@ -19,12 +20,7 @@ walk(async (page, args) => {
   const settings = page.locator('#settings');
   const told = () => page.locator('#told').textContent();
   const open = async () => { await press('settings'); await settings.waitFor(); };
-  // closed, and gone back over the step that opening took, which is not at once
-  const shut = async () => {
-    await settings.waitFor({ state: 'hidden' });
-    await until(() => page.evaluate(() => !window.history.state),
-                'the step on taken back');
-  };
+  const shut = () => settingsShut(page);
   const win = async (key) => {
     await page.locator('.level-main').waitFor();
     await at(`#/campaign/level/${key}`);
@@ -346,8 +342,22 @@ walk(async (page, args) => {
         <= window.innerWidth), `the saves scroll sideways at ${width}`);
       await page.goto(`${base}/#/campaign/level/1`);
       await page.locator('.level-main').waitFor();
+      // the save is told of when it is known, and nothing that may be under a
+      // hand by then moves for it
+      const late = async (route) => {
+        await new Promise((go) => { setTimeout(go, 400); });
+        await route.continue();
+      };
+      await page.route('**/campaign/saves', late);
       await open();
+      const volume = settings.locator('input[name="effects"]');
+      await settings.getByText('Loading').waitFor();
+      const { x: wasX, y: wasY } = await volume.boundingBox();
       await settings.locator('.save-says').waitFor();
+      const { x: isX, y: isY } = await volume.boundingBox();
+      check(wasX === isX && wasY === isY,
+            `at ${width} by ${height} the volume moved by ${isY - wasY}`);
+      await page.unroute('**/campaign/saves', late);
       await whole('settings');
       if (args.shots) await page.screenshot({ path: `${args.shots}/settings-${width}.png` });
       await press('settings/clear');

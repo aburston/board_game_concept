@@ -5,7 +5,8 @@
 // down beside it. So nothing here listens: that a strike sounds like one is
 // for a person, with `listen.html`.
 
-const { walk, check, signIn, turnShown, focused } = require('./walk.cjs');
+const { walk, check, signIn, turnShown, focused,
+        settingsShut } = require('./walk.cjs');
 const { hand, openLevel, skipped, until } = require('./level.cjs');
 
 const heard = (page) => page.evaluate(() => performance
@@ -22,6 +23,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   const panel = page.locator('#settings');
   const slider = page.locator('#settings input[name="effects"]');
   const key = (name) => page.keyboard.press(name);
+  const shut = async () => { await key('Escape'); await settingsShut(page); };
   const replay = async (game = 'stock') => {
     await page.goto(`${base}/#/play/${game}/${seat}`);
     await page.locator('.turn-label').waitFor();
@@ -374,13 +376,13 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   check(await slider.inputValue() === '80', 'the music moves the effects');
   await slider.fill('50');
   check(await music.inputValue() === '70', 'the effects move the music');
-  await key('Escape');
+  await shut();
   await key('m');
   await key('m');
   await speaker.click();
   check(await slider.inputValue() === '50' && await music.inputValue() === '70',
         'M does not bring both volumes back');
-  await key('Escape');
+  await shut();
   await openLevel(page, base, 1);
   const where = () => until(() => page.locator('.board').boundingBox(), 'a board')
     .then((box) => JSON.stringify(box));
@@ -397,7 +399,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   const { width, height } = page.viewportSize();
   check(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height,
         `the volume is outside the window: ${JSON.stringify(box)}`);
-  await key('Escape');
+  await shut();
   check(!(await panel.isVisible()) && await focused(page) === 'settings',
         'Escape does not put the volume away and the keyboard back');
 
@@ -418,7 +420,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   await page.mouse.up();
   check(Number(await slider.inputValue()) <= 5,
         `the drag was let go of at ${await slider.inputValue()}`);
-  await key('Escape');
+  await shut();
   await until(async () => await turn() !== before, 'the fight going on', 3000);
   await page.locator('.result').waitFor({ timeout: 25000 });
 
@@ -428,11 +430,8 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   check(await says() === 'settings, sound is off', 'M does not turn it off');
   await forget(page);
   await page.locator('.settings-button:visible').click();
-  await key('Escape');
+  await shut();
   check(!(await names(page)).length, 'something is heard with the sound off');
-  // closing goes back over the step that opening took, which is not at once
-  await until(() => page.evaluate(() => !window.history.state),
-              'the step on taken back');
   await page.reload();
   await page.locator('.settings-button:visible').waitFor();
   check(await says() === 'settings, sound is off', 'the browser forgot it was off');
@@ -450,7 +449,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   await key('ArrowRight');
   await key('ArrowRight');
   check(Number(await slider.inputValue()) >= 10, 'the keyboard does not move it');
-  await key('Escape');
+  await shut();
   await openLevel(page, base, 1);
   await hand(page).press('looks');
   const text = page.locator('.shop input').first();

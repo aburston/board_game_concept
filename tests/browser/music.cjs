@@ -6,7 +6,8 @@
 // brought in while they play, and where there is no more of it. A theme leaves
 // a mark as it begins, which says which level's it is.
 
-const { walk, check, signIn, turnShown } = require('./walk.cjs');
+const { walk, check, signIn, turnShown,
+        settingsShut } = require('./walk.cjs');
 const { hand, openLevel, until } = require('./level.cjs');
 
 const watch = (page) => page.evaluate(() => {
@@ -97,6 +98,7 @@ walk(async (page, { base, username, password, seat, part, third }) => {
         node.dispatchEvent(new Event('input'));
       }, value);
     await page.keyboard.press('Escape');
+    await settingsShut(page);
   };
   const from = async (speed) => {
     await page.goto(`${base}/#/play/stock/${seat}`);

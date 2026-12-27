@@ -655,7 +655,8 @@ body.playing > #chrome { display: none; }
 .settings-button { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2.2rem; height: 2rem; padding: 0 0.3rem; background: none; border-color: var(--line); }
 .settings-button .mark-picture { width: 22px; height: 22px; fill: var(--accent); }
 .settings-button .speakerOff { width: 17px; height: 14px; fill: var(--ink-soft); }
-#settings { width: 30rem; max-width: 100vw; max-height: 100vh; max-height: 100dvh; margin: auto; padding: 1rem; overflow: auto; color: var(--ink); background: var(--card); border: 2px solid var(--accent); }
+/* held by its top, so that what comes in below moves nothing above it */
+#settings { width: 30rem; max-width: 100vw; max-height: 100vh; max-height: 100dvh; margin: clamp(0px, calc(50vh - 15rem), 10vh) auto auto; padding: 1rem; overflow: auto; color: var(--ink); background: var(--card); border: 2px solid var(--accent); }
 #settings::backdrop { background: rgb(5 6 13 / 0.8); }
 #settings p, #settings h1, #settings h2 { margin: 0; }
 #settings section { margin-top: 1.2rem; display: grid; gap: 0.7rem; }
