@@ -43,7 +43,7 @@ the saves (2 and 3), and the screen (4 and 5, of which 5 needs 3).
 ## 6. The whole
 
 - [x] 6.1 Play from an account kept by the version before, on each backend: update, find it as save 1, begin save 2, restart the server, and clear save 1. Verified by: a test that starts from files written by that version.
-- [ ] 6.2 In `android/drive.cjs`, open settings, choose a save when it opens, begin a second, close and reopen the app, change back, clear one, and close settings with the phone's back. Verified by: the drive passes in the Android workflow.
+- [x] 6.2 In `android/drive.cjs`, open settings, choose a save when it opens, begin a second, close and reopen the app, change back, clear one, and close settings with the phone's back. Verified by: the drive passes in the Android workflow.
 - [x] 6.3 Add the new and changed requirements to `SPEC_COVERAGE.md`. Verified by: every one names the test that holds it, or says that none does.
 - [x] 6.4 Run the Python suite on both backends, flake8 and `openspec validate settings-and-saves --strict`. Verified by: all pass.
 
