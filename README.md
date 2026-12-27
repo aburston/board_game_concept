@@ -274,8 +274,9 @@ chapter:
 It is quiet while you build, and a fight begins it from the first note, with a
 beat. The map and a replay shuffle all eight.
 
-The speaker button at the top of every screen sets the music and the effects
-apart, and `M` turns all sound off and on. Your browser remembers both. It
+**Settings**, the gear at the top of every screen, sets the music and the effects
+apart, and `M` turns all sound off and on. Your browser remembers both. A fight
+or a replay waits while settings is open. The browser
 allows no sound until you have pressed something on the page.
 
 To hear every theme and every sound on its own, run `python -m http.server` in this directory
@@ -425,19 +426,19 @@ open this link, or point its camera at the code from another screen:
     this source** - for the browser, or whatever opened the file, and not for
     the whole phone. Go back and tap **Install**. If Play Protect says it does
     not know the app, tap **More details** and then **Install anyway**.
- 3. **Open it.** It goes straight to your campaign. There is nothing to sign
-    in to.
+ 3. **Open it.** It asks which of your three saves to play. There is nothing to
+    sign in to.
 
 It wants Android 7 or later on a 64-bit ARM phone, which is nearly any phone
 of the last several years. A phone that has gone years without updates to its
 **Android System WebView** may need that updated first.
 
 To update it, install it again from the same link: the new one goes over the
-old one and your campaign is kept. Uninstalling the app deletes the campaign.
+old one and your saves are kept. Uninstalling the app deletes them.
 Android's settings show which build you have, under the app's version.
 
-The app is for one person, and answers to nothing outside the phone: nobody
-can join a game on it, and it cannot join one elsewhere. To host a game from a
+The app is the single-player game, and answers to nothing outside the phone:
+there is no multiplayer in it for now. To host a game from a
 phone, use Termux, as in
 [Hosting from an Android phone](#hosting-from-an-android-phone).
 
@@ -458,10 +459,21 @@ TLS, as below.
 # The campaign
 
 The campaign is the game for one person, against the game itself, and it is
-where a player who signs in arrives: at the level they have got to, ready to
-play. The lobby, and with it the games played against people, is
+where a player who signs in arrives, with a save to choose. The lobby, and with it the games played against people, is
 behind the **Multiplayer** link. The administrator and the observer arrive in
 the lobby; the observer, which is shared, has no campaign.
+
+**You have three saves.** Each is a campaign of its own, with its own levels won,
+stars, army and formations, and nothing done in one touches another. The game
+opens by asking which to play: **PLAY** goes to the level that save has got to,
+and **NEW GAME** begins one in an empty save. There is nothing to press to save.
+To change to another, go to **◀ MAP** and then **◀ SAVES**, or choose
+**CHANGE SAVE** in settings.
+
+**CLEAR** empties a save for good, once you have said so twice, so that you can
+start again from the first level. **CLEAR THIS SAVE** in settings does the same
+for the one you are playing. Your other saves, the volume and any games against
+people are left alone.
 
 It has three chapters of eight levels, each on the full 8×8 board:
 
@@ -537,8 +549,8 @@ kept to be studied.
 their stars, and which are still locked, a page at a time where they do not all
 fit. Any level you have opened can be played again.
 
-Each level has an address, `#/campaign/level/<key>`, and the map is
-`#/campaign`. A level of Basics has the key `basics-1` to `basics-8`, a level of
+Each level has an address, `#/campaign/level/<key>`, in the save being played;
+the map is `#/campaign`, and a save is chosen at `#/saves`. A level of Basics has the key `basics-1` to `basics-8`, a level of
 Workshop its number, and one of Freeplay `doctrine-<name>`.
 
 ## The campaign over HTTP
@@ -550,9 +562,17 @@ between people, has none and is answered 403. A refusal is `{"error": ...}`:
 401 with no token, 404 for a step or a kept fight that does not exist, 400
 for anything the campaign or the game refuses.
 
+An account has three saves, and every route but the first three below is about
+the one being played. A save has an `id`, new each time it is begun. `?save=<id>`
+on any route says which is meant, and where that is not the one being played the
+answer is 409 with `save_changed`, and nothing is done.
+
 | route | what it answers |
 | --- | --- |
-| `GET /campaign` | the three `chapters`, each with its name, whether it is `open`, what it is `opened_by` and its `levels`: each won, open or not yet open, with its `level` in the chapter, the `measures` it has stars for, how often it was fought and won, the best points, turns and ticks and the `stars` those earn. `arrive` is the key of the level the player has got to, or null once the last step is won. `basics` and `steps` are the levels of Basics and of Workshop, and `doctrines` those of Freeplay once it is open. Also what is unlocked, and how many types the army holds and may hold |
+| `GET /campaign/saves` | the three `saves`: each its `number`, whether it is the one `playing`, and its `state` - `empty`, `kept`, or `unreadable` if it is damaged. A kept one has its `id`, the `chapter`, `level` and `key` it has `reached` (no level or key once Freeplay is), and how many levels are `won` out of `levels` and `stars` earned out of `of`, for each of its `chapters` and in all. Reading it begins nothing |
+| `POST /campaign/saves/<number>/play` | play a save from now on, begun if it is empty. Answers as the list does |
+| `DELETE /campaign/saves/<number>` | empty a save, for good. `?save=<id>` is the save that was seen there: if another is there now, nothing is cleared and the answer is 409. The one being played is begun again |
+| `GET /campaign` | the `save` this is, its `number` and `id`; the three `chapters`, each with its name, whether it is `open`, what it is `opened_by` and its `levels`: each won, open or not yet open, with its `level` in the chapter, the `measures` it has stars for, how often it was fought and won, the best points, turns and ticks and the `stars` those earn. `arrive` is the key of the level the player has got to, or null once the last step is won. `basics` and `steps` are the levels of Basics and of Workshop, and `doctrines` those of Freeplay once it is open. Also what is unlocked, and how many types the army holds and may hold |
 | `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps that use it, `used_in`. A version of a type names its `family`, its `version` and the type it was `made_from`; one that is `removed` is kept only for the steps that use it |
 | `POST /campaign/army` | add a type: `attack`, `health`, `energy` and `compute`, with a `sprite`, a `name`, a `symbol` and `rules` if wanted. A name left out is taken from the sprite, and a symbol from the name |
 | `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation. With `step`, a change to its statistics or rules is that step's alone: where another step uses the type the answer is a new version, with the steps that keep the old one as `kept_by`, and the step's units become units of it. A name the step has a version in place of means that version, unless `exact` is true. Without `step` it is changed for every step |

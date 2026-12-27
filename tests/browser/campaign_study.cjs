@@ -135,7 +135,7 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   await page.locator('.scrubber').waitFor();
   const end = Number((await said(now)).slice(5));
   await press('try');
-  await page.route('**/turns/*', slow);
+  await page.route('**/turns/*?*', slow);
   await press('study');
   await page.locator('.scrubber').waitFor();
   check((await said(now)) === `Turn ${end}`,
@@ -145,7 +145,7 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   await page.keyboard.press('ArrowRight');
   await shown(3);
   await page.locator('.type-name', { hasText: 'Runner 1' }).waitFor();
-  await page.unroute('**/turns/*', slow);
+  await page.unroute('**/turns/*?*', slow);
 
   // --- a halt, where it happened
   await again(halter, 1);

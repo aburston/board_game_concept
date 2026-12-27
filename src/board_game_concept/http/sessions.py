@@ -46,6 +46,7 @@ def register_routes(app):
             # the caller is told it must change its password rather than
             # being refused the token: the token is what it changes it with
             'must_change_password': account.must_change,
+            'multiplayer': app.config['MULTIPLAYER'],
             'token': token,
         }
         response = jsonify(payload)
@@ -70,6 +71,7 @@ def register_routes(app):
             'username': account.username,
             'kind': account.kind,
             'must_change_password': account.must_change,
+            'multiplayer': app.config['MULTIPLAYER'],
             'seats': [{'gameno': gameno, 'number': number}
                       for gameno, number
                       in store().seats_of_account(account.account_id)],

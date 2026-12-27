@@ -42,6 +42,10 @@ class NoSuchPlayer(GameDataError):
     """The session is for a player this game does not have."""
 
 
+class SaveChanged(GameError):
+    """The caller is asking about a save that is not the one being played."""
+
+
 class AccountError(GameError):
     """Something about an account cannot be done.
 

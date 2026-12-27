@@ -17,6 +17,7 @@ walk(async (page, { base, username, veteran, password }) => {
   await signIn(page, base, username, password);
   const { press, putAway, setTo, figure, card, control } = hand(page);
   const toast = page.locator('#say');
+  await press('save/1');
 
   // --- the new icons, with the words of each, and once
   const icons = page.locator('.new-icons li');

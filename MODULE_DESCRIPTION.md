@@ -250,8 +250,15 @@ not know how it is drawn.
 - **`serialise.py`** - the plain-data documents storage takes: `units_document`
   for the units file shape, `serialise_draft` and `restore_draft` for the
   commands a session has not committed yet.
-- **`campaign_store.py`** - `CampaignStore`, where campaigns are kept: one
-  document for each account, read and written whole, as `campaign.yaml` or
+- **`campaign_store.py`** - `CampaignStore`, where campaigns are kept: up to
+  three for each account, its saves. An index, `saves.yaml` or
+  `saves.sqlite3`, says which id each save's number holds, which is played and
+  the next id; an id is never used again, and clearing is the one write that
+  stops the index naming it, after which `sweep` deletes what is not named.
+  `at(id)` is the store of one save: id 1 is where an account's one campaign
+  was before there were saves, and is all an account with no index has, and
+  any other is in `saves/<id>/` beneath it, laid out alike. Each is one
+  document, read and written whole, as `campaign.yaml` or
   `campaign.sqlite3` inside `<base>/campaigns/<account>/`, replaced by a
   rename or in a transaction. `held(account)` is an advisory lock on that
   directory, taken around a read and the write that follows from it. The
@@ -330,7 +337,10 @@ not know how it is drawn.
   signing in - so every request without the key, in the `bgc_app` cookie, is
   an empty 403 before the app sees it. The key is new with each server and
   kept in memory only. The `admin` and `observer` accounts are given
-  passwords nobody knows. What the Android app under
+  passwords nobody knows. `MULTIPLAYER` is false, which `create_app` has
+  `GET /accounts/current` tell the page, and the page then has no way to the
+  lobby or a game: making it true is all it takes to offer them in the app
+  again. What the Android app under
   `android/` runs; it imports nothing from `cli/`, so neither `requests` nor
   `segno` has to be there.
 
@@ -482,6 +492,10 @@ pytest
   directive and macro, what the compiler accepts and what it refuses naming
   the line, how each line and function is priced, the cost table, that a C
   compiler agrees about every accepted program, and the machine code shown.
+- `tests/test_campaign_saves.py` - an account's three saves on both backends:
+  kept apart, listed, changed between, cleared and interrupted while clearing,
+  damaged, meant by a request that names another, and an account played by the
+  version before there were any.
 - `tests/test_campaign_store.py`, `test_campaign_service.py` - the campaign
   beneath HTTP: the store on both backends, the mark a fight's game carries,
   the army and every refusal it gives beside the one a multiplayer seat
@@ -569,7 +583,10 @@ it.
   * `http/campaign_routes.py` - the campaign served under `/campaign`, for the
     account the token proves and never by a game number; nothing is decided
     there, each route asks `service/campaign.py`. The campaign:
-    `GET /campaign`. The army: `GET /campaign/army`, `POST /campaign/army`,
+    `GET /campaign`. The saves, one of which every other route is about:
+    `GET /campaign/saves`, `POST /campaign/saves/<number>/play` and
+    `DELETE /campaign/saves/<number>`; `?save=` on any route is the id of the
+    one that is meant. The army: `GET /campaign/army`, `POST /campaign/army`,
     `PUT /campaign/army/<name>`, `DELETE /campaign/army/<name>`,
     `POST /campaign/army/<name>/everywhere`; a type's C
     and machine code, each only on its own route,
@@ -604,8 +621,11 @@ it.
     `smooth` is the triangle for what is held long - and the way out with its
     limiter), `sounds.js` (each sound as rows of notes,
     and which of them a turn has), `sound.js` (whether there may be sound, how
-    loud, and when it is heard), `sound-control.js` (the speaker button, its
-    panel, `M`, and hearing what is pressed), `music.js` (what the music plays
+    loud, and when it is heard), `sound-control.js` (the volume
+    controls, `M`, and hearing what is pressed), `settings.js` (the gear, and
+    the dialog it opens over any screen), `covered.js` (whether that is open,
+    for what has to wait for it), `saves.js` (choosing a save, and the question
+    before one is cleared), `music.js` (what the music plays
     on each step, a plain function; the tempo is `TEMPO` in `beat.js`, which
     moves the music and the turns together), `themes.js` (the eight
     composers' themes, written out a bar to a line, and the shuffle of them),

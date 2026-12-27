@@ -76,8 +76,8 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await control('fight').waitFor();
     await fits('the level');
     // the volume, over it
-    await page.locator('.speaker:visible').click();
-    const box = await page.locator('#sound-panel').boundingBox();
+    await page.locator('.settings-button:visible').click();
+    const box = await page.locator('#settings').boundingBox();
     check(box.x >= 0 && box.y >= 0 && box.x + box.width <= width
       && box.y + box.height <= height,
           `at ${size} the volume is at ${JSON.stringify(box)}`);

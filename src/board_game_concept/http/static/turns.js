@@ -13,6 +13,7 @@
 // depend on how long an answer takes.
 
 import { state, set, say } from './app.js';
+import { isCovered, uncovered } from './covered.js';
 import { wantsStillness } from './board.js';
 import { marksFrom } from './play.js';
 import { play as playSound } from './sound.js';
@@ -151,8 +152,9 @@ const sleep = (time) => new Promise((wake) => {
   window.setTimeout(wake, Math.min(Math.max(time, 0), LOOK));
 });
 
-/** Until the page is one somebody can see. */
+/** Until the page is one somebody can see, with nothing open over it. */
 const seen = () => new Promise((wake) => {
+  if (isCovered()) { uncovered().then(() => wake(seen())); return; }
   if (!document.hidden) { wake(); return; }
   document.addEventListener('visibilitychange', () => wake(seen()),
                             { once: true });

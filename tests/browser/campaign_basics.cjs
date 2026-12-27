@@ -50,6 +50,8 @@ walk(async (page, { base, username, password, levels, first, how }) => {
   await type('New username', username);
   await type('New password (8 or more)', password);
   await button('Register');
+  // which save to play is asked first, and the first has the keyboard
+  await press('save/1');
 
   /** Fight, go to the end of it, and say how it ended. */
   const fight = async () => {

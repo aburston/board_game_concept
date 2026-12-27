@@ -53,6 +53,8 @@ def test_the_token_opens_the_campaign_of_an_ordinary_player(home):
     who = get(url, 'accounts/current', token, key).json()
     assert who['kind'] == 'player'
     assert who['must_change_password'] is False
+    # the app is the campaign alone, which the page is told here
+    assert who['multiplayer'] is False
     assert get(url, 'campaign', token, key).status_code == 200
 
 

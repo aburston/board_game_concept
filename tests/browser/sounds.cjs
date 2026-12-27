@@ -18,9 +18,9 @@ const fighting = (list) => list.filter((each) => FIGHTING.includes(each));
 
 walk(async (page, { base, username, password, seat, part, quiet, loser,
                     phone }) => {
-  const speaker = page.locator('.speaker:visible');
-  const panel = page.locator('#sound-panel');
-  const slider = page.locator('#sound-panel input[name="effects"]');
+  const speaker = page.locator('.settings-button:visible');
+  const panel = page.locator('#settings');
+  const slider = page.locator('#settings input[name="effects"]');
   const key = (name) => page.keyboard.press(name);
   const replay = async (game = 'stock') => {
     await page.goto(`${base}/#/play/${game}/${seat}`);
@@ -92,8 +92,8 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     await replay();
     await step('Home', 0);
     for (const turn of [1, 2, 3, 4]) await step('ArrowRight', turn);
-    check(await speaker.getAttribute('aria-label') === 'sound: not available',
-          'the speaker does not say there is no sound');
+    check(await speaker.getAttribute('aria-label') === 'settings, sound is not available',
+          'settings does not say there is no sound');
     await speaker.click();
     await page.getByText('SOUND IS NOT AVAILABLE').waitFor();
     return;
@@ -233,14 +233,14 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
         .replace(/"result":\s*"(undecided|won|lost)"/g, '"result":"drawn"');
       await route.fulfill({ response: answer, body });
     };
-    await page.route('**/fight', drawn);
+    await page.route('**/fight?*', drawn);
     await openLevel(page, base, 1);
     await forget(page);
     await press('fight');
     await skipped(page);
     check((await names(page)).includes('drawn'),
           `a draw is heard as ${await names(page)}`);
-    await page.unroute('**/fight', drawn);
+    await page.unroute('**/fight?*', drawn);
     await page.goto(`${base}/#/lobby`);
     await page.getByRole('button', { name: 'sign out' }).click();
     await signIn(page, base, loser, password);
@@ -340,7 +340,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     await key('m');
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
-    check(await speaker.getAttribute('aria-label') === 'sound: off',
+    check(await speaker.getAttribute('aria-label') === 'settings, sound is off',
           'it is forgotten between screens');
     return;
   }
@@ -356,7 +356,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
 
   // --- the control
   // as it was kept before there was music, which begins at its own volume
-  const music = page.locator('#sound-panel input[name="music"]');
+  const music = page.locator('#settings input[name="music"]');
   await page.evaluate(() => localStorage.setItem('board-game/sound',
     JSON.stringify({ effects: 0.8, off: false })));
   await page.goto(`${base}/#/lobby`);
@@ -398,10 +398,10 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   check(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height,
         `the volume is outside the window: ${JSON.stringify(box)}`);
   await key('Escape');
-  check(!(await panel.isVisible()) && await focused(page) === 'sound',
+  check(!(await panel.isVisible()) && await focused(page) === 'settings',
         'Escape does not put the volume away and the keyboard back');
 
-  // held through a fight, whose turns go on being drawn
+  // held through a fight, which waits for it with the turn it was on left up
   await hand(page).press('fight');
   await page.locator('.skip').waitFor();
   await speaker.click();
@@ -409,36 +409,40 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
   await page.mouse.down();
   const turn = () => page.locator('.turn-now').innerText();
-  await until(async () => /^Turn/.test(await turn()), 'a turn');
+  await page.waitForTimeout(300);
   const before = await turn();
   await page.mouse.move(bar.x + bar.width * 0.3, bar.y + bar.height / 2);
-  await until(async () => await turn() !== before,
-              'a turn drawn while the volume is held', 3000);
+  await page.waitForTimeout(1300);
+  check(await turn() === before, 'the fight went on behind settings');
   await page.mouse.move(bar.x + 2, bar.y + bar.height / 2);
   await page.mouse.up();
   check(Number(await slider.inputValue()) <= 5,
         `the drag was let go of at ${await slider.inputValue()}`);
+  await key('Escape');
+  await until(async () => await turn() !== before, 'the fight going on', 3000);
   await page.locator('.result').waitFor({ timeout: 25000 });
 
   // --- one key, on every screen, and what the browser keeps
-  await key('Escape');
   const says = () => speaker.getAttribute('aria-label');
   await key('m');
-  check(await says() === 'sound: off', 'M does not turn it off');
+  check(await says() === 'settings, sound is off', 'M does not turn it off');
   await forget(page);
-  await page.locator('.speaker:visible').click();
+  await page.locator('.settings-button:visible').click();
   await key('Escape');
   check(!(await names(page)).length, 'something is heard with the sound off');
+  // closing goes back over the step that opening took, which is not at once
+  await until(() => page.evaluate(() => !window.history.state),
+              'the step on taken back');
   await page.reload();
-  await page.locator('.speaker:visible').waitFor();
-  check(await says() === 'sound: off', 'the browser forgot it was off');
+  await page.locator('.settings-button:visible').waitFor();
+  check(await says() === 'settings, sound is off', 'the browser forgot it was off');
   for (const screen of ['#/campaign', '#/lobby', `#/play/stock/${seat}`]) {
     await page.goto(`${base}/${screen}`);
     await speaker.waitFor();
-    check(await says() === 'sound: off', `${screen} says ${await says()}`);
+    check(await says() === 'settings, sound is off', `${screen} says ${await says()}`);
   }
   await key('m');
-  check(await says() === 'sound: on', 'M does not turn it on again');
+  check(await says() === 'settings, sound is on', 'M does not turn it on again');
   await speaker.click();
   check(Number(await slider.inputValue()) <= 5, 'the volume was forgotten');
   // from the keyboard, and it is typed where something is being typed
@@ -446,11 +450,12 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
   await key('ArrowRight');
   await key('ArrowRight');
   check(Number(await slider.inputValue()) >= 10, 'the keyboard does not move it');
+  await key('Escape');
   await openLevel(page, base, 1);
   await hand(page).press('looks');
   const text = page.locator('.shop input').first();
   await text.focus();
   await key('m');
-  check(await says() === 'sound: on', 'M in a field turned the sound off');
+  check(await says() === 'settings, sound is on', 'M in a field turned the sound off');
   check(/m/.test(await text.inputValue()), 'the letter was not typed');
 });

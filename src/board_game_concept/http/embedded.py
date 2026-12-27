@@ -43,6 +43,10 @@ PORT = 45679
 
 PLAYER = 'player'
 
+# the app is the campaign alone for now: its page is told to offer no games
+# against other players. Making this true is all it takes to offer them again
+MULTIPLAYER = False
+
 # what proves that a request is from the host's own page. Not the session's
 # cookie, which signing out takes away from a page that has still to work
 APP_COOKIE = 'bgc_app'
@@ -75,7 +79,8 @@ def start(home, port=PORT):
             try:
                 key = secrets.token_urlsafe(32)
                 app = _only_for(
-                    key, create_app(base_path=home, backend=BACKEND))
+                    key, create_app(base_path=home, backend=BACKEND,
+                                    multiplayer=MULTIPLAYER))
                 # the socket is handed over rather than named: given an
                 # address in use, `make_server` prints and exits the process,
                 # which here is the whole app

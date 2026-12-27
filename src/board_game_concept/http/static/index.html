@@ -18,11 +18,11 @@
 <header id="chrome" hidden>
   <a class="brand" href="#/">Board Game Concept</a>
   <nav id="whoami"></nav>
-  <span id="speaker"></span>
+  <span id="settings-way"></span>
 </header>
 
-<!-- the volume, which outlives every screen drawn under it: `sound-control.js` -->
-<div id="sound-panel" role="group" aria-label="sound" hidden></div>
+<!-- settings, which outlives every screen drawn under it: `settings.js` -->
+<dialog id="settings" aria-labelledby="settings-title"></dialog>
 
 <main id="screen" aria-live="polite">
   <p class="waiting">Loading&hellip;</p>

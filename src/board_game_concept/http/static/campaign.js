@@ -1,9 +1,9 @@
 // The campaign: where it is entered, its map, and what its screens are drawn
 // from.
 //
-// The levels are one map, a chapter to a page, under `#/campaign`, and each is one screen of its
-// own under `#/campaign/level/<key>`, which `level.js` draws. Everything a
-// screen shows is what the server said: which levels are open, what a card
+// The levels are one map, a chapter to a page, under `#/campaign`, and each is
+// one screen of its own under `#/campaign/level/<key>`, which `level.js` draws.
+// Everything a screen shows is what the server said: which levels are open, what a card
 // costs, whether a formation may be fought and why not. Nothing here knows a
 // rule of the game or of the campaign.
 //
@@ -15,10 +15,10 @@
 
 import * as api from './api.js';
 import { state, set, tell, element, button, link } from './app.js';
+import { isCovered } from './covered.js';
 import { freshLevel, leaveLevel, loadLevel, renderLevel, renderStars,
          settled, wayTo } from './level.js';
 import { dividePages, pagerOf, renderPages } from './pages.js';
-import { inPanel } from './sound-control.js';
 import { markPicture, spritePicture } from './sprites.js';
 
 /** A campaign nobody has opened yet. */
@@ -37,11 +37,30 @@ export function freshCampaign() {
 
 export const levelHash = (key) => `#/campaign/level/${encodeURIComponent(key)}`;
 
-/** Where a player is sent who asked for nowhere in particular: the level the
-    server says they have got to, or the map once there is none. */
+/** Where a player is sent who has chosen a save: the level the server says it
+    has got to, or the map once there is none. */
 export async function furthest() {
   const { campaign } = await api.readCampaign();
   return campaign.arrive ? levelHash(campaign.arrive) : '#/campaign';
+}
+
+/** Be of no save, once what was changed in the one on the screen is kept. */
+export async function dropCampaign() {
+  await settled();
+  api.forgetSave();
+  state.campaign = freshCampaign();
+}
+
+/** Be of no save if another is being played by now than the one held here. The
+    level of one that still is stays held, to be drawn at once when it is gone
+    back to. */
+export async function dropIfAnother() {
+  const { overview } = state.campaign;
+  if (!overview) return;
+  const { saves } = await api.readSaves();
+  if (!saves.some(({ playing, id }) => playing && id === overview.save.id)) {
+    await dropCampaign();
+  }
 }
 
 /** A level as the map has it, or null. */
@@ -77,14 +96,14 @@ export function leaveCampaign() {
 
 // --- the screen
 
-function restoreFocus() {
+export function restoreFocus() {
   const held = state.campaign;
   const now = document.activeElement;
   const asked = held.focus;
   const wanted = asked || (now && now.dataset && now.dataset.focus);
   held.focus = null;
-  // the volume keeps the keyboard whatever is drawn beneath it
-  if (!wanted || inPanel(now)) return;
+  // settings keeps the keyboard whatever is drawn beneath it
+  if (!wanted || isCovered()) return;
   const caret = now && now.tagName === 'INPUT' && now.type === 'text'
     ? now.selectionStart : null;
   // once the screen that is being built has been put on the page
@@ -116,7 +135,8 @@ export function renderCampaign() {
       element('h1', {}, 'Campaign'),
       element('p', { class: 'notice' },
         'The observer account is shared between people and has no campaign.'),
-      element('p', {}, link('← lobby', '#/lobby')));
+      state.account.multiplayer === false ? ''
+        : element('p', {}, link('← lobby', '#/lobby')));
   } else if (state.route.view === 'level') {
     screen = renderLevel();
   } else screen = renderMap();
@@ -129,9 +149,13 @@ export function renderCampaign() {
 function renderMap() {
   const { overview, map } = state.campaign;
   const wrap = element('div', { class: 'campaign map-screen', 'data-fits': '' });
-  wrap.append(element('h1', {}, 'Campaign'));
+  wrap.append(element('div', { class: 'map-head' },
+    element('h1', {}, 'Campaign'),
+    link(`◀ SAVES${overview ? ` · THIS IS SAVE ${overview.save.number}` : ''}`,
+         '#/saves', { class: 'to-saves', 'data-focus': 'saves' })));
   const elsewhere = element('p', { class: 'small elsewhere' },
-    link('Multiplayer', '#/lobby', { class: 'to-lobby' }));
+    state.account.multiplayer === false ? null
+      : link('Multiplayer', '#/lobby', { class: 'to-lobby' }));
   if (!overview) {
     wrap.append(element('p', { class: state.busy ? 'waiting' : 'muted' },
       state.busy ? 'Loading' : 'The campaign could not be read.'), elsewhere);

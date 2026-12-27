@@ -90,8 +90,8 @@ walk(async (page, { base, username, password, seat, part, third }) => {
   });
   await signIn(page, base, username, password);
   const volume = async (kind, value) => {
-    await page.locator('button.speaker:visible').click();
-    await page.locator(`#sound-panel input[name="${kind}"]`)
+    await page.locator('.settings-button:visible').click();
+    await page.locator(`#settings input[name="${kind}"]`)
       .evaluate((node, to) => {
         node.value = String(to);
         node.dispatchEvent(new Event('input'));
@@ -114,9 +114,6 @@ walk(async (page, { base, username, password, seat, part, third }) => {
     await page.waitForTimeout(700);
     await watch(page);
     await hand(page).press('fight');
-    // the volume open over it is nothing to the turns
-    await page.locator('.skip').waitFor();
-    await page.locator('.speaker:visible').click();
     await page.locator('.result').waitFor({ timeout: 25000 });
     await page.waitForTimeout(2300);
     const { turns, kicks } = await together(page, 'a fight', { skip: 0 });

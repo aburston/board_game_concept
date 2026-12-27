@@ -53,9 +53,10 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture(name='served')
-def _served(tmp_path):
+def _served(request, tmp_path):
     """A deployment served on a local port: `(app, base url, base path)`."""
-    app = create_app(base_path=str(tmp_path), backend=DEFAULT_BACKEND)
+    app = create_app(base_path=str(tmp_path), backend=DEFAULT_BACKEND,
+                     multiplayer=getattr(request, 'param', True))
     server = make_server('127.0.0.1', 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -266,6 +267,52 @@ def test_a_player_arrives_where_they_are_wanted(served):
     run_walk('campaign_arrival', base=base, password=PLAYER_PASSWORD,
              observerPassword=OBSERVER_PASSWORD, gameno='lobby1',
              steps=len(campaigns.ladder()))
+
+
+@pytest.mark.parametrize('part, phone, keys', [
+    ('choosing', None, False), ('choosing', 'finger', False),
+    ('clearing', None, False), ('clearing', 'finger', False),
+    ('clearing', None, True), ('closing', None, False),
+    ('waiting', None, False), ('tabs', None, False), ('icons', None, False),
+    ('fits', None, False), ('observer', None, False),
+    ('unreachable', None, False)])
+def test_a_save_is_chosen_and_settings_opened_over_anything(
+        served, part, phone, keys):
+    app, base, base_path = served
+    password = PLAYER_PASSWORD
+    if part == 'observer':
+        make_observer(app)
+        password = OBSERVER_PASSWORD
+    elif part == 'choosing':
+        make_player(app, 'chooser')
+    else:
+        a_campaign(app, base_path, 'chooser').add_type(RUNNER, [FORWARD])
+    if part == 'icons':
+        having_said(a_campaign(app, base_path, 'chooser'), 1)
+        again = a_campaign(app, base_path, 'again')
+        again.clear(1)
+        with again._changing() as document:
+            for level in campaigns.basics():
+                document['steps'][level.key] = {'fought': 1, 'won': 1}
+    if part in ('closing', 'waiting'):
+        a_stock_game(base_path, 'stock')
+        authorise(app, 'stock', 2, username='chooser')
+    run_walk('campaign_saves', base=base, password=password, part=part,
+             username='observer' if part == 'observer' else 'chooser',
+             phone=phone, keys=keys, seat=2, begunAgain='again',
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('served', [False], indirect=True)
+def test_a_server_that_offers_no_multiplayer_has_no_way_to_it(served):
+    app, base, base_path = served
+    having_said(a_campaign(app, base_path, 'loner'),
+                *range(1, campaigns.last_step() + 1))
+    a_stock_game(base_path, 'stock')
+    authorise(app, 'stock', 2, username='loner')
+    run_walk('campaign_saves', base=base, username='loner', part='alone',
+             password=PLAYER_PASSWORD,
+             levels=['1', campaigns.doctrines()[0].key])
 
 
 def test_a_type_is_made_in_the_workshop(served):

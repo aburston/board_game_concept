@@ -176,8 +176,8 @@ walk(async (page, { base, username, password, enemies }) => {
     await new Promise((go) => { setTimeout(go, reads ? 700 : 0); });
     await route.fulfill({ response: answer }).catch(() => {});
   };
-  await page.route('**/campaign/army', late);
-  const asked = page.waitForRequest('**/campaign/army');
+  await page.route('**/campaign/army?*', late);
+  const asked = page.waitForRequest('**/campaign/army?*');
   await page.goto(`${base}/#/campaign/level/1`);
   await asked;
   await page.waitForTimeout(150);
@@ -189,7 +189,7 @@ walk(async (page, { base, username, password, enemies }) => {
     check(now === before + 1, `a change was taken off again: ${now}`);
     await page.waitForTimeout(20);
   }
-  await page.unroute('**/campaign/army', late);
+  await page.unroute('**/campaign/army?*', late);
   await press('health/lower');
   await until(async () => (await army(page)).types[0].health === before,
               'the change put back');

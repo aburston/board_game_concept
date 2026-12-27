@@ -76,9 +76,9 @@ async function open(device) {
   }, 'the app to have a page', 90000);
   const page = await view.page();
   await until(() => page.evaluate(
-    () => window.location.hash.startsWith('#/campaign')
-      && !document.querySelector('#screen .waiting')),
-  'the campaign to be on the screen');
+    () => window.location.hash === '#/saves'
+      && document.querySelectorAll('[data-save]').length === 3),
+  'the saves to be on the screen');
   say(`open after ${((Date.now() - began) / 1000).toFixed(1)}s, at ${
     await page.evaluate(() => window.location.hash)}`);
   assert.equal(await page.locator('input[type=password]').count(), 0,
@@ -199,9 +199,10 @@ async function main() {
     JSON.stringify({ ...at, width, height })}`);
 
   // --- a level, by touch
-  if (!(await page.evaluate(() => window.location.hash)).includes('level')) {
-    await touch(page, '[data-focus="level/basics-1"]');
-  }
+  const at_ = (hash, what) => until(() => page.evaluate(
+    (wanted) => window.location.hash === wanted, hash), what);
+  await touch(page, '[data-focus="save/1"]');
+  await at_('#/campaign/level/basics-1', 'a new game to begin');
   await touch(page, '[data-focus="fight"]');
   await touch(page, '[data-focus="skip"]');
   await until(() => page.locator('.result.won').count(), 'the level won');
@@ -238,6 +239,32 @@ async function main() {
     () => window.location.hash === '#/campaign'), 'back to give the map');
   picture('map');
   say('back goes from a level to the map');
+
+  // --- settings, over a level, and the phone's back to close it
+  const alone = async (what) => assert.deepEqual(await page.evaluate(() => [
+    document.querySelectorAll('.to-lobby, a[href="#/lobby"]').length,
+    /multiplayer/i.test(document.body.textContent)]), [0, false],
+  `${what} leads to multiplayer`);
+  await alone('the map');
+  await touch(page, '[data-focus="level/basics-1"]');
+  await at_('#/campaign/level/basics-1', 'the level');
+  await alone('a level');
+  await touch(page, '[data-focus="settings"]');
+  const isOpen = () => page.evaluate(
+    () => document.getElementById('settings').open);
+  await until(isOpen, 'settings to open');
+  await until(() => page.locator('#settings .save-says').count(),
+              'settings to say which save this is');
+  await alone('settings');
+  picture('settings');
+  shell('input', 'keyevent', 'KEYCODE_BACK');
+  await until(async () => !(await isOpen()), 'back to close settings');
+  await at_('#/campaign/level/basics-1', 'the level still to be there');
+  say('settings opens over a level, and back closes it');
+  await page.evaluate(() => { window.location.hash = '#/lobby'; });
+  await at_('#/saves', 'the address of the lobby to lead to the saves');
+  await alone('the saves');
+  say('nothing leads to multiplayer');
 
   // --- the app answers only to itself
   shell('cmd', 'connectivity', 'airplane-mode', 'disable');
@@ -307,6 +334,34 @@ async function main() {
   assert.deepEqual(await wins(page), before);
   picture('opened-again');
   say('signed out and stopped, it opens signed in with everything still won');
+
+  // --- a second save, and back to the first
+  const listed = async () => (await fromPage(page)('GET', 'campaign/saves'))
+    .body.saves.map(({ state: kept, playing, won }) => [kept, playing, won]);
+  const [[, , won]] = await listed();
+  await touch(page, '[data-focus="save/2"]');
+  await until(() => page.evaluate(
+    () => window.location.hash === '#/campaign/level/basics-1'),
+  'a second game to begin');
+  stop();
+  page = await open(device);
+  assert.deepEqual(await listed(), [
+    ['kept', false, won], ['kept', true, 0], ['empty', false, undefined]]);
+  await touch(page, '[data-focus="save/1"]');
+  await until(async () => (await listed())[0][1], 'the first to be played');
+  await until(() => page.evaluate(
+    () => window.location.hash.startsWith('#/campaign')), 'the first game');
+  assert.deepEqual(await wins(page), before);
+  await page.evaluate(() => { window.location.hash = '#/saves'; });
+  await touch(page, '[data-focus="save/2/clear"]');
+  await touch(page, '[data-focus="save/clear"]');
+  await until(async () => (await listed())[1][0] === 'empty',
+              'the second to be cleared');
+  assert.deepEqual(await wins(page), before);
+  picture('saves');
+  say('a second game is begun, kept, left and cleared, the first unchanged');
+  stop();
+  page = await open(device);
   const inFront = () => shell('dumpsys', 'activity', 'activities')
     .split('\n').some((line) => /ResumedActivity/.test(line)
       && line.includes(APP));

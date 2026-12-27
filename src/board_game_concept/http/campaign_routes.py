@@ -12,6 +12,10 @@ the observer, 404 for a step or a kept fight that does not exist, 400 for
 anything the campaign or the game refuses, 409 for a campaign somebody has
 held too long.
 
+An account has three saves and these are about the one being played. `?save=`
+on any of them is the id of the one that is meant, and where that is not being
+played any more the answer is 409 with `save_changed`.
+
 A type's C and its machine code are answered only by the two routes that
 name them. The army, the rule check and the briefing answer neither.
 """
@@ -33,12 +37,24 @@ def register_routes(app):
 
     def _campaign():
         """The campaign of whoever is asking, or a refusal."""
+        return _of(_meant())
+
+    def _of(save):
         account = require_account()
         accounts.require_usable(account)
         return campaign_service.for_account(
             make_campaign_store(app.config['BACKEND'],
                                 app.config['BASE_PATH']),
-            account, backend=app.config['BACKEND'])
+            account, backend=app.config['BACKEND'], save=save)
+
+    def _meant():
+        """The id of the save the request says it is about, or None."""
+        save = request.args.get('save')
+        if save is None:
+            return None
+        if not save.isdecimal():
+            raise GameError('a save is meant by its id, a whole number')
+        return int(save)
 
     def _body():
         body = request.get_json(silent=True)
@@ -51,6 +67,24 @@ def register_routes(app):
         if rules is not None and not isinstance(rules, list):
             raise GameError('rules are a list')
         return rules
+
+    # --- the saves
+
+    @app.get(f'{PREFIX}/saves')
+    def list_saves():
+        """The three saves: which is being played, and of each whether it is
+        empty, how far it has got and its stars. Nothing is begun by it."""
+        return jsonify({'saves': _of(None).saves()})
+
+    @app.post(f'{PREFIX}/saves/<int:number>/play')
+    def play_save(number):
+        """Play a save from now on, begun if it is empty."""
+        return jsonify({'saves': _of(None).play(number)})
+
+    @app.delete(f'{PREFIX}/saves/<int:number>')
+    def clear_save(number):
+        """Empty a save for good. `?save=` is the id the caller saw in it."""
+        return jsonify({'saves': _of(None).clear(number, _meant())})
 
     # --- the campaign
 

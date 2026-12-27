@@ -651,15 +651,44 @@ body.mapping > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-d
 body.playing > #chrome { display: none; }
 /* what is said is said over the heading, where nothing is waiting to be
    pressed */
-/* the volume: over whatever is on the screen, and taking no room from it */
-.speaker { flex: none; display: grid; place-items: center; width: 2.2rem; min-width: 2.2rem; height: 2rem; padding: 0; background: none; border-color: var(--line); }
-.speaker .mark-picture { width: 22px; height: 18px; fill: var(--accent); }
-.speaker .speakerOff { fill: var(--ink-soft); }
-#sound-panel { position: fixed; right: 0.6rem; z-index: 40; width: 15rem; max-width: calc(100vw - 1.2rem); padding: 0.75rem; background: var(--card); border: 2px solid var(--accent); }
-#sound-panel:not([hidden]) { display: grid; gap: 0.6rem; }
-#sound-panel label { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 0.5rem; margin: 0; }
-#sound-panel input { width: 100%; min-width: 0; margin: 0; }
-#sound-panel p { margin: 0; }
+/* settings: the way to it, and what is over whatever is on the screen */
+.settings-button { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2.2rem; height: 2rem; padding: 0 0.3rem; background: none; border-color: var(--line); }
+.settings-button .mark-picture { width: 22px; height: 22px; fill: var(--accent); }
+.settings-button .speakerOff { width: 17px; height: 14px; fill: var(--ink-soft); }
+#settings { width: 30rem; max-width: 100vw; max-height: 100vh; max-height: 100dvh; margin: auto; padding: 1rem; overflow: auto; color: var(--ink); background: var(--card); border: 2px solid var(--accent); }
+#settings::backdrop { background: rgb(5 6 13 / 0.8); }
+#settings p, #settings h1, #settings h2 { margin: 0; }
+#settings section { margin-top: 1.2rem; display: grid; gap: 0.7rem; }
+#settings section:empty { display: none; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.sound-controls { display: grid; gap: 0.7rem; }
+.sound-controls label { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 0.5rem; margin: 0; }
+.sound-controls input { width: 100%; min-width: 0; margin: 0; }
+.settings-says:not(:empty) { margin-top: 0.8rem; color: var(--danger); }
+
+/* the saves, and choosing one */
+.map-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.7rem; }
+.map-screen .map-head h1 { margin: 0; }
+.to-saves { font-weight: 700; text-decoration: none; font-size: 0.9rem; }
+.saves-screen { max-width: 40rem; margin: 0 auto; }
+.saves { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 0.7rem; }
+.save { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.4rem 1rem; padding: 0.8rem 1rem; background: var(--card); border: 2px solid var(--line); }
+.save.last { border-color: var(--accent); }
+.save h2, .save p, .save-question p { margin: 0; }
+.save-last { color: var(--accent); font-weight: 700; }
+.save .save-says { grid-column: 1; }
+.save-says p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.8rem; }
+.save-stars { display: inline-flex; align-items: center; gap: 0.3rem; }
+.save-stars .mark-picture { width: 18px; height: 18px; fill: var(--warn); }
+.save-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+#settings .save-buttons { justify-content: flex-start; }
+.save-question { grid-column: 1 / -1; display: grid; gap: 0.6rem; }
+@media (max-width: 599px) {
+  /* all of the window, as a screen of its own */
+  #settings { width: 100vw; height: 100vh; height: 100dvh; margin: 0; border: 0; }
+  .save { padding: 0.6rem; }
+  .save .save-buttons { grid-column: 1 / -1; justify-content: flex-start; }
+}
 body.playing > .say { inset-block: 0.3rem auto; pointer-events: none; }
 body.playing > main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
@@ -862,7 +891,7 @@ button[aria-disabled="true"] { opacity: 0.45; }
 @keyframes turn-in { from { transform: scaleX(0); } }
 @media (max-width: 599px) {
   .level-who { display: none; }
-  .level-top .speaker { margin-left: auto; }
+  .level-top .settings-button { margin-left: auto; }
   .level-main { grid-template: "stage" minmax(0, 1fr) "place" 2.75rem "tools" 2.75rem "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
   .level[data-side="shop"] .level-main { grid-template: "shop" minmax(0, 1fr) "line" 2.3rem "go" 2.9rem / minmax(0, 1fr); }
   .level-bar .line { font-size: 0.86rem; }
