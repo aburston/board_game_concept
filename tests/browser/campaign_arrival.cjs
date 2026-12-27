@@ -49,7 +49,7 @@ walk(async (page, args) => {
   for (const [key, says] of [
     ['basics-2', 'Level 2 of Basics is locked: win level 1 first.'],
     ['1', 'Level 1 of Workshop is locked: win level 8 of Basics first.'],
-    ['doctrine-advance',
+    ['doctrine-bulwark',
      'Level 2 of Freeplay is locked: win level 8 of Workshop first.']]) {
     await page.goto(`${base}/#/campaign/level/${key}`);
     await page.locator('.not-open', { hasText: says.split(':')[0] }).waitFor();

@@ -90,12 +90,12 @@ GIVEN = 'basics-'
 # level of Basics is measured with. The order is by how many of the seven
 # beat it, and then by the share of the sample that did:
 #
-#   Bulwark 6, 37.5%    Advance 5, 30%      Garrison 3, 22%
+#   Advance 5, 30%      Bulwark 5, 29.5%    Garrison 3, 22%
 #   Runners 3, 1.5%     Heavies 1, 1.5%     Fugitive 0, 10.5%
 #   Lancers 0, 6%       Executioner 0, 1%
 #
 # Screen is not among them: it plays as Advance does with two units moved
-OPEN_FIGHTS = ('bulwark', 'advance', 'garrison', 'runners', 'heavies',
+OPEN_FIGHTS = ('advance', 'bulwark', 'garrison', 'runners', 'heavies',
                'fugitive', 'lancers', 'executioner')
 
 # how a fight ended, for the player
