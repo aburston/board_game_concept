@@ -74,7 +74,7 @@ programs the catalogue gives it.
 ### Requirement: A Step Unlocks Vocabulary
 
 Each step SHALL name the conditions and actions of `rule-programs` it
-unlocks, and an entry no step names SHALL NOT exist. The first step SHALL
+unlocks, and an entry that neither a step nor a level of Command names SHALL NOT exist. The first step SHALL
 unlock walking forward and waiting for energy, and nothing else. What a
 step unlocks SHALL be unlocked when the step may first be fought, and SHALL
 stay unlocked.
@@ -92,7 +92,7 @@ stay unlocked.
 #### Scenario: By the last step everything is unlocked
 
 - **WHEN** an account may fight the last step
-- **THEN** every condition and action of the vocabulary is unlocked
+- **THEN** every condition and action a step names is unlocked, and none that a level of Command names
 
 #### Scenario: Before Workshop
 
@@ -152,7 +152,7 @@ Once the last step has been won, eight scripted doctrines SHALL each be offered 
 limit on the number of types. They SHALL be in a fixed order from the easiest,
 and SHALL be neither the stock army nor two that play alike. Every one SHALL be offered at once; winning
 one SHALL unlock nothing, and none SHALL be offered before the last step is
-won.
+won. The eight harder ones of `campaign-command` SHALL follow them.
 
 #### Scenario: After the last step
 
@@ -208,17 +208,18 @@ line SHALL be readable with the briefing of a step that is open.
 - **WHEN** an account reads the briefing of a step it may fight
 - **THEN** it reads one line of at most sixty characters and the longer statement of what the step teaches
 
-### Requirement: The Campaign Has Three Chapters
+### Requirement: The Campaign Has Four Chapters
 
-A campaign SHALL be three chapters in a fixed order - Basics, Workshop and
-Freeplay - each of eight levels numbered from one. Basics SHALL be the levels of
-`campaign-basics`, Workshop the eight steps, and Freeplay the eight doctrines
-offered after them. Every level SHALL have a key that no other has.
+A campaign SHALL be four chapters in a fixed order - Basics, Workshop, Command
+and Freeplay - each of levels numbered from one: sixteen in Freeplay and eight in
+each of the others. Basics SHALL be the levels of
+`campaign-basics`, Workshop the eight steps, Command those of `campaign-command`,
+and Freeplay the sixteen doctrines. Every level SHALL have a key that no other has.
 
 #### Scenario: Reading the campaign
 
 - **WHEN** an account reads its campaign
-- **THEN** it reads three chapters in order, each with its name and its eight levels, and whether each level is won, open or not yet open
+- **THEN** it reads four chapters in order, each with its name and its levels, and whether each level is won, open or not yet open
 
 #### Scenario: Two levels of one number
 
@@ -227,7 +228,7 @@ offered after them. Every level SHALL have a key that no other has.
 
 ### Requirement: An Opponent Does Not Step Onto Its Own
 
-No opponent the campaign ships, in any of its three chapters, SHALL order a
+No opponent the campaign ships, in any of its four chapters, SHALL order a
 unit onto a square where another of its own units stood when the turn began.
 Two of its units ordered into the same empty square are not held to this.
 

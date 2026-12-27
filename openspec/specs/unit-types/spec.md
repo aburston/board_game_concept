@@ -13,7 +13,7 @@ unit in play.
 
 The system SHALL define a unit type from a name, a display symbol, four
 integer statistics - attack, health, energy and compute - and a program,
-which MAY be empty. Compute SHALL be an integer from 0 to 10. A type with
+which MAY be empty. Compute SHALL be an integer from 0 to 20. A type with
 compute 0 SHALL have no controller and SHALL carry no program. A definition
 MAY also name a sprite, as `unit-sprites` describes; every type SHALL have
 one, given where none was named, and SHALL still have a symbol.
@@ -166,7 +166,7 @@ to move.
 The system SHALL reject unit types whose fields fall outside their permitted
 ranges, and SHALL do so at construction time rather than during play. Attack is
 an integer from **0 to 10**, health an integer from **1 to 10**, energy an
-integer from **0 to 100**, and compute an integer from **0 to 10**; attack and
+integer from **0 to 100**, and compute an integer from **0 to 20**; attack and
 energy are zero only together, as the Walls requirement states, and a type
 with energy 0 has compute 0.
 
@@ -227,9 +227,9 @@ type SHALL NOT be created with a program on compute 0.
 - **WHEN** a type is created with a non-integer energy, or an energy below 0 or above 100
 - **THEN** creation fails
 
-#### Scenario: Compute must be 0 to 10
+#### Scenario: Compute must be 0 to 20
 
-- **WHEN** a type is created with a non-integer compute, or a compute below 0 or above 10
+- **WHEN** a type is created with a non-integer compute, or a compute below 0 or above 20
 - **THEN** creation fails
 
 #### Scenario: Energy below the movement cost is refused
@@ -259,6 +259,11 @@ type SHALL NOT be created with a program on compute 0.
 
 - **WHEN** a type is created with attack 2, health 8, energy 1 and compute 0
 - **THEN** the type is created, energy below its movement cost notwithstanding
+
+#### Scenario: The most compute
+
+- **WHEN** a type is created with compute 20 and enough energy
+- **THEN** it is created, costs a point for each point of its compute, and may think twenty times what a point buys in one turn
 
 ### Requirement: Type Identity Survives Instantiation
 

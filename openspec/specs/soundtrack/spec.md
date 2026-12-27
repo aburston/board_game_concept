@@ -135,10 +135,12 @@ make room for a flag falling, an explosion and the tune of a result.
 
 ### Requirement: Every Level Has A Composer's Theme
 
-Each of the eight levels of a chapter SHALL have the theme of one well-known
-work, always the same for that level, and no two levels of a chapter SHALL share
+Each of the first eight levels of a chapter SHALL have the theme of one well-known
+work, always the same for that level, and no two of them SHALL share
 a composer. In each chapter they SHALL be, in order,
 by Vivaldi, Bach, Tchaikovsky, Brahms, Mozart, Grieg, Rossini and Beethoven.
+Where a chapter has more than eight, its ninth to its sixteenth SHALL have the
+same eight again in the same order.
 
 #### Scenario: Opening a level
 
@@ -157,8 +159,13 @@ by Vivaldi, Bach, Tchaikovsky, Brahms, Mozart, Grieg, Rossini and Beethoven.
 
 #### Scenario: The same place in another chapter
 
-- **WHEN** a player opens the sixth level of Basics, of Workshop or of Freeplay
+- **WHEN** a player opens the sixth level of Basics, of Workshop, of Command or of Freeplay
 - **THEN** the music is *In the Hall of the Mountain King*
+
+#### Scenario: The harder half of Freeplay
+
+- **WHEN** a player fights level 14 of Freeplay
+- **THEN** the music is *In the Hall of the Mountain King*, as on level 6, and the fight is shown to it
 
 ### Requirement: Other Screens Shuffle The Themes
 
