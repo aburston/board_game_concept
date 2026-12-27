@@ -194,7 +194,8 @@ def test_the_ready_made_pair_is_offered_taken_and_does_as_it_is_told(
     with pytest.raises(GameError, match='already has a type that gives'):
         campaign.take_ready('command-1')
     assert campaign.formation('command-1')['refusal'] is None
-    campaign.fight('command-1')
+    fought = campaign.fight('command-1')
+    assert fought['result'] == service.WON and len(fought['met']) == 2
     heard = campaign.kept_turn('command-1', service.LATEST, 3)
     assert {trace['told']['order'] for trace in heard['traces']
             if trace['type'] == 'Lance2'} == {'take their flag'}

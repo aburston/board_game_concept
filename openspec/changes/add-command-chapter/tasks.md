@@ -33,18 +33,18 @@
 
 ## 5. The screen
 
-- [ ] 5.1 Draw icons for the new cards, orders and conditions, and verify that each is told in words to a reader
-- [ ] 5.2 Choose a squad, an order, a row and a square on a card, and verify in a browser by touch and by keyboard
-- [ ] 5.3 Show Command on the map and sixteen levels of Freeplay, and verify in a browser what is locked and what each lock says
-- [ ] 5.4 Show twenty blocks of compute, and verify at 360 by 640 and at 1280 by 720 that nothing scrolls
-- [ ] 5.5 Show a unit's standing order when a fight is studied, and verify in a browser
-- [ ] 5.6 Verify in a browser that a player goes from the last of Workshop through the first two levels of Command by touch alone
+- [x] 5.1 Draw icons for the new cards, orders and conditions, and verify that each is told in words to a reader
+- [x] 5.2 Choose a squad, an order, a row and a square on a card, and verify in a browser by touch and by keyboard
+- [x] 5.3 Show Command on the map and sixteen levels of Freeplay, and verify in a browser what is locked and what each lock says
+- [x] 5.4 Show twenty blocks of compute, and verify at 360 by 640 and at 1280 by 720 that nothing scrolls
+- [x] 5.5 Show a unit's standing order when a fight is studied, and verify in a browser
+- [x] 5.6 Verify in a browser that a player goes from the last of Workshop through the first two levels of Command by touch alone
 
 ## 6. Together
 
-- [ ] 6.1 Add the new requirements to `SPEC_COVERAGE.md`, and verify each names a test that exists
+- [x] 6.1 Add the new requirements to `SPEC_COVERAGE.md`, and verify each names a test that exists
 - [ ] 6.2 Run the whole suite on both backends, browser walks included, and verify it passes
-- [ ] 6.3 Play every new level in a browser with its solution, and look at screenshots of Command 1, 3 and 8 and of Freeplay 16
+- [x] 6.3 Play every new level in a browser with its solution, and look at screenshots of Command 1, 3 and 8 and of Freeplay 16
 
 ## Workflow follow-up
 

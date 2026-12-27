@@ -142,7 +142,7 @@ A level is made around one weakness of a plain charge:
 | Level | What the enemy does to a charge |
 |---|---|
 | 3 | Takes two soldiers for each Wall, so none can be lost to each other on the way |
-| 4 | Not found yet: something that makes going by the clock worse than going when ready |
+| 4 | Five Walls that take a whole line together, so that going by a clock, with some still walking, fails |
 | 5 | Has the strength to break one wave and not two |
 | 6 | Turns to face whoever comes first, and leaves the other side open |
 | 7 | Sends raiders at a flag left alone |
@@ -176,12 +176,52 @@ the same and only the cards changed:
 - **The enemy was found by search and then made plain.** Random enemies that looked
   right on a few formations did much worse on new ones, so every figure here is from
   formations not used to choose the enemy.
-- **It is one weakness of a charge, not all of them.** Levels 4 to 8 need their own.
+- **It is one weakness of a charge, not all of them.** Levels 4 to 8 have their own.
+
+### What the other levels showed
+
+Won of 60 formations not used to choose the enemy, with the same units and only
+the cards changed. The charge has everyone go for the flag, and the hunter is the
+best of Workshop's doctrines.
+
+| Level | The enemy | Solution | Charge | Hunter |
+|---|---|---|---|---|
+| 3 Form Up | four Walls in an arrowhead | 29 | 3 | 8 |
+| 4 Ready | five Walls | 42 | 9 | 15 |
+| 5 Waves | six Walls from side to side | 60 | 2 | 3 |
+| 6 Two Sides | six Walls packed, open at the sides | 35 | 1 | 0 |
+| 7 Alarm | four Runners after the flag, three Walls | 44 | 0 | 1 |
+| 8 Silence | two Stalkers after whoever gives orders, five Walls | 44 | 0 | 0 |
+
+The harder half of Freeplay, against eight armies that command, ten formations
+each, and four plain plans, ten each:
+
+| Level | Commanding, of 80 | Plain, of 40 |
+|---|---|---|
+| 9 The Sortie | 41 | 1 |
+| 10 The Home Guard | 40 | 0 |
+| 11 The Captain | 34 | 0 |
+| 12 The Marshal | 22 | 0 |
+| 13 The Reserve | 20 | 4 |
+| 14 The Long Watch | 20 | 0 |
+| 15 The Breakout | 10 | 0 |
+| 16 The Headhunters | 8 | 0 |
+
+- **The solution shipped is sturdier than its army's average.** Those of 9 to 15 won
+  all of 32 scattered formations, and that of 16 won 18.
+- **"The enemy near my flag" is judged by the enemy nearest whoever asks**, of those
+  the army knows. Looking for the one nearest the flag would cost each asker a second
+  search of all it knows.
+- **"Fall back" is to the first two rows**, since a whole squad does not fit beside
+  the flag, or in one row with a second squad there.
+- **The pair ready made stands on three rows.** Two soldiers who reach a Wall on one
+  turn from both sides strike each other, and the first level is not the place to
+  meet that. It wins, and leaves a star to earn.
 
 ## Risks / Trade-offs
 
-- [Only level 3's enemy is known to need command] → Each later enemy is measured
-  the same way before its level is written up.
+- [A level that does not need command teaches nothing] → Each enemy was measured
+  before its level was written up.
   The measure is in the spec: the solution wins at least twice as often as a charge.
 - [Sixteen enemies to balance] → Made in order, a few at a time, and measured over
   many formations rather than one.

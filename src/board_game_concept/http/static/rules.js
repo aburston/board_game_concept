@@ -296,7 +296,9 @@ export function renderFace(ui, vocabulary, rule, parts) {
     struck through, with a word beside it. */
 function squadPicture(ui, vocabulary, { squad }) {
   const { element } = ui;
-  if (squad === EVERYONE) return ruleIcon(EVERYONE);
+  if (squad === EVERYONE) {
+    return element('span', { class: 'card-squad' }, ruleIcon(EVERYONE));
+  }
   const held = ((vocabulary && vocabulary.squads) || [])
     .find((each) => each.name === squad);
   const gone = goneSaid(vocabulary, { squad });
@@ -538,7 +540,9 @@ export function renderCards(ui, options) {
   const { element, button } = ui;
   const { vocabulary, rules, onChange } = options;
   const most = (vocabulary && vocabulary.most_rules) || 16;
-  const saying = element('p', { class: 'saying', 'aria-hidden': 'true' });
+  const long = rules.some(({ when, do: act }) => when.squad || act.squad);
+  const saying = element('p', { class: long ? 'saying long' : 'saying',
+                                'aria-hidden': 'true' });
   const list = element('ol', { class: 'card-list' });
   rules.forEach((rule, index) => {
     const face = renderCard(ui, options, index);

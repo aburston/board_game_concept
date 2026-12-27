@@ -32,7 +32,7 @@ def ask(tmp_path, body, given=None):
         "import fs from 'node:fs';\n"
         "const music = await import('./music.js');\n"
         "const beat = await import('./beat.js');\n"
-        "const { THEMES, shuffle, numberOf } = await import('./themes.js');\n"
+        "const { THEMES, shuffle, numberOf, themeOf } = await import('./themes.js');\n"
         "const given = JSON.parse(fs.readFileSync('given.json', 'utf8'));\n"
         f"const out = await (async () => {{ {body} }})();\n"
         "console.log(JSON.stringify(out));\n")
@@ -173,6 +173,16 @@ def test_there_is_a_composer_for_every_level(tmp_path):
         'Vivaldi', 'Bach', 'Tchaikovsky', 'Brahms', 'Mozart', 'Grieg',
         'Rossini', 'Beethoven']
 
+
+
+def test_every_level_there_is_has_music(tmp_path):
+    """Freeplay has more levels than there are composers, and goes round."""
+    numbers = [level.number for level in campaigns.levels()]
+    assert max(numbers) == 16
+    composers = ask(
+        tmp_path, "return given.map((level) => themeOf(level).level);",
+        numbers)
+    assert composers == [(number - 1) % 8 + 1 for number in numbers]
 
 def test_every_theme_is_sixteen_whole_bars(tmp_path):
     for theme in ask(tmp_path, "return THEMES;"):

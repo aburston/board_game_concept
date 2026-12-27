@@ -568,7 +568,69 @@ def test_command_is_played_from_its_first_level_to_its_last(
              password=PLAYER_PASSWORD, sprites=SPRITES, keys=False,
              levels=[the_proof(level) for level
                      in campaigns.command_levels()[first - 1:last]],
-             on=last < len(campaigns.command_levels()))
+             on=last < len(campaigns.command_levels()),
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('number', range(9, 17))
+def test_the_harder_half_of_freeplay_is_won_by_building_an_army(
+        served, number):
+    app, base, base_path = served
+    past_workshop(a_campaign(app, base_path, 'voyager'),
+                  command=len(campaigns.command_levels()))
+    level = next(level for level in campaigns.harder_levels()
+                 if level.number == number)
+    run_walk('campaign_levels', base=base, username='voyager',
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=False,
+             levels=[the_proof(level)], freeplay=True,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+def commanding(campaign):
+    """Give an army the first level's headquarters and soldiers, on it and on
+    the last, and a type that is on no level."""
+    campaign.take_ready('command-1')
+    campaign.add_type(dict(RUNNER, name='Moth', symbol='m', sprite='moth'),
+                      [FORWARD])
+    campaign.arrange('command-8', [{'type': 'Post', 'x': 3, 'y': 7},
+                                   {'type': 'Lance', 'x': 2, 'y': 6},
+                                   {'type': 'Lance', 'x': 4, 'y': 6}], 'post1')
+    return campaign
+
+
+def test_command_is_begun_with_a_finger_from_the_last_of_workshop(served):
+    app, base, base_path = served
+    beginner = having_said(a_campaign(app, base_path, 'beginner'),
+                           *range(1, campaigns.last_step()))
+    campaigns.with_reference(beginner, str(campaigns.last_step()))
+    run_walk('campaign_command', base=base, username='beginner', part='on',
+             password=PLAYER_PASSWORD, phone='finger',
+             shots=os.environ.get('WALK_SHOTS'),
+             second={'rules': [
+                 {'when': {'id': 'always'},
+                  'do': {'id': 'order', 'squad': 'Lance2', 'value': 'guard'}},
+                 {'when': {'id': 'always'}, 'do': {'id': 'hold'}}]})
+
+
+@pytest.mark.parametrize('phone, keys, size', [
+    (None, False, None), ('finger', False, None), ('keys', True, None),
+    (None, False, (1280, 720))],
+    ids=['mouse', 'finger', 'keys', '1280x720'])
+def test_an_order_is_built_from_who_what_and_where(served, phone, keys, size):
+    app, base, base_path = served
+    commanding(past_workshop(a_campaign(app, base_path, 'marshal'), command=7))
+    run_walk('campaign_command', base=base, username='marshal', part='card',
+             password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('phone', [None, 'finger'])
+def test_a_unit_studied_says_what_it_was_told_and_by_whom(served, phone):
+    app, base, base_path = served
+    commanding(past_workshop(a_campaign(app, base_path, 'marshal'), command=7))
+    run_walk('campaign_command', base=base, username='marshal', part='study',
+             password=PLAYER_PASSWORD, phone=phone,
+             shots=os.environ.get('WALK_SHOTS'))
 
 
 def test_a_level_of_freeplay_leads_back_to_the_map(served):

@@ -12,7 +12,7 @@
 import { BEAT, halfFrom, lead, timeOf, unled } from './beat.js';
 import { BAR, STEPS_A_BEAT, THEME, notesAt, openness } from './music.js';
 import { audio, audioTime, pageTime, volumes, whenSounded } from './sound.js';
-import { THEMES, shuffle } from './themes.js';
+import { shuffle, themeOf } from './themes.js';
 import { sound } from './voices.js';
 
 /** What a screen has that is no one level's: any of the themes, by chance. */
@@ -188,7 +188,7 @@ const isOver = (step) => step % STEPS_A_BEAT === 0 && (changes === null
 function startTheme(step, another) {
   if (another) {
     theme = chosen === SHUFFLE ? deal(theme)
-      : THEMES.find(({ level }) => level === chosen);
+      : themeOf(chosen);
   }
   began = step;
   changes = null;

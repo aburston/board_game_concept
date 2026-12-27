@@ -59,6 +59,7 @@ Not in this change:
 - `rule-programs`: a card may name a squad, an order and a place; what a rule list
   becomes may depend on the formation; a headquarters hears
   sixteen messages.
+- `soundtrack`: levels 9 to 16 of Freeplay have the same eight themes again.
 - `unit-types`: compute may be up to 20.
 - `web-interface`: where a player arrives and what follows a win include Command,
   and a card may hold a squad, an order and a place.
