@@ -1,6 +1,12 @@
-# Spec Delta
+# android-app Specification
 
-## ADDED Requirements
+## Purpose
+
+The game as an installable Android app: one file that holds everything needed
+to play the campaign on a phone with no other machine and no network, what
+opening it does, whose it is, and where it keeps what it is given.
+
+## Requirements
 
 ### Requirement: The App Listens Only On Loopback
 

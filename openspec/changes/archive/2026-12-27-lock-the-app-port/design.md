@@ -89,5 +89,5 @@ port at all is what is wanted, it is a change of its own and replaces this one.
   check is for sockets that accept: TCP listening, and UDP with no peer. If one
   appears it is worth knowing about before it is excused.
 - [`android-standalone-apk` is archived after this change] → the requirements
-  here are all additions under new names, but `android-app` would be created
-  without its purpose. Archive that one first.
+  here are all additions under new names, so either order works. This delta
+  carries the capability's purpose, for when it is the first.

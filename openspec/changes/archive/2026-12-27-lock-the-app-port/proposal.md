@@ -63,7 +63,8 @@ None.
 - `android-app`: adds that the app's server answers only the app, and that the
   app listens nowhere but the phone's own loopback address. The capability is
   introduced by `android-standalone-apk`, which is not archived yet, so that
-  change has to be archived before this one.
+  capability begins here with the purpose given there, and that change adds the
+  rest when it is archived.
 
 ## Impact
 
