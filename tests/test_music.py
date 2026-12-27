@@ -270,6 +270,23 @@ def test_a_theme_is_thin_until_turns_play_and_fuller_with_fighting(tmp_path):
         assert kicks == list(range(0, 256, 4))
 
 
+@pytest.mark.parametrize('how', ['{}', '{ playing: true }',
+                                 '{ playing: true, fighting: true }'])
+def test_the_held_chords_are_smooth_and_nothing_else_is(tmp_path, how):
+    """Any other voice whines when it is held for a bar."""
+    for drone, others in ask(tmp_path, f"""
+          return THEMES.map((theme) => {{
+            const notes = Array.from({{ length: music.THEME }},
+              (_, at) => music.notesAt(at, {{ theme, ...{how} }})).flat();
+            const voices = (wants) => [...new Set(notes.filter(wants)
+              .map((each) => each.voice))];
+            return [voices((each) => each.part === 'drone'),
+                    voices((each) => each.part !== 'drone')];
+          }});"""):
+        assert drone == ['smooth']
+        assert others and 'smooth' not in others
+
+
 def test_the_themes_ask_for_nothing():
     with open(os.path.join(STATIC, 'themes.js'), encoding='utf-8') as file:
         assert 'import' not in file.read()

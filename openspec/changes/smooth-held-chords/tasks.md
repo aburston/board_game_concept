@@ -2,13 +2,13 @@
 
 ## 1. The smooth voice
 
-- [ ] 1.1 Add the `smooth` voice to `voices.js` as the design has it, leaving the other waves as they are. Verify in `test_sounds.py`, with the test that reads each voice's harmonics, that nothing of it above the 16th is over a thousandth of the note, that its first harmonic is within a twentieth of `triangle`'s, and that the other four voices pass as before
-- [ ] 1.2 Name the voice in `MODULE_DESCRIPTION.md` where `voices.js` is described. Verify that the list there matches the voices in the module
+- [x] 1.1 Add the `smooth` voice to `voices.js` as the design has it, leaving the other waves as they are. Verify in `test_sounds.py`, with the test that reads each voice's harmonics, that nothing of it above the 16th is over a thousandth of the note, that its first harmonic is within a twentieth of `triangle`'s, and that the other four voices pass as before
+- [x] 1.2 Name the voice in `MODULE_DESCRIPTION.md` where `voices.js` is described. Verify that the list there matches the voices in the module
 
 ## 2. The chords
 
-- [ ] 2.1 Have the `drone` part in `music.js` use `smooth`, with its notes, lengths and gains as they are. Verify in `test_music.py`, over all eight themes, sparse, with turns and with fighting, that every note of the drone is `smooth` and that no other part's is
-- [ ] 2.2 Say in `SPEC_COVERAGE.md` what tests The Held Chords Do Not Whine. Verify that the tests it names exist
+- [x] 2.1 Have the `drone` part in `music.js` use `smooth`, with its notes, lengths and gains as they are. Verify in `test_music.py`, over all eight themes, sparse, with turns and with fighting, that every note of the drone is `smooth` and that no other part's is
+- [x] 2.2 Say in `SPEC_COVERAGE.md` what tests The Held Chords Do Not Whine. Verify that the tests it names exist
 
 ## 3. The whole of it
 

@@ -80,7 +80,7 @@ def test_no_voice_whistles_above_its_note(tmp_path):
     more. Drawn wrongly they are as loud as the note, and under a low note
     held for long are a whine that never stops."""
     shutil.copy(os.path.join(STATIC, 'voices.js'), tmp_path)
-    high = ask(tmp_path, """
+    *stepped, smooth = ask(tmp_path, """
       const { sound } = await import('./voices.js');
       const made = [];
       const param = () => new Proxy({}, { get: () => () => {} });
@@ -95,8 +95,14 @@ def test_no_voice_whistles_above_its_note(tmp_path):
         } };
       sound(context, node(), 0, { voice: 'triangle', note: 45, length: 1,
                                   gain: 1 });
-      return made.map((wave) => Math.max(...wave.slice(24)) / wave[1]);""")
+      return made.map((wave) => [wave[1], Math.max(0, ...wave.slice(17)),
+                                 Math.max(0, ...wave.slice(24))]);""")
+    high = [top / note for note, _, top in stepped]
     assert len(high) == 4
     # a narrow pulse is bright by nature, and still far under its note
     assert max(high) < 0.12
     assert high[-1] < 0.05
+    # what is held for long has none at all, and is as loud as the triangle
+    note, above, _ = smooth
+    assert above < note / 1000
+    assert abs(note / stepped[-1][0] - 1) < 0.05
