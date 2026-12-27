@@ -545,9 +545,10 @@ def test_a_level_of_freeplay_leads_back_to_the_map(served):
     app, base, base_path = served
     master = having_said(a_campaign(app, base_path, 'master'),
                          *range(1, campaigns.last_step() + 1))
-    campaigns.with_reference(master, '5')
+    # step six's army beats the first doctrine, which step five's does not
+    campaigns.with_reference(master, '6')
     level = campaigns.doctrines()[0]
-    army_of = master.formation('5')
+    army_of = master.formation('6')
     master.arrange(level.key, [
         {key: unit[key] for key in ('type', 'x', 'y')}
         for unit in army_of['units']], army_of['flag'])
