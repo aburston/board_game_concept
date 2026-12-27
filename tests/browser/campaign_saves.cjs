@@ -281,11 +281,26 @@ walk(async (page, args) => {
     // and what is on the screen now can be played
     await win('basics-1');
     // the lobby speaks of the save being played, whichever tab chose it
+    // and what the map had asked of the one before, refused after the map was
+    // left, takes nobody away from it
+    const late = async (route) => {
+      await new Promise((go) => { setTimeout(go, 700); });
+      await route.continue();
+    };
+    await page.route('**/campaign?save=*', late);
+    const refused = page.waitForResponse((each) => each.status() === 409);
+    const asked = page.waitForRequest('**/campaign?save=*');
     await press('map');
     await at('#/campaign');
-    await page.waitForLoadState('networkidle');
+    await asked;
     await other.evaluate(() => fetch('/campaign/saves/1/play', { method: 'POST' }));
     await page.goto(`${base}/#/lobby`);
+    await refused;
+    await page.unroute('**/campaign?save=*', late);
+    await page.locator('#say', { hasText: 'Another save is being played' })
+      .waitFor();
+    await page.waitForTimeout(500);
+    await at('#/lobby');
     await page.locator('.campaign-reached', { hasText: 'level 1 of Workshop' })
       .waitFor();
     return;

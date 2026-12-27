@@ -667,12 +667,19 @@ api.onSaveChanged(() => {
   window.setTimeout(async () => {
     abandon();
     api.forgetSave();
-    leaving();
     state.campaign = freshCampaign();
-    replaceAddress(await furthest().catch(() => '#/saves'));
+    // what a level or the map asked may be refused after it was left, and
+    // whoever left it stays where they went. Only the lobby and the saves tell
+    // of a campaign, and are read again
+    const { name } = state.route;
+    const here = name === 'campaign';
+    if (here) {
+      leaving();
+      replaceAddress(await furthest().catch(() => '#/saves'));
+    }
     changing = false;
-    await load();
-    say('Another save is being played now. This is that one.');
+    if (here || name === 'lobby' || name === 'saves') await load();
+    say(`Another save is being played now.${here ? ' This is that one.' : ''}`);
   }, 0);
 });
 

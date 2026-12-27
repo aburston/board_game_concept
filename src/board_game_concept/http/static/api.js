@@ -51,11 +51,15 @@ const PATIENCE = 15000;
 // been read. It goes with everything that is asked about a campaign, so that
 // what is meant for one is never done to another that has been changed to since
 let save = null;
+let forgotten = 0;
 let changed = () => {};
 
 /** Whatever is on the screen is of no save any more: the next campaign read
     is the one being played. */
-export function forgetSave() { save = null; }
+export function forgetSave() {
+  save = null;
+  forgotten += 1;
+}
 
 /** Have `then` called when the save on the screen turns out not to be the one
     being played. */
@@ -211,8 +215,10 @@ const fightPath = (key, which) =>
   `${stepPath(key)}/fights/${encodeURIComponent(which)}`;
 
 export const readCampaign = async () => {
+  const asked = forgotten;
   const answer = await get('/campaign');
-  if (save === null) save = answer.campaign.save.id;
+  // one that was forgotten while this was read is not taken up again
+  if (save === null && asked === forgotten) save = answer.campaign.save.id;
   return answer;
 };
 
