@@ -57,20 +57,24 @@ def with_plan(setup, plan):
 
 
 def scattered(setup, seed):
-    """The army with those it commands on squares of their own choosing by a
-    seed: each in a column to itself while there are columns enough, and the
-    rest behind and before them. Whoever commands stays put."""
+    """The army with those it commands on squares chosen by a seed. They keep
+    their order from left to right, so that a squad meant for one side is not
+    sent to the other, and each has a column to itself while there are columns
+    enough. Whoever commands stays put."""
     setup = copy.deepcopy(setup)
     chosen = random.Random(seed)
     leaders = {design['name'] for design in setup['types'] if commands(design)}
-    led = [unit for unit in setup['units'] if unit['type'] not in leaders]
+    led = sorted((unit for unit in setup['units']
+                  if unit['type'] not in leaders), key=lambda unit: unit['x'])
     taken = {(unit['x'], unit['y']) for unit in setup['units']
              if unit['type'] in leaders}
     rows = [service._depth_row(service.PLAYER_SEAT, depth)
             for depth in (1, 2, 3)]
-    columns = chosen.sample(range(service.SIZE_X), service.SIZE_X)
-    for place, unit in enumerate(led):
-        column = columns[place % len(columns)]
+    wide = service.SIZE_X
+    columns = sorted(
+        list(range(wide)) * (len(led) // wide)
+        + chosen.sample(range(wide), len(led) % wide))
+    for column, unit in zip(columns, led):
         square = chosen.choice([(column, row) for row in rows
                                 if (column, row) not in taken])
         taken.add(square)

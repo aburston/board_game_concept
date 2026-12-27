@@ -1,0 +1,76 @@
+# Level six of Command: round both sides.
+#
+# Six Walls packed in front of the Keep, and points for five soldiers: far too few
+# to go through. But the squares beside the Keep are empty. A soldier told to take
+# the flag walks at it the short way, into the Walls. What the level adds is the
+# order to go to a square first.
+level: 6
+name: Two Sides
+asks: Go round the wall, not through it.
+lesson: >-
+  You cannot afford to go through this. The Keep has nobody beside it. Order
+  each squad to a square at the far edge, one on the left and one on the
+  right, and send it on to the flag when it has formed up there.
+budget: 230
+targets: {points: 196, turns: 13, ticks: 17000}
+types: 4
+opponent:
+  name: The Wedge
+  doctrine: six Walls packed before a Keep that carries the flag; none of them moves, and its sides are open
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 16, compute: 1, program: programs/hold.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 2]
+    - [Wall, wall2, 2, 2]
+    - [Wall, wall3, 4, 2]
+    - [Wall, wall4, 2, 1]
+    - [Wall, wall5, 3, 1]
+    - [Wall, wall6, 4, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 10
+      rules:
+        - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 8]}}
+        - {when: {id: formed_up, squad: Spear}, do: {id: order, squad: Spear, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [7, 8]}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Spear
+      symbol: '|'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 0, 3]
+    - [Lance, lance2, 1, 3]
+    - [Spear, spear1, 2, 3]
+    - [Spear, spear2, 4, 3]
+    - [Spear, spear3, 7, 1]
+  flag: post1

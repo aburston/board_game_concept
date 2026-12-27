@@ -16,9 +16,9 @@
 
 ## 3. The levels
 
-- [ ] 3.1 Make levels 1, 2 and 4, with targets, hints and the ready made pair, and verify each solution by test
-- [ ] 3.2 Make levels 5 and 6, and verify each solution by test and by the check of 1.3
-- [ ] 3.3 Make levels 7 and 8, and verify each solution by test and by the check of 1.3
+- [x] 3.1 Make levels 1, 2 and 4, with targets, hints and the ready made pair, and verify each solution by test
+- [x] 3.2 Make levels 5 and 6, and verify each solution by test and by the check of 1.3
+- [x] 3.3 Make levels 7 and 8, and verify each solution by test and by the check of 1.3
 - [ ] 3.4 Make levels 9 to 12 of Freeplay, and verify that a shipped solution beats each and no reference army of Workshop does
 - [ ] 3.5 Make levels 13 to 16 of Freeplay, verify them as in 3.4, and put all eight in order by how many armies and formations beat them
 - [ ] 3.6 Verify by test that no new opponent steps onto its own, no solution halts, and each solution strikes the flag itself

@@ -1,0 +1,71 @@
+# Level two of Command: a squad for each job.
+#
+# Two Raiders come down the edges for the flag while a Wall stands before their
+# own. Send everybody forward and there is nobody at home. What the level adds is
+# a second squad, which is a second type, and the order to guard.
+level: 2
+name: Two Squads
+asks: Take their flag and keep your own.
+lesson: >-
+  A squad is every unit of one type. Make a second type, send one squad to
+  take their flag and order the other to guard yours. The guards need a card
+  of their own above their orders: when an enemy is known within 2 squares,
+  go to the nearest enemy.
+budget: 260
+targets: {points: 186, turns: 12, ticks: 9000}
+types: 4
+opponent:
+  name: The Raid
+  doctrine: two Raiders down the flanks that hunt the enemy flag, and a Keep that carries their own behind one Wall
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 19, compute: 1, program: programs/hold.c}
+    - {name: Raider, symbol: r, attack: 3, health: 6, energy: 12, compute: 5, program: programs/hunter5.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 1]
+    - [Raider, raider1, 0, 2]
+    - [Raider, raider2, 7, 2]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: guard}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 7
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Spear
+      symbol: '|'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 9
+      rules:
+        - {when: {id: enemy_within, value: 2}, do: {id: to_enemy}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 1, 2]
+    - [Lance, lance2, 3, 3]
+    - [Lance, lance3, 4, 3]
+    - [Spear, spear1, 5, 2]
+    - [Spear, spear2, 6, 3]
+  flag: post1

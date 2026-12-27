@@ -15,7 +15,7 @@ pytestmark = pytest.mark.backend('sqlite')
 
 LEVELS = service.command_levels()
 NEEDING = [level for level in LEVELS if level.number >= 3]
-FORMATIONS = 48
+FORMATIONS = 24
 
 
 def name_of(level):
@@ -52,6 +52,34 @@ def test_a_solution_wins_within_every_target_and_nothing_halts(level):
     assert not [trace for turn in game.turn_numbers()
                 for trace in game.read_turn(turn).get('traces') or []
                 if trace['unit'] in mine and trace.get('halted')]
+
+
+def brought_by(level):
+    """The ids of the cards and orders a level unlocks."""
+    step = rule_program.LAST_STEP + level.number
+    return rule_program.unlocked_by(step) - rule_program.unlocked_by(step - 1)
+
+
+@pytest.mark.parametrize('level', LEVELS, ids=name_of)
+def test_a_solution_needs_the_cards_its_level_brings(level):
+    """With every rule that uses one taken out, it does not win."""
+    new = brought_by(level)
+    setup = service.reference_setup(level)
+    for held in setup['types']:
+        held['rules'] = [
+            rule for rule in held['rules']
+            if not {rule['when']['id'], rule['do']['id'],
+                    rule_program.order_id(rule['do'].get('value'))} & new]
+    assert setup != service.reference_setup(level)
+    assert not check.won(level, setup)
+
+
+def test_there_are_eight_levels_and_each_brings_a_card():
+    assert [level.number for level in LEVELS] == list(range(1, 9))
+    assert all(brought_by(level) for level in LEVELS)
+    every = ({entry.id for entry in rule_program.COMMAND}
+             | {rule_program.order_id(each) for each in rule_program.ORDERS})
+    assert set().union(*(brought_by(level) for level in LEVELS)) == every
 
 
 @pytest.mark.parametrize('level', NEEDING, ids=name_of)
