@@ -11,6 +11,11 @@ and signed in to every time. It is an ordinary player account: nothing about
 the server behaves differently for being in here, and there is no switch that
 turns signing in off. What the host has that a browser does not is the store
 itself, which it mints a token from.
+
+Loopback keeps the network out and not the phone's other apps, and the
+served contract answers some requests with no account: it has to, to give
+anybody one. So here everything is behind a key that only the host is given,
+which it puts in its browser as the `APP_COOKIE` cookie.
 """
 
 import errno
@@ -18,7 +23,9 @@ import secrets
 import socket
 import threading
 
+from werkzeug.http import parse_cookie
 from werkzeug.serving import make_server
+from werkzeug.wrappers import Response
 
 from ..service import accounts
 from ..service.errors import GameError
@@ -36,6 +43,10 @@ PORT = 45679
 
 PLAYER = 'player'
 
+# what proves that a request is from the host's own page. Not the session's
+# cookie, which signing out takes away from a page that has still to work
+APP_COOKIE = 'bgc_app'
+
 # the backend is named rather than left to the environment: what an app was
 # given yesterday has to be found where it was put
 BACKEND = 'sqlite'
@@ -44,22 +55,27 @@ BACKEND = 'sqlite'
 _LABEL = 'app'
 
 _starting = threading.Lock()
+# by home, the server and its key
 _running = {}
 
 
 def start(home, port=PORT):
-    """Serve the game kept in `home`, and return `(url, token)`.
+    """Serve the game kept in `home`, and return `(url, token, key)`.
 
     `token` proves the one player; a browser sends it as the
-    `auth.SESSION_COOKIE` cookie. Asked again in the same process - Android
-    makes a screen again without starting the process again - it answers with
-    the server already running and a fresh token.
+    `auth.SESSION_COOKIE` cookie. `key` proves the browser is the host's, and
+    goes in the `APP_COOKIE` cookie; without it nothing is answered. Asked
+    again in the same process - Android makes a screen again without starting
+    the process again - it answers with the server already running, its key,
+    and a fresh token.
     """
     with _starting:
         if home not in _running:
             listening = _listen(port)
             try:
-                app = create_app(base_path=home, backend=BACKEND)
+                key = secrets.token_urlsafe(32)
+                app = _only_for(
+                    key, create_app(base_path=home, backend=BACKEND))
                 # the socket is handed over rather than named: given an
                 # address in use, `make_server` prints and exits the process,
                 # which here is the whole app
@@ -70,16 +86,34 @@ def start(home, port=PORT):
                 listening.close()
             threading.Thread(target=server.serve_forever, daemon=True,
                              name='board-game-server').start()
-            _running[home] = server
-        return f'http://{HOST}:{_running[home].port}/', _token(home)
+            _running[home] = server, key
+        server, key = _running[home]
+        return f'http://{HOST}:{server.port}/', _token(home), key
 
 
 def stop(home):
     """Stop serving `home`. For a test; an app is stopped by its system."""
     with _starting:
-        server = _running.pop(home)
+        server, _key = _running.pop(home)
         server.shutdown()
         server.server_close()
+
+
+def _only_for(key, app):
+    """`app`, for requests that carry `key`; an empty 403 for any other.
+
+    Around the app rather than in it, so that a page, a file, a route that
+    is not written yet and a path that is not there are all behind it, and so
+    that a server anybody else runs has no such thing to turn on.
+    """
+    wanted = key.encode()
+
+    def guarded(environ, start_response):
+        given = parse_cookie(environ).get(APP_COOKIE, '')
+        if secrets.compare_digest(given.encode('utf-8', 'replace'), wanted):
+            return app(environ, start_response)
+        return Response(status=403)(environ, start_response)
+    return guarded
 
 
 def _listen(port):

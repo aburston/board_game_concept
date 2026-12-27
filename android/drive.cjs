@@ -113,13 +113,30 @@ const fromPage = (page) => (method, where, body) => page.evaluate(
     return { status: answer.status, body: await answer.json() };
   }, [method, where, body]);
 
-const fromHere = ({ url, token }) => async (method, where, body) => {
+const fromHere = ({ url, token, key }) => async (method, where, body) => {
   const answer = await fetch(url + where, {
     method, headers: { 'Content-Type': 'application/json',
-                       Cookie: `bgc_session=${token}` },
+                       Cookie: `bgc_session=${token}; bgc_app=${key}` },
     body: body && JSON.stringify(body) });
   return { status: answer.status, body: await answer.json() };
 };
+
+/** Every socket of the app's that something could connect or send to. */
+function accepting() {
+  const uid = shell('cmd', 'package', 'list', 'packages', '-U', APP)
+    .match(/uid:(\d+)/)[1];
+  // listening, for TCP; for UDP, with nobody in particular at the other end
+  return [['tcp', '0A'], ['tcp6', '0A'], ['udp', '07'], ['udp6', '07']]
+    .flatMap(([kind, state]) => shell('cat', `/proc/net/${kind}`).split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter((line) => /^\d+:$/.test(line[0]) && line[3] === state
+        && line[7] === uid)
+      .map((line) => `${kind} ${line[1]}`));
+}
+
+/** What the phone says to a connection to the game's port at an address. */
+const connect = (address) => shell(
+  `timeout 5 nc -w 3 ${address} ${PORT} < /dev/null 2>&1; echo "left $?"`);
 
 /** Win a level with its reference army, and everything that was said. */
 async function win(ask, level) {
@@ -223,13 +240,43 @@ async function main() {
   say('back goes from a level to the map');
 
   // --- the app answers only to itself
-  const listening = shell('cat', '/proc/net/tcp', '/proc/net/tcp6')
-    .split('\n').filter((line) => line.includes(
-      `:${PORT.toString(16).toUpperCase()} `) && / 0A /.test(line));
-  assert.equal(listening.length, 1, listening.join('\n'));
-  assert.match(listening[0], /^\s*\d+: 0100007F:/,
-               'it listens on more than the loopback address');
-  say('it listens on 127.0.0.1 and nowhere else');
+  shell('cmd', 'connectivity', 'airplane-mode', 'disable');
+  const addresses = await until(() => {
+    const found = [...shell('ip', '-o', '-4', 'addr', 'show', 'up')
+      .matchAll(/inet (\d+\.\d+\.\d+\.\d+)/g)].map(([, each]) => each)
+      .filter((each) => !each.startsWith('127.'));
+    return found.length && found;
+  }, 'the phone to be on a network');
+  assert.deepEqual(accepting(), [
+    `tcp 0100007F:${PORT.toString(16).toUpperCase()}`],
+  'it listens on more than its port on the loopback address');
+  // that it can be told from a refusal
+  assert.doesNotMatch(connect('127.0.0.1'), /refused/i);
+  for (const address of addresses) {
+    assert.match(connect(address), /refused/i,
+                 `the port is open at ${address}`);
+  }
+  say(`it listens on 127.0.0.1 and nowhere else, and not at ${
+    addresses.join(' or ')}`);
+  // adb's end of this is a program on the phone that is not the app
+  const door = adb('forward', 'tcp:0', `tcp:${PORT}`).trim();
+  const intruder = { username: 'intruder', password: 'secret12' };
+  for (const [method, where, body] of [
+    ['GET', ''], ['GET', '_/health'], ['GET', 'static/api.js'],
+    ['POST', 'accounts', intruder], ['POST', 'sessions', intruder]]) {
+    const answer = await fetch(`http://127.0.0.1:${door}/${where}`, {
+      method, headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body) });
+    assert.equal(answer.status, 403, `${method} /${where} was answered`);
+    assert.equal(await answer.text(), '', `${method} /${where} said something`);
+  }
+  adb('forward', '--remove', `tcp:${door}`);
+  assert.equal((await fromPage(page)('POST', 'sessions', intruder)).status, 401,
+               'another app registered an account');
+  assert.equal(await page.evaluate(() => document.cookie), '',
+               'a script can read what proves the page');
+  say('another app on the phone is told nothing and leaves nothing');
+  shell('cmd', 'connectivity', 'airplane-mode', 'enable');
 
   // --- the same fights as anywhere else
   const desktop = spawn('python3', [path.join(__dirname, 'reference.py')],
