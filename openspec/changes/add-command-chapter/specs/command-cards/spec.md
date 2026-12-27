@@ -84,7 +84,8 @@ it SHALL pass on.
 
 A unit told to form a line on a row SHALL go to the nearest free square of it,
 stepping aside where its own is taken, and one told to guard the flag or go to a
-square SHALL go within one step of it. Having arrived it SHALL hold. Rows SHALL be
+square SHALL go within one step of it. One told to fall back SHALL go to its army's first
+two rows. Having arrived it SHALL hold. Rows SHALL be
 counted from the army's own edge, for either seat.
 
 #### Scenario: Two in one column
@@ -132,8 +133,9 @@ has reported at all, when fewer than N reported on this turn and on the last.
 
 ### Requirement: Conditions For A Commander And The Commanded
 
-The vocabulary SHALL hold the conditions `it is turn N or later`; `an enemy is
-within N squares of my flag`, of enemies the army knows; `I have heard no order
+The vocabulary SHALL hold the conditions `it is turn N or later`; `the
+nearest enemy is within N squares of my flag`, of the enemy nearest the unit that
+asks among those its army knows; `I have heard no order
 for N turns`; and `I have no orders`.
 
 #### Scenario: Silence

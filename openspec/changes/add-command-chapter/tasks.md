@@ -6,13 +6,13 @@
 - [x] 1.2 Build the cards of levels 1 to 4 in the rule language, and verify by test each scenario of `command-cards` they cover, that every rule list compiles, and that programs without them become the same C as before
 - [x] 1.3 Write a check that fights a level over a spread of formations with its solution, with a charge and with stock doctrines, in about a minute, and verify that it finds Workshop's step 1 does not need command
 - [x] 1.4 Make the enemy and solution of level 3, and verify that the check finds the solution winning at least twice as often as either
-- [ ] 1.5 Show the user the figures and a replay of level 3 before going on, and record in design.md what was agreed
+- [x] 1.5 Show the user the figures and a replay of level 3 before going on, and record in design.md what was agreed
 
 ## 2. The rest of the cards
 
-- [ ] 2.1 Build the cards of levels 5 to 8, and verify by test each scenario of `command-cards`
-- [ ] 2.2 Raise compute to 20, and verify by test the range, the cost, the cap and the energy paid, and that every type shipped is as it was
-- [ ] 2.3 Price every new card and verify by test that no run costs more than its program was said to, and record the worst case of a full headquarters in design.md
+- [x] 2.1 Build the cards of levels 5 to 8, and verify by test each scenario of `command-cards`
+- [x] 2.2 Raise compute to 20, and verify by test the range, the cost, the cap and the energy paid, and that every type shipped is as it was
+- [x] 2.3 Price every new card and verify by test that no run costs more than its program was said to, and record the worst case of a full headquarters in design.md
 
 ## 3. The levels
 

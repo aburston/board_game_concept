@@ -108,12 +108,18 @@ past it on paper, and the workshop would warn about it.
 | A special limit for a headquarters | A rule for one kind of unit, where today there are none |
 | More than one headquarters | Allowed as well, and level 8 teaches it, but two are not needed to make one work |
 
-The generated C is also written tightly: reads in place and one counter for each
-squad took the headquarters' worst case from 1,262 to 846 in the simplest plan.
-Listening to sixteen messages rather than the prototype's twelve adds to these
-figures. If the worst case of a full headquarters is still over 2,000 when the real
-cards are priced, the text is tightened further; the workshop already warns when a
-program could halt.
+The generated C is also written tightly, and unrolled where a loop would be. Priced
+with the real cards:
+
+| Program | Worst case it is priced at | Most seen in 600 random turns |
+|---|---|---|
+| Sixteen cards, three squads, obeying and reporting as well | 2,434 | 1,529 |
+| Eleven cards, two squads, every question | 1,667 | |
+| Two stages for one squad | 864 | 745 |
+| A soldier that reports and obeys | 728 | 598 |
+
+So only a program that does everything at once is over the most compute there is, on
+paper and not in the runs tried. The workshop says so, as it does today.
 
 Twenty blocks of compute are drawn in two rows of ten.
 

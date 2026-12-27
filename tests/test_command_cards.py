@@ -7,6 +7,7 @@ a campaign has is `test_campaign_service.py`'s to say.
 
 import hashlib
 import itertools
+import random
 
 import pytest
 
@@ -128,9 +129,12 @@ FIELDS = [rules_of.NOBODY, Field({'Lance': 1}, 'Lance', ()),
 @pytest.mark.parametrize('field', FIELDS)
 def test_every_command_card_compiles(field):
     whens = [ALWAYS, {'id': 'turn', 'value': 100}, formed_up('Lance'),
+             {'id': 'fewer_left', 'squad': 'Lance', 'value': 16},
+             {'id': 'flag_threatened', 'value': 20}, {'id': 'no_orders'},
+             {'id': 'silence', 'value': 100},
              {'id': 'heard', 'value': 'alarm'}]
     dos = [{'id': 'obey'}, {'id': 'report'}] + [
-        order(squad, each.id, each.place and each.place[1])['do']
+        order(squad, each.id, {0: None, 1: 10, 2: [10, 10]}[len(each.place)])['do']
         for squad in ('Lance', EVERYONE, 'Gone')
         for each in rules_of.ORDERS.values()]
     for when, do in itertools.product(whens, dos):
@@ -145,11 +149,11 @@ LANCE = Field({'Lance': 1, 'Post': 2}, 'Lance', ('post1',))
 
 
 def think(listed, inbox, at=(3, 6), friends=None, field=LANCE, memory=None,
-          number=0, energy=30, turn=5):
+          number=0, energy=30, turn=5, known=None):
     """One run, as the seat at the bottom, whose first row is 7."""
     snapshot = program.Snapshot(
         turn, 8, 8, 2, dict(friends or {}, me=at), {1: (3, 0), 2: (0, 7)},
-        ArmyMap(), edge=7)
+        known or ArmyMap(), edge=7)
     result = program.run(
         compile(rules_of.generate(DESIGN, listed, field).source).program,
         snapshot, {'x': at[0], 'y': at[1], 'health': 8, 'energy': energy,
@@ -224,7 +228,7 @@ def test_a_report_says_who_it_is_from_and_whether_it_is_in_place():
     away = think([REPORT, HOLD], [told('line', 4)])
     there = think([REPORT, HOLD], [told('line', 4)], at=(3, 4))
     assert [list(each) for each in (away.said + there.said)] == [
-        ['post1', 0, 31, 1], ['post1', 0, 31, 101]]
+        ['post1', 0, 1001, 1], ['post1', 0, 1001, 101]]
     assert think([REPORT, HOLD], [], field=LANCE._replace(askers=())
                  ).said == []
 
@@ -241,7 +245,7 @@ def given(result):
 
 def test_a_plan_of_two_stages_is_remembered():
     memory = {}
-    away, there = (0, 16 + rules_of.REPORT, 1), (0, 16 + rules_of.REPORT, 101)
+    away, there = (0, rules_of.REPORT + 1, 1), (0, rules_of.REPORT + 1, 101)
 
     def turn(number, inbox):
         return given(think(PLAN, inbox, field=HEADQUARTERS, memory=memory,
@@ -326,3 +330,178 @@ def test_of_two_orders_on_one_turn_the_later_name_is_obeyed(first, last, row):
                  [('Post', first, 3, 7), ('Tower', last, 4, 7),
                   ('Lance', 'lance1', 1, 6)], 8)
     assert at['lance1'] == (1, row)
+
+
+# --- the cards of levels five to eight
+
+
+@pytest.mark.parametrize('made, said', [
+    (order('Lance', 'goto', [3, 5]),
+     'always, order the Lance squad to go to column 3, row 5'),
+    (order(EVERYONE, 'back', when={
+        'id': 'fewer_left', 'squad': 'Lance', 'value': 3}),
+     'when the Lance squad has fewer than 3 left, order everyone to fall '
+     'back'),
+    (order('Lance', 'meet', when={'id': 'flag_threatened', 'value': 3}),
+     'when the nearest enemy is within 3 squares of my flag, order the Lance '
+     'squad to meet the nearest enemy'),
+    (dict(HOLD, when={'id': 'silence', 'value': 4}),
+     'when I have heard no order for 4 turns, hold'),
+    (dict(HOLD, when={'id': 'no_orders'}), 'when I have no orders, hold')])
+def test_a_later_card_reads_as_a_sentence(made, said):
+    assert rules_of.sentence(rules_of.normalise([made])[0]) == said
+
+
+@pytest.mark.parametrize('place', [None, 3, [3], [3, 11], [0, 3], [1, 2, 3]])
+def test_a_square_is_a_column_and_a_row(place):
+    with pytest.raises(RuleError, match='a column and a row, each from 1'):
+        rules_of.normalise([order('Lance', 'goto', place)])
+
+
+@pytest.mark.parametrize('inbox, at, orders', [
+    # column 1 is the leftmost, and row 2 the second from my own edge
+    ([told('goto', 16 + 2)], (3, 5), WEST),
+    ([told('goto', 16 + 2)], (1, 6), 'hold'),
+    ([told('back', 1)], (3, 4), SOUTH), ([told('back', 1)], (3, 6), 'hold'),
+    ([told('meet')], (3, 6), None)])
+def test_a_later_order_is_carried_out(inbox, at, orders):
+    assert think([OBEY], inbox, at).order == orders
+
+
+def report(number, inplace=False):
+    return [(0, rules_of.REPORT + 1, 101 if inplace else 1)] * number
+
+
+def test_how_many_are_left_is_asked_of_two_turns():
+    listed = [dict(HOLD, when={'id': 'fewer_left', 'squad': 'Lance',
+                               'value': 3})]
+    memory = {}
+
+    def short(number, reports):
+        return think(listed, report(reports), field=HEADQUARTERS,
+                     memory=memory, turn=number).order == 'hold'
+    # nobody has reported yet, then three do; one rests a turn; two are left
+    assert [short(turn, many) for turn, many in enumerate(
+        [0, 0, 3, 2, 3, 2, 2, 0], 1)] == [
+        False, False, False, False, False, False, True, True]
+
+
+def test_silence_is_counted_from_the_turn_an_order_was_given():
+    silent = [dict(HOLD, when={'id': 'silence', 'value': 4})]
+    lost = [dict(HOLD, when={'id': 'no_orders'})]
+    memory = {}
+    # given on turn 10 and heard on 11
+    think(silent, [told('flag')], memory=memory, turn=11)
+    assert [think(silent, [], memory=memory, turn=turn).order
+            for turn in (12, 13, 14, 15)] == [None, None, 'hold', 'hold']
+    assert think(lost, [told('flag')]).order is None
+    assert think(lost, []).order == 'hold'
+
+
+@pytest.mark.parametrize('enemy, threatened', [
+    ((2, 7), True), ((0, 4), True), ((0, 3), False), (None, False)])
+def test_the_flag_is_threatened_by_the_nearest_enemy(enemy, threatened):
+    known = ArmyMap()
+    if enemy:
+        known.enemies[enemy] = (1, 3, 6)
+    listed = [dict(HOLD, when={'id': 'flag_threatened', 'value': 3})]
+    # the flag stands on (0, 7)
+    assert (think(listed, [], known=known).order == 'hold') == threatened
+
+
+def test_a_second_in_command_takes_over():
+    """The headquarters gives one order and no other; four turns after it, the
+    second speaks for itself."""
+    second = [order('Lance', 'line', 5, when={'id': 'silence', 'value': 4}),
+              HOLD]
+    types = {'Post': [order('Lance', 'line', 3, when={
+        'id': 'number_of_type', 'value': 1}), {
+            'when': ALWAYS, 'do': {'id': 'sleep_long'}}],
+             'Second': second, 'Lance': [OBEY, HOLD]}
+    units = [('Post', 'post1', 3, 7), ('Second', 'second1', 4, 7),
+             ('Lance', 'lance1', 1, 6)]
+    assert a_board(types, units, 4)['lance1'] == (1, 5)
+    assert a_board(types, units, 9)['lance1'] == (1, 3)
+
+
+def test_the_most_compute_is_twenty():
+    assert program.cap(20) == 2000
+    UnitType('Mind', 'M', 1, 5, 5, 20)
+    with pytest.raises(AssertionError, match='from 0 to 20'):
+        UnitType('Mind', 'M', 1, 5, 5, 21)
+
+
+# --- what thinking costs
+
+
+def full_headquarters():
+    """Sixteen cards over three squads, with every question a headquarters may
+    ask."""
+    squads = ['Lance', 'Runner', 'Post']
+    listed = []
+    for squad in squads:
+        listed += [
+            order(squad, 'flag', when=formed_up(squad)),
+            order(squad, 'back', when={
+                'id': 'fewer_left', 'squad': squad, 'value': 2}),
+            order(squad, 'line', 4)]
+    return listed + [
+        order('Lance', 'meet', when={'id': 'flag_threatened', 'value': 3}),
+        order(EVERYONE, 'guard', when={'id': 'silence', 'value': 4}),
+        order(EVERYONE, 'goto', [3, 4], when={'id': 'no_orders'}),
+        order(EVERYONE, 'hold', when={'id': 'turn', 'value': 60}),
+        REPORT, OBEY, HOLD]
+
+
+THREE = Field({'Lance': 1, 'Post': 2, 'Runner': 3}, 'Post', ('post1',))
+
+
+def test_what_the_largest_headquarters_costs():
+    """Everything at once, and it obeys and reports as well: more than the most
+    compute allows for, which the workshop says. One that only commands two
+    squads, asking as much of each, is well within it."""
+    design = dict(DESIGN, compute=20)
+    every = full_headquarters()
+    assert len(every) == 16
+    assert not rules_of.price(design, every, THREE)['fits']
+    two = [rule for rule in every if rule['do'].get('squad') != 'Runner'
+           and rule['do']['id'] not in ('obey', 'report')]
+    price = rules_of.price(design, two, HEADQUARTERS)
+    assert price['fits'] and price['most'] > program.cap(10)
+
+
+@pytest.mark.parametrize('listed, field', [
+    (full_headquarters(), THREE), (PLAN, HEADQUARTERS), ([REPORT, OBEY, HOLD],
+                                                         LANCE)])
+def test_no_run_costs_more_than_its_program_was_said_to(listed, field):
+    """A great many inboxes, squares and neighbours, none dearer than the
+    price."""
+    design = dict(DESIGN, compute=20)
+    most = rules_of.price(design, listed, field)['most']
+    code = compile(rules_of.generate(design, listed, field).source).program
+    chosen, worst = random.Random(7), 0
+    for _run in range(150):
+        memory = {}
+        for turn in range(1, 5):
+            inbox = [chosen.choice([
+                (0, 16 * chosen.randint(0, 3) + chosen.randint(1, 7),
+                 chosen.randint(1, 100)),
+                (0, rules_of.REPORT + chosen.randint(1, 3),
+                 chosen.choice([1, 101])), (1, 0, 0)])
+                for _message in range(chosen.randint(0, 20))]
+            squares = [(x, y) for x in range(8) for y in range(8)]
+            chosen.shuffle(squares)
+            known = ArmyMap()
+            known.enemies[squares.pop()] = (1, 3, 6)
+            at = squares.pop()
+            friends = {f'f{n}': squares.pop() for n in range(20)}
+            result = program.run(code, program.Snapshot(
+                turn, 8, 8, 2, dict(friends, me=at), {1: (3, 0), 2: (0, 7)},
+                known, edge=7), {
+                    'x': at[0], 'y': at[1], 'health': 8, 'energy': 30,
+                    'flag': False, 'number': turn}, None, memory, inbox, 20,
+                30, 0)
+            assert result.halted is None
+            worst = max(worst, result.ticks)
+    assert worst <= min(most, program.cap(20))
+    assert worst > most / 3, (worst, most)     # and the price is not idle

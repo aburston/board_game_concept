@@ -58,16 +58,23 @@ def with_plan(setup, plan):
 
 def scattered(setup, seed):
     """The army with those it commands on squares of their own choosing by a
-    seed, each in a column to itself; whoever commands stays put."""
+    seed: each in a column to itself while there are columns enough, and the
+    rest behind and before them. Whoever commands stays put."""
     setup = copy.deepcopy(setup)
     chosen = random.Random(seed)
     leaders = {design['name'] for design in setup['types'] if commands(design)}
     led = [unit for unit in setup['units'] if unit['type'] not in leaders]
-    columns = chosen.sample(range(service.SIZE_X), len(led))
+    taken = {(unit['x'], unit['y']) for unit in setup['units']
+             if unit['type'] in leaders}
     rows = [service._depth_row(service.PLAYER_SEAT, depth)
             for depth in (1, 2, 3)]
-    for unit, column in zip(led, columns):
-        unit.update(x=column, y=chosen.choice(rows))
+    columns = chosen.sample(range(service.SIZE_X), service.SIZE_X)
+    for place, unit in enumerate(led):
+        column = columns[place % len(columns)]
+        square = chosen.choice([(column, row) for row in rows
+                                if (column, row) not in taken])
+        taken.add(square)
+        unit['x'], unit['y'] = square
     return setup
 
 

@@ -163,22 +163,30 @@ VOCABULARY = (
 #
 # An order is a message whose second number holds the squad it is for and what
 # it says, and whose third is the place it names. A report is one whose second
-# holds the squad it is from and REPORT, and whose third says whether the unit
-# is where its order leads. Either has 0 for its first number, which is where a
-# signal is, and a signal has 0 for its second: neither is taken for the other
+# is above every order's and holds the squad it is from, and whose third says
+# whether the unit is where its order leads. Either has 0 for its first number,
+# which is where a signal is, and a signal has 0 for its second: neither is
+# taken for the other
 EVERYONE = 'everyone'
 
 # one order: its number in a message, how it reads, the step that unlocks it
-# and the range of the place it asks for, None where it asks for none
+# and the ranges of the place it asks for: none, a row, or a column and a row.
+# A row is counted from the army's own edge and a column from the left
 Order = namedtuple('Order', 'id number words step place')
 
+ROW = (1, 10)
+
 ORDERS = {order.id: order for order in (
-    Order('flag', 1, 'take their flag', 9, None),
-    Order('hold', 2, 'hold', 9, None),
-    Order('guard', 3, 'guard my flag', 10, None),
-    Order('line', 4, 'form a line on row {}', 11, (1, 10)),
+    Order('flag', 1, 'take their flag', 9, ()),
+    Order('hold', 2, 'hold', 9, ()),
+    Order('guard', 3, 'guard my flag', 10, ()),
+    Order('line', 4, 'form a line on row {}', 11, (ROW,)),
+    Order('back', 5, 'fall back', 13, ()),
+    Order('goto', 6, 'go to column {}, row {}', 14, (ROW, ROW)),
+    Order('meet', 7, 'meet the nearest enemy', 15, ()),
 )}
-REPORT = 15
+WORDS = 16              # each squad's orders are this many numbers apart
+REPORT = 1000           # and its reports, this and the number of the squad
 
 # how many messages a unit whose cards ask how a squad is reads: its soldiers
 # all report to it, so it hears more than the rest
@@ -197,6 +205,21 @@ COMMAND = (
             needs=['report'], settles=False),
     Entry(CONDITION, 'formed_up', '{} has formed up', 12, None,
           'formed_up({})', ('formed_up',), False, True),
+    # --- level 5: again, when the first of them are spent
+    Entry(CONDITION, 'fewer_left', '{} has fewer than {} left', 13,
+          Argument(NUMBER, 1, 16), 'fewer_left({}, {})', ('fewer_left',),
+          False, True),
+    # --- level 7: home, when it is home that is attacked
+    _condition('flag_threatened',
+               'the nearest enemy is within {} squares of my flag', 15,
+               'flag_threatened({})', Argument(NUMBER, 1, 20),
+               needs=['flag_threatened']),
+    # --- level 8: what to do when nobody says
+    _condition('silence', 'I have heard no order for {} turns', 16,
+               'turn() - told_at >= {}', Argument(NUMBER, 1, 100),
+               needs=['hear']),
+    _condition('no_orders', 'I have no orders', 16, 'standing == 0',
+               needs=['hear']),
 )
 
 CONDITIONS = {entry.id: entry for entry in VOCABULARY + COMMAND
@@ -214,7 +237,7 @@ NOBODY = Field({}, None, ())
 
 def asks_of_squads(rules):
     """Whether a rule list asks how a squad is, so that reports are for it."""
-    return any(rule['when']['id'] == 'formed_up' for rule in rules)
+    return any(CONDITIONS[rule['when']['id']].squad for rule in rules)
 
 
 def field_of(squad_of, units, rules_of, name):
@@ -542,6 +565,8 @@ bool in_place(void) {
     case 2: return true;
     case 3: return dist(my_flag().x, my_flag().y) <= 1;
     case 4: return pos().y == row_of(place);
+    case 5: return abs(pos().y - row_of(1)) <= 1;
+    case 6: return dist(place / 16 - 1, row_of(place % 16)) <= 1;
     }
     return false;
 }
@@ -559,7 +584,7 @@ void to_line(void) {
 }
 """),
     _Helper('obey', (), ('stay', 'in_place', 'to_enemy_flag', 'to_my_flag',
-                         'to_line'), """\
+                         'to_line', 'walk_at', 'to_enemy'), """\
 /* carry out the order that stands; there, I hold. With no order, or no way
  * on, this does nothing and my next rule is tried */
 void obey(void) {
@@ -568,6 +593,9 @@ void obey(void) {
     case 1: to_enemy_flag(); break;
     case 3: to_my_flag(); break;
     case 4: to_line(); break;
+    case 5: to_line(); break;               /* the place is my first row */
+    case 6: walk_at(place / 16 - 1, row_of(place % 16)); break;
+    case 7: to_enemy(); break;
     }
 }
 """),
@@ -581,11 +609,30 @@ bool formed_up(int squad) {
     return formed[squad];
 }
 """),
+    _Helper('fewer_left', (), ('hear',), """\
+/* has a squad fewer than so many left? It must have reported once, and be
+ * short on this turn and the last: one that only rested a turn is not gone */
+bool fewer_left(int squad, int many) {
+    return known[squad] && reports[squad] % 100 < many
+        && before[squad] % 100 < many;
+}
+"""),
+    _Helper('flag_threatened', (), (), """\
+/* is the enemy nearest to me, of those my army knows, this near my flag? */
+bool flag_threatened(int squares) {
+    struct sighting enemy = nearest_enemy();
+    struct point flag = my_flag();
+    if (enemy.x < 0 || flag.x < 0) return false;
+    return abs(enemy.x - flag.x) + abs(enemy.y - flag.y) <= squares;
+}
+"""),
 )
 
 
-def _commanding(field, asks):
-    """The helpers of the command cards, written for a formation."""
+def _commanding(field, asks, counts, listens_for):
+    """The helpers of the command cards, written for a formation. `asks` is
+    whether the program asks how a squad is, `counts` whether it asks how many
+    are left and `listens_for` whether it asks how long since an order."""
     mine = field.squads.get(field.mine, 0)
     many = len(field.squads) + 1
     globals_ = [
@@ -602,23 +649,37 @@ def _commanding(field, asks):
             f'bool formed[{many}];  /* whether each has formed up */']
         clear = ''.join(f'    reports[{number}] = 0;\n'
                         for number in field.squads.values())
-        note = (f'if (said.b % 16 == {REPORT}) '
-                f'reports[said.b / 16] += said.c; else ')
+        if counts:
+            globals_ += [
+                f'int before[{many}];   /* the same, the turn before */',
+                f'bool known[{many}];   /* whether each has ever reported */']
+            clear = ''.join(
+                f'    before[{number}] = reports[{number}]; '
+                f'if (reports[{number}] > 0) known[{number}] = true;\n'
+                for number in field.squads.values()) + clear
+        note = (f'if (word > {REPORT}) '
+                f'reports[word - {REPORT}] += said.c; else ')
+    when = ''
+    if listens_for:
+        globals_.append('int told_at;      /* the turn that order was given */')
+        when = ' told_at = turn() - 1;'
     many_read = ASKER_HEARS if asks else HEARS
-    read = (f'    said = recv(); if (!said.ok) return; {note}'
-            f'if (said.b > 0 && (said.b < 16 || said.b / 16 == {mine})) '
-            '{ standing = said.b % 16; place = said.c; }\n')
+    low = mine * WORDS
+    read = (f'    said = recv(); if (!said.ok) return; word = said.b; {note}'
+            f'if (word > {low} && word < {low + WORDS}) '
+            f'{{ standing = word - {low}; place = said.c;{when} }}\n')
     told = ''.join(f'    order({number}, what, where);\n'
                    for number in field.squads.values())
     reported = ''.join(
-        f'    say("{name}", 0, {mine * 16 + REPORT}, at);\n'
+        f'    say("{name}", 0, {REPORT + mine}, at);\n'
         for name in field.askers)
     return (
         _Helper('hear', tuple(globals_), (), f"""\
-/* read what was waiting for me: the last order for my squad, or for everyone,
- * is the one that stands{', and each report is counted' if asks else ''}. No loop: {many_read} messages at most */
+/* read what was waiting for me: the last order for my squad is the
+ * one that stands{', and each report is counted' if asks else ''}. No loop: {many_read} messages at most */
 void hear(void) {{
     struct message said;
+    int word;
 {clear}{read * many_read}    flush();
 }}
 """),
@@ -736,18 +797,28 @@ def _checked_squad(entry, part, number):
 def _checked_place(order, part, number, entry):
     """The place an order names, or None for one that names none."""
     place = part.get('place')
-    if order.place is None:
+    if not order.place:
         if place is not None:
             raise RuleError(f"rule {number}: `{order.words}` names no place",
                             rule=number, entry=entry)
         return None
-    low, high = order.place
-    if (isinstance(place, bool) or not isinstance(place, int)
-            or not low <= place <= high):
+    many = len(order.place)
+    given = list(place) if isinstance(place, (list, tuple)) else [place]
+    if len(given) != many or any(
+            isinstance(each, bool) or not isinstance(each, int)
+            or not low <= each <= high
+            for each, (low, high) in zip(given, order.place)):
+        low, high = order.place[0]
         raise RuleError(
-            f"rule {number}: `{order.words.replace(' {}', '')}` takes a "
-            f"number from {low} to {high}", rule=number, entry=entry)
-    return place
+            f"rule {number}: `{_order_words(order)}` takes "
+            f"{'a number' if many == 1 else 'a column and a row, each'} from "
+            f"{low} to {high}", rule=number, entry=entry)
+    return given[0] if many == 1 else given
+
+
+def _order_words(order):
+    """An order's words without the place it names."""
+    return order.words.split(' {}')[0]
 
 
 def _checked_value(entry, part, number):
@@ -825,7 +896,7 @@ def normalise(rules, unlocked=None):
                 if unlocked is not None and order_id(value) not in unlocked:
                     raise RuleError(
                         f"rule {number}: the order "
-                        f"`{order.words.replace(' {}', '')}` is not unlocked "
+                        f"`{_order_words(order)}` is not unlocked "
                         f"yet; {unlocked_at(order.step)} unlocks it",
                         rule=number, entry=entry)
                 place = _checked_place(order, part, number, entry)
@@ -873,9 +944,11 @@ def words(part):
         squad = part['squad']
         named = squad if squad == EVERYONE else f'the {squad} squad'
         if entry.id == 'order':
-            return entry.words.format(named, ORDERS[part['value']]
-                                      .words.format(part.get('place')))
-        return entry.words.format(named)
+            place = part.get('place')
+            return entry.words.format(
+                named, ORDERS[part['value']].words.format(
+                    *(place if isinstance(place, list) else [place])))
+        return entry.words.format(named, part.get('value'))
     shown = _shown(entry, part.get('value'))
     return entry.words if shown is None else entry.words.format(shown)
 
@@ -910,9 +983,14 @@ def _squad_code(entry, part, field):
     ordered to do nothing, and nothing is true of it."""
     number = field.squads.get(part['squad'])
     if entry.id != 'order':
-        return 'false' if number is None else entry.code.format(number)
+        return ('false' if number is None
+                else entry.code.format(number, part.get('value')))
     order = ORDERS[part['value']]
     place = part.get('place') or 0
+    if isinstance(place, list):
+        place = place[0] * 16 + place[1]
+    if order.id == 'back':
+        place = 1
     if part['squad'] == EVERYONE and field.squads:
         return f'order_everyone({order.number}, {place});'
     if number is None:
@@ -932,7 +1010,9 @@ def _needed(rules, design, field):
         for rule in rules for side in ('when', 'do'))
     helpers = _HELPERS
     if uses_command:
-        written = _commanding(field, asks_of_squads(rules))
+        asked = {rule['when']['id'] for rule in rules}
+        written = _commanding(field, asks_of_squads(rules),
+                              'fewer_left' in asked, 'silence' in asked)
         hear, *others = written
         helpers = (hear,) + _HELPERS + _COMMAND_HELPERS + tuple(others)
     known = {helper.name: helper for helper in helpers}

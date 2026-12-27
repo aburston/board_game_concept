@@ -19,7 +19,7 @@ import { SPRITES, STATISTICS, spritePicture, statisticIcon } from './sprites.js'
 const ui = { element, button };
 
 const RANGES = { attack: [0, 10], health: [1, 10], energy: [0, 100],
-                 compute: [0, 10] };
+                 compute: [0, 20] };
 
 // what a new type is begun with: lawful, cheap enough for the first level,
 // and with no cards, so it stands where it is put

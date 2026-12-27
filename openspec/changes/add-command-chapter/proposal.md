@@ -25,7 +25,7 @@ four fixed signals to everyone.
   | 4 Ready | Going by the clock is too early or too late. | *report to headquarters*; *a squad has formed up* |
   | 5 Waves | The first attack is not enough. | *a squad has fewer than N left*; *fall back* |
   | 6 Two Sides | The front is shut. | *go to a square*, picked on the board |
-  | 7 Alarm | The enemy comes for my flag while I am away. | *an enemy is within N squares of my flag*; *meet the nearest enemy* |
+  | 7 Alarm | The enemy comes for my flag while I am away. | *the nearest enemy is within N squares of my flag*; *meet the nearest enemy* |
   | 8 Silence | They hunt the headquarters. | *I have heard no order for N turns*; *I have no orders* |
 
 - **The thinking limit is raised**: compute may be 0 to 20, where it was 0 to 10, so
