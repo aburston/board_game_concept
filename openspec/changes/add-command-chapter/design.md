@@ -33,7 +33,7 @@ What follows from it:
   with two waves.
 - **The gap is not wide enough to teach with.** With five soldiers against six
   guards it was 13 against 17. None of these opponents *needs* command. Enemies
-  that do have to be made, and none has been yet.
+  that do have to be made; the first is under "What level 3 showed".
 - **Single fights mislead.** One formation against Flag Hunt was won by forming up
   and lost by charging; over 25 random formations forming up won once and charging
   three times.
@@ -135,7 +135,8 @@ A level is made around one weakness of a plain charge:
 
 | Level | What the enemy does to a charge |
 |---|---|
-| 3, 4 | Beats those who arrive one at a time, and rests between them |
+| 3 | Takes two soldiers for each Wall, so none can be lost to each other on the way |
+| 4 | Not found yet: something that makes going by the clock worse than going when ready |
 | 5 | Has the strength to break one wave and not two |
 | 6 | Turns to face whoever comes first, and leaves the other side open |
 | 7 | Sends raiders at a flag left alone |
@@ -147,9 +148,34 @@ Enemies come first in the work. Level 3 is made before anything is built for the
 screen, because if it cannot be made to need command the chapter has to be thought
 again.
 
+### What level 3 showed
+
+Level 3 is four Walls in an arrowhead before the Keep. None moves. Each destroys any
+Lance that strikes it and takes two Lances to break. The solution is a Post and five
+Lances for 184 points. Over 100 formations, one Lance to a column, with the units
+the same and only the cards changed:
+
+| Cards | Won |
+|---|---|
+| Form a line, go on turn 8 | 41 |
+| Everyone charge | 11 |
+| The best stock doctrine, hunter | 6 |
+| The other three doctrines | 0 |
+
+- **What the line does is stop them striking each other.** Over 48 formations the
+  charge landed 76 blows on its own side and the plan none. Arriving together gains
+  nothing by itself: a Wall takes two Lances whether they come at once or not.
+- **Waiting is not enough.** In the trials that led to it, soldiers who held where
+  they stood and all left on one turn won no more than a charge did.
+- **The enemy was found by search and then made plain.** Random enemies that looked
+  right on a few formations did much worse on new ones, so every figure here is from
+  formations not used to choose the enemy.
+- **It is one weakness of a charge, not all of them.** Levels 4 to 8 need their own.
+
 ## Risks / Trade-offs
 
-- [No enemy yet found needs command] → Group 1 is a trial with a stop at the end.
+- [Only level 3's enemy is known to need command] → Each later enemy is measured
+  the same way before its level is written up.
   The measure is in the spec: the solution wins at least twice as often as a charge.
 - [Sixteen enemies to balance] → Made in order, a few at a time, and measured over
   many formations rather than one.

@@ -59,13 +59,17 @@ Argument = namedtuple('Argument', 'kind low high')
 NUMBER = 'number'
 AMOUNT = 'amount'       # a number, or a named amount worked out from the type
 SIGNAL = 'signal'
+ORDER = 'order'         # one of ORDERS, with the place it needs if any
 
 # one entry of the vocabulary. `words` is how it reads, with `{}` where its
 # argument goes; `step` is the step of the ladder that unlocks it; `code`
 # is the C it becomes, with `{}` where the argument goes; `needs` names the
 # helper functions that C calls; `settles` says whether the action may end
-# the turn's thinking (every action but telling may)
-Entry = namedtuple('Entry', 'kind id words step argument code needs settles')
+# the turn's thinking (every action but telling, ordering and reporting may);
+# and `squad` whether it names a squad, which its words
+# and its code take before the argument
+Entry = namedtuple('Entry', 'kind id words step argument code needs settles '
+                            'squad', defaults=(False,))
 
 
 def _condition(id_, words, step, code, argument=None, needs=()):
@@ -152,9 +156,77 @@ VOCABULARY = (
                Argument(SIGNAL, None, None), needs=['listen']),
 )
 
-CONDITIONS = {entry.id: entry for entry in VOCABULARY
+# ------------------------------------------------------------- command
+
+# the cards by which one unit commands others. They are unlocked by the levels
+# of Command, which count on from the steps: level 1 is 9 here.
+#
+# An order is a message whose second number holds the squad it is for and what
+# it says, and whose third is the place it names. A report is one whose second
+# holds the squad it is from and REPORT, and whose third says whether the unit
+# is where its order leads. Either has 0 for its first number, which is where a
+# signal is, and a signal has 0 for its second: neither is taken for the other
+EVERYONE = 'everyone'
+
+# one order: its number in a message, how it reads, the step that unlocks it
+# and the range of the place it asks for, None where it asks for none
+Order = namedtuple('Order', 'id number words step place')
+
+ORDERS = {order.id: order for order in (
+    Order('flag', 1, 'take their flag', 9, None),
+    Order('hold', 2, 'hold', 9, None),
+    Order('guard', 3, 'guard my flag', 10, None),
+    Order('line', 4, 'form a line on row {}', 11, (1, 10)),
+)}
+REPORT = 15
+
+# how many messages a unit whose cards ask how a squad is reads: its soldiers
+# all report to it, so it hears more than the rest
+ASKER_HEARS = 16
+
+COMMAND = (
+    # --- level 1: nobody moves until told
+    Entry(ACTION, 'order', 'order {} to {}', 9, Argument(ORDER, None, None),
+          'order({}, {}, {});', ('order',), False, True),
+    _action('obey', 'do as I was told', 9, 'obey();', needs=['obey']),
+    # --- level 3: together, by the clock
+    _condition('turn', 'it is turn {} or later', 11, 'turn() >= {}',
+               Argument(NUMBER, 1, 100)),
+    # --- level 4: together, when they are ready
+    _action('report', 'report to headquarters', 12, 'report();',
+            needs=['report'], settles=False),
+    Entry(CONDITION, 'formed_up', '{} has formed up', 12, None,
+          'formed_up({})', ('formed_up',), False, True),
+)
+
+CONDITIONS = {entry.id: entry for entry in VOCABULARY + COMMAND
               if entry.kind == CONDITION}
-ACTIONS = {entry.id: entry for entry in VOCABULARY if entry.kind == ACTION}
+ACTIONS = {entry.id: entry for entry in VOCABULARY + COMMAND
+           if entry.kind == ACTION}
+
+# who stands in a formation, for the cards that name them: `squads` is the
+# number each squad goes by in a message, from 1, by the name of its type;
+# `mine` the squad of the type whose program this is; and `askers` the names
+# of the units whose cards ask how a squad is, which are who a report is for
+Field = namedtuple('Field', 'squads mine askers')
+NOBODY = Field({}, None, ())
+
+
+def asks_of_squads(rules):
+    """Whether a rule list asks how a squad is, so that reports are for it."""
+    return any(rule['when']['id'] == 'formed_up' for rule in rules)
+
+
+def field_of(squad_of, units, rules_of, name):
+    """The field a type's program is made for: `squad_of` is each type's squad
+    by its name, `units` the formation, `rules_of` each type's rules by its
+    name, and `name` the type."""
+    standing = sorted({squad_of[unit['type']] for unit in units})
+    numbers = {squad: number for number, squad in enumerate(standing, 1)}
+    askers = tuple(sorted(
+        unit['name'] for unit in units
+        if asks_of_squads(rules_of[unit['type']])))
+    return Field(numbers, squad_of[name], askers)
 
 
 def twin(entry):
@@ -451,6 +523,129 @@ _HELPERS = _HELPERS + tuple(_twin(helper) for helper in _HELPERS
 
 _HELPER = {helper.name: helper for helper in _HELPERS}
 
+# the helpers of the command cards that are the same for every formation. The
+# rest - listening, ordering everyone and reporting - name who stands in it,
+# and are written for it by `_commanding`
+_COMMAND_HELPERS = (
+    _Helper('nobody', (), (), """\
+/* a card about a squad that is not in this formation does nothing */
+void nobody(void) { }
+"""),
+    _Helper('row_of', (), ('facing',), """\
+/* a row counted from my own edge, 1 the nearest, as the board counts it */
+int row_of(int row) { return facing() > 0 ? row - 1 : extent().h - row; }
+"""),
+    _Helper('in_place', (), ('hear', 'row_of'), """\
+/* am I where the order that stands leads? */
+bool in_place(void) {
+    switch (standing) {
+    case 2: return true;
+    case 3: return dist(my_flag().x, my_flag().y) <= 1;
+    case 4: return pos().y == row_of(place);
+    }
+    return false;
+}
+"""),
+    _Helper('to_line', (), ('row_of', 'fight_step'), """\
+/* a step to the row I was told: straight at it, or aside where that is
+ * closed, half of a squad trying one side first and half the other */
+void to_line(void) {
+    struct point me_at = pos();
+    int way = sign(row_of(place) - me_at.y);
+    int aside = me() % 2 == 0 ? 1 : -1;
+    fight_step(me_at.x, me_at.y + way, way > 0 ? SOUTH : NORTH);
+    fight_step(me_at.x + aside, me_at.y, aside > 0 ? EAST : WEST);
+    fight_step(me_at.x - aside, me_at.y, aside > 0 ? WEST : EAST);
+}
+"""),
+    _Helper('obey', (), ('stay', 'in_place', 'to_enemy_flag', 'to_my_flag',
+                         'to_line'), """\
+/* carry out the order that stands; there, I hold. With no order, or no way
+ * on, this does nothing and my next rule is tried */
+void obey(void) {
+    if (in_place()) stay();
+    switch (standing) {
+    case 1: to_enemy_flag(); break;
+    case 3: to_my_flag(); break;
+    case 4: to_line(); break;
+    }
+}
+"""),
+    _Helper('formed_up', (), ('hear',), """\
+/* has a squad formed up? From the first turn on which all of it that
+ * reported was in place, and from then on: a squad sent on from its line has
+ * still formed up */
+bool formed_up(int squad) {
+    int count = reports[squad];
+    if (count > 0 && count % 100 == count / 100) formed[squad] = true;
+    return formed[squad];
+}
+"""),
+)
+
+
+def _commanding(field, asks):
+    """The helpers of the command cards, written for a formation."""
+    mine = field.squads.get(field.mine, 0)
+    many = len(field.squads) + 1
+    globals_ = [
+        'int standing;     /* the order that stands, 0 for none */',
+        'int place;        /* the place it names */',
+    ]
+    clear = ''
+    note = ''
+    if asks:
+        globals_ += [
+            f'int reports[{many}];  /* of each squad, how many reported this '
+            f'turn, and 100 more',
+            '                   * for each of them that was in place */',
+            f'bool formed[{many}];  /* whether each has formed up */']
+        clear = ''.join(f'    reports[{number}] = 0;\n'
+                        for number in field.squads.values())
+        note = (f'if (said.b % 16 == {REPORT}) '
+                f'reports[said.b / 16] += said.c; else ')
+    many_read = ASKER_HEARS if asks else HEARS
+    read = (f'    said = recv(); if (!said.ok) return; {note}'
+            f'if (said.b > 0 && (said.b < 16 || said.b / 16 == {mine})) '
+            '{ standing = said.b % 16; place = said.c; }\n')
+    told = ''.join(f'    order({number}, what, where);\n'
+                   for number in field.squads.values())
+    reported = ''.join(
+        f'    say("{name}", 0, {mine * 16 + REPORT}, at);\n'
+        for name in field.askers)
+    return (
+        _Helper('hear', tuple(globals_), (), f"""\
+/* read what was waiting for me: the last order for my squad, or for everyone,
+ * is the one that stands{', and each report is counted' if asks else ''}. No loop: {many_read} messages at most */
+void hear(void) {{
+    struct message said;
+{clear}{read * many_read}    flush();
+}}
+"""),
+        _Helper('order', (
+            f'int told[{many}];     /* the turn each squad last had an order '
+            'from me */',), (), """\
+/* give a squad an order, if it has had none from me this turn: the first of
+ * my cards to order it is the one that counts */
+void order(int squad, int what, int where) {
+    if (told[squad] == turn()) return;
+    told[squad] = turn();
+    say("all", 0, squad * 16 + what, where);
+}
+"""),
+        _Helper('order_everyone', (), ('order',), f"""\
+/* the same, to every squad here that has had none */
+void order_everyone(int what, int where) {{
+{told}}}
+"""),
+        _Helper('report', (), ('in_place',), f"""\
+/* tell whoever asks how a squad is that I stand, and whether I am in place */
+void report(void) {{
+    int at = in_place() ? 101 : 1;
+{reported}}}
+"""),
+    )
+
 
 # --------------------------------------------------------------- the rules
 
@@ -470,12 +665,27 @@ class RuleError(Exception):
 
 def unlocked_by(step):
     """The ids of every entry unlocked once this step may be fought."""
-    return {entry.id for entry in VOCABULARY if entry.step <= int(step)}
+    return ({entry.id for entry in VOCABULARY + COMMAND
+             if entry.step <= int(step)}
+            | {order_id(order.id) for order in ORDERS.values()
+               if order.step <= int(step)})
+
+
+def order_id(order):
+    """What an order is called among the ids that are unlocked."""
+    return f'order:{order}'
+
+
+def unlocked_at(step):
+    """What unlocks an entry, as a refusal names it."""
+    return (f'step {step}' if step <= LAST_STEP
+            else f'level {step - LAST_STEP} of Command')
 
 
 def entries_for(step):
     """What one step unlocks, as vocabulary entries, in the table's order."""
-    return [entry for entry in VOCABULARY if entry.step == int(step)]
+    return [entry for entry in VOCABULARY + COMMAND
+            if entry.step == int(step)]
 
 
 def move_fare(health):
@@ -505,16 +715,57 @@ def _part(rule, side, number):
     return part
 
 
+def _checked_squad(entry, part, number):
+    """The squad an entry names, or None for one that names none. Whether the
+    army has it is not asked here: a card may outlive its squad."""
+    squad = part.get('squad')
+    if not entry.squad:
+        if squad is not None:
+            raise RuleError(f"rule {number}: `{_bare(entry)}` is about no "
+                            f"squad", rule=number, entry=entry)
+        return None
+    if not isinstance(squad, str) or not squad:
+        raise RuleError(f"rule {number}: `{_bare(entry)}` needs a squad",
+                        rule=number, entry=entry)
+    if squad == EVERYONE and entry.kind == CONDITION:
+        raise RuleError(f"rule {number}: `{_bare(entry)}` is asked of one "
+                        f"squad, not everyone", rule=number, entry=entry)
+    return squad
+
+
+def _checked_place(order, part, number, entry):
+    """The place an order names, or None for one that names none."""
+    place = part.get('place')
+    if order.place is None:
+        if place is not None:
+            raise RuleError(f"rule {number}: `{order.words}` names no place",
+                            rule=number, entry=entry)
+        return None
+    low, high = order.place
+    if (isinstance(place, bool) or not isinstance(place, int)
+            or not low <= place <= high):
+        raise RuleError(
+            f"rule {number}: `{order.words.replace(' {}', '')}` takes a "
+            f"number from {low} to {high}", rule=number, entry=entry)
+    return place
+
+
 def _checked_value(entry, part, number):
     """An entry's argument as it was given, held to its kind and range."""
     argument = entry.argument
     value = part.get('value')
-    what = entry.words.replace(' {}', '').replace('{}', '').strip()
+    what = _bare(entry)
     if argument is None:
         if value is not None:
             raise RuleError(f"rule {number}: `{what}` takes nothing after it",
                             rule=number, entry=entry)
         return None
+    if argument.kind == ORDER:
+        if not isinstance(value, str) or value not in ORDERS:
+            raise RuleError(
+                f"rule {number}: an order is one of "
+                f"{', '.join(ORDERS)}", rule=number, entry=entry)
+        return value
     if argument.kind == SIGNAL:
         if value not in SIGNALS:
             raise RuleError(
@@ -564,10 +815,23 @@ def normalise(rules, unlocked=None):
             if unlocked is not None and entry.id not in unlocked:
                 raise RuleError(
                     f"rule {number}: `{_bare(entry)}` is not unlocked yet; "
-                    f"step {entry.step} unlocks it", rule=number, entry=entry)
+                    f"{unlocked_at(entry.step)} unlocks it",
+                    rule=number, entry=entry)
             value = _checked_value(entry, part, number)
-            sides[side] = ({'id': entry.id} if value is None
-                           else {'id': entry.id, 'value': value})
+            squad = _checked_squad(entry, part, number)
+            place = None
+            if entry.id == 'order':
+                order = ORDERS[value]
+                if unlocked is not None and order_id(value) not in unlocked:
+                    raise RuleError(
+                        f"rule {number}: the order "
+                        f"`{order.words.replace(' {}', '')}` is not unlocked "
+                        f"yet; {unlocked_at(order.step)} unlocks it",
+                        rule=number, entry=entry)
+                place = _checked_place(order, part, number, entry)
+            sides[side] = {key: held for key, held in (
+                ('id', entry.id), ('squad', squad), ('value', value),
+                ('place', place)) if held is not None}
         checked.append(sides)
     return checked
 
@@ -605,6 +869,13 @@ def _shown(entry, value):
 def words(part):
     """One side of a rule in words: `my energy is below a step`."""
     entry = CONDITIONS.get(part['id']) or ACTIONS[part['id']]
+    if entry.squad:
+        squad = part['squad']
+        named = squad if squad == EVERYONE else f'the {squad} squad'
+        if entry.id == 'order':
+            return entry.words.format(named, ORDERS[part['value']]
+                                      .words.format(part.get('place')))
+        return entry.words.format(named)
     shown = _shown(entry, part.get('value'))
     return entry.words if shown is None else entry.words.format(shown)
 
@@ -619,8 +890,12 @@ def sentence(rule):
 
 # ---------------------------------------------------------- becoming C
 
-def _code(entry, value, design):
+def _code(part, design, field):
     """The C one side of a rule becomes."""
+    entry = CONDITIONS.get(part['id']) or ACTIONS[part['id']]
+    value = part.get('value')
+    if entry.squad:
+        return _squad_code(entry, part, field)
     if entry.argument is None:
         return entry.code
     if entry.argument.kind == SIGNAL:
@@ -630,23 +905,56 @@ def _code(entry, value, design):
     return entry.code.format(value)
 
 
-def _needed(rules):
+def _squad_code(entry, part, field):
+    """The C of a card about a squad. One that is not in the formation is
+    ordered to do nothing, and nothing is true of it."""
+    number = field.squads.get(part['squad'])
+    if entry.id != 'order':
+        return 'false' if number is None else entry.code.format(number)
+    order = ORDERS[part['value']]
+    place = part.get('place') or 0
+    if part['squad'] == EVERYONE and field.squads:
+        return f'order_everyone({order.number}, {place});'
+    if number is None:
+        return 'nobody();'
+    return entry.code.format(number, order.number, place)
+
+
+# the helpers a call is to, for the cards whose code depends on the formation
+_CALLED = re.compile(r'\b([a-z_]+)\(')
+
+
+def _needed(rules, design, field):
     """The helpers a rule list uses, with everything they call, in the
     order the helpers are written."""
+    uses_command = any(
+        entry.id == rule[side]['id'] for entry in COMMAND
+        for rule in rules for side in ('when', 'do'))
+    helpers = _HELPERS
+    if uses_command:
+        written = _commanding(field, asks_of_squads(rules))
+        hear, *others = written
+        helpers = (hear,) + _HELPERS + _COMMAND_HELPERS + tuple(others)
+    known = {helper.name: helper for helper in helpers}
     wanted = set()
 
     def want(name):
         if name in wanted:
             return
         wanted.add(name)
-        for inner in _HELPER[name].needs:
+        for inner in known[name].needs:
             want(inner)
 
     for rule in rules:
         for side, table in (('when', CONDITIONS), ('do', ACTIONS)):
-            for name in table[rule[side]['id']].needs:
+            entry = table[rule[side]['id']]
+            if entry.squad:
+                for name in _CALLED.findall(_code(rule[side], design, field)):
+                    want(name)
+                continue
+            for name in entry.needs:
                 want(name)
-    return [helper for helper in _HELPERS if helper.name in wanted]
+    return [helper for helper in helpers if helper.name in wanted]
 
 
 # the column the comment beside a rule's line starts at
@@ -658,10 +966,29 @@ def _line(code, comment):
     return f"{padded} /* {comment} */"
 
 
+def _hearing_both(helpers):
+    """The helpers of a program that hears signals and orders alike: `hear`
+    reads both, and `listen` is not needed beside it."""
+    both = []
+    for helper in helpers:
+        if helper.name == 'listen':
+            continue
+        if helper.name == 'hear':
+            helper = helper._replace(
+                globals=helper.globals + _HELPER['listen'].globals,
+                text=helper.text
+                .replace('    struct message said;\n',
+                         '    struct message said;\n    heard = 0;\n')
+                .replace('if (!said.ok) return; ',
+                         'if (!said.ok) return; heard = heard | said.a; '))
+        both.append(helper)
+    return both
+
+
 Generated = namedtuple('Generated', 'source lines end before')
 
 
-def generate(design, rules):
+def generate(design, rules, field=NOBODY):
     """The C a rule list becomes for a type, and where each rule stands.
 
     `design` is the type's statistics - `attack` and `health` are what the
@@ -672,11 +999,17 @@ def generate(design, rules):
     what `main` does before its first rule - listening, for a program that
     asks what it heard - or None.
 
-    The same design and rules always give the same text.
+    The same design and rules always give the same text, and for rules with a
+    command card the same `field`, which is who stands in the formation.
     """
     rules = normalise(rules)
-    helpers = _needed(rules)
-    listens = any(helper.name == 'listen' for helper in helpers)
+    helpers = _needed(rules, design, field)
+    named = {helper.name for helper in helpers}
+    if {'listen', 'hear'} <= named:
+        # one inbox, read once: signals are heard as orders are
+        helpers = _hearing_both(helpers)
+        named.discard('listen')
+    listens = named & {'listen', 'hear'}
     out = ['#include <unit.h>', '']
     out.append('/* A rule program. Each turn the rules are tried in order: a '
                'rule whose')
@@ -697,14 +1030,14 @@ def generate(design, rules):
     out.append('int main(void) {')
     before = None
     if listens:
-        out.append(_line('    listen();', 'what was I told?'))
+        out.append(_line(f'    {listens.pop()}();', 'what was I told?'))
         before = len(out)
     lines = []
     for number, rule in enumerate(rules, 1):
         when = CONDITIONS[rule['when']['id']]
         do = ACTIONS[rule['do']['id']]
-        condition = _code(when, rule['when'].get('value'), design)
-        action = _code(do, rule['do'].get('value'), design)
+        condition = _code(rule['when'], design, field)
+        action = _code(rule['do'], design, field)
         said = words(rule['when'])
         out.append(_line(
             f"    if ({condition}) {{",
@@ -869,7 +1202,7 @@ def compute_for(ticks):
     return needed if needed <= 10 else None
 
 
-def price(design, rules):
+def price(design, rules, field=NOBODY):
     """What a rule program costs the type that carries it.
 
     For each rule its sentence, the ticks its test costs and the most its
@@ -882,7 +1215,7 @@ def price(design, rules):
     are added up along the dearest path.
     """
     rules = normalise(rules)
-    generated = generate(design, rules)
+    generated = generate(design, rules, field)
     compiled = compiler.compile(generated.source)
     paths = _Paths(compiled.program)
     most = paths.most()

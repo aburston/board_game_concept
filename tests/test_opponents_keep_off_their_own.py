@@ -27,7 +27,8 @@ import basics as measuring  # noqa: E402
 # time, and what they show is the programs' and not the storage's
 pytestmark = pytest.mark.backend('sqlite')
 
-LEVELS = {level.key: level for level in service.levels()}
+LEVELS = {level.key: level
+          for level in service.levels() + service.command_levels()}
 PROVEN = [key for key in LEVELS if not key.startswith(service.DOCTRINE)]
 
 # how many formations each level is fought with beside its shipped solution

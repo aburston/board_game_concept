@@ -80,6 +80,7 @@ DOCTRINE = 'doctrine-'
 # the three chapters, in order, and what a level of the first is keyed by
 BASICS = 'basics'
 WORKSHOP = 'workshop'
+COMMAND = 'command'
 FREEPLAY = 'freeplay'
 CHAPTERS = {BASICS: 'Basics', WORKSHOP: 'Workshop', FREEPLAY: 'Freeplay'}
 GIVEN = 'basics-'
@@ -199,8 +200,10 @@ def _opponent_of(data):
 
 
 def _called(data):
-    return (f"step {data['step']}" if 'step' in data
-            else f"level {data['level']} of Basics")
+    if 'step' in data:
+        return f"step {data['step']}"
+    return (f"level {data['level']} of "
+            f"{'Command' if 'types' in data else 'Basics'}")
 
 
 def _targets_of(data, budget, measures=MEASURES):
@@ -236,6 +239,26 @@ def step_from(data, base=content.DOCTRINES):
         opponent=_opponent_of(data), base=base,
         reference=data.get('reference'), asks=_asks_of(data),
         targets=_targets_of(data, int(data['budget'])))
+
+
+def command_level_from(data, base=content.DOCTRINES):
+    """A level of Command from its file's content: a step's, in a chapter of
+    its own."""
+    number = int(data['level'])
+    return Challenge(
+        key=f'{COMMAND}-{number}', chapter=COMMAND, number=number,
+        name=str(data['name']), lesson=str(data.get('lesson') or ''),
+        budget=int(data['budget']), types=int(data['types']), unlocks=(),
+        opponent=_opponent_of(data), base=base,
+        reference=data.get('reference'), asks=_asks_of(data),
+        targets=_targets_of(data, int(data['budget'])))
+
+
+def command_levels():
+    """The levels of Command written so far. They are not among `levels()`,
+    so no campaign offers one, until the chapter is whole."""
+    return tuple(command_level_from(content.read_command(number))
+                 for number in content.command_numbers())
 
 
 def _given_type(new):
@@ -493,6 +516,14 @@ def _entries(wanted):
 
     return {'conditions': described(rule_program.CONDITION),
             'actions': described(rule_program.ACTION)}
+
+
+def field_for(name, types, units):
+    """Who stands in a formation, for the cards of one of its types that name
+    them. A squad is a type whichever version of it stands here."""
+    return rule_program.field_of(
+        {held['name']: _family(held) for held in types}, units,
+        {held['name']: held['rules'] for held in types}, name)
 
 
 def cost_of(design):
@@ -1749,7 +1780,10 @@ class Campaign:
             design['sprite'] = _sprite_of(held)
             snapshot = dict(copy.deepcopy(held), sprite=design['sprite'])
             if int(held['compute']) > 0:
-                generated = rule_program.generate(held, held['rules'])
+                generated = rule_program.generate(
+                    held, held['rules'], field_for(
+                        held['name'], self._types_for(document, challenge),
+                        formation['units']))
                 design['program'] = generated.source
                 snapshot.update(lines=generated.lines, end=generated.end,
                                 before=generated.before)

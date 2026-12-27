@@ -23,6 +23,9 @@ what the player fights it with; `unlocks`, the vocabulary it opens;
 `reference`, an army of rule-programmed types with a formation, which wins the
 step within all three targets and is the proof that it can be.
 
+**A level of Command** is written as a step is, with `level` for its number in
+place of `step`. The cards it unlocks are the ones `rule_program` marks with it.
+
 **A level of Basics** is fought with units the game gives. It has a step's
 name, `asks`, `lesson`, `targets` and `opponent`, and: `level`, its number;
 `new`, the stock `type` it adds to those of the level before and the `rules`
@@ -40,6 +43,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent
 BASICS = ROOT / 'basics'
 STEPS = ROOT / 'steps'
+COMMAND = ROOT / 'command'
 DOCTRINES = ROOT / 'doctrines'
 
 
@@ -86,3 +90,13 @@ def step_numbers():
 def read_step(number):
     """A step as its file's content."""
     return _read(STEPS / f'{int(number)}.yaml')
+
+
+def command_numbers():
+    """The numbers of the levels of Command written so far, in order."""
+    return sorted(int(path.stem) for path in COMMAND.glob('*.yaml'))
+
+
+def read_command(number):
+    """A level of Command as its file's content."""
+    return _read(COMMAND / f'{int(number)}.yaml')

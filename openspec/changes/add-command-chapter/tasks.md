@@ -2,10 +2,10 @@
 
 ## 1. Prove that command can be needed
 
-- [ ] 1.1 Compare this change with the specs as they stand, bring any requirement changed since up to date, and verify with `openspec validate --strict`
-- [ ] 1.2 Build the cards of levels 1 to 4 in the rule language, and verify by test each scenario of `command-cards` they cover, that every rule list compiles, and that programs without them become the same C as before
-- [ ] 1.3 Write a check that fights a level over a spread of formations with its solution, with a charge and with stock doctrines, in about a minute, and verify that it finds Workshop's step 1 does not need command
-- [ ] 1.4 Make the enemy and solution of level 3, and verify that the check finds the solution winning at least twice as often as either
+- [x] 1.1 Compare this change with the specs as they stand, bring any requirement changed since up to date, and verify with `openspec validate --strict`
+- [x] 1.2 Build the cards of levels 1 to 4 in the rule language, and verify by test each scenario of `command-cards` they cover, that every rule list compiles, and that programs without them become the same C as before
+- [x] 1.3 Write a check that fights a level over a spread of formations with its solution, with a charge and with stock doctrines, in about a minute, and verify that it finds Workshop's step 1 does not need command
+- [x] 1.4 Make the enemy and solution of level 3, and verify that the check finds the solution winning at least twice as often as either
 - [ ] 1.5 Show the user the figures and a replay of level 3 before going on, and record in design.md what was agreed
 
 ## 2. The rest of the cards
