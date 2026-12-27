@@ -12,7 +12,10 @@
 
 import * as api from './api.js';
 import { play as playSound } from './sound.js';
-import { inPanel, putSoundAway } from './sound-control.js';
+import { isCovered } from './covered.js';
+import { putSettingsAway } from './settings.js';
+import { abandon } from './level.js';
+import { renderSaves, loadSaves } from './saves.js';
 import { SHUFFLE, wantMusic } from './soundtrack.js';
 import { fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
@@ -20,7 +23,7 @@ import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
 import { forgetTurns } from './turns.js';
 import { renderCampaign, loadCampaign, freshCampaign, furthest,
-         leaveCampaign, levelOf } from './campaign.js';
+         dropIfAnother, leaveCampaign, levelOf } from './campaign.js';
 
 // --- the state
 //
@@ -76,6 +79,7 @@ export const state = {
   // the account's campaign as the server last described it, and what is
   // half-done on its screens; `campaign.js` says what each part is
   campaign: freshCampaign(),
+  saves: null,         // the account's saves, where one is chosen
   message: null,
   told: '',            // what a reader of the campaign is told
   busy: false,
@@ -118,9 +122,9 @@ export function lost() {
 
 // --- the address is the route
 //
-// `#/` is nowhere in particular: a player is sent on to the level they have
-// got to in their campaign and anybody else to the lobby. `#/lobby` is the lobby,
-// `#/setup/<gameno>/<number>` the armoury, and `#/play/<gameno>/<number>` a
+// `#/` is nowhere in particular: a player is sent on to `#/saves`, to choose
+// which of their campaigns to play, and anybody else to the lobby. `#/lobby` is
+// the lobby, `#/setup/<gameno>/<number>` the armoury, and `#/play/<gameno>/<number>` a
 // seat at the board. `#/campaign` is the map of the account's campaign and
 // `#/campaign/level/<key>` one of its levels. The campaign's pages used to be
 // `/step/<key>`, `/step/<key>/fight/<which>` and `/army`: an address of one
@@ -138,13 +142,14 @@ export function parseRoute(hash) {
              number: Number(parts[2]) };
   }
   if (parts[0] === 'campaign') {
-    if (parts[1] === 'army') return { name: 'home' };
+    if (parts[1] === 'army') return { name: 'army' };
     if (['level', 'step'].includes(parts[1]) && parts.length >= 3) {
       return { name: 'campaign', view: 'level',
                key: decodeURIComponent(parts[2]) };
     }
     return { name: 'campaign', view: 'map' };
   }
+  if (parts[0] === 'saves') return { name: 'saves' };
   if (parts[0] === 'password') return { name: 'password' };
   return { name: 'lobby' };
 }
@@ -159,6 +164,13 @@ export function go(hash) {
 
 // --- loading what the route needs
 
+// a server that offers no games between players has no such screens, and an
+// address of one is nowhere in particular
+const offered = (route) => (state.account
+  && state.account.multiplayer === false
+  && ['lobby', 'setup', 'play'].includes(route.name)
+  ? replaceAddress('#/') : route);
+
 /** Put another address in place of this one, with nothing to go back to. */
 function replaceAddress(hash) {
   window.history.replaceState(null, '', hash);
@@ -171,6 +183,7 @@ export async function load() {
   if (window.location.hash.startsWith('#/campaign/step/')) {
     route = replaceAddress(`#/campaign/level/${encodeURIComponent(route.key)}`);
   }
+  route = offered(route);
   state.route = route;
   state.busy = true;
   render();          // draws `loading` until `whoami` says who is asking
@@ -205,14 +218,23 @@ export async function load() {
   }
 
   try {
+    route = offered(route);
     if (route.name === 'home') {
       // the observer has no campaign, and the administrator is here for games
-      const to = ['admin', 'observer'].includes(state.account.kind)
-        ? '#/lobby' : await furthest();
+      route = replaceAddress(state.account.multiplayer !== false
+        && ['admin', 'observer'].includes(state.account.kind)
+        ? '#/lobby' : '#/saves');
+    }
+    if (route.name === 'army') {
+      const to = await furthest();
       if (state.route !== route) return undefined;
       route = replaceAddress(to);
     }
-    if (route.name === 'lobby') {
+    if (route.name === 'saves') {
+      await loadSaves();
+    } else if (route.name === 'lobby') {
+      // the campaign told of here is of whichever save is being played by now
+      await dropIfAnother();
       state.games = (await api.listGames()).games;
       state.game = null;
       state.previous = null;
@@ -341,12 +363,14 @@ const loading = () => element('p', { class: 'waiting' }, 'Loading');
 const screens = {
   loading,
   home: loading,
+  army: loading,
   signIn: renderSignIn,
   password: renderPassword,
   lobby: renderLobby,
   setup: renderArmoury,
   play: renderPlay,
   campaign: renderCampaign,
+  saves: renderSaves,
 };
 
 // A button that is replaced between being pressed and being let go is never
@@ -363,8 +387,8 @@ function letGo() {
 }
 
 window.addEventListener('pointerdown', (event) => {
-  // the volume is on no screen, and holding it holds none of them up
-  if (!inPanel(event.target)) pressed = true;
+  // settings is on no screen, and holding something there holds none of them up
+  if (!isCovered()) pressed = true;
 }, true);
 // a press that has been told is over, and what it did is drawn at once
 window.addEventListener('click', letGo);
@@ -379,7 +403,7 @@ window.addEventListener('pointermove', (event) => {
 }, true);
 window.addEventListener('blur', letGo);
 window.addEventListener('keydown', (event) => {
-  if (event.key === ' ' && !inPanel(event.target)) pressed = true;
+  if (event.key === ' ' && !isCovered()) pressed = true;
 }, true);
 window.addEventListener('keyup', () => window.setTimeout(letGo, 0), true);
 
@@ -403,7 +427,7 @@ function musicOf(name) {
 }
 
 export function render() {
-  owed = pressed && state.route.name === 'campaign';
+  owed = pressed && ['campaign', 'saves'].includes(state.route.name);
   if (owed) return;
   const main = document.getElementById('screen');
   const chrome = document.getElementById('chrome');
@@ -428,7 +452,8 @@ export function render() {
     && state.route.view === 'map' && Boolean(state.account)
     && state.account.kind !== 'observer');
   main.setAttribute('aria-live',
-                    state.route.name === 'campaign' ? 'off' : 'polite');
+                    ['campaign', 'saves'].includes(state.route.name)
+                      ? 'off' : 'polite');
   const told = document.getElementById('told');
   if (told.textContent !== state.told) told.textContent = state.told;
 
@@ -456,10 +481,11 @@ export function render() {
 export function signOutButton() {
   return button('sign out', async () => {
     await api.signOut();
+    api.forgetSave();
     leaving();
     window.history.replaceState(null, '', '#/');
     set({ account: null, route: { name: 'signIn' },
-          campaign: freshCampaign() });
+          campaign: freshCampaign(), saves: null });
   }, { class: 'link', 'data-focus': 'sign-out' });
 }
 
@@ -621,14 +647,41 @@ export function link(text, hash, attributes) {
 // and a game's replay the turn last looked at, so a fight opened again from
 // elsewhere came up partway down, at an old turn, its way back out of sight
 export function leaving() {
-  putSoundAway();
+  putSettingsAway();
   forgetTurns();
   state.replay = freshReplay([], state.replay.speed);
   state.selected = [];
   state.told = '';
+  state.saves = null;
   leaveCampaign();
   window.scrollTo(0, 0);
 }
+
+// The save on the screen is not the one being played: it was changed or cleared
+// in another tab. Nothing of it can be changed any more, so what is being
+// played is shown in its place, once whoever asked has been told
+let changing = false;
+api.onSaveChanged(() => {
+  if (changing) return;
+  changing = true;
+  window.setTimeout(async () => {
+    abandon();
+    api.forgetSave();
+    state.campaign = freshCampaign();
+    // what a level or the map asked may be refused after it was left, and
+    // whoever left it stays where they went. Only the lobby and the saves tell
+    // of a campaign, and are read again
+    const { name } = state.route;
+    const here = name === 'campaign';
+    if (here) {
+      leaving();
+      replaceAddress(await furthest().catch(() => '#/saves'));
+    }
+    changing = false;
+    if (here || name === 'lobby' || name === 'saves') await load();
+    say(`Another save is being played now.${here ? ' This is that one.' : ''}`);
+  }, 0);
+});
 
 window.addEventListener('hashchange', () => { leaving(); load(); });
 window.addEventListener('DOMContentLoaded', () => { load(); });

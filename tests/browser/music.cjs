@@ -6,7 +6,8 @@
 // brought in while they play, and where there is no more of it. A theme leaves
 // a mark as it begins, which says which level's it is.
 
-const { walk, check, signIn, turnShown } = require('./walk.cjs');
+const { walk, check, signIn, turnShown,
+        settingsShut } = require('./walk.cjs');
 const { hand, openLevel, until } = require('./level.cjs');
 
 const watch = (page) => page.evaluate(() => {
@@ -90,13 +91,14 @@ walk(async (page, { base, username, password, seat, part, third }) => {
   });
   await signIn(page, base, username, password);
   const volume = async (kind, value) => {
-    await page.locator('button.speaker:visible').click();
-    await page.locator(`#sound-panel input[name="${kind}"]`)
+    await page.locator('.settings-button:visible').click();
+    await page.locator(`#settings input[name="${kind}"]`)
       .evaluate((node, to) => {
         node.value = String(to);
         node.dispatchEvent(new Event('input'));
       }, value);
     await page.keyboard.press('Escape');
+    await settingsShut(page);
   };
   const from = async (speed) => {
     await page.goto(`${base}/#/play/stock/${seat}`);
@@ -114,9 +116,6 @@ walk(async (page, { base, username, password, seat, part, third }) => {
     await page.waitForTimeout(700);
     await watch(page);
     await hand(page).press('fight');
-    // the volume open over it is nothing to the turns
-    await page.locator('.skip').waitFor();
-    await page.locator('.speaker:visible').click();
     await page.locator('.result').waitFor({ timeout: 25000 });
     await page.waitForTimeout(2300);
     const { turns, kicks } = await together(page, 'a fight', { skip: 0 });

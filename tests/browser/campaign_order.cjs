@@ -55,6 +55,7 @@ walk(async (page, { base, username, many, password }) => {
     await touch.getByLabel('Username').first().fill(username);
     await touch.getByLabel('Password').first().fill(password);
     await touch.getByRole('button', { name: 'Sign in' }).click();
+    await touch.locator('[data-focus="save/1"]').tap();
     await touch.locator('.level-main').waitFor();
     const away = touch.getByRole('button', { name: 'GOT IT' });
     if (await away.count()) await away.click();

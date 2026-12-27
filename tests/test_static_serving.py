@@ -26,7 +26,8 @@ MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
            'level.js', 'workshop.js', 'pages.js',
            'turns.js', 'beat.js', 'voices.js', 'sounds.js', 'sound.js',
-           'sound-control.js', 'music.js', 'themes.js',
+           'sound-control.js', 'music.js', 'themes.js', 'settings.js',
+           'saves.js', 'covered.js',
            'soundtrack.js']
 
 NODE = shutil.which('node')
@@ -927,7 +928,7 @@ def test_the_replay_asks_its_reader_and_not_a_route_of_its_own():
         _function(turns, 'where')
     assert "'play'" not in timer
     # but for a campaign's level, whose screen has keys of its own
-    assert "if (state.route.name !== 'play') return;" in keys
+    assert "if (state.route.name !== 'play' || isCovered()) return;" in keys
 
 
 def test_a_chosen_unit_s_program_is_shown_with_what_ran_marked():

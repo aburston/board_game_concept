@@ -18,6 +18,10 @@ export class ApiError extends Error {
     return this.status === 403 && this.body.must_change_password === true;
   }
 
+  get saveChanged() {
+    return this.status === 409 && this.body.save_changed === true;
+  }
+
   get notSignedIn() {
     return this.status === 401;
   }
@@ -43,6 +47,30 @@ export class Unreachable extends Error {
 // one. The long polls are deliberately longer than this and say so
 const PATIENCE = 15000;
 
+// the id of the save whose campaign is on the screen, or null until one has
+// been read. It goes with everything that is asked about a campaign, so that
+// what is meant for one is never done to another that has been changed to since
+let save = null;
+let forgotten = 0;
+let changed = () => {};
+
+/** Whatever is on the screen is of no save any more: the next campaign read
+    is the one being played. */
+export function forgetSave() {
+  save = null;
+  forgotten += 1;
+}
+
+/** Have `then` called when the save on the screen turns out not to be the one
+    being played. */
+export function onSaveChanged(then) { changed = then; }
+
+const SAVES = '/campaign/saves';
+
+const meant = (path) => (save === null || !path.startsWith('/campaign')
+  || path.startsWith(SAVES) ? path
+  : `${path}${path.includes('?') ? '&' : '?'}save=${save}`);
+
 async function call(method, path, body, patience) {
   const options = { method, headers: {}, credentials: 'same-origin' };
   if (body !== undefined) {
@@ -59,7 +87,7 @@ async function call(method, path, body, patience) {
 
   let response;
   try {
-    response = await fetch(path, options);
+    response = await fetch(meant(path), options);
   } catch (error) {
     throw new Unreachable(error);
   } finally {
@@ -71,7 +99,12 @@ async function call(method, path, body, patience) {
   if (text) {
     try { parsed = JSON.parse(text); } catch { parsed = null; }
   }
-  if (!response.ok) throw new ApiError(response.status, parsed);
+  if (!response.ok) {
+    const error = new ApiError(response.status, parsed);
+    // where saves are asked about it is for who asked to deal with
+    if (error.saveChanged && !path.startsWith(SAVES)) changed();
+    throw error;
+  }
   return parsed;
 }
 
@@ -181,7 +214,24 @@ const stepPath = (key) => `/campaign/steps/${encodeURIComponent(key)}`;
 const fightPath = (key, which) =>
   `${stepPath(key)}/fights/${encodeURIComponent(which)}`;
 
-export const readCampaign = () => get('/campaign');
+export const readCampaign = async () => {
+  const asked = forgotten;
+  const answer = await get('/campaign');
+  // one that was forgotten while this was read is not taken up again
+  if (save === null && asked === forgotten) save = answer.campaign.save.id;
+  return answer;
+};
+
+// the saves, which are read and changed whichever is being played. A fight that
+// is still being fought is waited for, however long that is
+export const readSaves = () => get(SAVES);
+
+export const playSave = (number) =>
+  call('POST', `${SAVES}/${number}/play`, undefined, FIGHT_PATIENCE);
+
+// `id` is the save that was seen under this number: another is not cleared
+export const clearSave = (number, id) =>
+  call('DELETE', `${SAVES}/${number}?save=${id}`, undefined, FIGHT_PATIENCE);
 
 export const readArmy = () => get('/campaign/army');
 

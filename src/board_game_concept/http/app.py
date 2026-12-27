@@ -18,7 +18,8 @@ from ..service import games as game_ops
 from ..service import identity, replay
 from ..service.commands import as_record as _AS_RECORD, from_record
 from ..service.errors import (AccountError, GameDataError, GameError,
-                              NoSuchGame, NoSuchPlayer, UnreadableGame)
+                              NoSuchGame, NoSuchPlayer, SaveChanged,
+                              UnreadableGame)
 from ..service.turn import _awaited_players
 from ..storage.lock import GameIsBusy
 from ..storage.account_store import make_account_store
@@ -101,7 +102,8 @@ def _account_store_factory(base_path, backend=None, account_store=None):
     return lambda: make_account_store(resolved, base_path)
 
 
-def create_app(base_path=None, backend=None, account_store=None):
+def create_app(base_path=None, backend=None, account_store=None,
+               multiplayer=True):
     """A Flask app configured for a games directory.
 
     `base_path` is what `YamlGameRepository`/`SqliteGameRepository` take:
@@ -113,6 +115,10 @@ def create_app(base_path=None, backend=None, account_store=None):
     store for the whole server rather than one per game, and it is ensured
     once at startup - which is what creates `admin` and `observer` the first
     time a server is run.
+
+    `multiplayer` is whether players are offered games against one another,
+    which is said to whoever asks who they are. It is what an interface shows
+    and not a permission: the routes are the same either way.
     """
     # `static_folder` is the directory beside this module; Flask serves it
     # at `/static` and refuses a path that climbs out of it. Everything under
@@ -121,6 +127,7 @@ def create_app(base_path=None, backend=None, account_store=None):
     app = Flask(__name__, static_folder='static', static_url_path='/static')
     app.config['BASE_PATH'] = base_path or deployment.default_base_path()
     app.config['BACKEND'] = backend
+    app.config['MULTIPLAYER'] = bool(multiplayer)
     app.config['ACCOUNT_STORE_FACTORY'] = _account_store_factory(
         app.config['BASE_PATH'], backend, account_store)
 
@@ -462,6 +469,12 @@ def _register_error_handlers(app):
     @app.errorhandler(GameIsBusy)
     def _busy(error):
         return jsonify({'error': str(error)}), 409
+
+    @app.errorhandler(SaveChanged)
+    def _save_changed(error):
+        # told apart from a refusal of what was asked: a client that is told
+        # this has the wrong campaign on its screen, and has to read it again
+        return jsonify({'error': str(error), 'save_changed': True}), 409
 
     @app.errorhandler(GameError)
     def _game_error(error):

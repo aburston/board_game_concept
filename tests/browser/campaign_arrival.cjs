@@ -26,6 +26,9 @@ walk(async (page, args) => {
     await page.getByRole('button', { name, exact: true }).click();
     await page.locator(`.map[aria-label="${name}"]`).waitFor();
   };
+  /** Choose a save, which is what is asked on arriving. */
+  const choose = (number) => page.locator(`[data-focus="save/${number}"]`)
+    .click();
   const heading = () => said(page.locator('.chapter-head'));
 
   // --- registering: a new player is at the first level of Basics
@@ -34,6 +37,8 @@ walk(async (page, args) => {
   await page.getByLabel('New username').fill('newcomer');
   await page.getByLabel('New password (8 or more)').fill(password);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
+  await at('#/saves');
+  await choose(1);
   await at('#/campaign/level/basics-1');
   await page.locator('.level-main').waitFor();
   check((await said(page.locator('.level-top h1'))) === 'Level 1'
@@ -102,19 +107,19 @@ walk(async (page, args) => {
   await page.locator('.campaign-entry .campaign-link').waitFor();
   let answer;
   const held = new Promise((go) => { answer = go; });
-  await page.route('**/campaign', async (route) => {
+  await page.route(/\/campaign(\?|$)/, async (route) => {
     await held;
     await route.continue();
   });
   await page.locator('.campaign-entry .campaign-link').click();
   await chapter('Workshop');
-  const read = page.waitForResponse('**/campaign');
+  const read = page.waitForResponse(/\/campaign(\?|$)/);
   answer();
   await read;
   await page.waitForTimeout(300);
   check((await heading()).startsWith('Workshop'),
         `a slow answer turned the map to ${await heading()}`);
-  await page.unroute('**/campaign');
+  await page.unroute(/\/campaign(\?|$)/);
 
   // --- to the lobby and back, the lobby staying when it is read again
   await page.locator('.to-lobby').click();
@@ -133,6 +138,8 @@ walk(async (page, args) => {
 
   // --- a player who has won two
   await signIn(page, base, 'veteran', password);
+  await at('#/saves');
+  await choose(1);
   await at('#/campaign/level/3');
   await page.goto(`${base}/#/campaign`);
   await places.first().waitFor();
@@ -181,6 +188,7 @@ walk(async (page, args) => {
 
   // --- one who has won them all: the map, at Freeplay
   await signIn(page, base, 'master', password);
+  await choose(1);
   await at('#/campaign');
   await places.first().waitFor();
   check((await heading()).startsWith('Freeplay')

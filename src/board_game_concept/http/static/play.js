@@ -22,6 +22,7 @@
 // and asks it for everything. A game's seat is read through the seat routes;
 // a campaign fight is read through the campaign's, by a reader of its own.
 
+import { isCovered } from './covered.js';
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link } from './app.js';
 import { renderBoard } from './board.js';
@@ -1145,7 +1146,7 @@ function renderKeys(watching) {
 
 export function handleKey(event) {
   // a campaign fight is studied on its level's screen, which has its own
-  if (state.route.name !== 'play') return;
+  if (state.route.name !== 'play' || isCovered()) return;
   const game = gameWatched();
   if (!game || !game.outcome) return;
   if (event.target && ['INPUT', 'SELECT', 'TEXTAREA']

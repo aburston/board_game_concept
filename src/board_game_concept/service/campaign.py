@@ -6,9 +6,10 @@ with an army its account designs a type at a time. **Freeplay** is eight
 doctrines, open together once the last step is won. A level opens when the
 one before it is won, and no other way.
 
-A campaign is one account's. It holds an army - unit types, each with a rule
-program - a formation of that army for each step of the ladder, and what has
-been won. Fighting a step makes an ordinary two-seat game on the default
+A campaign is one account's, which has up to three of them, its saves, and
+plays one at a time. Each is whole and apart from the others. It holds an
+army - unit types, each with a rule program - a formation of that army for
+each step of the ladder, and what has been won. Fighting a step makes an ordinary two-seat game on the default
 board, the player's formation in seat 2 and the step's opponent in seat 1,
 and resolves it to its end with the code that resolves any game. Nothing
 here knows a rule of play: a fight is refused for what the campaign sets -
@@ -55,7 +56,8 @@ from ..domain.events import players_in
 from ..domain.program import ProgramError
 from ..domain.sprites import SPRITES, numbers_among_types, sprite_for
 from . import commands, games, replay
-from .errors import GameError, NoSuchGame, NotAuthorised
+from .errors import (GameDataError, GameError, NoSuchGame, NotAuthorised,
+                     SaveChanged)
 from .game import Game
 from .turn import HAPPENINGS
 
@@ -107,6 +109,14 @@ FIRST_WIN = 'first_win'
 LATEST = 'latest'
 KEPT = (FIRST_WIN, LATEST)
 
+# how many campaigns an account may have, each under a number from 1
+SAVES = 3
+
+# what a save is: a campaign is kept in it, none is, or it cannot be read
+SAVED = 'kept'
+EMPTY = 'empty'
+UNREADABLE = 'unreadable'
+
 MAX_NAME = 24
 DESIGN = ('attack', 'health', 'energy', 'compute')
 
@@ -123,6 +133,10 @@ SHOWN_AFTER = 3
 
 class NoSuchFight(NoSuchGame):
     """There is no such step, or no such kept fight of it."""
+
+
+class NoSuchSave(NoSuchGame):
+    """An account has no save of this number."""
 
 
 # ------------------------------------------------------------- the ladder
@@ -728,31 +742,50 @@ def _fresh():
             'steps': {}, 'fights': 0}
 
 
-def for_account(store, account, backend=None):
-    """The campaign of this account, or a refusal: the observer is shared
-    between people and has none."""
+def for_account(store, account, backend=None, save=None):
+    """The campaign this account is playing, or a refusal: the observer is
+    shared between people and has none. Where `save` is given it is the id of
+    the save that is meant, and every request is refused if another is being
+    played."""
     if account.is_observer():
         raise NotAuthorised('the observer has no campaign')
-    return Campaign(store, account.account_id, backend=backend)
+    return Campaign(store, account.account_id, backend=backend, save=save)
 
 
 class Campaign:
-    """One account's campaign, read and changed through its store.
+    """The campaign an account is playing, read and changed through its store.
+
+    Which of its saves that is, is looked up each time the document is read,
+    inside the hold: `store` is of the account, and `_played` of the save that
+    was being played when the document in hand was read.
 
     Every method that changes the campaign holds it for the whole of the
     change, reading inside the hold, so two requests changing one campaign
     are applied one after the other.
     """
 
-    def __init__(self, store, account_id, backend=None):
+    def __init__(self, store, account_id, backend=None, save=None):
         self.store = store
         self.account_id = account_id
+        self.save = save
+        self._number = 1
+        self._played = store
         self.backend = backend or store.backend
 
     # --- the document
 
+    def _find(self):
+        """Find the save being played, and answer its document or None."""
+        index = self.store.read_index(self.account_id)
+        playing = index['saves'][str(index['playing'])]
+        if self.save is not None and self.save != playing:
+            raise SaveChanged('another save is being played now')
+        self._number = index['playing']
+        self._played = self.store.at(playing)
+        return self._played.read(self.account_id)
+
     def _load(self):
-        document = self.store.read(self.account_id)
+        document = self._find()
         if document is None:
             document = _fresh()
         return document
@@ -760,10 +793,10 @@ class Campaign:
     def read(self):
         """The campaign's document, begun if this is the first asking."""
         with self.store.held(self.account_id):
-            document = self.store.read(self.account_id)
+            document = self._find()
             if document is None:
                 document = _fresh()
-                self.store.write(self.account_id, document)
+                self._played.write(self.account_id, document)
             return document
 
     @contextlib.contextmanager
@@ -773,7 +806,108 @@ class Campaign:
         with self.store.held(self.account_id):
             document = self._load()
             yield document
-            self.store.write(self.account_id, document)
+            self._played.write(self.account_id, document)
+
+    # --- the saves
+
+    def saves(self):
+        """The account's saves, each with whether it is empty and whether it
+        is the one being played, how far it has got and the stars it has.
+        Nothing is begun or changed by asking."""
+        with self.store.held(self.account_id):
+            return self._saves(self.store.read_index(self.account_id))
+
+    def _saves(self, index):
+        return [{'number': number, 'playing': number == index['playing'],
+                 **self._told_of(index['saves'].get(str(number)))}
+                for number in range(1, SAVES + 1)]
+
+    def _told_of(self, save):
+        """What is told of the save with this id, or of none."""
+        if save is None:
+            return {'state': EMPTY}
+        try:
+            document = self.store.at(save).read(self.account_id)
+            if document is None:
+                return {'state': EMPTY}
+            return {'state': SAVED, 'id': save, **self._progress(document)}
+        except (GameDataError, ArithmeticError, AttributeError, LookupError,
+                TypeError, ValueError):
+            # whatever is wrong with it, the others are still to be played
+            # and this one to be cleared
+            return {'state': UNREADABLE, 'id': save}
+
+    def _progress(self, document):
+        """How far a campaign has got, and its stars out of those there are,
+        by chapter and in all."""
+        chapters = [{'key': key, 'name': name, 'won': 0, 'levels': 0,
+                     'stars': 0, 'of': 0} for key, name in CHAPTERS.items()]
+        by_key = {chapter['key']: chapter for chapter in chapters}
+        for level in levels():
+            chapter = by_key[level.chapter]
+            chapter['levels'] += 1
+            chapter['of'] += len(level.targets or ())
+            chapter['won'] += self._is_won(document, level)
+            chapter['stars'] += len(self._tally(document, level.key)['stars'])
+        arrive = self._arrive(document)
+        reached = {'chapter': CHAPTERS[FREEPLAY], 'level': None, 'key': None}
+        if arrive is not None:
+            level = self.challenge(arrive)
+            reached = {'chapter': CHAPTERS[level.chapter],
+                       'level': level.number, 'key': arrive}
+        return {'reached': reached, 'chapters': chapters,
+                **{total: sum(chapter[total] for chapter in chapters)
+                   for total in ('won', 'levels', 'stars', 'of')}}
+
+    @staticmethod
+    def _numbered(number):
+        if number not in range(1, SAVES + 1):
+            raise NoSuchSave(f'there is no save {number}: they are numbered '
+                             f'1 to {SAVES}')
+        return str(number)
+
+    @staticmethod
+    def _begin(index, slot):
+        """Give a save's number to a campaign nobody has played."""
+        index['saves'][slot] = index['next']
+        index['next'] += 1
+
+    def play(self, number):
+        """Play this save from now on, begun if it is empty."""
+        slot = self._numbered(number)
+        with self.store.held(self.account_id):
+            index = self.store.read_index(self.account_id)
+            if slot not in index['saves']:
+                self._begin(index, slot)
+            store = self.store.at(index['saves'][slot])
+            if self._told_of(store.save)['state'] == EMPTY:
+                store.write(self.account_id, _fresh())
+            if index['playing'] != number:
+                index['playing'] = number
+                self.store.write_index(self.account_id, index)
+            self.store.sweep(self.account_id)
+            return self._saves(index)
+
+    def clear(self, number, save=None):
+        """Empty this save, for good. Where `save` is given it is the id the
+        caller saw in it, and nothing is cleared if another is there now.
+
+        It is cleared by the one write of the index, which names it no more;
+        what it held is deleted after that. The save being played has to have
+        a campaign to be played, and is given one nobody has begun."""
+        slot = self._numbered(number)
+        with self.store.held(self.account_id):
+            index = self.store.read_index(self.account_id)
+            held = index['saves'].get(slot)
+            if save is not None and save != held:
+                raise SaveChanged('that save has changed since it was read')
+            if held is not None:
+                del index['saves'][slot]
+                if number == index['playing']:
+                    self._begin(index, slot)
+                self.store.write_index(self.account_id, index)
+                self.store.sweep(self.account_id)
+            return self._saves(index)
 
     # --- what is open
 
@@ -929,6 +1063,7 @@ class Campaign:
                              'levels': entries[chapter]})
         room = self.room(document)
         return {
+            'save': {'number': self._number, 'id': self._played.save},
             'chapters': chapters,
             'arrive': self._arrive(document),
             'basics': entries[BASICS],
@@ -1599,7 +1734,7 @@ class Campaign:
     def _repository(self, fight):
         return deployment.make_repository(
             fight, backend=self.backend,
-            base_path=self.store.root(self.account_id))
+            base_path=self._played.root(self.account_id))
 
     def _player_setup(self, document, challenge, formation):
         """The player's formation as a setup: the types it uses, each with
@@ -1627,7 +1762,7 @@ class Campaign:
         """Make a two-seat game on the default board, field a setup in each
         seat, commit them and resolve the game to its end. Every step is a
         call a person's commands make."""
-        self.store.remove_fight(self.account_id, fight)
+        self._played.remove_fight(self.account_id, fight)
         repository = self._repository(fight)
         repository.ensure()
         repository.write_board(SIZE_X, SIZE_Y)
@@ -1730,7 +1865,7 @@ class Campaign:
         with self._changing() as document:
             _game, _outcome, score, _types = self._fought(
                 document, challenge, formation, 'trial')
-            self.store.remove_fight(self.account_id, 'trial')
+            self._played.remove_fight(self.account_id, 'trial')
             return score
 
     def fight(self, key):
@@ -1787,7 +1922,7 @@ class Campaign:
             kept[LATEST] = entry
             if replaced and replaced['fight'] not in (
                     kept[which]['fight'] for which in KEPT if kept.get(which)):
-                self.store.remove_fight(self.account_id, replaced['fight'])
+                self._played.remove_fight(self.account_id, replaced['fight'])
             return {
                 'key': challenge.key,
                 'step': challenge.step,

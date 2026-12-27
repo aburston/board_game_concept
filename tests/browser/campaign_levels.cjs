@@ -26,6 +26,7 @@ walk(async (page, { base, username, password, levels, sprites, keys,
   } else await signIn(page, base, username, password);
   const { press, reach, putAway, square, design, card,
           control } = hand(page, keys, phone === 'finger');
+  await press('save/1');
 
   const fits = async (what) => {
     if (!phone) return;

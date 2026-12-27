@@ -1,38 +1,32 @@
-// The speaker button and what it opens, the key that silences, and the sound
-// of whatever is pressed.
-//
-// The panel is in the page and not on a screen: every screen is replaced
-// whenever anything changes, and a slider replaced under the hand moving it
-// would be let go of. So is the button in the page's heading. A level hides
-// that heading and draws a button of its own, which is why there may be two.
+// The volume controls, which are on the settings screen, the key that silences,
+// and the sound of whatever is pressed.
 
 import { state, element, button } from './app.js';
-import { markPicture } from './sprites.js';
 import { canSound, play, setVolumes, start, volumes } from './sound.js';
 
-const panel = () => document.getElementById('sound-panel');
-const buttons = () => document.querySelectorAll('.speaker');
+/** Whether nothing is to be heard, and how that is said. */
+export const soundOff = () => volumes.off || !canSound();
+export const soundIs = () => (!canSound() ? 'not available'
+  : volumes.off ? 'off' : 'on');
 
-const silent = () => volumes.off || !canSound();
-const says = () => (!canSound() ? 'not available' : volumes.off ? 'off' : 'on');
+let box = null;        // the controls, once they are made
+let told = () => {};   // who else shows whether sound is on
 
-function dress(node) {
-  node.replaceChildren(markPicture(silent() ? 'speakerOff' : 'speakerOn'));
-  node.setAttribute('aria-label', `sound: ${says()}`);
-  node.title = canSound() ? `Sound is ${says()} (M)`
-    : 'This browser can make no sound';
-  node.setAttribute('aria-expanded', String(!panel().hidden));
+/** Have `tell` called whenever sound may have been turned off or on. */
+export function onSound(tell) {
+  told = tell;
+  tell();
 }
 
-/** Say what is so now, on every button there is and in the panel. */
+/** Say what is so now, on the controls and wherever else it is shown. */
 function show() {
-  buttons().forEach(dress);
-  const box = panel();
-  box.querySelector('.sound-switch').textContent = !canSound()
-    ? 'SOUND IS NOT AVAILABLE' : `SOUND ${says().toUpperCase()}`;
-  box.querySelector('.sound-switch').disabled = !canSound();
-  box.querySelector('.sound-switch').setAttribute(
-    'aria-pressed', String(!silent()));
+  told();
+  if (!box) return;
+  const off = box.querySelector('.sound-switch');
+  off.textContent = !canSound()
+    ? 'SOUND IS NOT AVAILABLE' : `SOUND ${soundIs().toUpperCase()}`;
+  off.disabled = !canSound();
+  off.setAttribute('aria-pressed', String(!soundOff()));
   for (const slider of box.querySelectorAll('input')) {
     const percent = Math.round(volumes[slider.name] * 100);
     slider.disabled = !canSound();
@@ -50,8 +44,9 @@ function turnOff(off) {
 
 const KINDS = [['music', 'Music'], ['effects', 'Effects']];
 
-function build() {
-  const box = panel();
+/** The controls: a switch for all of it, and a volume for each kind. */
+export function soundControls() {
+  box = element('div', { class: 'sound-controls' });
   box.append(button('', () => turnOff(!volumes.off),
                     { class: 'sound-switch', 'data-sound': 'none' }));
   for (const [kind, name] of KINDS) {
@@ -70,42 +65,9 @@ function build() {
   // where there is a keyboard to press it on: `keys` is not shown to a finger
   box.append(element('p', { class: 'keys small muted' },
     element('kbd', {}, 'M'), ' turns it off and on'));
-}
-
-
-function close(back) {
-  if (panel().hidden) return;
-  panel().hidden = true;
   show();
-  if (!back) return;
-  // the button may have been drawn again since
-  const node = [...buttons()].find((each) => each.getClientRects().length);
-  if (node) node.focus();
+  return box;
 }
-
-function open(node) {
-  const box = panel();
-  box.hidden = false;
-  box.style.top = `${node.getBoundingClientRect().bottom + 4}px`;
-  show();
-  box.querySelector('button:enabled, input:enabled')?.focus();
-}
-
-/** The speaker button, for a heading. */
-export function speakerButton() {
-  const node = button('', () => (panel().hidden ? open(node) : close(true)),
-                      { class: 'speaker', 'data-focus': 'sound',
-                        'aria-controls': 'sound-panel' });
-  dress(node);
-  return node;
-}
-
-/** Whether the keyboard is in the panel, whatever is drawn under it. */
-export const inPanel = (node) => Boolean(node && node.closest
-  && node.closest('#sound-panel'));
-
-/** Put the panel away: the screen it was opened on is gone. */
-export const putSoundAway = () => close(false);
 
 // --- what is pressed is heard
 //
@@ -145,18 +107,7 @@ document.addEventListener('keydown', (event) => {
   if ((key === 'Enter' || key === ' ')
       && target.matches('[data-sound], [role="button"]')
       && !target.matches('button, a, input')) hear(target);
-  if (key === 'Escape' && !panel().hidden) {
-    close(true);
-    event.stopPropagation();
-  }
   if (key.toLowerCase() === 'm' && state.account && !target.matches(TYPED)) {
     turnOff(!volumes.off);
   }
 }, true);
-document.addEventListener('pointerdown', (event) => {
-  if (!inPanel(event.target) && !event.target.closest('.speaker')) close(false);
-}, true);
-
-build();
-document.getElementById('speaker').append(speakerButton());
-show();

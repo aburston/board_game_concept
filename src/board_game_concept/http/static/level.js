@@ -19,13 +19,14 @@ import * as api from './api.js';
 import { state, set, refuse, say, tell, lost, element, button, link, signOutButton,
          freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
+import { isCovered } from './covered.js';
 import { renderBoard, describeUnit } from './board.js';
 import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { faceOf } from './rules.js';
 import { dividePages } from './pages.js';
 import { play as playSound } from './sound.js';
-import { speakerButton } from './sound-control.js';
+import { settingsButton } from './settings.js';
 import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
          stepTurn, turnWanted, watchThrough } from './turns.js';
 import { choose, namesOffered, numeralOf, readListing, renderOver,
@@ -176,6 +177,13 @@ export function askOf(old, name) {
 /** Whether everything that was changed is kept, once it is known. */
 export const settled = () => running || Promise.resolve(true);
 
+/** Forget what waits to be kept: it was for a campaign that is not the one
+    being played. */
+export function abandon() {
+  waiting.length = 0;
+  changes += 1;
+}
+
 async function keepAll() {
   let all = true;
   do {
@@ -192,6 +200,11 @@ async function keepAll() {
       } catch (error) {
         // what was to come after it was built on it
         waiting.length = 0;
+        if (error.saveChanged) {
+          // there is nothing to go back to: the screen is about to be another
+          sending = false;
+          return false;
+        }
         all = false;
         notKept(error);
       }
@@ -200,6 +213,7 @@ async function keepAll() {
     try {
       await readAgain(changes);
     } catch (error) {
+      if (error.saveChanged) return false;
       if (!waiting.length) {
         hold(kept.army, kept.formation);
         // where every change was kept, only the reading of it was not
@@ -232,6 +246,17 @@ window.addEventListener('beforeunload', (event) => {
 
 const SEEN = 'board-game/icons-seen';
 
+// what has been shown is of one campaign: another, or the same save begun
+// again, shows it all as new. A browser that kept it before there were saves
+// kept it by the account alone, which was its first
+const seenBy = (id) => `${state.account.username}/${id}`;
+
+function seenHere() {
+  const held = seen();
+  const { id } = state.campaign.overview.save;
+  return held[seenBy(id)] || (id === 1 && held[state.account.username]) || [];
+}
+
 function seen() {
   try {
     return JSON.parse(window.localStorage.getItem(SEEN)) || {};
@@ -240,11 +265,11 @@ function seen() {
   }
 }
 
-/** Say the icons a level unlocks have been shown to this account here. */
+/** Say the icons a level unlocks have been shown in this campaign here. */
 function markSeen(key) {
   const held = seen();
-  held[state.account.username] = [
-    ...new Set((held[state.account.username] || []).concat([key]))];
+  held[seenBy(state.campaign.overview.save.id)] = [
+    ...new Set(seenHere().concat([key]))];
   try {
     window.localStorage.setItem(SEEN, JSON.stringify(held));
   } catch {
@@ -298,7 +323,7 @@ export async function loadLevel(key) {
   // there is nothing to do on the board before there is a type
   if (!level.side) level.side = level.type ? 'board' : 'shop';
   if (!fighting && briefing.unlocks.length > 0 && level.over !== 'icons'
-      && !(seen()[state.account.username] || []).includes(key)) openOver('icons');
+      && !seenHere().includes(key)) openOver('icons');
 }
 
 // --- what has the workshop's place
@@ -571,7 +596,8 @@ const step = (by) => { pause(); stepTurn(study_, by); };
 const playOrStop = () => (state.replay.playing ? pause() : play(study_));
 
 window.addEventListener('keydown', (event) => {
-  if (state.route.name !== 'campaign' || state.route.view !== 'level') return;
+  if (state.route.name !== 'campaign' || state.route.view !== 'level'
+      || isCovered()) return;
   const target = event.target || {};
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -810,8 +836,9 @@ function renderTop(brief) {
     top.append(element('span', { class: 'level-name muted' }, brief.name));
   }
   top.append(element('span', { class: 'level-who small' },
-    link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ',
-    state.account.username, ' · ', signOutButton()), speakerButton());
+    ...(state.account.multiplayer === false ? []
+      : [link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ']),
+    state.account.username, ' · ', signOutButton()), settingsButton());
   return top;
 }
 

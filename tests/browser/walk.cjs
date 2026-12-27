@@ -23,6 +23,14 @@ async function signIn(page, base, username, password) {
     .waitFor({ state: 'attached' });
 }
 
+/** Wait until settings is closed, and gone back over the step in the history
+    that opening it took: that is not at once, and an address gone to before it
+    is gone back from. */
+async function settingsShut(page) {
+  await page.locator('#settings').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => !window.history.state);
+}
+
 /** Run a walk: `steps(page, args)`, with the arguments the test passed. */
 function walk(steps) {
   (async () => {
@@ -80,4 +88,4 @@ function focused(page) {
     && document.activeElement.dataset.focus) || null);
 }
 
-module.exports = { walk, check, signIn, turnShown, said, tabTo, focused };
+module.exports = { settingsShut, walk, check, signIn, turnShown, said, tabTo, focused };

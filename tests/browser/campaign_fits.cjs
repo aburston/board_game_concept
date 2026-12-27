@@ -6,7 +6,8 @@
 // window, or be under something else where it is to be pressed. Where there
 // are pages, each is turned to, and every row must be seen once and in order.
 
-const { walk, check, signIn } = require('./walk.cjs');
+const { walk, check, signIn,
+        settingsShut } = require('./walk.cjs');
 const { hand, misfits, openLevel, skipped, turnedIn,
         until } = require('./level.cjs');
 
@@ -76,14 +77,15 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await control('fight').waitFor();
     await fits('the level');
     // the volume, over it
-    await page.locator('.speaker:visible').click();
-    const box = await page.locator('#sound-panel').boundingBox();
+    await page.locator('.settings-button:visible').click();
+    const box = await page.locator('#settings').boundingBox();
     check(box.x >= 0 && box.y >= 0 && box.x + box.width <= width
       && box.y + box.height <= height,
           `at ${size} the volume is at ${JSON.stringify(box)}`);
     check(await page.evaluate(() => document.documentElement.scrollHeight
       <= window.innerHeight), `at ${size} the volume makes the page scroll`);
     await page.keyboard.press('Escape');
+    await settingsShut(page);
     const cards = await page.locator('.rule-card').count();
     check(cards === 16, `there are ${cards} cards`);
     if (short) {

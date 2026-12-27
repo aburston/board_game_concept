@@ -30,7 +30,7 @@ walk(async (page, { base, username, password }) => {
   };
   const [who, all] = [late(400), late(500)];
   await page.route('**/accounts/current', who);
-  await page.route(/\/campaign$/, all);
+  await page.route(/\/campaign(\?|$)/, all);
   await openLevel(page, base, 1);
   const stars = () => page.locator('.level-top .stars').first()
     .getAttribute('aria-label');
@@ -43,7 +43,7 @@ walk(async (page, { base, username, password }) => {
   check(await stars() === atFirst, 'the stars told how the fight ends');
   await skipped(page);
   await page.unroute('**/accounts/current', who);
-  await page.unroute(/\/campaign$/, all);
+  await page.unroute(/\/campaign(\?|$)/, all);
   await press('workshop');
 
   // --- a slow server, a hurried player
@@ -101,7 +101,7 @@ walk(async (page, { base, username, password }) => {
   check(await asks(), 'leaving is not asked about with a change waiting');
   // what is kept is read again after it, and here that takes its time: what
   // fails next is put back to what was kept, and not to what was read last
-  await page.route('**/campaign/army', async (route) => {
+  await page.route('**/campaign/army?*', async (route) => {
     await new Promise((go) => { setTimeout(go, 700); });
     await route.continue().catch(() => {});
   });
@@ -113,7 +113,7 @@ walk(async (page, { base, username, password }) => {
   const before = await figure('energy');
   let fights = 0;
   await page.route('**/campaign/**', async (route) => {
-    if (route.request().url().endsWith('/fight')) fights += 1;
+    if (new URL(route.request().url()).pathname.endsWith('/fight')) fights += 1;
     // long enough for the fight to be asked for before the change is lost
     await new Promise((go) => { setTimeout(go, 400); });
     await route.abort().catch(() => {});

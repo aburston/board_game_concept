@@ -103,7 +103,7 @@ walk(async (page, { base, username, loser, password }) => {
 
   // --- again, with a turn that is slow to come, and in stillness
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/turns/3', async (route) => {
+  await page.route('**/turns/3?*', async (route) => {
     await new Promise((go) => { setTimeout(go, 1900); });
     await route.continue();
   });
@@ -125,7 +125,7 @@ walk(async (page, { base, username, loser, password }) => {
         'the turn before a slow one did not stay up');
   check(turns.slice(3).every(([, at], index) => at - turns[index + 2][1]
     >= 450), 'the turns after a slow one were hurried');
-  await page.unroute('**/turns/3');
+  await page.unroute('**/turns/3?*');
   await page.emulateMedia({ reducedMotion: null });
 
   // --- on to the next level, which has room for a type; back, and a
@@ -171,7 +171,7 @@ walk(async (page, { base, username, loser, password }) => {
 
   // --- skip pressed before the fight is answered is not forgotten
   await press('try');
-  await page.route('**/campaign/steps/1/fight', async (route) => {
+  await page.route('**/campaign/steps/1/fight?*', async (route) => {
     await new Promise((go) => { setTimeout(go, 700); });
     await route.continue();
   });
@@ -182,7 +182,7 @@ walk(async (page, { base, username, loser, password }) => {
   await page.locator('.result').waitFor({ timeout: 25000 });
   check(await page.evaluate(() => window.shown.every((each) => typeof each.turn
     !== 'number' || each.turn <= 2)), 'a skip pressed early was forgotten');
-  await page.unroute('**/campaign/steps/1/fight');
+  await page.unroute('**/campaign/steps/1/fight?*');
   await press('study');
   await page.locator('.scrubber').waitFor();
 
