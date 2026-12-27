@@ -20,7 +20,7 @@ its own side's flag carrier.
 | Opponent | Own flag, today | Own flag, both fixed |
 |---|---|---|
 | Workshop 7, Raiders | 55 of 120 | 0 (this level has no fugitive) |
-| Workshop 6, Out of Sight | 3 of 120 | 0 of 60; the random 60 were not run |
+| Workshop 6, Out of Sight | 3 of 120 | 0 of 120 |
 | Freeplay, Bulwark | 0; its Heavies strike their own Walls instead | 0 |
 
 - **The solution shipped with step 7 wins this way.** On its last turn both
@@ -40,8 +40,10 @@ its own side's flag carrier.
 - Every shipped solution is held by a test to landing a blow of its own on the
   enemy flag on the turn it falls.
 - **Bulwark and Advance change places in Freeplay.** Its order is from the
-  easiest, by how many of seven armies win. Bulwark falls from 6 to 4 once its
-  Heavies stop breaking their own Walls, and Advance stands at 5.
+  easiest, by how many of seven armies win and then by the share of 200
+  formations that do. Bulwark falls from 6 armies to 5 once its Heavies stop
+  breaking their own Walls. Advance is at 5 too, and is beaten by 30% of the
+  formations to Bulwark's 29.5%: they are all but even.
 
 No level's targets, budget, units or shipped solution change. Step 7's solution
 takes 13 turns where it took 11, which is exactly its target of 13.

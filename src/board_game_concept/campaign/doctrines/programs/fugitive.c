@@ -2,7 +2,8 @@
 
 /* fugitive: I carry the flag. Walk along my own edge row every turn I can
  * afford a step and a strike, turning at the edge of the board and away
- * from an enemy my army knows of within two columns; never leave the row.
+ * from an enemy my army knows of within two columns; never leave the row,
+ * and never step onto one of my own: I rest a turn and look again.
  * My heading is kept between turns.
  *
  * NEED is my fare plus my attack */
@@ -36,11 +37,18 @@ int away(int way) {
     return way;
 }
 
+/* is the next square that way along my row held by one of my own? */
+bool mine(int way) {
+    struct point me = pos();
+    return map(me.x + way, me.y).kind == FRIEND;
+}
+
 int main(void) {
     if (energy() < NEED) rest();
     int way = chosen();
     if (!on_board(way)) way = -way;         /* turn at the edge */
     way = away(way);
     heading = way;
+    if (mine(way)) rest();                  /* one of mine: wait for it */
     step(way > 0 ? EAST : WEST);
 }

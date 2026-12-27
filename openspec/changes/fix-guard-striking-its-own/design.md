@@ -30,7 +30,7 @@ See `proposal.md` for what was found.
 
 ### 1. A blocked guard rests; it does not go round
 
-Both were fought in scratch copies of the programs, against the same 120
+Both were first fought in scratch copies of the programs, against the same 120
 formations of step 7, and with the shipped solution:
 
 | Guard | Formations that win | Undecided | Shipped solution |
@@ -41,7 +41,8 @@ formations of step 7, and with the shipped solution:
 
 Resting keeps the step as hard as it was. Going round makes it harder and
 doubles the fights nobody wins. The most a guard thinks in a turn goes from 66
-ticks to 126, of the 400 its compute allows.
+ticks to 111, of the 400 its compute allows. The program as it was built gives
+the same figures as the scratch copy that rests.
 
 ### 2. The fugitive rests too
 
@@ -68,13 +69,18 @@ The method gives today's recorded figures exactly for both doctrines.
 
 | Doctrine | Today | Both fixed |
 |---|---|---|
-| Bulwark | 6 of 7, 37.5% | 4 of 7, 31% |
+| Bulwark | 6 of 7, 37.5% | 5 of 7, 29.5% |
 | Fugitive | 0 of 7, 10.5% | 0 of 7, 10.5% |
 
-Advance is at 5 of 7 and Garrison at 3, and neither uses these programs. So the
-order becomes Advance, Bulwark, Garrison, and the rest as they are. Leaving
-Bulwark first was considered, since slightly more of the random formations beat
-it (31% to Advance's 30%); but the armies are what the order goes by first.
+Advance is at 5 of 7 and 30%, and Garrison at 3 of 7 and 22%; neither uses these
+programs. So the order becomes Advance, Bulwark, Garrison, and the rest as they
+are. It is settled by the share, and by one formation of the 200: the two are
+all but even, and either could stand first without a player noticing.
+
+These are of the programs as built. The scratch copies gave Bulwark 4 of 7 and
+31%: asking after a square in other words costs other ticks, which is enough to
+rest a Heavy a turn sooner or later. A program worded afresh is measured
+afresh.
 
 ### 5. Step 7's targets stay
 
