@@ -1,7 +1,7 @@
 // The voices of a games console of forty years ago, made with Web Audio.
 //
-// Three pulses, a triangle in steps, and noise from a shift register: nothing
-// is recorded. Everything here is handed the audio context it is to work in,
+// Three pulses, a triangle in steps, a smooth one for what is held long, and
+// noise from a shift register: nothing is recorded. Everything here is handed the audio context it is to work in,
 // so that a sound can as well be rendered to be measured as played.
 
 const pulse = (share) => Array.from({ length: 32 },
@@ -42,6 +42,21 @@ function waveOf(context, samples) {
                                     { disableNormalization: true });
 }
 
+/**
+ * A triangle with no steps in it, as loud as the other. The steps leave a trace
+ * at 31 and 33 times the note, and under a low note held for long that is heard
+ * as a whine of its own.
+ */
+function smoothOf(context) {
+  const count = 16;
+  const real = new Float32Array(count);
+  for (let harmonic = 1; harmonic < count; harmonic += 2) {
+    real[harmonic] = -8 / (Math.PI * harmonic) ** 2;
+  }
+  return context.createPeriodicWave(real, new Float32Array(count),
+                                    { disableNormalization: true });
+}
+
 function noiseOf(context) {
   const length = 32767;
   const held = 4;
@@ -60,8 +75,11 @@ function partsOf(context) {
   if (!made.has(context)) {
     made.set(context, {
       noise: noiseOf(context),
-      waves: Object.fromEntries(Object.entries(WAVES).map(
-        ([name, samples]) => [name, waveOf(context, samples)])),
+      waves: {
+        ...Object.fromEntries(Object.entries(WAVES).map(
+          ([name, samples]) => [name, waveOf(context, samples)])),
+        smooth: smoothOf(context),
+      },
     });
   }
   return made.get(context);
@@ -72,7 +90,7 @@ const pitch = (note) => 440 * 2 ** ((note - 69) / 12);
 /**
  * Sound one note into `out` at `time`, in the context's own seconds.
  *
- * `voice` is a wave's name or `noise`; `note` its pitch, 69 being A above
+ * `voice` is a wave's name, `smooth` or `noise`; `note` its pitch, 69 being A above
  * middle C, and `to` one to slide to; `length` in seconds, `gain` from 0 to 1,
  * and `hold` how much of its length it stays loud before it dies away.
  * `detune` is in hundredths of a semitone.

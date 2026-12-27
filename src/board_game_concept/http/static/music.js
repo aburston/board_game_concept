@@ -70,8 +70,9 @@ export function notesAt(at, { theme, playing = false, fighting = false }) {
     const next = theme.harmony[Math.floor(place / half) + 1];
     const length = inBar < half && next && next.root !== chord.root
       ? half - inBar : BAR - inBar;
-    add('drone', 'triangle', root + 12, length, 0.17, { hold: 0.9 });
-    add('drone', 'triangle', root + 19, length, 0.08, { hold: 0.9 });
+    // smooth, for the steps of the other voices whine under a note this long
+    add('drone', 'smooth', root + 12, length, 0.17, { hold: 0.9 });
+    add('drone', 'smooth', root + 19, length, 0.08, { hold: 0.9 });
   }
   const sung = theme.begins[place];
   const tone = ROUNDS[Math.floor(step / BAR / BARS_EACH) % ROUNDS.length][inBar];
