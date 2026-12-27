@@ -50,7 +50,14 @@ function picture(name) {
 
 /** Every word on the screen that Android knows of. */
 function words() {
-  shell('uiautomator', 'dump', '/sdcard/screen.xml');
+  // the tool can crash as it ends, when something on the screen changes just
+  // then: what it was asked for is asked for again, and a third crash is told
+  for (let left = 2; ; left -= 1) {
+    try {
+      shell('uiautomator', 'dump', '/sdcard/screen.xml');
+      break;
+    } catch (error) { if (!left) throw error; }
+  }
   return shell('cat', '/sdcard/screen.xml');
 }
 
