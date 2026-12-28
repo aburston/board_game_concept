@@ -14,7 +14,8 @@ import * as api from './api.js';
 import { play as playSound } from './sound.js';
 import { isCovered } from './covered.js';
 import { putSettingsAway } from './settings.js';
-import { abandon } from './level.js';
+import { abandon, redrawBeside } from './level.js';
+import { isWriting, readCosts } from './program-editor.js';
 import { renderSaves, loadSaves } from './saves.js';
 import { SHUFFLE, wantMusic } from './soundtrack.js';
 import { fillHeading } from './sprites.js';
@@ -50,7 +51,6 @@ export const state = {
   // the program being written in the armoury: which type's, and the text as
   // it stands. `text: null` is a stored program not yet read into the editor
   program: null,
-  programCheck: null,  // the server's last word on that text
   costs: null,         // the cost table, read once
   // where the replay is: the turn being shown, whether it is playing and at
   // what speed, whether the board is drawn as an army knew it and whose,
@@ -283,10 +283,7 @@ export async function loadSeat(gameno, number) {
   // than "no such thing". `types` and `players` answer either way, which is
   // what the armoury needs before a board exists.
   const absent = (error) => (error.status === 404 ? null : Promise.reject(error));
-  if (!state.costs) {
-    // the cost table is rules rather than game state, and does not change
-    state.costs = await api.programCosts().catch(() => null);
-  }
+  await readCosts();
   const [seatState, board, units, types, players, pending, seen, flags,
          placement, events, barrier, turns] = await Promise.all([
     api.readState(gameno, number),
@@ -469,10 +466,13 @@ export function render() {
     name = state.busy ? 'loading' : 'signIn';
   }
   const screen = screens[name] || renderLobby;
-  main.replaceChildren(screen());
+  // a program is not drawn again under whoever is typing it: the rest of its
+  // level is, beside it
+  if (!isWriting() || !redrawBeside(main)) main.replaceChildren(screen());
   wantMusic(musicOf(name));
   // drawn here rather than by a screen, because losing the server is not
   // something one screen has and the others do not
+  for (const told_ of main.querySelectorAll(':scope > .offline')) told_.remove();
   if (state.offline) main.prepend(renderOffline());
 }
 

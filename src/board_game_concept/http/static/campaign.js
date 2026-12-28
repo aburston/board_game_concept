@@ -70,10 +70,10 @@ export const levelOf = (overview, key) => overview.chapters
   || null;
 
 /** The chapter a player has got to: that of the level they are sent to, and
-    once there is none the last. */
+    once there is none Freeplay. */
 export const chapterReached = ({ chapters, arrive }) => chapters.find(
   (chapter) => chapter.levels.some((level) => level.key === arrive))
-  || chapters[chapters.length - 1];
+  || chapters.find((chapter) => chapter.key === 'freeplay');
 
 export async function loadCampaign(route) {
   if (state.account.kind === 'observer') return;
@@ -106,7 +106,8 @@ export function restoreFocus() {
   held.focus = null;
   // settings keeps the keyboard whatever is drawn beneath it
   if (!wanted || isCovered()) return;
-  const caret = now && now.tagName === 'INPUT' && now.type === 'text'
+  const caret = now && ((now.tagName === 'INPUT' && now.type === 'text')
+      || now.tagName === 'TEXTAREA')
     ? now.selectionStart : null;
   // once the screen that is being built has been put on the page
   queueMicrotask(() => {
@@ -199,6 +200,7 @@ const SAYS = {
   workshop: 'Design an army of your own.',
   command: 'Have one unit give the others their orders.',
   freeplay: 'Beat them in any order. The last eight want a commander.',
+  hacker: 'The levels of Workshop again, in C you write yourself.',
 };
 
 /** What a chapter is, or what opens it. */

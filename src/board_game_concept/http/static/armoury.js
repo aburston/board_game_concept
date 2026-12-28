@@ -18,6 +18,8 @@ import { play as playSound } from './sound.js';
 import { renderBoard } from './board.js';
 import { budgetBlock, budgetBlocks, namedSprite, statisticKey,
          statisticRows } from './blocks.js';
+import { renderCodeEditor, renderCostTable, renderMachineCode }
+  from './program-editor.js';
 import { SPRITES, spritePicture } from './sprites.js';
 
 export function renderArmoury() {
@@ -673,21 +675,17 @@ function renderTypes(game) {
 /**
  * A type's program, written or pasted, with every line's tick cost beside it.
  *
- * The program is C, and the server's compiler is the one lister there is:
- * the text is sent to the check a moment after typing pauses, and what comes
- * back is drawn beside it - each line's ticks, a function's total under the
- * line that opens it, the straight run, and a line the compiler refuses
- * marked with its message. While a new answer is on its way the last listing
- * stays, marked as being refreshed. Beneath the listing fold the cost table,
- * which says what each operation and function of the language costs, and
- * the machine code the program compiled to, for whoever wants to see what
- * the units run. The program is not sent until the compiler accepts it.
+ * The program is C, written in the editor of `program-editor.js`, which has
+ * the server's compiler price each line and mark the one it refuses. The
+ * program is not sent until the compiler accepts it. Beneath it fold the cost
+ * table, which says what each operation and function of the language costs, and
+ * the machine code the program compiled to, for whoever wants to see what the
+ * units run.
  *
  * What is being edited lives in `state.program`: the type, and the text as
  * it stands. A redraw - a refusal, a reload of the views - finds it there.
  * `text: null` means the stored program has not been read into the editor
- * yet, and is read once. `state.programCheck` is the server's last answer,
- * with the text it was for.
+ * yet, and is read once.
  */
 function renderProgramEditor(game) {
   const card = element('div', { class: 'card program-editor' });
@@ -732,10 +730,8 @@ function renderProgramEditor(game) {
     }
   }
   const text = state.program.text || '';
-  const costs = state.costs || null;
-  const perCompute = (costs && costs.ticks_per_compute) || 100;
   const compute = Number(chosen.compute);
-  const cap = compute * perCompute;
+  const cap = compute * ((state.costs && state.costs.ticks_per_compute) || 100);
 
   card.append(element('label', { for: 'program-type' }, 'Type', chooser));
   card.append(element('p', { class: 'small muted' },
@@ -743,198 +739,43 @@ function renderProgramEditor(game) {
     + `${cap} ticks a turn, and ${cap} ticks cost it one energy. A controller `
     + 'that reaches the cap gives no order that turn.'));
 
-  const editor = element('textarea', {
-    id: 'program-text', rows: Math.max(8, text.split('\n').length + 1),
-    spellcheck: 'false', 'aria-label': `program of ${chosen.name}`,
-  });
-  editor.value = text;
-  // the server's last answer is current when it was for this text; until
-  // the next arrives, the last listing is kept and marked as being refreshed
-  const check = state.programCheck || null;
-  const current = check !== null && check.text === text;
-  const stale = check !== null && !current;
-  if (text.trim() && !current && renderProgramEditor._asked !== text) {
-    // the check is asked for a moment after typing pauses, once per text
-    renderProgramEditor._asked = text;
-    window.clearTimeout(renderProgramEditor._timer);
-    renderProgramEditor._timer = window.setTimeout(async () => {
-      const typed = text;
-      try {
-        const answer = await api.checkProgram(typed, compute);
-        if (state.program && state.program.text === typed) {
-          set({ programCheck: { text: typed, ...answer } });
-        }
-      } catch (error) {
-        // a check that could not be made is not a refusal
-      }
-    }, 400);
-  }
-  const lines = check ? check.lines : [];
-  const total = check && check.ok === true ? check.total : 0;
-  editor.addEventListener('input', () => {
-    state.program = { type: chosen.name, text: editor.value };
-    // the whole screen is redrawn, which asks the server about the new text
-    // a moment later; the editor keeps the caret where it was by being given
-    // focus and its position back
+  // what waits on the compiler: whether the program may be sent, and its
+  // machine code, which stays open if it was
+  const machine = element('div', {});
+  const why = element('span', { class: 'small muted' });
+  const sender = button('Set program', async () => {
+    try {
+      await api.perform(game.gameno, game.number,
+                        api.setProgram(chosen.name, state.program.text));
+      await loadSeat(game.gameno, game.number);
+      say(`${chosen.name} carries this program.`);
+    } catch (error) {
+      refuse(error);
+    }
     set({});
-    const again = document.getElementById('program-text');
-    if (again) {
-      again.focus();
-      again.setSelectionRange(editor.selectionStart, editor.selectionEnd);
-    }
+  }, { class: 'primary' });
+  const onCheck = (answer) => {
+    const accepted = !state.program.text.trim() || Boolean(answer && answer.ok);
+    sender.disabled = !accepted;
+    why.textContent = accepted ? '' : answer
+      ? ' Fix the marked line first: a program is not sent until the compiler '
+        + 'accepts it.'
+      : ' Checking the program.';
+    const fold = renderMachineCode(answer && answer.ok ? answer.machine : null);
+    fold.open = Boolean(machine.firstChild && machine.firstChild.open);
+    machine.replaceChildren(fold);
+  };
+  const { sheet, verdict } = renderCodeEditor({
+    text, compute, label: `program of ${chosen.name}`,
+    held: state.program, attributes: { id: 'program-text' },
+    onText: (typed) => { state.program.text = typed; }, onCheck,
   });
-
-  const table = element('table', { class: stale ? 'listing stale' : 'listing' });
-  table.append(element('thead', {}, element('tr', {},
-    element('th', { class: 'number' }, 'Line'),
-    element('th', { class: 'number' }, 'Ticks'),
-    element('th', {}, stale ? 'Program (refreshing)' : 'Program'))));
-  const body = element('tbody', {});
-  for (const line of lines) {
-    const wrong = line.error;
-    body.append(element('tr', { class: wrong ? 'bad' : '' },
-      element('td', { class: 'number' }, String(line.line)),
-      element('td', { class: 'number' },
-              line.ticks === null || line.ticks === undefined
-                ? '' : String(line.ticks)),
-      element('td', {}, element('code', {}, line.text || ' '),
-              wrong ? element('span', { class: 'tag warn' }, wrong) : null)));
-    // what the function a line opens costs, as a whole, beneath it: the
-    // price of every call of it, beyond the tick of the call
-    if (line.function) {
-      body.append(element('tr', { class: 'function' },
-        element('td', {}),
-        element('td', { class: 'number' }, String(line.function.ticks)),
-        element('td', {}, element('code', {}, `${line.function.name}()`),
-                ' as a whole, each time it is called')));
-    }
-  }
-  table.append(body);
-
-  card.append(element('div', { class: 'row' },
-    element('div', { class: 'grow' }, editor),
-    element('div', { class: 'grow' }, table)));
-  if (check && check.ok === false && current) {
-    card.append(element('p', { class: 'small' },
-      element('span', { class: 'tag warn' }, 'refused'),
-      ` line ${check.line}: ${check.message}`));
-  } else {
-    card.append(element('p', { class: 'small' },
-      element('strong', {}, `${total} ticks`), ' for a straight run — ',
-      `${cap} is the most a turn may think, and ${cap} ticks cost one energy`,
-      total > cap
-        ? element('span', { class: 'tag warn' }, 'over the cap')
-        : null));
-  }
   // the cost table and the machine code, folded: the one for a player who
   // wants to know what a line will cost, the other for one who wants to see
   // what the units run
-  card.append(renderCostTable(costs));
-  card.append(renderMachineCode(current && check.ok === true
-                                ? check.machine : null));
-  const accepted = !text.trim() || (current && check.ok === true);
-  card.append(element('p', {},
-    button('Set program', async () => {
-      try {
-        await api.perform(game.gameno, game.number,
-                          api.setProgram(chosen.name, state.program.text));
-        await loadSeat(game.gameno, game.number);
-        say(`${chosen.name} carries this program.`);
-      } catch (error) {
-        refuse(error);
-        const found = /line (\d+): (.*)$/.exec(error.message);
-        if (found) {
-          state.programCheck = {
-            text: state.program.text, ok: false,
-            line: Number(found[1]), message: found[2],
-            lines: state.program.text.split('\n').map((raw, index) => ({
-              line: index + 1, text: raw, ticks: null, function: null,
-              error: index + 1 === Number(found[1]) ? found[2] : null,
-            })),
-          };
-        }
-      }
-      set({});
-    }, { class: 'primary', disabled: !accepted }),
-    accepted ? null
-      : element('span', { class: 'small muted' },
-                current
-                  ? ' Fix the marked line first: a program is not sent until '
-                    + 'the compiler accepts it.'
-                  : ' Checking the program.')));
+  card.append(sheet, verdict, element('p', {}, sender, why),
+              renderCostTable(state.costs) || '', machine);
   return card;
-}
-
-/**
- * The cost table, folded beneath the editor: what each operation of the
- * language and each function of unit.h costs, each shown on a line of C
- * with what that whole line costs, then the ticks a point of compute buys
- * and the machine's limits. Nothing here is typed in by hand: the server
- * builds it by compiling each row's line, so the two cannot disagree.
- */
-function renderCostTable(costs) {
-  if (!costs || !costs.operations) return null;
-  const panel = element('details', { class: 'cost-table' },
-    element('summary', {}, 'What each operation and function costs'));
-  const operations = element('table', { class: 'costs' });
-  operations.append(element('thead', {}, element('tr', {},
-    element('th', {}, 'Operation'),
-    element('th', { class: 'number' }, 'Ticks'),
-    element('th', {}, 'For example'),
-    element('th', { class: 'number' }, 'The line'))));
-  let body = element('tbody', {});
-  for (const row of costs.operations) {
-    body.append(element('tr', {},
-      element('td', {}, row.what),
-      element('td', { class: 'number' }, String(row.ticks)),
-      element('td', {}, element('code', {}, row.example),
-              element('div', { class: 'small muted' }, row.note)),
-      element('td', { class: 'number' }, String(row.line_ticks))));
-  }
-  operations.append(body);
-  panel.append(operations);
-  const functions = element('table', { class: 'costs' });
-  functions.append(element('thead', {}, element('tr', {},
-    element('th', {}, 'Function of unit.h'),
-    element('th', { class: 'number' }, 'Ticks'),
-    element('th', {}, 'What it does'),
-    element('th', { class: 'number' }, 'A call'))));
-  body = element('tbody', {});
-  for (const row of costs.builtins) {
-    body.append(element('tr', {},
-      element('td', {}, element('code', {}, row.prototype)),
-      element('td', { class: 'number' }, String(row.ticks)),
-      element('td', {}, row.note,
-              element('div', { class: 'small muted' },
-                      element('code', {}, row.example))),
-      element('td', { class: 'number' }, String(row.line_ticks))));
-  }
-  functions.append(body);
-  panel.append(functions);
-  panel.append(element('p', { class: 'small' },
-    `A point of compute buys ${costs.ticks_per_compute} ticks a turn, and `
-    + `${costs.ticks_per_compute} ticks cost one energy. Every int, bool, `
-    + `struct field and array element is one ${costs.cell_bits}-bit cell `
-    + `that wraps; a program may use ${costs.memory_cells} cells, which keep `
-    + 'their values between turns. An expression may hold '
-    + `${costs.data_depth} values at once and calls may nest `
-    + `${costs.call_depth} deep. sleep takes 1 to ${costs.max_sleep} turns.`));
-  return panel;
-}
-
-/**
- * The machine code the program compiled to, folded beneath the editor:
- * what the units run, with each line of C as a comment above the words it
- * became. Shown only to whoever opens it.
- */
-function renderMachineCode(machine) {
-  const panel = element('details', { class: 'machine-code' },
-    element('summary', {}, 'The machine code'));
-  panel.append(machine
-    ? element('pre', { class: 'machine' }, machine)
-    : element('p', { class: 'small muted' },
-              'The machine code appears once the program compiles.'));
-  return panel;
 }
 
 function renderDeploy(game) {

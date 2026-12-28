@@ -319,6 +319,8 @@ const misfits = () => {
       || root.scrollWidth > window.innerWidth) wrong.push('the page scrolls');
   for (const node of document.body.querySelectorAll('*')) {
     // spaces at the end of a carried line hang outside it, and are not seen
+    // and a program is scrolled, up and down, within its editor
+    if (node.closest('.code-page')) continue;
     if (node.closest('svg, .said, .say, code') || node.tagName === 'INPUT'
         || !node.getClientRects().length) continue;
     const style = getComputedStyle(node);
@@ -327,7 +329,8 @@ const misfits = () => {
       // a long name is cut short with an ellipsis, and that is meant
       const wide = node.scrollWidth > node.clientWidth + 1
         && style.textOverflow !== 'ellipsis';
-      const high = node.scrollHeight > node.clientHeight + 1
+      const high = !node.matches('.code-sheet')
+        && node.scrollHeight > node.clientHeight + 1
         && node.clientHeight > 0;
       if (wide) wrong.push(`${name(node)} is ${node.scrollWidth} wide in ${node.clientWidth}`);
       if (high) wrong.push(`${name(node)} is ${node.scrollHeight} high in ${node.clientHeight}`);

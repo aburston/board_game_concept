@@ -24,7 +24,7 @@ STATIC = os.path.join(
 
 MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'play.js', 'sprites.js', 'blocks.js', 'campaign.js', 'rules.js',
-           'level.js', 'workshop.js', 'pages.js',
+           'level.js', 'workshop.js', 'pages.js', 'program-editor.js',
            'turns.js', 'beat.js', 'voices.js', 'sounds.js', 'sound.js',
            'sound-control.js', 'music.js', 'themes.js', 'settings.js',
            'saves.js', 'covered.js',
@@ -362,66 +362,62 @@ def test_the_armoury_offers_a_program_editor():
     assert 'function renderProgramEditor' in armoury
     assert 'renderProgramEditor(game)' in _function(armoury, 'renderArmoury')
     editor = _function(armoury, 'renderProgramEditor')
-    assert "element('textarea'" in editor
+    assert 'renderCodeEditor(' in editor
     # read from the server once per type chosen, sent through the command
     # every client sends
     assert 'api.readProgram(' in editor
     assert 'api.setProgram(chosen.name, state.program.text)' in editor
+    # what the compute buys, and what it costs
+    assert 'ticks a turn' in editor and 'cost it one energy' in editor
+
+
+def test_the_campaign_writes_in_the_same_editor():
+    """There is one editor, and both screens that write C use it."""
+    shared = _module('program-editor.js')
+    assert "element('textarea'" in _function(shared, 'renderCodeEditor')
+    assert 'renderCodeEditor(' in _module('workshop.js')
+    assert "element('textarea'" not in _module('armoury.js')
+    assert "element('textarea'" not in _module('workshop.js')
 
 
 def test_the_editor_draws_the_servers_listing():
     """The server's compiler is the one lister there is: the editor asks it
     about the text a moment after typing pauses and draws what comes back -
-    each line's ticks, a function's total under its opening line, and the
+    each line's ticks, a function's total on its opening line, and the
     straight run against the cap."""
-    armoury = _module('armoury.js')
-    editor = _function(armoury, 'renderProgramEditor')
-    assert 'api.checkProgram(typed, compute)' in editor
-    assert 'window.setTimeout(' in editor and '400' in editor
+    shared = _module('program-editor.js')
+    editor = _function(shared, 'renderCodeEditor')
+    assert 'api.checkProgram(text, compute)' in shared
+    assert 'const PAUSE = 400' in shared and 'later(PAUSE)' in editor
     assert "addEventListener('input'" in editor
-    assert "class: stale ? 'listing stale' : 'listing'" in editor
-    assert 'check.lines' in editor
-    assert 'check.total' in editor
-    # the total of a straight run, the ticks an energy buys and the cap
-    assert '${total} ticks' in editor
-    assert 'is the most a turn may think' in editor
-    assert 'cost one energy' in editor
-    # a function's total sits beneath the line that opens it
-    assert 'line.function' in editor
-    assert "class: 'function'" in editor
-    assert 'line.function.ticks' in editor and 'line.function.name' in editor
-    sheet = _stylesheet()
-    assert '.program-editor .listing tr.function td' in sheet
+    assert 'cost.ticks' in editor
+    assert 'cost.function.ticks' in editor and 'cost.function.name' in editor
+    says = _function(shared, 'saysOf')
+    assert '${answer.total} ticks' in says
+    assert 'at most ${cap} a turn' in says and 'over the cap' in says
 
 
-def test_the_last_listing_is_kept_while_the_next_is_fetched():
-    armoury = _module('armoury.js')
-    editor = _function(armoury, 'renderProgramEditor')
-    # the check is current when it was for this text; otherwise the last
-    # listing stays, marked as being refreshed
-    assert 'check.text === text' in editor
-    assert 'const stale = check !== null && !current' in editor
-    assert "'Program (refreshing)'" in editor
-    assert '.program-editor .listing.stale' in _stylesheet()
+def test_the_last_costs_are_kept_while_the_next_are_fetched():
+    editor = _function(_module('program-editor.js'), 'renderCodeEditor')
+    assert 'const now = checkOf(area.value)' in editor
+    assert "classList.toggle('stale', !now)" in editor
+    assert '.code-copy.stale .code-ticks' in _stylesheet()
 
 
 def test_a_refused_line_is_marked_with_the_compilers_message():
-    armoury = _module('armoury.js')
-    editor = _function(armoury, 'renderProgramEditor')
-    assert 'const wrong = line.error' in editor
-    assert "class: wrong ? 'bad' : ''" in editor
-    assert "element('span', { class: 'tag warn' }, wrong)" in editor
-    assert '${check.line}: ${check.message}' in editor
-    # a refusal from the send itself is marked on the line it names
-    assert "/line (\\d+): (.*)$/.exec(error.message)" in editor
+    shared = _module('program-editor.js')
+    editor = _function(shared, 'renderCodeEditor')
+    # by a sign as well as by a colour
+    assert '✖${index + 1}' in editor
+    assert "classList.toggle('bad', Boolean(wrong))" in editor
+    says = _function(shared, 'saysOf')
+    assert 'line ${answer.line}' in says and 'answer.message' in says
 
 
 def test_a_program_is_not_sent_until_the_compiler_accepts_it():
-    armoury = _module('armoury.js')
-    editor = _function(armoury, 'renderProgramEditor')
-    assert ('const accepted = !text.trim() || (current && check.ok === true)'
-            in editor)
-    assert "{ class: 'primary', disabled: !accepted }" in editor
+    editor = _function(_module('armoury.js'), 'renderProgramEditor')
+    assert 'Boolean(answer && answer.ok)' in editor
+    assert 'sender.disabled = !accepted' in editor
     assert 'Fix the marked line first' in editor
 
 
@@ -429,10 +425,10 @@ def test_the_cost_table_is_folded_beneath_the_listing():
     """What each operation and function costs, on a line of C each, then
     the ticks a point of compute buys and the machine's limits: the table
     the server builds by compiling each row, folded until it is wanted."""
-    armoury = _module('armoury.js')
-    editor = _function(armoury, 'renderProgramEditor')
-    assert 'renderCostTable(costs)' in editor
-    reference = _function(armoury, 'renderCostTable')
+    editor = _function(_module('armoury.js'), 'renderProgramEditor')
+    assert 'renderCostTable(state.costs)' in editor
+    shared = _module('program-editor.js')
+    reference = _function(shared, 'renderCostTable')
     assert "element('details', { class: 'cost-table' }" in reference
     assert 'open' not in reference.split('details')[1].split(')')[0]
     assert 'What each operation and function costs' in reference
@@ -443,7 +439,7 @@ def test_the_cost_table_is_folded_beneath_the_listing():
     for limit in ('costs.ticks_per_compute', 'costs.cell_bits',
                   'costs.memory_cells', 'costs.data_depth',
                   'costs.call_depth', 'costs.max_sleep'):
-        assert limit in reference, limit
+        assert limit in shared, limit
     sheet = _stylesheet()
     assert '.program-editor details.cost-table' in sheet
     assert '.program-editor .costs' in sheet
@@ -452,10 +448,9 @@ def test_the_cost_table_is_folded_beneath_the_listing():
 def test_the_machine_code_is_folded_beneath_the_listing():
     """What the units run, for whoever asks: the compiled program, folded,
     and shown nowhere else on the page."""
-    armoury = _module('armoury.js')
-    editor = _function(armoury, 'renderProgramEditor')
-    assert 'renderMachineCode(' in editor and 'check.machine' in editor
-    panel = _function(armoury, 'renderMachineCode')
+    editor = _function(_module('armoury.js'), 'renderProgramEditor')
+    assert 'renderMachineCode(' in editor and 'answer.machine' in editor
+    panel = _function(_module('program-editor.js'), 'renderMachineCode')
     assert "element('details', { class: 'machine-code' }" in panel
     assert "element('summary', {}, 'The machine code')" in panel
     assert "element('pre', { class: 'machine' }, machine)" in panel
@@ -494,7 +489,9 @@ def test_the_cost_table_is_the_servers(client):
     assert answer['ticks_per_compute'] == 100
     app_js, api_js = _module('app.js'), _module('api.js')
     assert "get('/_/program')" in api_js
-    assert 'state.costs = await api.programCosts()' in app_js
+    assert 'await readCosts()' in app_js
+    assert ('state.costs = await api.programCosts()'
+            in _module('program-editor.js'))
 
 
 def test_the_check_is_what_the_editor_draws(client):
@@ -872,7 +869,7 @@ def test_the_editor_and_the_setup_are_reachable_by_keyboard():
     has to hold is that nothing here is reachable by pointing alone."""
     armoury = _module('armoury.js')
     editor = _function(armoury, 'renderProgramEditor')
-    assert "element('textarea'" in editor
+    assert "element('textarea'" in _module('program-editor.js')
     assert "id: 'program-text'" in editor
     assert "element('label', { for: 'program-type' }" in editor
     # the deploy board is still placed from the keyboard: choosing a square

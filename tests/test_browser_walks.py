@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
                       authorise, make_admin, make_observer,
-                      make_player, past_basics, past_workshop)
+                      make_player, past_basics, past_hacker, past_workshop)
 from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
 from board_game_concept.domain import army                      # noqa: E402
 from board_game_concept.http.app import create_app              # noqa: E402
@@ -667,3 +667,68 @@ def test_a_whole_level_is_played_from_the_keyboard_alone(served):
     run_walk('campaign_levels', base=base, username='typist',
              password=PLAYER_PASSWORD, sprites=SPRITES, keys=True,
              levels=[the_proof(campaigns.ladder()[1])])
+
+
+def the_program(name):
+    """One of the programs Hacker ships."""
+    return campaigns.content.read_program(f'programs/{name}.c',
+                                          campaigns.content.HACKER)
+
+
+HACKING = [('mouse', None, False, (1280, 720)), ('finger', 'finger', False, None),
+           ('keys', 'keys', True, None)]
+
+
+@pytest.mark.parametrize('phone, keys, size', [each[1:] for each in HACKING],
+                         ids=[each[0] for each in HACKING])
+@pytest.mark.parametrize('part', ['first', 'types', 'study'])
+def test_hacker_is_played_in_code(served, part, phone, keys, size):
+    app, base, base_path = served
+    if part == 'types':
+        # with an army in Workshop to bring a type from
+        a_campaign(app, base_path, 'hacker').add_type(RUNNER, [FORWARD])
+    else:
+        # Hacker is open to somebody who has played nothing
+        make_player(app, 'hacker')
+    run_walk('campaign_hacker', base=base, username='hacker', part=part,
+             password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
+             programs={name: the_program(name) for name in ('first', 'walk')},
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('phone, size', [(None, (1280, 720)),
+                                         ('finger', None)],
+                         ids=['1280x720', '360x640'])
+def test_a_program_is_typed_without_being_disturbed(served, phone, size):
+    app, base, base_path = served
+    make_player(app, 'typist')
+    run_walk('campaign_hacker', base=base, username='typist', part='typing',
+             password=PLAYER_PASSWORD, phone=phone, size=size,
+             programs={}, shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('phone', [None, 'finger'])
+def test_the_last_of_hacker_is_won_in_code(served, phone):
+    app, base, base_path = served
+    past_hacker(past_basics(a_beginner(app, base_path, 'hacker')), 7)
+    level = campaigns.hacker_levels()[-1]
+    setup = campaigns.reference_setup(level)
+    run_walk('campaign_hacker', base=base, username='hacker', part='last',
+             password=PLAYER_PASSWORD, phone=phone,
+             solution={
+                 'types': level.reference['types'],
+                 'units': setup['units'],
+                 'flag': next(unit for unit in setup['units']
+                              if unit['name'] == setup['flag'])},
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+def test_the_armoury_writes_in_the_same_editor(served):
+    app, base, base_path = served
+    make_player(app, 'smith')
+    harness = GameHarness(base_path, gameno='open')
+    harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
+    authorise(app, 'open', 2, username='smith')
+    run_walk('program_editor', base=base, username='smith',
+             password=PLAYER_PASSWORD, gameno='open', seat=2,
+             shots=os.environ.get('WALK_SHOTS'))

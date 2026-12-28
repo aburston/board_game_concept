@@ -264,6 +264,23 @@ export const readTypeC = (name, step) => forStep(`${typePath(name)}/c`, step);
 export const readTypeMachine = (name, step) =>
   forStep(`${typePath(name)}/machine`, step);
 
+// a level of Hacker keeps types of its own, each with the program its player
+// wrote, and offers those of the army to be brought in
+const ownPath = (key, name) => `${stepPath(key)}/types${
+  name === undefined ? '' : `/${encodeURIComponent(name)}`}`;
+
+export const readOwnTypes = (key) => get(ownPath(key));
+
+export const addOwnType = (key, design) => post(ownPath(key), design);
+
+export const bringIn = (key, name) =>
+  post(`${ownPath(key)}/from/${encodeURIComponent(name)}`);
+
+export const changeOwnType = (key, name, changes) =>
+  put(ownPath(key, name), changes);
+
+export const removeOwnType = (key, name) => remove(ownPath(key, name));
+
 export const readVocabulary = () => get('/campaign/vocabulary');
 
 export const readBriefing = (key) => get(stepPath(key));
