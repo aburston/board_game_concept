@@ -1,0 +1,65 @@
+# Level 10 of Freeplay, open to an army that has won Command.
+#
+# The first enemy that is commanded: its Marshal turns the Troopers on whoever
+# comes near the flag, and a Stalker is out for your headquarters meanwhile.
+level: 10
+name: The Home Guard
+asks: Break a defence that answers.
+opponent:
+  name: The Home Guard
+  doctrine: two Troopers and a Heavy that a Marshal sends at whoever comes near, a Stalker that looks for whoever gives the orders, and four Walls before a Keep that carries the flag
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 16, compute: 1, program: programs/hold.c}
+    - {name: Marshal, symbol: M, attack: 1, health: 6, energy: 5, compute: 6, program: programs/marshal.c}
+    - {name: Trooper, symbol: t, attack: 5, health: 8, energy: 14, compute: 6, program: programs/trooper.c}
+    - {name: Stalker, symbol: S, attack: 5, health: 10, energy: 24, compute: 6, program: programs/stalker.c}
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 2]
+    - [Wall, wall2, 2, 1]
+    - [Wall, wall3, 3, 1]
+    - [Wall, wall4, 4, 1]
+    - [Marshal, marshal1, 4, 0]
+    - [Trooper, trooper1, 2, 0]
+    - [Trooper, trooper2, 4, 2]
+    - [Stalker, stalker1, 5, 2]
+    - [Heavy, heavy1, 1, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 10
+      energy: 5
+      compute: 3
+      rules:
+        - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
+        - {when: {id: turn, value: 14}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 3}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 0, 2]
+    - [Lance, lance2, 1, 2]
+    - [Lance, lance3, 2, 2]
+    - [Lance, lance4, 3, 2]
+    - [Lance, lance5, 4, 1]
+    - [Lance, lance6, 5, 1]
+    - [Lance, lance7, 6, 1]
+    - [Lance, lance8, 7, 2]
+  flag: post1

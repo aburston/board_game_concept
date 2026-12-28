@@ -58,10 +58,11 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await page.setViewportSize({ width, height });
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
-    for (const chapter of ['basics', 'workshop', 'freeplay']) {
+    for (const [chapter, many] of [['basics', 8], ['workshop', 8],
+                                   ['command', 8], ['freeplay', 16]]) {
       await page.locator(`[data-focus="chapter/${chapter}"]`).click();
-      check(await page.locator('.place').count() === 8,
-            `${chapter} has not its eight levels`);
+      check(await page.locator('.place').count() === many,
+            `${chapter} has not its ${many} levels`);
       await pages(`the map of ${chapter}`);
     }
     await page.goto(`${base}/#/lobby`);

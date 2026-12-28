@@ -1,0 +1,83 @@
+# Level one of Command: somebody gives the orders.
+#
+# A Keep behind one Wall, and neither moves. The Lances do as they are told and
+# nothing else, so without a headquarters to tell them they stand where they are.
+# What the level adds is the order, and the card that carries it out.
+level: 1
+name: First Order
+asks: Nobody moves until they are told. Tell them.
+lesson: >-
+  One unit can command the others. Give your headquarters a card that orders
+  the Lances to take their flag, and give the Lances the card: do as I was
+  told. An order is heard on the turn after it is given, and it stands until
+  another comes.
+budget: 150
+targets: {points: 114, turns: 11, ticks: 4500}
+types: 2
+opponent:
+  name: The Gate
+  doctrine: a Keep that carries the flag behind one Wall; neither moves
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 19, compute: 1, program: programs/hold.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 1]
+  flag: keep1
+ready:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 7
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  # on three rows, so that no two reach the Wall together and strike each other.
+  # It wins, with a star left to earn
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 2, 1]
+    - [Lance, lance2, 3, 2]
+    - [Lance, lance3, 4, 0]
+  flag: post1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 1
+      rules:
+        - {when: {id: always}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 7
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 3]
+    - [Lance, lance3, 5, 3]
+  flag: post1

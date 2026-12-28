@@ -23,5 +23,6 @@ walk(async (page, { base, username, password, level }) => {
   // the map is drawn from what is known, and then from what is read
   await until(async () => (await said(place)).endsWith('WON'),
               'the map saying it is won');
-  check(await page.locator('.place a').count() === 8, 'some of it is locked');
+  check(await page.locator('.place a').count() === 8,
+        'it does not lead to the first half of Freeplay');
 });

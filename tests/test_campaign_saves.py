@@ -138,11 +138,22 @@ def test_the_list_has_the_stars_the_map_has(store):
                                   for level in chapter['levels'])
 
 
+def test_a_save_past_workshop_has_reached_command(store):
+    campaign = playing(store)
+    past_basics_of(campaign)
+    with campaign._changing() as document:
+        document['won'] = list(range(1, service.last_step() + 1))
+    assert campaign.saves()[0]['reached'] == {
+        'chapter': 'Command', 'level': 1, 'key': 'command-1'}
+
+
 def test_a_finished_save_has_reached_freeplay(store):
     campaign = playing(store)
     past_basics_of(campaign)
     with campaign._changing() as document:
         document['won'] = list(range(1, service.last_step() + 1))
+        for level in service.command_levels():
+            document['steps'][level.key] = {'fought': 1, 'won': 1}
     assert campaign.saves()[0]['reached'] == {
         'chapter': 'Freeplay', 'level': None, 'key': None}
 

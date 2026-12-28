@@ -1,0 +1,61 @@
+# Level 11 of Freeplay, open to an army that has won Command.
+#
+# An army that waits and then comes all together, as yours does.
+level: 11
+name: The Captain
+asks: Be ready for the turn they are sent.
+opponent:
+  name: The Captain
+  doctrine: three Troopers that a Captain holds at home until turn 12 and then sends for the enemy flag, and four Walls before a Keep that carries their own
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 16, compute: 1, program: programs/hold.c}
+    - {name: Captain, symbol: C, attack: 1, health: 6, energy: 5, compute: 6, program: programs/captain.c}
+    - {name: Trooper, symbol: t, attack: 5, health: 8, energy: 14, compute: 6, program: programs/trooper.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 2]
+    - [Wall, wall2, 2, 1]
+    - [Wall, wall3, 3, 1]
+    - [Wall, wall4, 4, 1]
+    - [Captain, captain1, 4, 0]
+    - [Trooper, trooper1, 1, 2]
+    - [Trooper, trooper2, 5, 2]
+    - [Trooper, trooper3, 5, 0]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 10
+      energy: 5
+      compute: 3
+      rules:
+        - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
+        - {when: {id: turn, value: 14}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 3}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 0, 2]
+    - [Lance, lance2, 1, 2]
+    - [Lance, lance3, 2, 2]
+    - [Lance, lance4, 3, 1]
+    - [Lance, lance5, 4, 2]
+    - [Lance, lance6, 5, 2]
+    - [Lance, lance7, 6, 1]
+    - [Lance, lance8, 7, 1]
+  flag: post1

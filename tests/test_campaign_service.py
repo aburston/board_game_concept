@@ -1466,7 +1466,7 @@ def test_a_kept_fight_carries_the_army_it_was_fought_with(campaign):
     campaign.change_type('Runner', {'attack': 3}, RESTING[:1])
     kept = campaign.kept_fight('1', 'latest')
     assert kept['types'] == [{
-        **RUNNER, 'sprite': 'crab', 'rules': FORWARD,
+        **RUNNER, 'family': 'Runner', 'sprite': 'crab', 'rules': FORWARD,
         'sentences': ['always, step forward, not onto my own']}]
     assert 'Post' not in str(kept)
 

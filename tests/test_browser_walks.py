@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
                       authorise, make_admin, make_observer,
-                      make_player, past_basics)
+                      make_player, past_basics, past_workshop)
 from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
 from board_game_concept.domain import army                      # noqa: E402
 from board_game_concept.http.app import create_app              # noqa: E402
@@ -251,6 +251,11 @@ def having_said(campaign, *steps):
     return campaign
 
 
+def having_finished(campaign):
+    """Say every level is won that leads to another."""
+    return past_workshop(campaign, command=len(campaigns.command_levels()))
+
+
 def test_a_player_arrives_where_they_are_wanted(served):
     app, base, base_path = served
     harness = GameHarness(base_path, gameno='lobby1')
@@ -262,8 +267,8 @@ def test_a_player_arrives_where_they_are_wanted(served):
     document['steps']['1']['best']['points'] += 1
     veteran.store.write(veteran.account_id, document)
     authorise(app, 'lobby1', 1, username='veteran')
-    having_said(a_campaign(app, base_path, 'master'),
-                *range(1, campaigns.last_step() + 1))
+    having_finished(a_campaign(app, base_path, 'master'))
+    past_workshop(a_campaign(app, base_path, 'finisher'))
     run_walk('campaign_arrival', base=base, password=PLAYER_PASSWORD,
              observerPassword=OBSERVER_PASSWORD, gameno='lobby1',
              steps=len(campaigns.ladder()))
@@ -306,8 +311,7 @@ def test_a_save_is_chosen_and_settings_opened_over_anything(
 @pytest.mark.parametrize('served', [False], indirect=True)
 def test_a_server_that_offers_no_multiplayer_has_no_way_to_it(served):
     app, base, base_path = served
-    having_said(a_campaign(app, base_path, 'loner'),
-                *range(1, campaigns.last_step() + 1))
+    having_finished(a_campaign(app, base_path, 'loner'))
     a_stock_game(base_path, 'stock')
     authorise(app, 'stock', 2, username='loner')
     run_walk('campaign_saves', base=base, username='loner', part='alone',
@@ -345,27 +349,37 @@ def test_a_level_is_one_screen_whose_board_does_not_move(served):
              password=PLAYER_PASSWORD)
 
 
-def the_fullest(app, base_path, username, won=7):
-    """A campaign at its last level with every icon unlocked, eight types,
-    and as many cards on the first as there may be."""
-    full = having_won(having_said(a_campaign(app, base_path, username),
-                                  *range(1, won + 1)))
+def the_fullest(app, base_path, username, finished=False):
+    """A campaign at the last level of Workshop with every icon there is
+    unlocked, eight types, and as many cards on the first as there may be."""
+    full = having_said(a_campaign(app, base_path, username), *range(1, 8))
+    if finished:
+        having_finished(full)
     entries = full.vocabulary()
     whens, acts = entries['conditions'], entries['actions']
 
     def part(entry):
         asks = entry.get('asks')
+        made = {'id': entry['id']}
+        if entry['squad']:
+            made['squad'] = 'Type1'
         if not asks:
-            return {'id': entry['id']}
+            return made
+        if asks['kind'] == 'order':
+            return {**made, 'value': 'goto', 'place': [8, 8]}
         if asks.get('choices'):
-            return {'id': entry['id'], 'value': asks['choices'][0]}
-        return {'id': entry['id'], 'value': asks.get('low') or 1}
+            return {**made, 'value': asks['choices'][0]}
+        return {**made, 'value': asks.get('low') or 1}
+    if finished:
+        # those of Command are the last
+        whens, acts = whens[::-1], acts[::-1]
     cards = [{'when': part(whens[index % len(whens)]),
               'do': part(acts[index % len(acts)])}
              for index in range(entries['most_rules'])]
     for index in range(8):
         full.add_type(dict(RUNNER, name=f'Type{index}', symbol=str(index),
-                           compute=10 if not index else 4),
+                           compute=(20 if finished else 10) if not index
+                           else 4),
                       cards if not index else [FORWARD] * 3)
     full.arrange('8', [{'type': 'Type0', 'x': 3, 'y': 7},
                        {'type': 'Type1', 'x': 4, 'y': 7}], 'type01')
@@ -390,7 +404,7 @@ def test_nothing_in_the_campaign_scrolls_and_nothing_is_lost(served, size):
 def test_an_army_of_any_size_and_the_whole_map_fit(served, size):
     """With every level won: twenty types, and the doctrines on the map."""
     app, base, base_path = served
-    full = the_fullest(app, base_path, 'fullest', won=campaigns.last_step())
+    full = the_fullest(app, base_path, 'fullest', finished=True)
     for index in range(8, 20):
         full.add_type(dict(RUNNER, name=f'Type{index}', symbol=chr(57 + index)),
                       [FORWARD])
@@ -469,9 +483,12 @@ def test_a_fight_is_studied_with_what_each_card_did(served):
 
 
 def the_proof(step):
-    """A level's reference army, as a walk is told to build it."""
+    """A level's reference army, as a walk is told to build it: whoever is
+    given orders before whoever gives them."""
     setup = campaigns.reference_setup(step)
-    return {'step': step.number,
+    setup['types'].sort(key=lambda design: any(
+        rule['do']['id'] == 'order' for rule in design['rules']))
+    return {'step': step.key, 'number': step.number,
             'types': [{**{key: design[key] for key in (
                 'name', 'attack', 'health', 'energy', 'compute')},
                        'rules': campaigns.rule_program.normalise(
@@ -539,6 +556,81 @@ def test_basics_is_played_from_registering_and_on_into_workshop(served, how):
              phone='finger' if how == 'finger' else None,
              levels=[the_way_to_win(level) for level in campaigns.basics()],
              first=the_proof(campaigns.ladder()[0]))
+
+
+@pytest.mark.parametrize('first, last', [(1, 3), (4, 5), (6, 7), (8, 8)])
+def test_command_is_played_from_its_first_level_to_its_last(
+        served, first, last):
+    """As Workshop is, a few levels at a time."""
+    app, base, base_path = served
+    past_workshop(a_campaign(app, base_path, 'voyager'), command=first - 1)
+    run_walk('campaign_levels', base=base, username='voyager',
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=False,
+             levels=[the_proof(level) for level
+                     in campaigns.command_levels()[first - 1:last]],
+             on=last < len(campaigns.command_levels()),
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('number', range(9, 17))
+def test_the_harder_half_of_freeplay_is_won_by_building_an_army(
+        served, number):
+    app, base, base_path = served
+    past_workshop(a_campaign(app, base_path, 'voyager'),
+                  command=len(campaigns.command_levels()))
+    level = next(level for level in campaigns.harder_levels()
+                 if level.number == number)
+    run_walk('campaign_levels', base=base, username='voyager',
+             password=PLAYER_PASSWORD, sprites=SPRITES, keys=False,
+             levels=[the_proof(level)], freeplay=True,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+def commanding(campaign):
+    """Give an army the first level's headquarters and soldiers, on it and on
+    the last, and a type that is on no level."""
+    campaign.take_ready('command-1')
+    campaign.add_type(dict(RUNNER, name='Moth', symbol='m', sprite='moth'),
+                      [FORWARD])
+    campaign.arrange('command-8', [{'type': 'Post', 'x': 3, 'y': 7},
+                                   {'type': 'Lance', 'x': 2, 'y': 6},
+                                   {'type': 'Lance', 'x': 4, 'y': 6}], 'post1')
+    return campaign
+
+
+def test_command_is_begun_with_a_finger_from_the_last_of_workshop(served):
+    app, base, base_path = served
+    beginner = having_said(a_campaign(app, base_path, 'beginner'),
+                           *range(1, campaigns.last_step()))
+    campaigns.with_reference(beginner, str(campaigns.last_step()))
+    run_walk('campaign_command', base=base, username='beginner', part='on',
+             password=PLAYER_PASSWORD, phone='finger',
+             shots=os.environ.get('WALK_SHOTS'),
+             second={'rules': [
+                 {'when': {'id': 'always'},
+                  'do': {'id': 'order', 'squad': 'Lance2', 'value': 'guard'}},
+                 {'when': {'id': 'always'}, 'do': {'id': 'hold'}}]})
+
+
+@pytest.mark.parametrize('phone, keys, size', [
+    (None, False, None), ('finger', False, None), ('keys', True, None),
+    (None, False, (1280, 720))],
+    ids=['mouse', 'finger', 'keys', '1280x720'])
+def test_an_order_is_built_from_who_what_and_where(served, phone, keys, size):
+    app, base, base_path = served
+    commanding(past_workshop(a_campaign(app, base_path, 'marshal'), command=7))
+    run_walk('campaign_command', base=base, username='marshal', part='card',
+             password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('phone', [None, 'finger'])
+def test_a_unit_studied_says_what_it_was_told_and_by_whom(served, phone):
+    app, base, base_path = served
+    commanding(past_workshop(a_campaign(app, base_path, 'marshal'), command=7))
+    run_walk('campaign_command', base=base, username='marshal', part='study',
+             password=PLAYER_PASSWORD, phone=phone,
+             shots=os.environ.get('WALK_SHOTS'))
 
 
 def test_a_level_of_freeplay_leads_back_to_the_map(served):

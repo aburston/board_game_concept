@@ -290,11 +290,11 @@ def test_the_number_fields_refuse_what_the_domain_would():
     app_js, armoury = _module('app.js'), _module('armoury.js')
     assert 'min' in app_js and 'max' in app_js, 'the field carries limits'
     # the ranges the domain enforces: attack 0-10, health 1-10, energy
-    # 0-100, compute 0-10
+    # 0-100, compute 0-20
     assert re.search(r"'attack',\s*\{ min: 0, max: 10 \}", armoury)
     assert re.search(r'\{ min: 1, max: 10 \}', armoury)
     assert re.search(r'\{ min: 0, max: 100 \}', armoury)
-    assert re.search(r"'compute',\s*\{ min: 0, max: 10 \}", armoury)
+    assert re.search(r"'compute',\s*\{ min: 0, max: 20 \}", armoury)
 
 
 # --- compute, and what a design costs
@@ -306,7 +306,7 @@ def test_the_number_fields_refuse_what_the_domain_would():
 def test_compute_is_chosen_beside_the_other_three_statistics():
     armoury = _module('armoury.js')
     designer = _function(armoury, 'renderDesigner')
-    assert "bind('Compute (0–10)', 'number', 'compute'" in designer
+    assert "bind('Compute (0–20)', 'number', 'compute'" in designer
     # the cost moves with all four
     assert "Number(compute.input.value || 0)" in designer
     assert 'attack + health + energy + compute' in designer

@@ -1592,9 +1592,9 @@ is not shown.
 ### Requirement: A Player Arrives In The Campaign
 
 A player who signs in, or opens the interface at no particular address, SHALL
-arrive where a save is chosen, and from there at the furthest level of Basics or
-Workshop open in the save they choose, or at the map
-once the last of Workshop is won in it. The observer and
+arrive where a save is chosen, and from there at the furthest level of Basics,
+Workshop or Command open in the save they choose, or at the map
+once the last of Command is won in it. The observer and
 the administrator SHALL arrive in the lobby. An address that names a screen
 SHALL open that screen. Where multiplayer is offered the campaign SHALL offer the
 way to the lobby and the lobby the way to the campaign.
@@ -1611,7 +1611,7 @@ way to the lobby and the lobby the way to the campaign.
 
 #### Scenario: A player who has won them all
 
-- **WHEN** a player who has won the last level of Workshop in a save chooses it
+- **WHEN** a player who has won the last level of Command in a save chooses it
 - **THEN** the map is shown, at Freeplay
 
 #### Scenario: The administrator and the observer
@@ -1628,6 +1628,11 @@ way to the lobby and the lobby the way to the campaign.
 
 - **WHEN** a player chooses multiplayer from the campaign
 - **THEN** the lobby is shown and stays shown when the page is reloaded
+
+#### Scenario: A player who had finished before Command
+
+- **WHEN** a player chooses a save in which the last level of Workshop was won before there was Command
+- **THEN** the first level of Command is shown
 
 ### Requirement: The Campaign Is A Map Of Levels
 
@@ -1980,7 +1985,7 @@ kept.
 ### Requirement: A Rule Is A Card Of Icons
 
 A rule SHALL be drawn as a card holding the icon of its condition and the icon
-of its action, with the number or signal either has. Cards SHALL be added,
+of its action, with the number, signal, squad, order or place either has. Cards SHALL be added,
 changed, taken out and put in order. Each part SHALL be chosen from a tray of
 the icons the campaign has unlocked and no others. Nothing SHALL be typed as
 code.
@@ -2009,6 +2014,16 @@ code.
 
 - **WHEN** a player starts a type's cards from a stock doctrine that is unlocked
 - **THEN** the cards are that doctrine's, and may be changed
+
+#### Scenario: Giving an order
+
+- **WHEN** a player adds an order, chooses the Lance's sprite, chooses `go to a square` and presses a square of the board
+- **THEN** the card shows the Lance, the order and the square, and reads in words "order the Lances to go to" that square
+
+#### Scenario: A squad that is not here
+
+- **WHEN** a card names a type with no unit in this level's formation
+- **THEN** the card says so by more than colour, and the level can still be fought
 
 ### Requirement: Every Icon Can Be Read In Words
 
@@ -2146,8 +2161,9 @@ why in a few words. Its remaining turns SHALL still be able to be studied.
 ### Requirement: What Follows A Fight Is One Press
 
 When a fight has been shown the interface SHALL offer one thing first: after a
-win the next level, which after the last of Basics is the first of Workshop, or
-the map after the last of Workshop or any of Freeplay, and otherwise to try again.
+win the next level, which after the last of Basics is the first of Workshop, after the last of
+Workshop is the first of Command, or the map after the last of Command or any of
+Freeplay, and otherwise to try again.
 Trying again SHALL return to the workshop with the army, the formation and the
 type shown as they were left. Fighting again and studying the fight SHALL be
 offered beside it.

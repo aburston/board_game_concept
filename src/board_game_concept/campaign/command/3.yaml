@@ -1,0 +1,64 @@
+# Level three of Command: a wall that leaves no Lance to waste.
+#
+# Four Walls in an arrowhead before the Keep. None of them moves. A Wall
+# destroys any Lance that strikes it and is broken by two, whether they come
+# together or not, so opening a way to the flag takes all but a Lance or so.
+# Lances that set off at once from different rows cross each other's paths,
+# meet on a square and strike each other, and then there are too few. From a
+# line they go up side by side and never meet. The formation is ragged on
+# purpose. What the level adds is a line to form up on and a turn to go on.
+level: 3
+name: Form Up
+asks: Break the wall without striking your own.
+lesson: >-
+  It takes two Lances to break a Wall, so you have none to waste. Sent off
+  from different rows, they cross paths and strike each other. Order them to
+  form a line on a row first, and put a card above that one: when it is turn
+  N or later, take their flag. Give the last of them time to reach the line.
+budget: 240
+targets: {points: 184, turns: 18, ticks: 12000}
+types: 3
+opponent:
+  name: The Wall
+  doctrine: four Walls in an arrowhead before a Keep that carries the flag; none of them moves, and each strikes back
+  rebuild: true
+  types:
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 19, compute: 1, program: programs/hold.c}
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 2]
+    - [Wall, wall2, 2, 1]
+    - [Wall, wall3, 3, 1]
+    - [Wall, wall4, 4, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 3
+      rules:
+        - {when: {id: turn, value: 8}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 4}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 7
+      rules:
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 0, 1]
+    - [Lance, lance2, 1, 3]
+    - [Lance, lance3, 4, 2]
+    - [Lance, lance4, 5, 2]
+    - [Lance, lance5, 6, 3]
+  flag: post1

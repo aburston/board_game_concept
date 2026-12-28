@@ -75,7 +75,7 @@ its stars out of those there are, for each chapter and in all.
 
 #### Scenario: A finished game
 
-- **WHEN** the last level of Workshop has been won in a save
+- **WHEN** the last level of Command has been won in a save
 - **THEN** the save says that Freeplay has been reached
 
 #### Scenario: A save that cannot be read
@@ -125,8 +125,8 @@ SHALL show what was won since.
 
 A player SHALL be able to play any of the saves that is not being played.
 Choosing an empty one SHALL begin a new game in it. Either SHALL take the player
-to the furthest level open in that save, or to the map once its last step is
-won.
+to the furthest level open in that save, or to the map once the last level of
+Command is won.
 
 #### Scenario: Beginning a second game
 

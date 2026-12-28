@@ -29,7 +29,7 @@ import { play as playSound } from './sound.js';
 import { settingsButton } from './settings.js';
 import { forgetTurns, pause, play, showThrough, showTurn, shownAt,
          stepTurn, turnWanted, watchThrough } from './turns.js';
-import { choose, namesOffered, numeralOf, readListing, renderOver,
+import { choose, namesOffered, numeralOf, readListing, renderOver, renderReady,
          renderWorkshop, typesHere, typesInReach } from './workshop.js';
 
 // how many beats a turn of a fight is, and that as the speed one plays at when
@@ -119,7 +119,7 @@ function hold(army, formation) {
 async function readAgain(at) {
   const { key } = here();
   const [army, formation] = await Promise.all(
-    [api.readArmy(), api.readFormation(key)]);
+    [api.readArmy(key), api.readFormation(key)]);
   await letGo();
   // something was changed while this was being read: it is read again later
   if (at !== changes || here().key !== key) return;
@@ -299,7 +299,7 @@ export async function loadLevel(key) {
       // changed while it was being read: read again, once that is kept
       await settled();
       at = changes;
-      read = await Promise.all([api.readArmy(), api.readFormation(key),
+      read = await Promise.all([api.readArmy(key), api.readFormation(key),
                                 api.readVocabulary()]);
       await letGo();
     } while (at !== changes && isUp(key));
@@ -500,7 +500,7 @@ async function tellResult(skipped) {
     const { key } = level;
     const [overview, briefing, vocabulary, army, formation] =
       await Promise.all([api.readCampaign(), api.readBriefing(key),
-                         api.readVocabulary(), api.readArmy(),
+                         api.readVocabulary(), api.readArmy(key),
                          api.readFormation(key)]);
     // a fight begun since is not to be told by what is read here
     if (!isUp(key) || here().phase === 'showing') return;
@@ -960,8 +960,17 @@ function renderResult(brief) {
                     `#/campaign/level/${encodeURIComponent(result.next)}`,
                     { class: 'onward', 'data-focus': 'onward' }));
   } else if (won) {
-    row.append(link('TO THE MAP ▶', '#/campaign',
-                    { class: 'onward', 'data-focus': 'onward' }));
+    const onward = link('TO THE MAP ▶', '#/campaign',
+                        { class: 'onward', 'data-focus': 'onward' });
+    // to the rest of Freeplay, wherever else the player has got to
+    onward.addEventListener('click', () => {
+      const { chapters } = state.campaign.overview;
+      const last = chapters[chapters.length - 1];
+      if (last.levels.some((level) => level.key === brief.key)) {
+        state.campaign.map.next = last.key;
+      }
+    });
+    row.append(onward);
   } else {
     row.append(button('TRY AGAIN', () => build(),
                       { class: 'primary onward', 'data-focus': 'onward' }));
@@ -1175,11 +1184,15 @@ export function renderNewIcons() {
   const list = element('ul', {});
   for (const entry of briefing.unlocks) {
     const side = entry.kind === 'action' ? 'do' : 'when';
-    const { icon, push } = faceOf(vocabulary, side, entry.id);
+    const { icon, push } = entry.kind === 'order'
+      ? { icon: `order_${entry.id}`, push: false }
+      : faceOf(vocabulary, side, entry.id);
     list.append(element('li', { 'data-row': '' }, ruleIcon(icon),
       push ? element('span', { class: 'push on' }, 'PUSH') : null,
-      element('span', { class: 'small' }, entry.words)));
+      element('span', { class: 'small' }, entry.kind === 'order'
+        ? `the order: ${entry.words}` : entry.words)));
   }
-  return renderOver('new-icons', element('h2', {}, 'New'), [list],
+  return renderOver('new-icons', element('h2', {}, 'New'),
+                    [list, renderReady()].filter(Boolean),
                     { focus: 'tab', away: 'icons/away', says: 'GOT IT' });
 }

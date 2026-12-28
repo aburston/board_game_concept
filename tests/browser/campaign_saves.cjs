@@ -409,7 +409,7 @@ walk(async (page, args) => {
     await none('where a save is chosen');
     await press('save/1');
     await at('#/campaign');
-    for (const chapter of ['basics', 'workshop', 'freeplay']) {
+    for (const chapter of ['basics', 'workshop', 'command', 'freeplay']) {
       await press(`chapter/${chapter}`);
       await none(`the map of ${chapter}`);
     }

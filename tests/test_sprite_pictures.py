@@ -203,10 +203,12 @@ def as_svg(rows):
 
 
 def test_every_rule_has_an_icon_and_every_pushed_move_its_twins(icons):
-    drawn = {entry.id for entry in rule_program.VOCABULARY
+    drawn = {entry.id for entry in rule_program.EVERY
              if not rule_program.twin(entry)}
+    drawn |= {f'order_{order}' for order in rule_program.ORDERS}
+    drawn.add(rule_program.EVERYONE)
     assert set(icons) == drawn
-    assert len(drawn) == 25
+    assert len(drawn) == 25 + 9 + 7 + 1
     for entry in rule_program.VOCABULARY:
         if rule_program.twin(entry):
             assert rule_program.twin(entry) in icons

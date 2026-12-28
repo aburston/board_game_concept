@@ -29,8 +29,9 @@ const { pathToFileURL } = require('url');
   const answer = {
     sentences: list.map((rule) => rules.sentence(vocabulary, rule)),
     words: every.map(([side, entry]) => rules.words(
-      vocabulary, side, rules.partFor(entry))),
-    defaults: every.map(([, entry]) => rules.partFor(entry)),
+      vocabulary, side, rules.partFor(entry, {}, vocabulary.squads))),
+    defaults: every.map(([, entry]) => rules.partFor(
+      entry, {}, vocabulary.squads)),
     first: rules.firstRule(vocabulary),
     up: rules.moved(list, 1, -1),
     down: rules.moved(list, 0, 1),
@@ -42,7 +43,12 @@ const { pathToFileURL } = require('url');
     suits: asked.suits.map(([side, id, value]) => rules.suits(
       rules.entryOf(vocabulary, side, id), value)),
     kept: asked.kept.map(([side, id, value]) => rules.partFor(
-      rules.entryOf(vocabulary, side, id), value)),
+      rules.entryOf(vocabulary, side, id), { value })),
+    parts: asked.parts.map(([side, id, was]) => rules.partFor(
+      rules.entryOf(vocabulary, side, id), was, vocabulary.squads)),
+    gone: asked.gone.map((part) => rules.goneSaid(vocabulary, part)),
+    renamed: rules.renamed(asked.commands, 'Lance', 'Spear'),
+    commands: asked.commands.map((rule) => rules.sentence(vocabulary, rule)),
     statuses: asked.statuses.map((status) => rules.statusMark(status)),
     unknown: rules.sentence(vocabulary, {
       when: { id: 'always' }, do: { id: 'not-in-the-vocabulary' } }),

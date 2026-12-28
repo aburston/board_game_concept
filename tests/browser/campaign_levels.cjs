@@ -7,6 +7,9 @@
 // `keys` nothing is done with a pointer, and on a `phone` the screen has two
 // sides and pages.
 //
+// `freeplay` is one level of Freeplay: it is gone to, has no stars, and the map
+// comes after it.
+//
 // What is redesigned on a level is a version of its own there, so that every
 // level fought again at the end goes turn for turn as it was won.
 
@@ -15,7 +18,7 @@ const { army, formation, hand, kept, misfits, openLevel, same, skipped,
         turnedIn, until } = require('./level.cjs');
 
 walk(async (page, { base, username, password, levels, sprites, keys,
-                    phone }) => {
+                    phone, on, freeplay, shots }) => {
   if (keys) {
     await page.goto(`${base}/`);
     await tabTo(page, page.getByLabel('Username'), 'the username');
@@ -27,6 +30,13 @@ walk(async (page, { base, username, password, levels, sprites, keys,
   const { press, reach, putAway, square, design, card,
           control } = hand(page, keys, phone === 'finger');
   await press('save/1');
+  if (freeplay) {
+    await page.locator('.level-main, .map').first().waitFor();
+    await openLevel(page, base, levels[0].step);
+  }
+  const picture = async (what, step) => {
+    if (shots) await page.screenshot({ path: `${shots}/${step}-${what}.png` });
+  };
 
   const fits = async (what) => {
     if (!phone) return;
@@ -49,7 +59,10 @@ walk(async (page, { base, username, password, levels, sprites, keys,
   // for an earlier level still has is not free
   const called = {};
   for (const level of levels) {
-    await page.locator('.level-top h1', { hasText: `Level ${level.step}` })
+    const calledNow = (rules) => rules.map((rule) => Object.fromEntries(
+      Object.entries(rule).map(([side, part]) => [side, part.squad
+        ? { ...part, squad: called[part.squad] || part.squad } : part])));
+    await page.locator('.level-top h1', { hasText: `Level ${level.number}` })
       .waitFor();
     await page.locator('.level-main').waitFor();
     await fits('arriving');
@@ -94,12 +107,13 @@ walk(async (page, { base, username, password, levels, sprites, keys,
       await until(async () => !(await held()).some(
         (each) => each.family === family), `${family} removed`);
     }
-    for (const type of level.types) {
+    for (const written of level.types) {
+      const type = { ...written, rules: calledNow(written.rules) };
       await putAway();
       let now = await mine(type.name);
       if (!now) {
         const names = (await army(page)).types.map((each) => each.family);
-        const name = names.includes(type.name) ? `${type.name}${level.step}`
+        const name = names.includes(type.name) ? `${type.name}${level.number}`
           : type.name;
         called[type.name] = name;
         const taken = (await held()).map((each) => each.sprite);
@@ -186,6 +200,7 @@ walk(async (page, { base, username, password, levels, sprites, keys,
     // --- and the fight, won with all three stars
     await until(async () => !(await control('fight').isDisabled()),
                 'the fight being offered');
+    await picture('army', level.step);
     await press('fight');
     let verdict;
     if (keys) {
@@ -197,7 +212,8 @@ walk(async (page, { base, username, password, levels, sprites, keys,
     } else verdict = await skipped(page);
     check(verdict === 'You win', `level ${level.step}: ${verdict}, ${
       await said(page.locator('.result .why'))}`);
-    check(await page.locator('.earned .met').count() === 3,
+    await picture('won', level.step);
+    if (!freeplay) check(await page.locator('.earned .met').count() === 3,
           `level ${level.step} was won with ${
             await said(page.locator('.earned'))}`);
     await fits('the end of a fight won');
@@ -218,15 +234,32 @@ walk(async (page, { base, username, password, levels, sprites, keys,
     } else await page.keyboard.press('Enter');
   }
   if (!keys && !phone) {
-    // after the last, the map, at the chapter that opened
-    await page.locator('.map[aria-label="Freeplay"]').waitFor();
-    await press('chapter/workshop');
-    await page.locator('.map[aria-label="Workshop"]').waitFor();
-    check(await page.getByRole('img', { name: '3 of 3 stars' }).count()
+    // after the last, the next chapter or the map at what is left, unless
+    // there are more of its own to go on to
+    const { arrive } = (await kept(page, '/campaign')).campaign;
+    if (arrive) {
+      await page.locator('.level-main').waitFor();
+      check(page.url().endsWith(`/level/${arrive}`)
+        && /^command/.test(arrive), `after the last comes ${page.url()}`);
+      await openLevel(page, base, arrive);
+      await press('map');
+    } else {
+      check(!on, 'there is no level to go on to');
+      await page.locator('.map[aria-label="Freeplay"]').waitFor();
+    }
+    const chapter = freeplay ? 'Freeplay' : /^command/.test(levels[0].step) ? 'Command' : 'Workshop';
+    await press(`chapter/${chapter.toLowerCase()}`);
+    await page.locator(`.map[aria-label="${chapter}"]`).waitFor();
+    if (freeplay) {
+      const place = page.locator(`.place[data-level="${levels[0].step}"]`);
+      await until(async () => (await said(place)).endsWith('WON'),
+                  'the map saying it is won');
+    } else check(await page.getByRole('img', { name: '3 of 3 stars' }).count()
       === levels.length, 'the map has not every star');
     // and every level again, with nothing changed on it since
     const { types } = await army(page);
-    check(types.some((type) => type.version > 1), 'no version was made');
+    check(levels.length === 1 || types.some((type) => type.version > 1),
+          'no version was made');
     for (const { step } of levels) {
       await openLevel(page, base, step);
       await press('fight');

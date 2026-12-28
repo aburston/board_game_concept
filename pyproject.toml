@@ -38,7 +38,8 @@ include = ["board_game_concept", "board_game_concept.*"]
 # the campaign's levels and the doctrines, with the programs the doctrines'
 # types run: content the campaign fights and `matches/arena.py` plays
 "board_game_concept.campaign" = [
-  "basics/*.yaml", "steps/*.yaml", "doctrines/*.yaml", "doctrines/programs/*.c",
+  "basics/*.yaml", "steps/*.yaml", "command/*.yaml", "freeplay/*.yaml",
+  "doctrines/*.yaml", "doctrines/programs/*.c",
 ]
 
 [project.scripts]

@@ -114,7 +114,7 @@ USAGES = (
                        Slot('symbol', SYMBOL), Slot('attack', NUMBER),
                        Slot('health', NUMBER), Slot('energy', NUMBER),
                        Optional(Slot('compute', NUMBER))),
-          'define a unit type; compute (0-10) is what its controller has, '
+          'define a unit type; compute (0-20) is what its controller has, '
           'and is 0 when left out'),
     Usage('add_unit', ('add', 'unit', Slot('type', TYPE), Slot('name', NAME),
                        Slot('x', NUMBER), Slot('y', NUMBER)),
