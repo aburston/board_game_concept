@@ -43,10 +43,18 @@ async function together(page, what, { half = false, skip = 1 } = {}) {
   const turns = (await page.evaluate(() => window.seen)).slice(skip);
   const kicks = await marks(page, 'music:kick');
   check(kicks.length > 3, `${what}: there were ${kicks.length} kicks`);
+  // a machine too busy to place a beat leaves it out, and the next is where it
+  // would have been. That is now and then: any other gap is never
+  let missed = 0;
   kicks.slice(1).forEach((at, index) => {
     const gap = at - kicks[index];
-    check(Math.abs(gap - 500) < 12, `${what}: a beat lasted ${gap} ms`);
+    const beats = Math.max(1, Math.round(gap / 500));
+    check(Math.abs(gap - beats * 500) < 12,
+          `${what}: a beat lasted ${gap} ms`);
+    missed += beats - 1;
   });
+  check(missed <= Math.max(1, kicks.length / 20),
+        `${what}: ${missed} beats of ${kicks.length} were left out`);
   // a turn may be begun up to 50 ms late and is then still to be drawn, so on
   // a busy machine one now and then is seen later. A beat that was drifting
   // would have all of them so

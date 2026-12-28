@@ -161,6 +161,12 @@ walk(async (page, { base, username, password }) => {
   // --- renamed, every version is, and an edit straight after is not lost
   await page.route('**/campaign/**', slow);
   await press('looks');
+  // what is chosen in it is still chosen when an answer draws the screen again
+  await control('looks/name').selectText();
+  await page.evaluate(async () => (await import('/static/app.js')).set({}));
+  await page.keyboard.type('Dash');
+  check(await control('looks/name').inputValue() === 'Dash',
+        `typed over, the name is ${await control('looks/name').inputValue()}`);
   await control('looks/name').fill('Dasher');
   await press('looks/save');
   await putAway();
