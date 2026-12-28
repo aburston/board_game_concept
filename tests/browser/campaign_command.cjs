@@ -7,7 +7,7 @@
 // `study`: what stood for a unit on a turn, and who told it so.
 
 const { walk, check, said, signIn, tabTo } = require('./walk.cjs');
-const { army, formation, hand, misfits, openLevel, sentences, skipped, turnedIn,
+const { army, formation, hand, kept, misfits, openLevel, sentences, skipped, turnedIn,
         until } = require('./level.cjs');
 
 walk(async (page, { base, username, password, part, keys, phone, second,
@@ -228,13 +228,16 @@ walk(async (page, { base, username, password, part, keys, phone, second,
   await until(async () => /This turn it ordered the Lance squad to take their flag/
     .test(await told.textContent().catch(() => '')), 'the order sent');
   await turn(3);
-  const lance = await page.locator('.board .unit.mine').evaluateAll(
-    (units) => units.map((unit) => [Number(unit.dataset.x),
-                                    Number(unit.dataset.y)])
-      .filter(([, y]) => y < 7)[0]);
+  // where the record has a soldier on that turn, once it is drawn there
+  const { turn: { units } } = await kept(
+    page, '/campaign/steps/command-1/fights/latest/turns/3');
+  const soldier = units.find((unit) => unit.type === 'Lance');
+  const lance = [soldier.x, soldier.y];
   if (phone && await control('flip').innerText() === 'BOARD') {
     await press('flip');
   }
+  await page.locator(`.board .unit.mine[data-x="${lance[0]}"]`
+    + `[data-y="${lance[1]}"]`).waitFor();
   await square(...lance);
   await until(async () => /^Ordered to take their flag on turn 2 by Post 1/
     .test((await told.textContent().catch(() => '')).trim()), 'the order heard');
