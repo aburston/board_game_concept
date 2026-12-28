@@ -4,14 +4,12 @@
 
 ### Requirement: A Rule That Can Never Act Is Known
 
-The system SHALL say of each rule of a list whether another above it always keeps
-it from acting, and which one does. That SHALL be so where the one above has the
-condition `always`, or the very condition the rule has, and either its action
-always settles the turn - `hold`, `sleep` or `sleep as long as I may` - or both
-give an order and the one above is to the same squad or to everyone. The nearest
-the top that does so SHALL be the one named. It SHALL NOT be said of a rule that
-could act on some turn, whatever the turn is like, and SHALL change nothing of what
-the rules do or cost.
+The system SHALL say of each rule whether another above it always keeps it from
+acting, and which: the first that does. One does where it has the condition
+`always`, or the very condition the rule has, and either its action always settles
+the turn - `hold`, `sleep` or `sleep as long as I may` - or both rules give an order
+and it is to the same squad or to everyone. It SHALL be said of no rule that could
+act on some turn.
 
 #### Scenario: Below a rule that always settles the turn
 
@@ -45,5 +43,5 @@ the rules do or cost.
 
 #### Scenario: What the game ships
 
-- **WHEN** the solutions of every level, the opponents written in cards and the stock doctrines are checked
+- **WHEN** the solutions of every level, the units given and the stock doctrines are checked
 - **THEN** nothing is said of any of their rules

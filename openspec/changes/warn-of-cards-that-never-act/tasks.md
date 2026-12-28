@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Work out in `domain/rule_program.py` which rules can never act and which rule keeps them from it, and verify with a test of each scenario of `rule-programs`
 - [ ] 1.2 Work out which reports come too late and which questions about a squad nobody answers, for the units of a formation, and verify with a test of each scenario of `command-cards`
-- [ ] 1.3 Verify that no solution, opponent written in cards or stock doctrine has a warning
+- [ ] 1.3 Verify that no solution, given unit or stock doctrine has a warning
 - [ ] 1.4 Verify that a list goes turn for turn the same with and without each card said never to act, over lists drawn by a fixed seed
 
 ## 2. Served

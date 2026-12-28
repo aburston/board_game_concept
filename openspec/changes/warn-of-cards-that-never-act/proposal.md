@@ -23,7 +23,7 @@ work are, and a lost fight says nothing of why.
 - These are warnings. The cards are kept, the level can still be fought, and nothing
   is moved or added for the player.
 - Only what is certain is warned of. None of the card lists the game ships - every
-  solution, every opponent written in cards and every stock doctrine - has a warning.
+  solution, every unit given and every stock doctrine - has a warning.
 
 ## Capabilities
 
