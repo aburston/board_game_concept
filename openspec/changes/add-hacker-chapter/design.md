@@ -27,8 +27,7 @@ Measured on this code, with each step's shipped solution:
 | 8 | 12642 | 14000 |
 
 `int main(void) { move(NORTH); }` wins step 1 on turn 10, as the cards do, for 18
-ticks. Steps 6 and 7 were measured with the guard fix of
-`fix-guard-striking-its-own`, which this change should follow.
+ticks.
 
 ## Goals / Non-Goals
 

@@ -8,7 +8,7 @@ multiplayer, against people, with no levels to learn on.
 
 ## What Changes
 
-- A fourth chapter, **Hacker**, of eight levels: the eight steps of Workshop
+- A fifth chapter, **Hacker**, of eight levels: the eight steps of Workshop
   again, with the same opponents, budgets and numbers of types, fought with C
   the player types in.
 - Its first level is open in every save from the start. Each later one opens
@@ -33,8 +33,7 @@ Not in this change:
 - Writing Forth. The machine code a program compiled to can be read, as it can in
   the armoury, and not edited. A Forth tab can follow as its own change.
 - Turning C back into cards.
-- Levels built around a central controller. They are a later chapter, which can
-  use this editor.
+- Command and Freeplay in code. Hacker repeats Workshop alone.
 
 ## Capabilities
 
@@ -46,7 +45,7 @@ Not in this change:
 
 ### Modified Capabilities
 
-- `campaign-ladder`: a campaign has four chapters.
+- `campaign-ladder`: a campaign has five chapters.
 - `campaign-progress`: Hacker opens by itself, and a kept fight carries code where
   it was fought with code.
 - `campaign-saves`: a new or cleared save has Hacker's first level open as well.

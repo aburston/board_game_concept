@@ -6,8 +6,8 @@
 
 A player SHALL be able to play any of the saves that is not being played.
 Choosing an empty one SHALL begin a new game in it. Either SHALL take the player
-to the furthest level open in that save, or to the map once its last step is
-won.
+to the furthest level open in that save, or to the map once the last level of
+Command is won.
 
 #### Scenario: Beginning a second game
 
