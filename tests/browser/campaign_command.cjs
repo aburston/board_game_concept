@@ -84,6 +84,13 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     // what the level wants, on top of what the army has
     const { vocabulary } = await page.evaluate(() => fetch(
       '/campaign/vocabulary').then((answer) => answer.json()));
+    // the server answers none of it until the cards are out
+    let answer;
+    const answered = new Promise((go) => { answer = go; });
+    await page.route(/\/campaign\//, async (route) => {
+      if (route.request().method() !== 'GET') await answered;
+      await route.continue().catch(() => {});
+    });
     await press('place/Post');
     for (let left = await page.locator('.rule-card').count(); left; left -= 1) {
       await press('card/0');
@@ -91,6 +98,36 @@ walk(async (page, { base, username, password, part, keys, phone, second,
       await until(async () => await page.locator('.rule-card').count()
         === left - 1, 'a card taken out');
     }
+    // the notice that comes of it moves nothing a finger may be on its way to
+    const standing = () => page.evaluate(() => Object.fromEntries(
+      [...document.querySelectorAll('.shop [data-focus]')]
+        .filter((node) => node.getClientRects().length
+          && !node.closest('.new-version'))
+        .map((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return [node.dataset.focus, [x, y, width, height].map(Math.round)];
+        })));
+    await reach('card/add');
+    const stood = await standing();
+    check(await page.locator('.new-version').count() === 0,
+          'there is a notice before the server has answered');
+    answer();
+    await page.locator('.new-version').waitFor();
+    await turnedIn(page);
+    const stands = await standing();
+    for (const focus of ['card/add', 'stock', 'page', 'looks']) {
+      // a page button is as wide as the number on it
+      check(stood[focus] && stands[focus] && stood[focus].every(
+        (each, index) => Math.abs(each - stands[focus][index]) <= 3),
+            `the notice moves ${focus}: ${stood[focus]} to ${stands[focus]}`);
+    }
+    const [x, y, width, height] = stood['card/add'];
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await page.locator('.rule-card.open[data-card="0"]').waitFor();
+    await press('rule/remove');
+    await until(async () => await page.locator('.rule-card').count() === 0,
+                'the card taken out again');
+    await fits('the notice over the foot');
     for (const rule of second.rules) await card(rule, vocabulary);
     await putAway();
     // the army has another version of it by now
