@@ -325,7 +325,8 @@ const misfits = () => {
         || !node.getClientRects().length) continue;
     const style = getComputedStyle(node);
     if (style.visibility === 'hidden') continue;
-    if (style.display !== 'inline') {
+    // a bubble's tail sticks out of it, and that is meant: its body does not
+    if (style.display !== 'inline' && !node.matches('.speech-bubble')) {
       // a long name is cut short with an ellipsis, and that is meant
       const wide = node.scrollWidth > node.clientWidth + 1
         && style.textOverflow !== 'ellipsis';

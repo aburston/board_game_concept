@@ -569,7 +569,10 @@ smaller than 360 by 640 (or, if at least 900 wide, less than 480 high), or with
 letters too large to fit, the page scrolls instead.
 
 **FIGHT** plays it out and shows it at once on the same board, two turns a
-second; how it ends is told when it ends. **SKIP** goes to the end. A win opens
+second; how it ends is told when it ends. On the first level of Basics it stops
+at the first attack, and bubbles on the board go through what the attack did to
+compute, energy and health and how each number is worked out: **NEXT** and
+**BACK** go from one to another, and **×** or `Esc` goes on with the fight. **SKIP** goes to the end. A win opens
 the next level and its new icons and, for most levels, makes room for another
 type; it earns up to three stars, for points spent, turns taken and thinking
 done, and a star once earned is kept. The first four levels of Basics have two,
@@ -637,7 +640,7 @@ answer is 409 with `save_changed`, and nothing is done.
 | `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, the targets it `met`, the `new_stars` it earned, the step it `opened`, the key of the level a win leads to as `next`, or null for the map, and the last turn worth showing, `shown_until` |
 | `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score, its turns, the last worth showing, and the account's types with the rules and sprites they fought with. Of an army that commands it has the `orders`: by unit, each time what it was told changed, with the turn it was heard, the turn it was `given` and `by` whom |
 | `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
-| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it. On a level of Hacker there are none, and `ran` is the lines of the program that ran. In an army that commands, `told` is the order that stood for the unit and `sent` what it ordered and reported, in words |
+| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it. On a level of Hacker there are none, and `ran` is the lines of the program that ran. In an army that commands, `told` is the order that stood for the unit and `sent` what it ordered and reported, in words. On the first level of Basics the turn of the first blow has an `account`: the player's unit's `compute` and `energy` and the `health` of both units, each as it was before the turn, with what was added and taken, and as it was after |
 | `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on where it was made from rules |
 
 `<key>` is `basics-1` to `basics-8` for a level of Basics, a step's number for

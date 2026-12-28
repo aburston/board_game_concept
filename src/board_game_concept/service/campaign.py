@@ -58,7 +58,7 @@ from ..storage import deployment
 from ..domain import Player, UnitType, army, placement, rule_program
 from ..domain.compiler import compile as compile_program
 from ..domain.events import players_in
-from ..domain.program import ProgramError
+from ..domain.program import DIRECTIONS, ProgramError, cap
 from ..domain.sprites import SPRITES, numbers_among_types, sprite_for
 from . import commands, games, orders, replay
 from .errors import (GameDataError, GameError, NoSuchGame, NotAuthorised,
@@ -126,6 +126,10 @@ SAVED = 'kept'
 EMPTY = 'empty'
 UNREADABLE = 'unreadable'
 
+# what a level of Basics may have explained while it is fought
+FIRST_ATTACK = 'first attack'
+EXPLAINED = (FIRST_ATTACK,)
+
 MAX_NAME = 24
 
 # the longest a program may be, working or not: it bounds both what a save
@@ -176,13 +180,15 @@ class Challenge:
     `exact` is whether its units may be neither added to nor taken from; and
     `ready` is types an account may take ready made, with a formation; and
     `begins` is the types a level of Hacker gives to start from, None for one
-    that starts from those of the level before."""
+    that starts from those of the level before. `explains` is what is explained
+    while it is fought, one of `EXPLAINED`, or None."""
 
     def __init__(self, key, number, name, lesson, budget, types, unlocks,
                  opponent, base, reference=None, asks='', targets=None,
                  chapter=WORKSHOP, given=None, opens_with=None, exact=False,
-                 ready=None, begins=None):
+                 ready=None, begins=None, explains=None):
         self.key = key
+        self.explains = explains
         self.begins = begins
         self.ready = ready
         self.chapter = chapter
@@ -262,6 +268,23 @@ def _asks_of(data):
         raise ValueError(f"{_called(data)} needs one line of at most "
                          f"{MAX_ASKS} characters saying what it asks")
     return asks
+
+
+def _explains_of(data):
+    """What a level of Basics has explained. An attack is explained between the
+    only two units there are."""
+    explains = data.get('explains')
+    if explains is None:
+        return None
+    if explains not in EXPLAINED:
+        raise ValueError(f"{_called(data)} explains {explains!r}, which is "
+                         f"none of {', '.join(EXPLAINED)}")
+    if (data.get('budget') is not None or any(
+            len(side['units']) != 1
+            for side in (data['opens_with'], _opponent_of(data)))):
+        raise ValueError(f"{_called(data)} explains an attack, and is not "
+                         f"one unit against one")
+    return explains
 
 
 def step_from(data, base=content.DOCTRINES):
@@ -394,7 +417,8 @@ def basics_from(data, before=(), base=content.DOCTRINES):
         targets=_targets_of(data, budget, tuple(
             measure for measure in MEASURES
             if not (exact and measure == 'points'))),
-        chapter=BASICS, given=given, opens_with=opens_with, exact=exact)
+        chapter=BASICS, given=given, opens_with=opens_with, exact=exact,
+        explains=_explains_of(data))
 
 
 @_read_once
@@ -700,6 +724,69 @@ def squads_for(types, units):
 
 def cost_of(design):
     return sum(int(design[stat]) for stat in DESIGN)
+
+
+def _struck(record):
+    """The blows of a turn, in no order that means anything."""
+    return [event['detail'] for event in record.get('events') or []
+            if event.get('kind') == 'attacked']
+
+
+def account_of(before, record):
+    """What the turn of an attack did to the compute and energy of the
+    player's only unit and to the health of both, from the records of the turn
+    before and of the turn itself: each value as it was, all that was added
+    and taken, and as it is. Of the opponent's unit nothing is told but its
+    type, its attack and its health."""
+    was, now = ({unit['player']: unit for unit in each['units']}
+                for each in (before, record))
+    mine = now[PLAYER_SEAT]
+    held = was[PLAYER_SEAT]
+    blows = _struck(record)
+
+    def told(kind):
+        return [event['detail'] for event in record['events']
+                if event['kind'] == kind
+                and event['detail'].get('unit') == mine['name']
+                and PLAYER_SEAT in players_in(event['detail'])]
+
+    thought = (told('thought') or [{}])[0]
+    limit = cap(mine['type_compute'])
+    fare = UnitType(mine['type'], mine['symbol'], mine['type_attack'],
+                    mine['type_health'], mine['type_energy'],
+                    mine['type_compute']).move_cost
+    ordered = thought.get('order') in DIRECTIONS.values()
+    stepped = ordered and not told('refused')
+    struck = any(blow['unit'] == mine['name'] for blow in blows)
+    charged = int(thought.get('energy') or 0)
+    left = (held['energy'] - charged - (fare if stepped else 0)
+            - (mine['attack'] if struck else 0))
+
+    def health(seat):
+        unit = now[seat]
+        return {'player': seat, 'unit': unit['name'], 'type': unit['type'],
+                'before': was[seat]['health'], 'after': unit['health'],
+                'most': unit['type_health'],
+                'blows': [{'type': other['type'], 'damage': blow['damage']}
+                          for blow in blows if blow['target'] == unit['name']
+                          for other in now.values()
+                          if other['name'] == blow['unit']]}
+
+    return {
+        'compute': {'compute': mine['type_compute'],
+                    'before': int(held.get('meter') or 0),
+                    'ticks': int(thought.get('ticks') or 0),
+                    'cap': limit, 'charged': charged,
+                    'after': int(mine.get('meter') or 0)},
+        'energy': {'before': held['energy'], 'thinking': charged,
+                   'step': {'fare': fare, 'ordered': ordered,
+                            'paid': stepped},
+                   'strike': {'cost': mine['attack'], 'paid': struck},
+                   'left': left, 'rest': mine['energy'] - left,
+                   'rest_most': UnitType.REST_GAIN,
+                   'after': mine['energy'], 'most': mine['type_energy']},
+        'health': [health(PLAYER_SEAT), health(OPPONENT_SEAT)],
+    }
 
 
 def _sprite_of(design):
@@ -2544,13 +2631,20 @@ class Campaign:
         """One turn of a kept fight, as the seat that played it is shown a
         resolved game: the whole board, what the turn did, and the player's
         own units' traces - each with what the turn did with every rule of
-        the program the unit ran. Nothing of the opponent's controllers."""
+        the program the unit ran. Nothing of the opponent's controllers. Where
+        the level has its first attack explained, that turn has an `account`
+        of it."""
         entry = self._kept(key, which)
-        record = self._repository(entry['fight']).read_turn(int(turn))
+        repository = self._repository(entry['fight'])
+        record = repository.read_turn(int(turn))
         if not record:
             raise NoSuchFight(f'that fight has no turn {turn}')
         view = replay.turn_view(record, PLAYER_SEAT, False, known=known)
         view['events'] = self._seen(record)
+        if self.challenge(key).explains == FIRST_ATTACK:
+            account = self._first_attack(repository, record)
+            if account:
+                view['account'] = account
         fought = {held['name']: held for held in entry.get('types') or []}
         types = {unit.get('name'): unit.get('type')
                  for unit in record.get('units') or []
@@ -2570,6 +2664,20 @@ class Campaign:
             trace['type'] = held['name']
             trace['rules'] = self._statuses(held, trace)
         return view
+
+    @staticmethod
+    def _first_attack(repository, record):
+        """The account of a turn, if it is the first a blow was struck on."""
+        if not _struck(record):
+            return None
+        before = None
+        for turn in repository.turn_numbers():
+            if turn >= int(record['turn']):
+                break
+            before = repository.read_turn(turn)
+            if _struck(before):
+                return None
+        return account_of(before, record)
 
     @staticmethod
     def _seen(record):

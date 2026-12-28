@@ -27,7 +27,7 @@ MODULES = ['app.js', 'api.js', 'board.js', 'lobby.js', 'armoury.js',
            'level.js', 'workshop.js', 'pages.js', 'program-editor.js',
            'turns.js', 'beat.js', 'voices.js', 'sounds.js', 'sound.js',
            'sound-control.js', 'music.js', 'themes.js', 'settings.js',
-           'saves.js', 'covered.js',
+           'saves.js', 'covered.js', 'explain.js',
            'soundtrack.js']
 
 NODE = shutil.which('node')

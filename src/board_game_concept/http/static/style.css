@@ -738,6 +738,32 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 button[aria-disabled="true"] { opacity: 0.45; }
 
+/* an attack explained: a bubble beside the unit it is about, with a sum in it.
+   It is on whichever of four sides there is room, and nothing in it scrolls */
+.level-main { position: relative; }
+.explains { --about: var(--accent); width: min(100% - 0.7rem, 22rem); border-color: var(--about); border-radius: 0; }
+.explains.compute { --about: var(--compute); }
+.explains.energy { --about: var(--energy); }
+.explains.health { --about: var(--health); }
+.explains .bubble-body { display: grid; gap: 0.35rem; border-radius: 0; padding: 0.4rem 0.6rem; overflow: visible; }
+.explains .bubble-tail { border-color: var(--about); }
+.explains.after .bubble-tail, .explains.before .bubble-tail { top: calc(var(--tail, 50%) - 9px); }
+.explains.after .bubble-tail { left: -9px; }
+.explains.before .bubble-tail { left: auto; right: -9px; }
+.explains .bubble-head { align-items: center; justify-content: flex-start; }
+.explains .bubble-head .icon { width: 16px; height: 16px; flex: none; }
+.explains h2 { margin: 0; }
+.explains .bubble-close { margin-left: auto; min-width: 2.2rem; padding: 0.3rem; border-color: var(--line); }
+.explains .sum { margin: 0; display: grid; }
+.explains .sum div { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: baseline; line-height: 1.35; }
+.explains .sum dd { margin: 0; }
+.explains .sum .why { color: var(--ink-soft); text-align: right; }
+.explains .sum .amount { font-family: var(--mono); font-weight: 700; min-width: 2ch; text-align: right; }
+.explains .sum .comes-to { border-top: 2px solid var(--about); font-weight: 700; }
+.explains .note { margin: 0; line-height: 1.3; }
+.explains .bubble-ways { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.explains .bubble-ways .muted { margin-right: auto; }
+
 /* how a fight ended, over the board it ended on */
 .result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center; background: rgba(5, 6, 13, 0.82); padding: 0.4rem; }
 .result h2 { margin: 0; --pixel: 7px; justify-content: center; }

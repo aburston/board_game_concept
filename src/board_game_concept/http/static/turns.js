@@ -175,6 +175,9 @@ const seen = () => new Promise((wake) => {
  * The music is told that turns play, of each as it is shown, and that they no
  * longer do.
  *
+ * `show(record)` draws one, and may answer a promise: the next is then not
+ * shown before that is kept, and comes on the first beat after.
+ *
  * Answers a function that stops it without a word to anybody.
  */
 function march({ turns, beats, read, asking, at, show, done, failed }) {
@@ -256,7 +259,8 @@ function march({ turns, beats, read, asking, at, show, done, failed }) {
       held.delete(index);
       shown = timeOf(last);
       turnPlayed(marksFrom(answer.turn.events).size > 0);
-      show(answer.turn);
+      const wait = show(answer.turn);
+      if (wait) await wait;
       if (over) return;
     }
     stop();
@@ -324,7 +328,8 @@ export function pause() {
 /**
  * Show a record once, each turn `beats` long, from its first turn to `until`.
  *
- * `show(record)` draws a turn, `done(skipped)` is told when the last has been
+ * `show(record)` draws a turn, and may answer a promise to be waited for,
+ * `done(skipped)` is told when the last has been
  * shown and `failed(error)` when one cannot be read.
  *
  * Answers `{skip, stop}`: `skip` goes to the last turn at once, `stop` ends
@@ -339,7 +344,7 @@ export function showThrough({ read, turns, until, beats, show, done, failed }) {
     show: (record) => {
       hear(record, last, arrival(beats));
       last = record.turn;
-      show(record);
+      return show(record);
     },
     done: () => done(false),
   });

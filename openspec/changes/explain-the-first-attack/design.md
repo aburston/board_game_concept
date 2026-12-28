@@ -47,8 +47,9 @@ So a text written for the opening square would be false for 20 of the 32.
 `compute`, `ticks`, `cap`, the meter before and after and what was charged; for energy
 what was held before, `thinking`, `step`, `strike`, `rest`, what is held after and the
 most it can hold; for each of the two units its health before, the blows with whose they
-were, and after. A step or strike not paid for is null, not 0, so that the page can say
-why. Working it out in the page would put the fare and the meter in a second place,
+were, and after. A step says its fare and whether it was ordered and paid, and a strike
+its cost and whether it was paid, so that the page can say why nothing was taken. A level
+is refused such an explanation unless it is one unit against one, as the account is of two. Working it out in the page would put the fare and the meter in a second place,
 against what `campaign.js` says of itself, and needs numbers the page is not sent.
 
 It is worked out when the turn is read and kept nowhere, so fights already kept have it
@@ -66,7 +67,7 @@ for. The words, for the level as it opens:
 
 | | Lines | Beneath |
 |---|---|---|
-| **1 Compute** | Meter before 0 · Thinking this turn +96 · Meter now 96 of 300 | Your Pawn reads its cards every turn, and that takes ticks. Compute 3 makes a meter of 3 × 100 = 300. Each time it fills, thinking costs 1 energy. |
+| **1 Compute** | Meter before 0 · Thinking +96 · Meter now 96 of 300 | Your Pawn reads its cards every turn, and that takes ticks. Compute 3 makes a meter of 3 × 100 = 300. Each time it fills, thinking costs 1 energy. |
 | **2 Energy spent** | Held 2 · Thinking −0: the meter did not fill · Step −1: health 4 ÷ 4, rounded up · Strike −1: its attack is 1 · Left 0 | A unit that cannot pay for a step or a strike does not make it. |
 | **3 Energy back** | Left 0 · End of the turn +2 · Now 2 of 2 | Every unit gets up to 2 back each turn, and never holds more than it was built with. |
 | **4 Your health** | Had 4 · The Stray's strike −1: its attack is 1 · Now 3 of 4 | Health does not come back. |
@@ -85,8 +86,10 @@ The bubble comes a beat after its turn, when the units have arrived and the blow
 sounded. Whatever ends the showing - skip, leaving, another fight - keeps the promise and
 takes the bubble with it, in one function, so that none is left waiting.
 
-**Placed by measuring, away from the other unit.** It goes above or below its unit, on
-the side the other is not, if there is room, and otherwise on the side with more. It may
+**Placed by measuring, away from the other unit.** It goes above or below its unit, or
+beside it, on the first of the four sides that has room and is clear of the other unit.
+Where none is - for the enemy's health in the middle of a phone's board - it covers the
+other. It may
 cover the empty rows under the board, which hold nothing while a fight is shown, but not
 SKIP. The size is measured again when the window's is changed. The replay's bubble
 is held to a part of the window and scrolls within itself beyond it, which nothing on a
