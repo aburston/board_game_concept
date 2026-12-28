@@ -22,4 +22,4 @@
 ## 4. Together
 
 - [x] 4.1 Add the new requirements to `SPEC_COVERAGE.md`, and verify that each names a test that exists
-- [ ] 4.2 Run the whole suite on both backends, browser walks included, and verify that it passes
+- [x] 4.2 Run the whole suite on both backends, browser walks included, and verify that it passes
