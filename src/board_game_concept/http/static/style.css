@@ -862,6 +862,9 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .gone-word, .not-here { font-weight: 700; color: var(--warn); border: 1px dashed var(--warn); }
 /* a card that cannot work says so in a word */
 .warn-word { padding: 0 0.2rem; font-size: 0.7rem; font-weight: 700; line-height: 1.2; text-align: center; color: var(--warn); border: 1px dashed var(--warn); }
+/* why, beneath an open card: as high as the longest of them beside the button
+   that turns the page, so that nothing moves when one comes */
+.card-why { min-height: 4.8rem; font-size: 0.8rem; line-height: 0.96rem; }
 .then { color: var(--ink-soft); font-size: 0.8rem; }
 .push { padding: 0 0.25rem; font-size: 0.7rem; font-weight: 700; line-height: 1.5; border: 2px dashed var(--edge); color: var(--ink-soft); background: none; }
 .push.on { border: 2px solid var(--accent); color: var(--page); background: var(--accent); }

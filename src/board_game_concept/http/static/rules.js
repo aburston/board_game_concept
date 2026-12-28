@@ -551,11 +551,13 @@ function renderCard(ui, options, index) {
                   : 'Press to go even onto your own' }));
   }
   const priced = costs && price && price.rules && price.rules[index];
-  if (priced || wrong) {
+  // an open card says it whole, beneath, and has the less room for a word
+  const word = !open && wrong ? wrong.word : null;
+  if (priced || word) {
     face.append(element('span', { class: 'card-end' },
       priced ? element('span', { class: 'rule-ticks small muted' },
         `${priced.test} + ${priced.act}`) : null,
-      wrong ? element('span', { class: 'warn-word' }, wrong.word) : null));
+      word ? element('span', { class: 'warn-word' }, word) : null));
   }
   const press = () => onOpen(open ? null : { index, side: null }, card);
   face.addEventListener('click', (event) => {
@@ -628,7 +630,7 @@ function focusOf(entry, side, part) {
 
 /** The one card that is open: `head`, the card itself, and as `rows` its
     sentence, the tray of whichever half was chosen, its numbers, and what
-    else may be done with it. */
+    else may be done with it; and as `foot` what is wrong with it. */
 export function renderOpenCard(ui, options) {
   const { element, button } = ui;
   const { vocabulary, rules, price, open, onOpen } = options;
@@ -648,10 +650,12 @@ export function renderOpenCard(ui, options) {
     }
   }
   const wrong = warningOf(rules, price, index);
-  if (wrong) {
-    rows.push(element('p', { class: 'notice small card-warning' },
-      `${sentenceOf(wrong.why)} ${wrong.mend}.`));
-  }
+  // it comes with the price, after a card is changed, so it stands beneath the
+  // rows in room that is always kept for it: nothing about to be pressed moves
+  const foot = element('p', { class: 'card-why small' }, wrong
+    ? element('span', { class: 'card-warning' },
+      element('span', { class: 'warn-word' }, wrong.word),
+      ` ${sentenceOf(wrong.why)} ${wrong.mend}.`) : null);
   const halves = element('p', { class: 'card-halves' });
   for (const [side, word] of [['when', 'WHEN'], ['do', 'DO']]) {
     const out = open.side === side;
@@ -722,7 +726,7 @@ export function renderOpenCard(ui, options) {
       'aria-label': `take out rule ${number}`,
       'data-focus': 'rule/remove' }));
   rows.push(tools);
-  return { head: renderCard(ui, options, index), rows };
+  return { head: renderCard(ui, options, index), rows, foot };
 }
 
 // how long a card is held over the button that turns the page before it does

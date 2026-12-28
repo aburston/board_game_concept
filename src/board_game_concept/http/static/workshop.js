@@ -679,9 +679,9 @@ function renderType(type) {
 /** One card, with everything that can be changed of it. */
 function renderOpenCard(type) {
   const { level } = state.campaign;
-  const { head, rows } = rules.renderOpenCard(ui, cardOptions(type));
+  const { head, rows, foot } = rules.renderOpenCard(ui, cardOptions(type));
   return renderOver('changing', head, rows,
-                    { focus: `card/${level.open.index}` });
+                    { foot, focus: `card/${level.open.index}` });
 }
 
 function renderName(type) {

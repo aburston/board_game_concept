@@ -69,6 +69,11 @@ A type with no compute runs no cards, and does not report.
 more, as that is the thing to mend first; then `never`, `late`, `unheard` and `ignored`, in that order. More
 than one would not fit on a card at 360 wide.
 
+**Why is said beneath an open card, in room always kept for it.** A warning comes with
+the price, a moment after an edit. Among the card's controls it would move whatever
+was about to be pressed; it stands beside the button that turns the page instead, and
+nothing moves. The word stands there with it, as an open card has the less room.
+
 **The words.** At the end of the card's face, beneath its ticks where those are shown:
 **never**, **too late**, **unheard** and **ignored**. Opened:
 
