@@ -103,7 +103,7 @@ def _account_store_factory(base_path, backend=None, account_store=None):
 
 
 def create_app(base_path=None, backend=None, account_store=None,
-               multiplayer=True):
+               multiplayer=True, one_player=False):
     """A Flask app configured for a games directory.
 
     `base_path` is what `YamlGameRepository`/`SqliteGameRepository` take:
@@ -118,7 +118,9 @@ def create_app(base_path=None, backend=None, account_store=None,
 
     `multiplayer` is whether players are offered games against one another,
     which is said to whoever asks who they are. It is what an interface shows
-    and not a permission: the routes are the same either way.
+    and not a permission: the routes are the same either way. `one_player` is
+    whether it is ever only one player's, signed in for them, who is then not
+    shown a name or a way to sign out; it too is only what is shown.
     """
     # `static_folder` is the directory beside this module; Flask serves it
     # at `/static` and refuses a path that climbs out of it. Everything under
@@ -128,6 +130,7 @@ def create_app(base_path=None, backend=None, account_store=None,
     app.config['BASE_PATH'] = base_path or deployment.default_base_path()
     app.config['BACKEND'] = backend
     app.config['MULTIPLAYER'] = bool(multiplayer)
+    app.config['ONE_PLAYER'] = bool(one_player)
     app.config['ACCOUNT_STORE_FACTORY'] = _account_store_factory(
         app.config['BASE_PATH'], backend, account_store)
 

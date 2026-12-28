@@ -553,7 +553,9 @@ A level is one screen:
   the level before, so nothing you change on one reaches another. **+** adds a
   type, or brings in a copy of one from Workshop with the C its cards became.
   **Costs** lists what everything in the language costs, and **Machine code**
-  shows what your program compiled to. `Tab` leaves the editor.
+  shows what your program compiled to. **A−** and **A+** make the text smaller and
+  larger, down to a size that shows twice as much, and your browser remembers it.
+  `Tab` leaves the editor.
 * **Hint** says what the level teaches, and what its stars ask.
 
 Nothing here scrolls, but for the text of a program within its editor. Where the workshop holds more than there is room for, a

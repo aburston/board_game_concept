@@ -550,9 +550,9 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 
 /* a program: its text over a copy of itself, which wraps as it does and holds
    each line's number and cost beside the line. The two scroll as one */
-.code-sheet { min-width: 0; overflow: auto; border: 2px solid var(--edge); background: var(--page); font-size: 0.9rem; }
+.code-sheet { min-width: 0; overflow: auto; border: 2px solid var(--edge); background: var(--page); font-size: var(--code-size, 0.9rem); }
 .code-sheet:focus-within { border-color: var(--accent); }
-.code-page { position: relative; display: grid; min-height: 100%; --beside: 9ch; font-family: var(--mono); line-height: 1.45; }
+.code-page { position: relative; display: grid; min-height: 100%; --beside: 9ch; font-family: var(--mono); line-height: var(--code-line, 1.45); }
 .code-page > * { grid-area: 1 / 1; min-width: 0; }
 .code-line { position: relative; padding: 0 0.4rem 0 calc(var(--beside) + 0.5rem); }
 .code-row { display: block; visibility: hidden; }
@@ -789,6 +789,10 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .type-name .name { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .type-name > .small { white-space: nowrap; }
 .type-name > button { margin-left: auto; }
+.type-name > .text-sizes { flex: none; margin-left: auto; display: flex; gap: 0.35rem; }
+.type-name > .text-sizes + button { flex: none; margin-left: 0; }
+.text-sizes button { min-width: 2.3rem; padding-inline: 0.3rem; }
+.text-sizes .less { font-size: 0.72rem; }
 .looks form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
 .shop .looks form label > input { margin-bottom: 0; }
 .looks label.symbol input { width: 3rem; }

@@ -55,6 +55,8 @@ def test_the_token_opens_the_campaign_of_an_ordinary_player(home):
     assert who['must_change_password'] is False
     # the app is the campaign alone, which the page is told here
     assert who['multiplayer'] is False
+    # and that there is nobody else to sign in as
+    assert who['one_player'] is True
     assert get(url, 'campaign', token, key).status_code == 200
 
 

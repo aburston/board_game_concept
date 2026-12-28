@@ -595,14 +595,15 @@ function renderCoded(type) {
         + 'back when struck. Give it a point of compute to give it a program.')];
   }
   const { pages } = level;
-  const { sheet, verdict } = renderCodeEditor({
+  const { sheet, verdict, sizes } = renderCodeEditor({
+    sized: true,
     text: type.program, compute: type.compute, most: army.most,
     label: `the program of ${name}`,
     held: pages[`code/${name}`] || (pages[`code/${name}`] = {}),
     attributes: { 'data-focus': 'code', 'data-type': name },
     onText: (text) => write(name, text), onLeave: doneWriting,
   });
-  return [renderName(type), figures, sheet,
+  return [renderName(type, sizes), figures, sheet,
     element('div', { class: 'code-foot' }, verdict,
       element('span', { class: 'code-tools' },
         button('Costs', opener('costs'), { class: 'small',
@@ -684,12 +685,12 @@ function renderOpenCard(type) {
                     { foot, focus: `card/${level.open.index}` });
 }
 
-function renderName(type) {
+function renderName(type, sizes) {
   const { level } = state.campaign;
   const many = deployed(type.name).length;
   return element('div', { class: 'type-name' }, spritePicture(type.sprite),
     element('strong', { class: 'name' }, type.name),
-    element('span', { class: 'small muted' }, `×${many}`),
+    element('span', { class: 'small muted' }, `×${many}`), sizes || null,
     button('Edit', () => {
       level.looks = { name: type.family, symbol: type.symbol };
       opener('looks')();

@@ -56,7 +56,7 @@ pytestmark = pytest.mark.skipif(
 def _served(request, tmp_path):
     """A deployment served on a local port: `(app, base url, base path)`."""
     app = create_app(base_path=str(tmp_path), backend=DEFAULT_BACKEND,
-                     multiplayer=getattr(request, 'param', True))
+                     **getattr(request, 'param', {}))
     server = make_server('127.0.0.1', 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -308,7 +308,9 @@ def test_a_save_is_chosen_and_settings_opened_over_anything(
              shots=os.environ.get('WALK_SHOTS'))
 
 
-@pytest.mark.parametrize('served', [False], indirect=True)
+@pytest.mark.parametrize(
+    'served', [{'multiplayer': False, 'one_player': True}], indirect=True,
+    ids=['the app'])
 def test_a_server_that_offers_no_multiplayer_has_no_way_to_it(served):
     app, base, base_path = served
     having_finished(a_campaign(app, base_path, 'loner'))
@@ -722,6 +724,16 @@ def test_hacker_is_played_in_code(served, part, phone, keys, size):
              password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
              programs={name: the_program(name) for name in ('first', 'walk')},
              shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('phone, keys, size', [each[1:] for each in HACKING],
+                         ids=[each[0] for each in HACKING])
+def test_the_text_of_a_program_is_made_smaller(served, phone, keys, size):
+    app, base, base_path = served
+    make_player(app, 'typist')
+    run_walk('campaign_hacker', base=base, username='typist', part='sizes',
+             password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
+             programs={}, shots=os.environ.get('WALK_SHOTS'))
 
 
 @pytest.mark.parametrize('phone, size', [(None, (1280, 720)),

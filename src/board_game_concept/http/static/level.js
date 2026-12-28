@@ -937,10 +937,17 @@ function renderTop(brief) {
     }
     top.append(element('span', { class: 'level-name muted' }, brief.name));
   }
-  top.append(element('span', { class: 'level-who small' },
-    ...(state.account.multiplayer === false ? []
-      : [link('Multiplayer', '#/lobby', { class: 'to-lobby' }), ' · ']),
-    state.account.username, ' · ', signOutButton()), settingsButton());
+  const who = [];
+  if (state.account.multiplayer !== false) {
+    who.push(link('Multiplayer', '#/lobby', { class: 'to-lobby' }));
+  }
+  // where there is only ever one player there is nobody to name
+  if (!state.account.one_player) {
+    who.push(...(who.length ? [' · '] : []),
+             state.account.username, ' · ', signOutButton());
+  }
+  top.append(element('span', { class: 'level-who small' }, ...who),
+             settingsButton());
   return top;
 }
 

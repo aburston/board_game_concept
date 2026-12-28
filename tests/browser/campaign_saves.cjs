@@ -32,6 +32,11 @@ walk(async (page, args) => {
     check(await page.locator('.to-lobby, a[href="#/lobby"]').count() === 0
       && !/multiplayer/i.test(await page.locator('body').innerText()),
           `${what} leads to multiplayer`);
+    if (part === 'alone') {
+      check(await control('sign-out').count() === 0
+        && !(await page.locator('body').innerText()).includes(username),
+            `${what} names the one player, or offers to sign out`);
+    }
   };
 
   await signIn(page, base, username, password);

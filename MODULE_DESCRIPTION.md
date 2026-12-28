@@ -352,7 +352,8 @@ not know how it is drawn.
   passwords nobody knows. `MULTIPLAYER` is false, which `create_app` has
   `GET /accounts/current` tell the page, and the page then has no way to the
   lobby or a game: making it true is all it takes to offer them in the app
-  again. What the Android app under
+  again. `one_player` is said the same way, and has the page show no name and no
+  way to sign out. What the Android app under
   `android/` runs; it imports nothing from `cli/`, so neither `requests` nor
   `segno` has to be there.
 

@@ -18,9 +18,9 @@ async function signIn(page, base, username, password) {
   await page.getByLabel('Username').first().fill(username);
   await page.getByLabel('Password').first().fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  // a level on a phone has no room for it, and has it all the same
-  await page.locator('[data-focus="sign-out"]').first()
-    .waitFor({ state: 'attached' });
+  // the page's heading is there for an account and for nobody else, though a
+  // level has one of its own in its place
+  await page.locator('#chrome:not([hidden])').waitFor({ state: 'attached' });
 }
 
 /** Wait until settings is closed, and gone back over the step in the history

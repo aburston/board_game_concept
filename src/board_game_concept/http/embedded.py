@@ -9,7 +9,8 @@ without a phone.
 The app is one person's, so there is one player account, made the first time
 and signed in to every time. It is an ordinary player account: nothing about
 the server behaves differently for being in here, and there is no switch that
-turns signing in off. What the host has that a browser does not is the store
+turns signing in off. The page is told there is only the one, and shows no name
+and no way to sign out, as nobody could sign in again. What the host has that a browser does not is the store
 itself, which it mints a token from.
 
 Loopback keeps the network out and not the phone's other apps, and the
@@ -80,7 +81,8 @@ def start(home, port=PORT):
                 key = secrets.token_urlsafe(32)
                 app = _only_for(
                     key, create_app(base_path=home, backend=BACKEND,
-                                    multiplayer=MULTIPLAYER))
+                                    multiplayer=MULTIPLAYER,
+                                    one_player=True))
                 # the socket is handed over rather than named: given an
                 # address in use, `make_server` prints and exits the process,
                 # which here is the whole app

@@ -44,7 +44,9 @@ size. In Settings the choice would be two screens away from what it changes.
 
 **The page is not drawn again.** Pressing a button changes a property on the editor
 that is there. The caret, the undo of the textarea and what is not yet kept are left
-alone. The line at the top is found before the change and scrolled to after it, as
+alone. Pressed with
+a pointer, the keyboard stays in the program, so a phone's stays up. Reached with
+`Tab`, the editor has been left, and is drawn again as it is on any leaving. The line at the top is found before the change and scrolled to after it, as
 every line above it has another height.
 
 **The browser remembers it, not the save.** What can be read depends on the screen, so

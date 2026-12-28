@@ -254,10 +254,19 @@ async function main() {
     document.querySelectorAll('.to-lobby, a[href="#/lobby"]').length,
     /multiplayer/i.test(document.body.textContent)]), [0, false],
   `${what} leads to multiplayer`);
+  // there is only one player, who is not named and cannot sign out
+  const nobody = async (what) => assert.deepEqual(await page.evaluate(() => [
+    document.querySelectorAll('[data-focus="sign-out"]').length,
+    /sign out/i.test(document.body.textContent),
+    [...document.querySelectorAll('#whoami, .level-who')].map(
+      (node) => node.textContent).join('')]), [0, false, ''],
+  `${what} names a player or offers to sign out`);
   await alone('the map');
+  await nobody('the map');
   await touch(page, '[data-focus="level/basics-1"]');
   await at_('#/campaign/level/basics-1', 'the level');
   await alone('a level');
+  await nobody('a level');
   await touch(page, '[data-focus="settings"]');
   const isOpen = () => page.evaluate(
     () => document.getElementById('settings').open);
