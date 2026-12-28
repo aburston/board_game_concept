@@ -1525,8 +1525,8 @@ greyed out.
 Where a unit's trace is shown for a turn, the replay SHALL show the unit's
 program with what ran on that turn marked. In a campaign fight it SHALL show
 the rule list, each rule reading not reached, passed over, tried and passed
-on, acted on or halted here. In a multiplayer game it SHALL show the
-program's listing with the lines that ran marked. A mark SHALL be told by
+on, acted on or halted here. In a multiplayer game, and on a level of Hacker, it
+SHALL show the program's listing with the lines that ran marked. A mark SHALL be told by
 more than colour.
 
 #### Scenario: Why a campaign unit did what it did
@@ -1558,6 +1558,11 @@ more than colour.
 
 - **WHEN** a seat chooses one of its units in a game resolved before lines were recorded
 - **THEN** the listing is shown unmarked, saying the game was recorded before lines were kept
+
+#### Scenario: Code on a level of Hacker
+
+- **WHEN** an account chooses one of its units on a turn of a kept Hacker fight
+- **THEN** it reads the C the unit ran, as it was written, with the lines that ran on that turn marked
 
 ### Requirement: The Campaign Can Be Played From The Keyboard
 
@@ -1691,7 +1696,8 @@ place and size while the level is prepared, fought and studied.
 In a window at least 360 wide and 640 high, or at least 900 wide and 480
 high, a level and the map of levels SHALL each fit the window, and neither the
 page nor any part of it SHALL scroll in either direction, whatever is open and
-however many types, cards or levels there are. In a smaller window, or where
+however many types, cards or levels there are, save that the text of a program
+and its costs SHALL scroll up and down together within the editor. In a smaller window, or where
 enlarged text does not fit, the page SHALL scroll as a whole and nothing SHALL
 be cut off.
 
@@ -1719,6 +1725,11 @@ be cut off.
 
 - **WHEN** a level is opened in a window of 640 by 360
 - **THEN** the page scrolls as a whole, and everything on it can be reached
+
+#### Scenario: A long program on a level of Hacker
+
+- **WHEN** a program of 200 lines is edited in a window of 1280 by 720 or of 360 by 640
+- **THEN** its text scrolls within the editor with each line's cost beside it, and the page, the board and the fight button do not move
 
 ### Requirement: A Narrow Level Has Two Sides
 
