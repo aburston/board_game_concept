@@ -13,7 +13,7 @@ const { army, formation, hand, misfits, openLevel, skipped, turnedIn,
 
 walk(async (page, { base, username, password }) => {
   await signIn(page, base, username, password);
-  const { press, figure, square, control, putAway } = hand(page);
+  const { press, reach, figure, square, control, putAway } = hand(page);
   const notice = page.locator('.new-version');
   const name = () => said(page.locator('.type-name .name'));
   const names = async () => (await army(page)).types.map((type) => type.name);
@@ -161,6 +161,12 @@ walk(async (page, { base, username, password }) => {
   // --- renamed, every version is, and an edit straight after is not lost
   await page.route('**/campaign/**', slow);
   await press('looks');
+  // what is chosen in it is still chosen when an answer draws the screen again
+  await control('looks/name').selectText();
+  await page.evaluate(async () => (await import('/static/app.js')).set({}));
+  await page.keyboard.type('Dash');
+  check(await control('looks/name').inputValue() === 'Dash',
+        `typed over, the name is ${await control('looks/name').inputValue()}`);
   await control('looks/name').fill('Dasher');
   await press('looks/save');
   await putAway();
@@ -194,4 +200,33 @@ walk(async (page, { base, username, password }) => {
   check((await said(page.locator('.confirm-remove p').first()))
     === 'Remove Crab and its cards?', 'a type of one level is said otherwise');
   await page.unrouteAll();
+
+  // --- held down as the server's answer comes, a button does what it says
+  await openLevel(page, base, 3);
+  await reach('card/add');
+  const cards = await page.locator('.rule-card').count();
+  let answered;
+  const answer = new Promise((go) => { answered = go; });
+  const reading = new Promise((read) => {
+    page.route(/\/campaign\/army/, async (route) => {
+      if (route.request().method() === 'GET') {
+        read();
+        await answer;
+      }
+      await route.continue();
+    });
+  });
+  await press('health/lower');
+  await reading;
+  await control('card/add').hover();
+  await page.mouse.down();
+  const told = page.waitForResponse((each) => /\/campaign\/army/.test(each.url())
+    && each.request().method() === 'GET');
+  answered();
+  await (await told).finished();
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await page.locator(`.rule-card.open[data-card="${cards}"]`)
+    .waitFor({ timeout: 3000 })
+    .catch(() => check(false, 'a card added as an answer came is not open'));
 });

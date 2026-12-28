@@ -48,7 +48,9 @@ that type runs, by the name of a doctrine of `rule_program` or null for a type
 that does not think; `opens_with`, the `units` and `flag` it opens with;
 `reference`, the units and flag that win every star; and `budget`, for a
 level whose units are chosen from its types. A level with no budget gives the
-units it opens with, no more and no fewer, and has no target for points.
+units it opens with, no more and no fewer, and has no target for points. One
+of a single unit against another may have `explains: first attack`, and then
+the turn of the first blow is served with an account of what it did.
 """
 
 from pathlib import Path
