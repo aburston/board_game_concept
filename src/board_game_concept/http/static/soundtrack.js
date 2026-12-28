@@ -187,14 +187,13 @@ const isOver = (step) => step % STEPS_A_BEAT === 0 && (changes === null
 /** Play from the first note: another theme, or the same one again. */
 function startTheme(step, another) {
   if (another) {
-    theme = chosen === SHUFFLE ? deal(theme)
-      : themeOf(chosen);
+    theme = chosen === SHUFFLE ? deal(theme) : themeOf(chosen);
   }
   began = step;
   changes = null;
   const time = Math.max(stepTime(step), way.context.currentTime);
   freshVoices(time);
-  performance.mark(`music:theme:${theme.level}`, { startTime: pageTime(time) });
+  performance.mark(`music:theme:${theme.key}`, { startTime: pageTime(time) });
 }
 
 /** Begin on the beat the turns are being shown on, if any are. */
@@ -217,12 +216,12 @@ function fadeTo(value, seconds) {
 }
 
 /**
- * Say what music the screen that is up has: the number of a level, `SHUFFLE`,
- * or null for none. Asked at every draw, and where nothing has changed nothing
- * is done.
+ * Say what music the screen that is up has: the key of a level, `SHUFFLE`, or
+ * null for none. A level that has no theme is given the shuffle. Asked at every
+ * draw, and where nothing has changed nothing is done.
  */
 export function wantMusic(which) {
-  wanted = which;
+  wanted = which === null || themeOf(which) ? which : SHUFFLE;
   const { context } = audio() || {};
   if (!context || context.state !== 'running') return;
   if (wanted === null) {

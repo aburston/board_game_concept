@@ -39,7 +39,7 @@ def _app(tmp_path):
 # --- the names, and the one a type is given
 
 def test_there_are_at_least_sixteen_and_no_two_share_a_name():
-    assert len(SPRITES) >= 16
+    assert len(SPRITES) >= 64
     assert len(set(SPRITES)) == len(SPRITES)
 
 
@@ -64,8 +64,8 @@ def test_the_given_sprite_says_nothing_of_compute():
 def test_a_named_sprite_is_kept_and_an_unknown_one_refused():
     assert UnitType('R', 'R', 1, 1, 5, sprite='squid').sprite == 'squid'
     with pytest.raises(AssertionError) as refusal:
-        UnitType('R', 'R', 1, 1, 5, sprite='dragon')
-    assert 'dragon' in str(refusal.value)
+        UnitType('R', 'R', 1, 1, 5, sprite='unicorn')
+    assert 'unicorn' in str(refusal.value)
     assert all(name in str(refusal.value) for name in SPRITES)
 
 
@@ -133,9 +133,9 @@ def test_one_left_out_is_given_and_an_unknown_one_changes_nothing(app):
     _admin, ada, _bob = _seated(app)
     assert ada.perform(GAME, 1, _type()).status_code == 204
     assert _sprite_of(ada, 1, 'Raider') == 'fighter'
-    refused = ada.perform(GAME, 1, _type('dragon'))
+    refused = ada.perform(GAME, 1, _type('unicorn'))
     assert refused.status_code == 400
-    assert 'dragon' in refused.get_json()['error']
+    assert 'unicorn' in refused.get_json()['error']
     assert _sprite_of(ada, 1, 'Raider') == 'fighter'
 
 

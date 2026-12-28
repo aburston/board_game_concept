@@ -82,6 +82,35 @@ def test_no_two_are_the_same_shape(pictures):
                 f'{name} is the shape of {seen[shape]}')
 
 
+def test_any_two_differ_in_eight_pixels_whichever_frame_of_each(pictures):
+    shapes = [(name, re.sub(r'[^.]', '#', ''.join(rows)))
+              for name, picture in pictures.items()
+              for rows in picture['frames']]
+    for index, (name, one) in enumerate(shapes):
+        for its, other in shapes[index + 1:]:
+            apart = sum(a != b for a, b in zip(one, other))
+            assert name == its or apart >= 8, f'{name}, {its}: {apart}'
+
+
+def _light(colour):
+    parts = [int(colour[at:at + 2], 16) / 255 for at in (1, 3, 5)]
+    red, green, blue = (
+        part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4
+        for part in parts)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def test_the_most_of_each_can_be_seen_on_the_page(pictures):
+    """What stands out from the page by 3 to 1 is over half of a sprite."""
+    page = _light(_sheet_colour('--card')) + 0.05
+    for name, picture in pictures.items():
+        for rows in picture['frames']:
+            drawn = ''.join(rows).replace('.', '')
+            seen = sum((_light(picture['colours'][cell]) + 0.05) / page >= 3
+                       for cell in drawn)
+            assert seen * 2 > len(drawn), name
+
+
 def test_no_two_palettes_are_alike_or_use_a_players_colour(pictures):
     players = _players_colours()
     assert len(players) == 4

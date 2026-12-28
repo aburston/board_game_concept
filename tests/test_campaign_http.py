@@ -830,9 +830,9 @@ def test_a_type_is_added_by_its_sprite_alone_and_renamed(ada):
         'formation']['units']
     assert [(unit['type'], unit['sprite']) for unit in units] == \
         [('Nipper', 'ghost')]
-    refused = ada.put('/campaign/army/Nipper', {'sprite': 'dragon'})
+    refused = ada.put('/campaign/army/Nipper', {'sprite': 'unicorn'})
     assert refused.status_code == 400
-    assert refused.get_json() == {'error': 'there is no sprite called dragon'}
+    assert refused.get_json() == {'error': 'there is no sprite called unicorn'}
 
 
 def test_targets_stars_and_the_showing_are_served(ada):

@@ -240,25 +240,27 @@ function renderVersions(type) {
 
 /** Rows and the pages they take, remembered by `key` while the level is
     open. */
-function paged(key, rows, foot) {
+function paged(key, rows, { foot, find } = {}) {
   const { pages } = state.campaign.level;
+  const held = pages[key] || (pages[key] = {});
+  if (find) held.find = find;
   return renderPages(ui, {
-    rows: rows.filter(Boolean), foot,
-    held: pages[key] || (pages[key] = {}),
+    rows: rows.filter(Boolean), foot, held,
     onTurn: (page, count) => tell(`Page ${page} of ${count}`),
   });
 }
 
 /**
  * Something in the workshop's place: its `heading` and the button that puts
- * it away, over its rows. `focus` is where the keyboard goes then.
+ * it away, over its rows. `focus` is where the keyboard goes then, and `find`
+ * picks the row whose page it is opened at, if that is not the first.
  */
 export function renderOver(css, heading, rows, options) {
-  const { focus, away, says, foot } = options;
+  const { focus, away, says, foot, find } = options;
   return [element('div', { class: 'over-head' }, heading,
     button(says || 'CLOSE', () => putAway(focus), {
       class: 'primary put-away', 'data-focus': away || 'close' })),
-  element('div', { class: `over ${css}` }, paged('over', rows, foot))];
+  element('div', { class: `over ${css}` }, paged('over', rows, { foot, find }))];
 }
 
 /** What the workshop's place holds, whatever the level is doing. */
@@ -768,7 +770,10 @@ function renderLooks(type) {
     }, { class: 'danger small', 'data-focus': 'remove' })));
   }
   return renderOver('looks', element('strong', { class: 'name' }, type.name),
-                    rows, { focus: 'looks' });
+                    rows, { focus: 'looks',
+                            // the sprite it has is in sight
+                            find: (row) => row.dataset.focus
+                              === `sprite/${type.sprite}` });
 }
 
 /**

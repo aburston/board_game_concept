@@ -186,8 +186,8 @@ def test_the_music_and_the_turns_keep_together(served, part):
     listener = a_campaign(app, base_path, 'listener')
     listener.add_type(RUNNER, [FORWARD])
     if part == 'themes':
-        # every level may be opened, and the doctrines after them
-        having_said(listener, *range(1, campaigns.last_step() + 1))
+        # a level of every chapter may be opened
+        having_finished(listener)
     for gameno in ('stock', 'open'):
         authorise(app, gameno, 2, username='listener')
     run_walk('music', base=base, username='listener',

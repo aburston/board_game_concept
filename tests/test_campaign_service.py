@@ -1361,13 +1361,13 @@ def test_a_type_is_drawn_as_the_sprite_its_player_chose(campaign):
 
 
 def test_a_sprite_that_is_not_one_is_refused_and_nothing_changes(campaign):
-    with pytest.raises(GameError, match='no sprite called dragon'):
-        campaign.add_type(dict(RUNNER, sprite='dragon'))
+    with pytest.raises(GameError, match='no sprite called unicorn'):
+        campaign.add_type(dict(RUNNER, sprite='unicorn'))
     assert campaign.army() == []
     campaign.add_type(RUNNER, FORWARD)
     before = campaign.army()
-    with pytest.raises(GameError, match='no sprite called dragon'):
-        campaign.change_type('Runner', {'sprite': 'dragon', 'attack': 1})
+    with pytest.raises(GameError, match='no sprite called unicorn'):
+        campaign.change_type('Runner', {'sprite': 'unicorn', 'attack': 1})
     assert campaign.army() == before
 
 

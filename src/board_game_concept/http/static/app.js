@@ -413,12 +413,11 @@ function musicOf(name) {
   if (name === 'campaign') {
     if (state.account.kind === 'observer') return null;
     if (state.route.view !== 'level') return SHUFFLE;
-    // a level's theme is that of its place in its chapter, which is known
-    // once the campaign has been read
+    // which levels there are is known once the campaign has been read
     const { overview } = state.campaign;
     if (!overview) return null;
     const level = levelOf(overview, state.route.key);
-    return level ? level.level : SHUFFLE;
+    return level ? level.key : SHUFFLE;
   }
   return name === 'play' && state.game && state.game.outcome ? SHUFFLE : null;
 }
