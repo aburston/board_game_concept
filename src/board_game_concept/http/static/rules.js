@@ -145,6 +145,53 @@ export function goneSaid(vocabulary, part) {
   return squad.here ? null : `no ${part.squad} is on the board`;
 }
 
+// what the server may say is wrong with a card, as a word on it
+const WARNED = { never: 'never', late: 'too late', unheard: 'unheard',
+                 ignored: 'ignored' };
+
+/**
+ * What is wrong with a card, or null: the `word` it carries, `why` it does
+ * not work and what would `mend` it. Which card it is, and that it cannot
+ * work, are the server's to say, with the price of the cards.
+ */
+export function warningOf(rules, price, index) {
+  const warning = ((price && price.warnings) || []).find(
+    (each) => each.rule === index);
+  const rule = rules[index];
+  if (!warning || !rule || !WARNED[warning.kind]) return null;
+  const { kind } = warning;
+  const word = WARNED[kind];
+  if (kind === 'never' || kind === 'late') {
+    const above = rules[warning.above];
+    if (!above) return null;
+    const first = `card ${warning.above + 1}`;
+    const always = above.when.id === 'always' ? ' always' : '';
+    const mend = `Move this above card ${warning.above + 1}`;
+    if (kind === 'late') {
+      return { word, mend, why: `a unit in its place stops at ${first}, so `
+        + 'headquarters never hears that it is there' };
+    }
+    return { word, mend, why: above.do.id === 'order'
+      ? `${first}${always} orders ${squadSaid(above.do.squad)} first, so `
+        + 'this order is never given'
+      : `${first}${always} ends the turn first, so this is never reached` };
+  }
+  if (kind === 'unheard') {
+    const { squad } = rule.when;
+    return { word, why: `no ${squad} reports, so this is never so`,
+      mend: `Give the ${squad} "always, report to headquarters" as its `
+        + 'first card' };
+  }
+  const { squad } = rule.do;
+  const all = squad === EVERYONE;
+  return { word, why: `no ${all ? 'squad' : squad} does as it was told, so `
+    + 'nobody carries this out',
+    mend: `Give ${all ? 'a squad' : `the ${squad}`} "always, do as I was `
+      + 'told"' };
+}
+
+const sentenceOf = (said) => `${said[0].toUpperCase()}${said.slice(1)}.`;
+
 /** Whether a value is one this entry's argument may hold. */
 export function suits(entry, value) {
   const asks = entry && entry.asks;
@@ -468,6 +515,7 @@ function renderCard(ui, options, index) {
   const number = index + 1;
   const card = `card/${index}`;
   const { other, moveTo, remove, push: doPush } = handOf(options, index);
+  const wrong = warningOf(rules, price, index);
   const face = element('div', {
     class: `rule-card${open ? ' open' : ''}`, tabindex: '0',
     role: 'group', 'data-focus': card, 'data-card': index,
@@ -476,7 +524,7 @@ function renderCard(ui, options, index) {
       sentence(vocabulary, rule)}${['when', 'do'].map((side) => {
       const gone = goneSaid(vocabulary, rule[side]);
       return gone ? `; ${gone}` : '';
-    }).join('')}`,
+    }).join('')}${wrong ? `; ${wrong.word}: ${wrong.why}. ${wrong.mend}` : ''}`,
     'aria-keyshortcuts': 'Enter Alt+ArrowUp Alt+ArrowDown Delete',
   });
   if (!open) {
@@ -503,9 +551,13 @@ function renderCard(ui, options, index) {
                   : 'Press to go even onto your own' }));
   }
   const priced = costs && price && price.rules && price.rules[index];
-  if (priced) {
-    face.append(element('span', { class: 'rule-ticks small muted' },
-      `${priced.test} + ${priced.act}`));
+  // an open card says it whole, beneath, and has the less room for a word
+  const word = !open && wrong ? wrong.word : null;
+  if (priced || word) {
+    face.append(element('span', { class: 'card-end' },
+      priced ? element('span', { class: 'rule-ticks small muted' },
+        `${priced.test} + ${priced.act}`) : null,
+      word ? element('span', { class: 'warn-word' }, word) : null));
   }
   const press = () => onOpen(open ? null : { index, side: null }, card);
   face.addEventListener('click', (event) => {
@@ -578,10 +630,10 @@ function focusOf(entry, side, part) {
 
 /** The one card that is open: `head`, the card itself, and as `rows` its
     sentence, the tray of whichever half was chosen, its numbers, and what
-    else may be done with it. */
+    else may be done with it; and as `foot` what is wrong with it. */
 export function renderOpenCard(ui, options) {
   const { element, button } = ui;
-  const { vocabulary, rules, open, onOpen } = options;
+  const { vocabulary, rules, price, open, onOpen } = options;
   const { index } = open;
   const rule = rules[index];
   const number = index + 1;
@@ -597,6 +649,13 @@ export function renderOpenCard(ui, options) {
           ? 'this orders nobody.' : 'this is never so.'}`));
     }
   }
+  const wrong = warningOf(rules, price, index);
+  // it comes with the price, after a card is changed, so it stands beneath the
+  // rows in room that is always kept for it: nothing about to be pressed moves
+  const foot = element('p', { class: 'card-why small' }, wrong
+    ? element('span', { class: 'card-warning' },
+      element('span', { class: 'warn-word' }, wrong.word),
+      ` ${sentenceOf(wrong.why)} ${wrong.mend}.`) : null);
   const halves = element('p', { class: 'card-halves' });
   for (const [side, word] of [['when', 'WHEN'], ['do', 'DO']]) {
     const out = open.side === side;
@@ -667,7 +726,7 @@ export function renderOpenCard(ui, options) {
       'aria-label': `take out rule ${number}`,
       'data-focus': 'rule/remove' }));
   rows.push(tools);
-  return { head: renderCard(ui, options, index), rows };
+  return { head: renderCard(ui, options, index), rows, foot };
 }
 
 // how long a card is held over the button that turns the page before it does
