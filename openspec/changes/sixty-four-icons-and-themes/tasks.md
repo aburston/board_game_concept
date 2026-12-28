@@ -8,7 +8,7 @@ The three parts, 1–2, 3–4 and 5–7, do not depend on one another and can be
 - [x] 1.2 Draw the 16 creatures with two frames and a palette each, with their names in `domain/sprites.py`, and verify with `test_sprite_pictures.py`, the 3 to 1 contrast included
 - [x] 1.3 Draw the 16 machines, and verify the same way
 - [x] 1.4 Draw the 16 characters, and verify the same way and that there are 64
-- [ ] 1.5 Give the user a sheet of all 64 at the sizes of the board and the tray, redraw what they cannot recognise, and verify that they accept the names, which are then fixed
+- [x] 1.5 Give the user a sheet of all 64 at the sizes of the board and the tray, redraw what they cannot recognise, and verify that they accept the names, which are then fixed
 - [x] 1.6 Say 64 in place of sixteen in `README.md` (`GAME_RULES.md` gives no number), and verify that a definition naming no such sprite is refused with all 64 named, on both backends
 
 ## 2. Choosing among them
