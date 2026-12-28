@@ -9,7 +9,7 @@
 // gives it another look, turns the push on and off, starts from a stock
 // doctrine and removes a type once they have confirmed.
 
-const { walk, check, signIn, said, tabTo } = require('./walk.cjs');
+const { walk, check, signIn, signOut, said, tabTo } = require('./walk.cjs');
 const { army, formation, hand, kept, misfits, openLevel, same, sentences,
         turnedIn, until } = require('./level.cjs');
 
@@ -182,7 +182,7 @@ walk(async (page, { base, username, veteran, password }) => {
         'a type that cannot think is offered cards');
 
   // --- another player, with two levels won: a third type fills the army
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await signIn(page, base, veteran, password);
   await openLevel(page, base, 3);
   await press('tab/add');

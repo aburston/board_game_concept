@@ -23,6 +23,13 @@ async function signIn(page, base, username, password) {
   await page.locator('#chrome:not([hidden])').waitFor({ state: 'attached' });
 }
 
+/** Sign out, and wait until it is done: a page asked for before the server has
+    answered can still be signed in. */
+async function signOut(page) {
+  await page.locator('[data-focus="sign-out"]:visible').first().click();
+  await page.getByLabel('Username').first().waitFor();
+}
+
 /** Wait until settings is closed, and gone back over the step in the history
     that opening it took: that is not at once, and an address gone to before it
     is gone back from. */
@@ -138,4 +145,4 @@ function focused(page) {
     && document.activeElement.dataset.focus) || null);
 }
 
-module.exports = { settingsShut, walk, check, signIn, turnShown, said, tabTo, focused, dressed };
+module.exports = { settingsShut, walk, check, signIn, signOut, turnShown, said, tabTo, focused, dressed };

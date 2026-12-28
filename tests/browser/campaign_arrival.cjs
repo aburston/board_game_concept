@@ -8,7 +8,7 @@
 // level, without catching the back button, and a locked level says what opens
 // it. The map tells stars and locks in words as well as in pictures.
 
-const { walk, check, focused, signIn, said, tabTo } = require('./walk.cjs');
+const { walk, check, focused, signIn, signOut, said, tabTo } = require('./walk.cjs');
 const { until } = require('./level.cjs');
 
 walk(async (page, args) => {
@@ -17,7 +17,7 @@ walk(async (page, args) => {
     () => new URL(page.url()).hash === hash, `the address ${hash} (it is ${
       new URL(page.url()).hash})`);
   const out = async () => {
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await page.getByRole('button', { name: 'Sign in' }).waitFor();
   };
 

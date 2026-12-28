@@ -7,7 +7,7 @@
 // press shows the whole board. The board is where it was and as large before a fight,
 // through it, at its end and while it is studied.
 
-const { walk, check, signIn } = require('./walk.cjs');
+const { walk, check, signIn, signOut } = require('./walk.cjs');
 const { hand, openLevel, skipped, turnedIn } = require('./level.cjs');
 
 walk(async (page, { base, few, many, password }) => {
@@ -87,7 +87,7 @@ walk(async (page, { base, few, many, password }) => {
       await page.locator('.fight').waitFor();
       await same('back in the workshop');
     }
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await page.getByRole('button', { name: 'Sign in' }).waitFor();
   }
 });

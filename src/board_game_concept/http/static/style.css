@@ -747,8 +747,10 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 button[aria-disabled="true"] { opacity: 0.45; }
 
-/* a study has the most in its bar: its icons are above their words everywhere */
-.level-bar.studying button { flex-direction: column; gap: 0.1rem; font-size: 0.8rem; line-height: 1.1; padding: 0.3rem 0.5rem; }
+/* what shares its row with something that needs the width has its icon above its
+   word everywhere: the tools beside a level's line, a study's bar, which has the
+   most in it, the way out of an open card, and what turns a page */
+.level-bar .board-tools button, .level-bar.studying button, .shop .put-away, .turn-page { flex-direction: column; gap: 0.1rem; font-size: 0.8rem; line-height: 1.1; padding: 0.3rem 0.5rem; }
 .level-bar.studying .line button.small { padding: 0.05rem 0.5rem; font-size: 0.72rem; }
 
 /* an attack explained: a bubble beside the unit it is about, with a sum in it.

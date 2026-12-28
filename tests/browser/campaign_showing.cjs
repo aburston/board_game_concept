@@ -9,7 +9,7 @@
 // stalemate cut short and a draw, each with its reason, and what each offers
 // next with the keyboard already on it.
 
-const { walk, check, signIn, said, focused } = require('./walk.cjs');
+const { walk, check, signIn, signOut, said, focused } = require('./walk.cjs');
 const { hand, kept, openLevel, skipped, until } = require('./level.cjs');
 
 // writes down the page each time it shows another turn
@@ -194,7 +194,7 @@ walk(async (page, { base, username, loser, password }) => {
         'the workshop is not as it was left');
 
   // --- a loss, watched through, with one press to try again
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await signIn(page, base, loser, password);
   await openLevel(page, base, 2);
   await watch(page);
