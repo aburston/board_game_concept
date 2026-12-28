@@ -40,7 +40,7 @@ See `proposal.md` for why. What shapes the approach:
 
 | kind | names |
 | --- | --- |
-| creatures | spider, scorpion, snake, bat, bee, snail, jellyfish, mantis, shark, turtle, frog, owl, wolf, bull, unicorn, raven |
+| creatures | spider, scorpion, snake, bat, bee, snail, jellyfish, mantis, shark, turtle, frog, owl, wolf, bull, dragon, raven |
 | machines | rocket, drone, mech, cannon, jeep, submarine, helicopter, satellite, crane, train, bomber, glider, digger, mortar, radar, robot |
 | characters | knight, archer, wizard, ninja, viking, pirate, monk, giant, ogre, mummy, imp, golem, alien, astronaut, samurai, jester |
 

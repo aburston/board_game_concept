@@ -62,6 +62,6 @@ notes, and four bars alike. Hearing them is a task of its own, 4.11.
 
 ## 8. Together
 
-- [ ] 8.1 Add the changed requirements to `SPEC_COVERAGE.md` with the tests that hold them, and verify that each test exists
-- [ ] 8.2 Run the whole suite on both backends, browser walks included, and verify that it passes
-- [ ] 8.3 Build the Android app and drive it, and verify that a new sprite, a new theme and the dressed buttons are in it
+- [x] 8.1 Add the changed requirements to `SPEC_COVERAGE.md` with the tests that hold them, and verify that each test exists
+- [x] 8.2 Run the whole suite on both backends, browser walks included, and verify that it passes
+- [x] 8.3 Build the Android app and drive it, and verify that a new sprite, a new theme and the dressed buttons are in it
