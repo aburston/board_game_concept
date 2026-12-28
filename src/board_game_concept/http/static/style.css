@@ -829,6 +829,8 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .card-squad { position: relative; display: inline-flex; align-items: center; gap: 0.2rem; }
 .card-squad .sprite-picture { width: 33px; height: 22px; }
 .card-squad.gone .sprite-picture { opacity: 0.4; }
+/* as wide as the word is, whatever it is drawn in */
+.card-squad.gone { min-width: 1.9rem; justify-content: center; }
 .gone-word { position: absolute; inset: auto 0 0; text-align: center; line-height: 1.2; background: var(--page); font-size: 0.56rem; letter-spacing: -0.02em; }
 .not-here { padding: 0 0.2rem; font-size: 0.7rem; }
 .gone-word, .not-here { font-weight: 700; color: var(--warn); border: 1px dashed var(--warn); }
@@ -941,7 +943,8 @@ button[aria-disabled="true"] { opacity: 0.45; }
   /* a card that names a squad has as much as five things on it */
   .rule-card:has(.card-squad) .rule-icon { width: 24px; height: 24px; }
   .rule-card:has(.card-squad) .sprite-picture { width: 24px; height: 16px; }
-  .rule-card:has(.card-squad) .card-half { gap: 0.2rem; }
+  .rule-card:has(.card-squad) { gap: 0.15rem; padding-inline: 0.2rem; }
+  .rule-card:has(.card-squad) .card-half { gap: 0.15rem; padding-inline: 0.1rem; }
   .place-board { grid-template-columns: repeat(var(--squares), 1.35rem); grid-auto-rows: 1.35rem; }
   .rule-card:has(.card-squad) .rule-value:not(.word) { white-space: nowrap; }
   .tabs { gap: 4px; }
