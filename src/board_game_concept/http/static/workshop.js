@@ -451,8 +451,12 @@ function spriteTray(now, onChoose) {
 
 // --- a type
 
-/** Change some of a type: on the screen now, and kept when its turn comes. */
-function changeType(type, changes, focus) {
+/** Change some of a type: on the screen now, and kept when its turn comes.
+    What was pressed may have been drawn of an army read before this one, as
+    nothing is drawn while it is held down: it is the type there is now that is
+    changed. */
+function changeType(drawn, changes, focus) {
+  const type = typeOf(drawn.name) || drawn;
   const { formation, level, army } = state.campaign;
   const [first] = Object.keys(changes);
   const { name, family } = type;
