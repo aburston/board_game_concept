@@ -190,5 +190,5 @@ function watch(paged) {
 }
 
 window.addEventListener('resize', () => {
-  if (document.querySelector('.paged')) dividePages();
+  if (document.querySelector('.paged, [data-fits]')) dividePages();
 });

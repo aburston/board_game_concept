@@ -1,0 +1,26 @@
+# Level eight: the whole army.
+level: 8
+step: 8
+name: Flag Hunt, in C
+asks: A full army, and everything the language has.
+lesson: >-
+  There is nothing new to learn here, and nothing held back. Watch a lost fight
+  through and open a unit's code: the lines it ran that turn are marked. Short
+  programs win: compute you do not need is budget for another unit.
+targets: {ticks: 3400}
+solution:
+  types:
+    - {name: Bastion, symbol: B, attack: 4, health: 10, energy: 10, compute: 1, program: programs/sleep.c}
+    - {name: Lance, symbol: '!', attack: 5, health: 6, energy: 12, compute: 2, program: programs/hunt.c}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+    - [Lance, lance4, 5, 1]
+    - [Lance, lance5, 1, 1]
+    - [Lance, lance6, 6, 1]
+    - [Lance, lance7, 0, 1]
+    - [Lance, lance8, 7, 1]
+    - [Lance, lance9, 2, 0]
+  flag: bastion1

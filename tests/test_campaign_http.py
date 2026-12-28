@@ -152,6 +152,8 @@ def test_a_request_that_proves_no_account_is_refused(app):
                          ('post', '/campaign/army'),
                          ('get', '/campaign/steps/1'),
                          ('post', '/campaign/steps/1/fight'),
+                         ('get', '/campaign/steps/hacker-1/types'),
+                         ('put', '/campaign/steps/hacker-1/types/Runner'),
                          ('get', '/campaign/steps/1/fights/latest/turns')):
         answer = getattr(client, method)(path)
         assert answer.status_code == 401, path
@@ -893,7 +895,8 @@ def test_a_new_account_begins_at_basics(bea):
     assert [(chapter['name'], chapter['open'], len(chapter['levels']))
             for chapter in campaign['chapters']] == [
                 ('Basics', True, 8), ('Workshop', False, 8),
-                ('Command', False, 8), ('Freeplay', False, 16)]
+                ('Command', False, 8), ('Freeplay', False, 16),
+                ('Hacker', True, 8)]
     assert campaign['chapters'][1]['opened_by'] == {
         'key': 'basics-8', 'chapter': 'Basics', 'level': 8}
     assert campaign['chapters'][2]['opened_by'] == {
@@ -942,3 +945,72 @@ def test_a_basics_level_is_briefed_arranged_and_fought(bea):
         assert words in refused(bea.post(f'/campaign/steps/{refusal}/fight'))
     refused(bea.get('/campaign/steps/basics-9'), 404)
     refused(bea.get('/campaign/steps/doctrine-screen'), 404)
+
+
+# -------------------------------------------------------------- Hacker
+
+HACKER = '/campaign/steps/hacker-1'
+WALK = '#include <unit.h>\n\nint main(void) {\n    move(NORTH);\n}\n'
+
+
+def test_a_level_of_hacker_is_written_and_fought(app, bea):
+    army = bea.get(f'{HACKER}/types').get_json()['army']
+    assert (army['room'], army['most'], army['workshop']) == (1, 65536, [])
+    assert [held['name'] for held in army['types']] == ['Runner']
+    # a program is kept though it is broken, and the fight says where
+    broken = WALK.replace(';\n}', '\n}')
+    kept = bea.put(f'{HACKER}/types/Runner', {'program': broken})
+    assert kept.get_json()['type']['program'] == broken
+    refusal = "Runner: line 4: expected ';'"
+    formation = bea.get(f'{HACKER}/formation').get_json()['formation']
+    assert formation['refusal'] == refusal
+    assert refused(bea.post(f'{HACKER}/fight')) == refusal
+    bea.put(f'{HACKER}/types/Runner', {'program': WALK, 'health': 5})
+    fight = bea.post(f'{HACKER}/fight').get_json()['fight']
+    assert (fight['result'], fight['next']) == ('won', 'hacker-2')
+    turn = bea.get(f'{HACKER}/fights/latest/turns/2').get_json()['turn']
+    assert turn['traces'][0]['ran'] == [4]
+    program = bea.get(
+        f'{HACKER}/fights/latest/programs/Runner').get_json()['program']
+    assert program['program'] == WALK and 'rules' not in program
+    # and nobody else's
+    cal = Asking(app, make_player(app, 'cal'))
+    theirs = cal.get(f'{HACKER}/types').get_json()['army']['types'][0]
+    assert theirs['program'] != WALK and theirs['health'] == 4
+
+
+def test_a_level_of_hackers_types_come_and_go(ada):
+    ada.post('/campaign/army', dict(RUNNER, rules=RESTING))
+    assert 'allows 1 type' in refused(ada.post(f'{HACKER}/types', RUNNER))
+    assert ada.delete(f'{HACKER}/types/Runner').get_json() == {
+        'removed': 'Runner'}
+    offered = ada.get(f'{HACKER}/types').get_json()['army']
+    assert offered['types'] == []
+    assert [held['name'] for held in offered['workshop']] == ['Runner']
+    brought = ada.post(f'{HACKER}/types/from/Runner')
+    assert brought.status_code == 201
+    assert 'sleep 1 turn' in brought.get_json()['type']['program']
+    ada.delete(f'{HACKER}/types/Runner')
+    added = ada.post(f'{HACKER}/types', dict(RUNNER, program=WALK))
+    assert added.status_code == 201
+    assert added.get_json()['type']['program'] == WALK
+
+
+@pytest.mark.parametrize('method, path, body, status, match', [
+    ('get', 'steps/hacker-2/types', None, 400, 'level 1 of Hacker must be'),
+    ('get', 'steps/hacker-9/types', None, 404, 'no step'),
+    ('get', 'steps/basics-1/types', None, 400, 'no types of its own'),
+    ('put', 'steps/hacker-1/types/Nobody', {'health': 1}, 400, 'no type'),
+    ('put', 'steps/hacker-1/types/Runner', {'program': 4}, 400, 'is text'),
+    ('put', 'steps/hacker-1/types/Runner', {'program': 'x' * 70000}, 400,
+     '65,536'),
+    ('put', 'steps/hacker-1/types/Runner', None, 400, 'JSON object'),
+    ('post', 'steps/hacker-1/types/from/Lance', None, 400, 'no type'),
+    ('put', 'army/Runner', {'step': 'hacker-1'}, 400, 'types of its own'),
+])
+def test_what_a_level_of_hacker_refuses(bea, method, path, body, status,
+                                        match):
+    ask = getattr(bea, method)
+    answer = (ask(f'/campaign/{path}') if method == 'get'
+              else ask(f'/campaign/{path}', body))
+    assert match in refused(answer, status)

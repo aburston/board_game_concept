@@ -33,6 +33,14 @@ the level in.
 `freeplay/`, with no budget, types or targets: it is fought at the default
 budget with any number of types. The first half is the doctrines.
 
+**A level of Hacker** is a step fought in C, under `hacker/` with its programs
+under `hacker/programs/`. It has a `level`, `name`, `asks` and `lesson`, and
+names the `step` it repeats, which gives it its opponent, budget, number of
+types and targets for points and turns; `targets` is of `ticks` alone.
+`solution` is written as a reference is, with a `program` file for each type
+that thinks in place of its rules, and wins every star. The first level has
+`begins`: the types a player is given to start from.
+
 **A level of Basics** is fought with units the game gives. It has a step's
 name, `asks`, `lesson`, `targets` and `opponent`, and: `level`, its number;
 `new`, the stock `type` it adds to those of the level before and the `rules`
@@ -52,6 +60,7 @@ BASICS = ROOT / 'basics'
 STEPS = ROOT / 'steps'
 COMMAND = ROOT / 'command'
 FREEPLAY = ROOT / 'freeplay'
+HACKER = ROOT / 'hacker'
 DOCTRINES = ROOT / 'doctrines'
 
 
@@ -118,3 +127,13 @@ def freeplay_numbers():
 def read_freeplay(number):
     """One of Freeplay's harder levels as its file's content."""
     return _read(FREEPLAY / f'{int(number)}.yaml')
+
+
+def hacker_numbers():
+    """The numbers of the levels of Hacker the game ships, in order."""
+    return sorted(int(path.stem) for path in HACKER.glob('*.yaml'))
+
+
+def read_hacker(number):
+    """A level of Hacker as its file's content."""
+    return _read(HACKER / f'{int(number)}.yaml')

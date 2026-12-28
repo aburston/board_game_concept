@@ -208,18 +208,18 @@ line SHALL be readable with the briefing of a step that is open.
 - **WHEN** an account reads the briefing of a step it may fight
 - **THEN** it reads one line of at most sixty characters and the longer statement of what the step teaches
 
-### Requirement: The Campaign Has Four Chapters
+### Requirement: The Campaign Has Five Chapters
 
-A campaign SHALL be four chapters in a fixed order - Basics, Workshop, Command
-and Freeplay - each of levels numbered from one: sixteen in Freeplay and eight in
+A campaign SHALL be five chapters in a fixed order - Basics, Workshop, Command,
+Freeplay and Hacker - each of levels numbered from one: sixteen in Freeplay and eight in
 each of the others. Basics SHALL be the levels of
 `campaign-basics`, Workshop the eight steps, Command those of `campaign-command`,
-and Freeplay the sixteen doctrines. Every level SHALL have a key that no other has.
+Freeplay the sixteen doctrines, and Hacker those of `campaign-hacker`. Every level SHALL have a key that no other has.
 
 #### Scenario: Reading the campaign
 
 - **WHEN** an account reads its campaign
-- **THEN** it reads four chapters in order, each with its name and its levels, and whether each level is won, open or not yet open
+- **THEN** it reads five chapters in order, each with its name and its levels, and whether each level is won, open or not yet open
 
 #### Scenario: Two levels of one number
 
@@ -228,7 +228,7 @@ and Freeplay the sixteen doctrines. Every level SHALL have a key that no other h
 
 ### Requirement: An Opponent Does Not Step Onto Its Own
 
-No opponent the campaign ships, in any of its four chapters, SHALL order a
+No opponent the campaign ships, in any of its chapters, SHALL order a
 unit onto a square where another of its own units stood when the turn began.
 Two of its units ordered into the same empty square are not held to this.
 

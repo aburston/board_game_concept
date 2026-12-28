@@ -23,6 +23,7 @@ import { isCovered } from './covered.js';
 import { renderBoard, describeUnit } from './board.js';
 import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
+import { isWriting, readCosts } from './program-editor.js';
 import { faceOf } from './rules.js';
 import { dividePages } from './pages.js';
 import { play as playSound } from './sound.js';
@@ -56,7 +57,8 @@ export function freshLevel() {
     picked: null,       // the unit of the formation that is picked up
     cursor: { x: 3, y: 6 },
     // what has the workshop's place, if anything has: `icons`, `hint`,
-    // `card`, `looks`, `sprites`, `stock`, `c` or `machine`
+    // `card`, `looks`, `sprites`, `stock`, `c` or `machine`, and on a level of
+    // Hacker `numbers`, `costs` or `words`
     over: null,
     under: null,        // what had it before the hint
     from: null,         // the side it was opened from
@@ -82,6 +84,19 @@ export function freshLevel() {
 
 const here = () => state.campaign.level;
 
+/** Whether a level is one of Hacker, whose types are its own and run C. */
+export const isInCode = (key) => String(key).startsWith('hacker-');
+
+/** The types a level is fought with, as an army is read. Those of a level of
+    Hacker have no versions, no cards and no level but it that uses them. */
+async function readTypes(key) {
+  if (!isInCode(key)) return api.readArmy(key);
+  const { army } = await api.readOwnTypes(key);
+  return { army: { ...army, next_room: null, types: army.types.map((type) => ({
+    ...type, family: type.name, version: 1, used_in: [key], removed: false,
+    rules: [], price: null })) } };
+}
+
 /** The level's screen, if it is the one that is up. */
 function isUp(key) {
   return state.route.name === 'campaign' && state.route.view === 'level'
@@ -101,6 +116,10 @@ function hold(army, formation) {
   held.army = structuredClone(army);
   held.formation = structuredClone(formation);
   const level = here();
+  // what is typed and not yet kept is on the screen, and is not taken off it
+  const typed = draft && draft.key === level.key && held.army.types.find(
+    (type) => type.name === draft.who.name);
+  if (typed) typed.program = draft.text;
   const names = namesOffered();
   if (level.type && !names.includes(level.type)) closeOver();
   if (!names.includes(level.type)) {
@@ -119,7 +138,7 @@ function hold(army, formation) {
 async function readAgain(at) {
   const { key } = here();
   const [army, formation] = await Promise.all(
-    [api.readArmy(key), api.readFormation(key)]);
+    [readTypes(key), api.readFormation(key)]);
   await letGo();
   // something was changed while this was being read: it is read again later
   if (at !== changes || here().key !== key) return;
@@ -159,6 +178,8 @@ let changes = 0;
  * which a change before it may have made another version's.
  */
 export function change(key, send, show, focus, who = null) {
+  // what was typed before it is kept before it
+  keepDraft();
   if (show) show();
   changes += 1;
   const last = waiting[waiting.length - 1];
@@ -175,13 +196,67 @@ export function askOf(old, name) {
 }
 
 /** Whether everything that was changed is kept, once it is known. */
-export const settled = () => running || Promise.resolve(true);
+export const settled = () => {
+  keepDraft();
+  return running || Promise.resolve(true);
+};
+
+// --- a program being typed
+//
+// Its text is held here from the first key until the server has it, whatever is
+// drawn or read meanwhile, and is sent once typing pauses, or before anything
+// else is asked. Where the server does not answer it is held on to, and sent
+// with whatever is changed next.
+
+let draft = null;
+let resting = null;
+
+/** The text of a type's program as it now stands. */
+export function write(name, text) {
+  const type = state.campaign.army.types.find((each) => each.name === name);
+  if (!type) return;
+  type.program = text;
+  // what is being read is of before this
+  changes += 1;
+  draft = { key: here().key, who: { name }, text, sending: false };
+  window.clearTimeout(resting);
+  resting = window.setTimeout(keepDraft, 500);
+}
+
+function keepDraft() {
+  window.clearTimeout(resting);
+  if (!draft || draft.sending) return;
+  const sent = draft;
+  sent.sending = true;
+  change(null, async (who) => {
+    try {
+      await api.changeOwnType(sent.key, who.name, { program: sent.text });
+    } catch (error) {
+      sent.sending = false;
+      if (!error.unreachable && draft === sent) draft = null;
+      throw error;
+    }
+    if (draft === sent) draft = null;
+  }, null, null, sent.who);
+}
+
+/** The keyboard has left a program: it is kept, and the screen drawn again
+    whole, as some of it was not while it was being typed. */
+export function doneWriting() {
+  keepDraft();
+  if (!isWriting()) set({});
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) keepDraft();
+});
 
 /** Forget what waits to be kept: it was for a campaign that is not the one
     being played. */
 export function abandon() {
   waiting.length = 0;
   changes += 1;
+  draft = null;
 }
 
 async function keepAll() {
@@ -239,7 +314,7 @@ function notKept(error) {
 }
 
 window.addEventListener('beforeunload', (event) => {
-  if (sending || waiting.length) event.preventDefault();
+  if (sending || waiting.length || draft) event.preventDefault();
 });
 
 // --- opening a level, and leaving it
@@ -299,8 +374,9 @@ export async function loadLevel(key) {
       // changed while it was being read: read again, once that is kept
       await settled();
       at = changes;
-      read = await Promise.all([api.readArmy(key), api.readFormation(key),
-                                api.readVocabulary()]);
+      read = await Promise.all([readTypes(key), api.readFormation(key),
+                                api.readVocabulary(),
+                                isInCode(key) ? readCosts() : null]);
       await letGo();
     } while (at !== changes && isUp(key));
   }
@@ -500,7 +576,7 @@ async function tellResult(skipped) {
     const { key } = level;
     const [overview, briefing, vocabulary, army, formation] =
       await Promise.all([api.readCampaign(), api.readBriefing(key),
-                         api.readVocabulary(), api.readArmy(key),
+                         api.readVocabulary(), readTypes(key),
                          api.readFormation(key)]);
     // a fight begun since is not to be told by what is read here
     if (!isUp(key) || here().phase === 'showing') return;
@@ -693,7 +769,8 @@ function press(x, y) {
     level.picked = level.picked === own.name ? null : own.name;
     // what is open of this very type may stay so
     if (level.type !== own.type
-        || !['card', 'looks', 'c', 'machine'].includes(level.over)) closeOver();
+        || !['card', 'looks', 'c', 'machine', 'numbers', 'costs', 'words']
+          .includes(level.over)) closeOver();
     level.type = own.type;
     level.row = null;
     level.reading = null;
@@ -811,6 +888,8 @@ export function renderLevel() {
   }
   wrap.dataset.phase = level.phase;
   wrap.dataset.side = level.side;
+  wrap.dataset.key = key;
+  wrap.classList.toggle('in-code', isInCode(key));
   // it is only when it is flipped that a side turns in
   if (level.drawn && level.drawn !== level.side) wrap.classList.add('flipped');
   level.drawn = level.side;
@@ -819,6 +898,29 @@ export function renderLevel() {
   // once it is on the page, and before it is painted
   queueMicrotask(dividePages);
   return wrap;
+}
+
+/**
+ * Draw a level again but for its workshop, where a program is being typed, and
+ * say whether that could be done. It cannot where it is another level by now,
+ * or the workshop is to hold something else.
+ */
+export function redrawBeside(main) {
+  const held = state.campaign;
+  const level = held.level;
+  const now = main.querySelector('.level');
+  const area = now && now.querySelector('.code-text');
+  if (!area || state.route.name !== 'campaign' || state.route.view !== 'level'
+      || now.dataset.key !== state.route.key || level.phase !== 'building'
+      || level.over || level.reading || held.focus
+      || area.dataset.type !== level.type) return false;
+  const next = renderLevel();
+  if (!next.dataset.phase) return false;
+  for (const part of ['.level-top', '.stage', '.to-place', '.line',
+                      '.board-tools', '.bar-buttons']) {
+    now.querySelector(part).replaceWith(next.querySelector(part));
+  }
+  return true;
 }
 
 function renderTop(brief) {
@@ -962,13 +1064,13 @@ function renderResult(brief) {
   } else if (won) {
     const onward = link('TO THE MAP ▶', '#/campaign',
                         { class: 'onward', 'data-focus': 'onward' });
-    // to the rest of Freeplay, wherever else the player has got to
+    // to the rest of Freeplay, or to Hacker, wherever else the player has
+    // got to
     onward.addEventListener('click', () => {
-      const { chapters } = state.campaign.overview;
-      const last = chapters[chapters.length - 1];
-      if (last.levels.some((level) => level.key === brief.key)) {
-        state.campaign.map.next = last.key;
-      }
+      const chapter = state.campaign.overview.chapters.find(
+        (each) => ['freeplay', 'hacker'].includes(each.key)
+          && each.levels.some((level) => level.key === brief.key));
+      if (chapter) state.campaign.map.next = chapter.key;
     });
     row.append(onward);
   } else {

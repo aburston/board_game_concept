@@ -293,3 +293,15 @@ def past_workshop(campaign, command=0):
         document['steps'].setdefault(level.key, {}).update(fought=1, won=1)
     campaign.store.write(campaign.account_id, document)
     return campaign
+
+
+def past_hacker(campaign, levels):
+    """Say a campaign has won so many levels of Hacker, without the fights.
+    Each holds what the first is given, or what was made of it."""
+    from board_game_concept.service.campaign import hacker_levels
+
+    document = campaign.read()
+    for level in hacker_levels()[:levels]:
+        document['steps'].setdefault(level.key, {}).update(fought=1, won=1)
+    campaign.store.write(campaign.account_id, document)
+    return campaign

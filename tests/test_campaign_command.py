@@ -54,16 +54,16 @@ def open_(campaign, prefix):
 
 # ------------------------------------------------------- what opens what
 
-def test_a_campaign_is_four_chapters_in_order(campaign):
+def test_a_campaign_is_five_chapters_in_order(campaign):
     chapters = campaign.overview()['chapters']
     assert [chapter['name'] for chapter in chapters] == [
-        'Basics', 'Workshop', 'Command', 'Freeplay']
+        'Basics', 'Workshop', 'Command', 'Freeplay', 'Hacker']
     assert [[level['level'] for level in chapter['levels']]
             for chapter in chapters] == [
-        list(range(1, 9))] * 3 + [list(range(1, 17))]
+        list(range(1, 9))] * 3 + [list(range(1, 17)), list(range(1, 9))]
     keys = [level['key'] for chapter in chapters
             for level in chapter['levels']]
-    assert len(set(keys)) == len(keys) == 40
+    assert len(set(keys)) == len(keys) == 48
 
 
 def test_the_last_of_workshop_opens_command_and_half_of_freeplay(tmp_path):

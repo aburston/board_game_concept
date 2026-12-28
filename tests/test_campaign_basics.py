@@ -407,7 +407,7 @@ def test_what_follows_a_win(tmp_path):
     assert last['next'] == 'command-1' and last['finished']
     overview = campaign.overview()
     assert overview['arrive'] == 'command-1'
-    assert [chapter['open'] for chapter in overview['chapters']] == [True] * 4
+    assert [chapter['open'] for chapter in overview['chapters']] == [True] * 5
     # Freeplay is beaten in any order, and opens nothing
     fight = campaign.fight('doctrine-bulwark')
     assert fight['next'] is None and fight['step'] is None

@@ -1,0 +1,21 @@
+# Level four: one that stays and some that go.
+level: 4
+step: 4
+name: The Raid, in C
+asks: They are coming for your flag. Keep it off their path.
+lesson: >-
+  Give the flag to a type of its own whose whole program is sleep(MAX_SLEEP). It
+  wakes when it is struck, strikes back all the same, and costs 2 ticks to think.
+  Or write one program for both: has_flag() is true for the one that carries it.
+  A line you have written twice can be a function, or a #define.
+targets: {ticks: 1100}
+solution:
+  types:
+    - {name: Bastion, symbol: B, attack: 4, health: 10, energy: 10, compute: 1, program: programs/sleep.c}
+    - {name: Lance, symbol: '!', attack: 5, health: 6, energy: 12, compute: 2, program: programs/hunt.c}
+  units:
+    - [Bastion, bastion1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+    - [Lance, lance3, 2, 1]
+  flag: bastion1

@@ -131,7 +131,7 @@ Command is won.
 #### Scenario: Beginning a second game
 
 - **WHEN** a player chooses an empty save
-- **THEN** the first level of Basics is shown, no other level is open and the army is empty
+- **THEN** the first level of Basics is shown, no other level but the first of Hacker is open and the army is empty
 
 #### Scenario: Changing back
 
@@ -154,7 +154,7 @@ and the player where they are.
 #### Scenario: Starting again
 
 - **WHEN** a player who has reached Freeplay clears the save they are playing from settings
-- **THEN** the first level of Basics is shown, every other level is locked, and there are no stars, types or kept fights
+- **THEN** the first level of Basics is shown, every other level but the first of Hacker is locked, and there are no stars, types, programs or kept fights
 
 #### Scenario: Clearing another save
 

@@ -9,10 +9,11 @@
 import * as api from './api.js';
 import { state, set, say, refuse, tell, element, button } from './app.js';
 import { budgetBlocks, statisticRows } from './blocks.js';
-import { askOf, change, closeOver, dragging, openOver, putAway, renderHint,
-         renderNewIcons } from './level.js';
+import { askOf, change, closeOver, doneWriting, dragging, isInCode, openOver,
+         putAway, renderHint, renderNewIcons, write } from './level.js';
 import { pagerOf, renderPages } from './pages.js';
 import { renderProgramRun, renderTraceDetail } from './play.js';
+import { checkOf, renderCodeEditor, renderCostRows } from './program-editor.js';
 import * as rules from './rules.js';
 import { SPRITES, STATISTICS, ruleIcon, spritePicture, statisticIcon }
   from './sprites.js';
@@ -35,6 +36,8 @@ export const typesHere = () => state.campaign.briefing.given
 
 const typeOf = (name) => typesHere().find(
   (type) => type.name === name);
+
+const inCode = () => isInCode(state.campaign.level.key);
 
 const deployed = (name) => state.campaign.formation.units.filter(
   (unit) => unit.type === name);
@@ -115,6 +118,10 @@ function goOnAs(level, old, name) {
 
 /** Send a change of a type, and hear whether it made a version. */
 async function sendChange(level, who, changes) {
+  if (isInCode(who.step)) {
+    await api.changeOwnType(who.step, who.name, changes);
+    return;
+  }
   const { type: held } = await api.changeCampaignType(
     who.name, changes, who.step, who.exact);
   if (!held.kept_by) return;
@@ -299,8 +306,14 @@ function renderOpened(type) {
     case 'icons': return renderNewIcons();
     case 'hint': return renderHint();
     case 'sprites': return renderOver('new-type',
-      element('h2', {}, 'A new type'), [spriteTray(null, addType)],
+      element('h2', {}, 'A new type'), [renderToBringIn(),
+                                        spriteTray(null, addType)],
       { focus: 'tab/add' });
+    case 'numbers': return type && renderNumbers(type);
+    case 'costs': return renderOver('costs-read',
+      element('h2', {}, 'What code costs'), renderCostRows(state.costs),
+      { focus: 'code/costs' });
+    case 'words': return type && renderWords(type);
     case 'looks': return type && renderLooks(type);
     case 'stock': return type && renderStock(type);
     case 'card': return type && type.rules[level.open.index]
@@ -363,6 +376,9 @@ function renderTabs() {
   if (army.next_room) {
     row.append(element('span', { class: 'small muted army-full' },
       `Level ${army.next_room} makes room for another type.`));
+  } else if (inCode() && army.types.length >= army.room) {
+    row.append(element('span', { class: 'small muted army-full' },
+      `This level allows ${army.room} type${army.room === 1 ? '' : 's'}.`));
   } else if (army.types.length) {
     row.append(button('+ TYPE', () => {
       openOver('sprites');
@@ -378,17 +394,41 @@ function renderTabs() {
 /** Every sprite, to begin the first type with. */
 function renderSprites() {
   return paged('sprites', [
+    renderToBringIn(),
     element('p', { class: 'small muted' }, 'Choose how it looks.'),
     spriteTray(null, addType)]);
 }
 
-function addType(sprite) {
+/** The types of the army that a level of Hacker can be given a copy of. */
+function renderToBringIn() {
+  const { army, level } = state.campaign;
+  if (!inCode() || !army.workshop.length) return null;
+  return element('div', { class: 'bring-in' },
+    element('p', { class: 'small muted', 'data-row': '', 'data-heads': '' },
+            'Bring one in from Workshop, with its cards as C, or begin another.'),
+    ...army.workshop.map(({ name, sprite, cost }) => button(
+      [spritePicture(sprite), element('span', {}, name),
+       element('span', { class: 'small muted' }, `${cost} points`)],
+      () => makeType(() => api.bringIn(level.key, name)),
+      { class: 'bring', 'data-row': '', 'data-focus': `bring/${name}`,
+        'aria-label': `bring in ${name}` })));
+}
+
+const addType = (sprite) => {
+  const { key } = state.campaign.level;
+  const design = { ...START, sprite };
+  makeType(() => (inCode() ? api.addOwnType(key, design)
+    : api.addCampaignType(design)));
+};
+
+/** Have a type made, and put it in the workshop. */
+function makeType(send) {
   const { level } = state.campaign;
   if (level.making) return;
   level.making = true;
   change(null, async () => {
     try {
-      const made = await api.addCampaignType({ ...START, sprite });
+      const made = await send();
       choose(made.type.name);
     } finally {
       level.making = false;
@@ -518,14 +558,79 @@ const opener = (what, focus) => () => {
   set({});
 };
 
-function renderType(type) {
-  const { level, vocabulary } = state.campaign;
-  const { name } = type;
+function renderStatistics(type) {
   const statistics = element('div', { class: 'stats' });
   for (const statistic of Object.keys(STATISTICS)) {
     statistics.append(renderStatistic(type, statistic));
   }
-  const rows = [statistics, renderBudget()];
+  return statistics;
+}
+
+/**
+ * A type of a level of Hacker: its figures, which open to be changed, and the
+ * rest of the workshop for its program.
+ */
+function renderCoded(type) {
+  const { formation, level, army } = state.campaign;
+  const { name } = type;
+  const left = formation.budget - formation.cost;
+  const figures = button(Object.keys(STATISTICS).map((statistic) => (
+    element('span', { class: `figure-of ${statistic}` },
+            statisticIcon(statistic), String(type[statistic])))).concat(
+    element('span', { class: left < 0 ? 'left over' : 'left' },
+            left < 0 ? `${-left} over` : `${left} left`)),
+  opener('numbers'), { class: 'figures', 'data-focus': 'numbers',
+    title: 'Change these', 'aria-label': `change the numbers: ${
+      Object.entries(STATISTICS).map(([key, { word }]) => (
+        `${word.toLowerCase()} ${type[key]}`)).join(', ')}; ${
+      left < 0 ? `${-left} points over` : `${left} points left`}` });
+  if (type.compute < 1) {
+    return [renderName(type), figures,
+      element('p', { class: 'small muted no-controller' },
+        'With no compute it cannot think: it stands where it is and strikes '
+        + 'back when struck. Give it a point of compute to give it a program.')];
+  }
+  const { pages } = level;
+  const { sheet, verdict } = renderCodeEditor({
+    text: type.program, compute: type.compute, most: army.most,
+    label: `the program of ${name}`,
+    held: pages[`code/${name}`] || (pages[`code/${name}`] = {}),
+    attributes: { 'data-focus': 'code', 'data-type': name },
+    onText: (text) => write(name, text), onLeave: doneWriting,
+  });
+  return [renderName(type), figures, sheet,
+    element('div', { class: 'code-foot' }, verdict,
+      element('span', { class: 'code-tools' },
+        button('Costs', opener('costs'), { class: 'small',
+          'data-focus': 'code/costs',
+          'aria-label': 'what everything in the language costs' }),
+        button('Machine code', opener('words'), { class: 'small',
+          'data-focus': 'code/words',
+          'aria-label': `the machine code ${name}'s program compiled to` })))];
+}
+
+/** The figures of a type of a level of Hacker, to be changed. */
+const renderNumbers = (type) => renderOver('numbers',
+  element('strong', { class: 'name' }, type.name),
+  [renderStatistics(type), renderBudget()], { focus: 'numbers' });
+
+/** The machine code a program compiled to, or why there is none. */
+function renderWords(type) {
+  const check = checkOf(type.program);
+  return renderOver('listed',
+    element('strong', { class: 'name' }, `${type.name}: machine code`),
+    check && check.ok ? rules.renderMachine(ui, check.machine || '')
+      : [element('p', { class: 'small muted' }, check
+        ? `There is none until line ${check.line} is mended: ${check.message}.`
+        : 'It is being compiled. Close this and look again.')],
+    { focus: 'code/words' });
+}
+
+function renderType(type) {
+  if (inCode()) return renderCoded(type);
+  const { level, vocabulary } = state.campaign;
+  const { name } = type;
+  const rows = [renderStatistics(type), renderBudget()];
   const all = (foot) => [renderName(type), paged(`type/${name}`, rows, foot)];
   if (type.compute < 1) {
     rows.push(element('p', { class: 'small muted no-controller' },
@@ -632,10 +737,12 @@ function renderLooks(type) {
       element('p', {}, keep.length
         ? `${family}'s units will leave this level. ${capital(levelsOf(keep))} ${
           keep.length > 1 ? 'keep' : 'keeps'} them.`
-        : `Remove ${family} and its cards?`),
+        : `Remove ${family} and its ${inCode() ? 'code' : 'cards'}?`),
       element('p', {},
         button(`Remove ${family}`, () => {
-          change(null, (who) => api.removeCampaignType(who.name, who.step),
+          change(null, (who) => (isInCode(who.step)
+            ? api.removeOwnType(who.step, who.name)
+            : api.removeCampaignType(who.name, who.step)),
             () => {
               army.types = army.types.filter((each) => each.family !== family);
               closeOver();
@@ -897,13 +1004,22 @@ function renderStudied() {
   }
   if (trace && trace.told !== undefined) made.push(renderTold(record, trace));
   const cards = (fought && fought.rules) || [];
+  const coded = Boolean(fought && 'program' in fought);
   if (trace && trace.slept) {
     made.push(element('p', { class: 'notice small asleep' },
-      `It was asleep on turn ${record.turn}, so no card was tried.`));
+      `It was asleep on turn ${record.turn}, so ${coded
+        ? 'none of its code ran' : 'no card was tried'}.`));
   } else if (!trace && unit) {
     made.push(element('p', { class: 'small muted' }, record.turn === 1
       ? 'It is put in its place, and thinks from the next turn on.'
       : 'It did not think this turn.'));
+  }
+  if (coded) {
+    // what it ran is its code, and is shown as cards are
+    if (trace) {
+      made.push(renderProgramRun(record, trace), renderTraceDetail(trace));
+    }
+    return all();
   }
   if (cards.length) {
     made.push(rules.renderCardsRun(ui, vocabulary, cards, trace || null));

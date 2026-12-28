@@ -1,0 +1,22 @@
+# Level three: where am I, and where is the flag.
+#
+# The program written here takes the flag on every level from this one on.
+level: 3
+step: 3
+name: The Corner, in C
+asks: Work out the way from where you are to their flag.
+lesson: >-
+  pos() answers a unit's own square and enemy_flag() the flag's, each with an x
+  and a y. Take one from the other and you have how far to go; abs() drops the
+  sign and sign() keeps nothing else. map(x, y).kind is FRIEND where one of yours
+  stands: look before you step, or the two fight each other.
+targets: {ticks: 1300}
+solution:
+  types:
+    - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 0}
+    - {name: Lance, symbol: '!', attack: 5, health: 6, energy: 12, compute: 2, program: programs/hunt.c}
+  units:
+    - [Runner, runner1, 3, 0]
+    - [Lance, lance1, 3, 1]
+    - [Lance, lance2, 4, 1]
+  flag: runner1
