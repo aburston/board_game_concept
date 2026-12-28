@@ -546,7 +546,7 @@ A level is one screen:
   points you have left. Everything is kept as you change it.
 * **its cards** are its program. Each has two icons: when, and what to do. A
   unit does the first of its cards that it can, so their order is the program:
-  drag a card by its handle, or press `Alt` with `↑` or `↓`. **+ CARD** opens
+  drag a card by its handle, or press `Alt` with `↑` or `↓`. **CARD** opens
   the tray of icons you have unlocked, and a card pointed at is read out as a
   sentence. One meter shows how much of its thinking the type is using, and
   says when it is too much. **Costs** shows what each card costs, **Stock**
@@ -582,7 +582,7 @@ A level is one screen:
 * **Hint** says what the level teaches, and what its stars ask.
 
 Nothing here scrolls, but for the text of a program within its editor. Where the workshop holds more than there is room for, a
-button at its bottom turns the page: **1 of 3 ›**. To take a card to another
+button at its bottom turns the page: **1 of 3**. To take a card to another
 page, hold it over that button. What you open, such as a card, the hint or the
 C, fills the workshop until you press **CLOSE**. In a window less than 900 wide,
 such as a phone's, the screen has two sides: the board, with your types beneath

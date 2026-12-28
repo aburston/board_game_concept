@@ -267,6 +267,22 @@ async function main() {
   await at_('#/campaign/level/basics-1', 'the level');
   await alone('a level');
   await nobody('a level');
+  // what the page draws and plays by is in the app too
+  const [sprites, theme, bare] = await page.evaluate(async () => {
+    const { SPRITES } = await import('/static/sprites.js');
+    const { themeOf } = await import('/static/themes.js');
+    return [Object.keys(SPRITES).length, themeOf('basics-1').key,
+            [...document.querySelectorAll('button:not([data-bare])')]
+              .filter((node) => node.getClientRects().length
+                && !node.querySelector('.button-icon'))
+              .map((node) => node.textContent)];
+  });
+  assert.ok(sprites >= 64, `the app has ${sprites} sprites`);
+  assert.deepEqual(bare, [], 'buttons in the app have no icon');
+  await until(() => page.evaluate((key) => performance
+    .getEntriesByName(`music:theme:${key}`).length, theme),
+              `the level's own theme, ${theme}`);
+  say('the level has its own theme, and its buttons their icons');
   await touch(page, '[data-focus="settings"]');
   const isOpen = () => page.evaluate(
     () => document.getElementById('settings').open);
