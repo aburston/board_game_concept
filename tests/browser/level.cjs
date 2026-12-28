@@ -200,6 +200,42 @@ function hand(page, keys = false, finger = false) {
     check(false, `${entry.id} never came to ${words}`);
   }
 
+  /** Choose one of several that stay, and wait for it to be the one. */
+  async function chosen(focus) {
+    await press(focus);
+    await page.locator(`[data-focus="${focus}"][aria-pressed="true"]`)
+      .waitFor({ state: 'attached' });
+  }
+
+  /** Where an order sends: pressed on the card's board, or stepped to from
+      the keyboard. */
+  async function placed(side, place) {
+    if (place === undefined) return;
+    const wanted = [].concat(place);
+    const names = wanted.length === 1 ? ['row'] : ['column', 'row'];
+    if (!keys) {
+      await reach(`rule/${side}/row/more`);
+      await work(page.locator(
+        `[data-place="${[4].concat(wanted).slice(-2).join()}"]`));
+    }
+    for (const [at_, name] of names.entries()) {
+      const row = page.locator('.place-numbers .value-row', {
+        has: page.locator(`[data-focus="rule/${side}/${name}/more"]`) });
+      const now = async () => Number(await row.locator('.value-now')
+        .textContent());
+      if (keys) {
+        for (let was = await now(); was !== wanted[at_]; was = await now()) {
+          await press(`rule/${side}/${name}/${was < wanted[at_] ? 'more'
+                                                               : 'less'}`);
+          await until(async () => await now() !== was, `the ${name} moving`);
+        }
+      } else {
+        await until(async () => await now() === wanted[at_],
+                    `the ${name} pressed`);
+      }
+    }
+  }
+
   /** Add a card for a rule, from the tray's icons. */
   async function card(rule, vocabulary) {
     await putAway();
@@ -212,14 +248,20 @@ function hand(page, keys = false, finger = false) {
     await page.locator(`.rule-card.open[data-card="${before}"]`).waitFor();
     await press(`tray/${when.id}`);
     await press(`tray/${act.twin || act.id}`);
-    await page.locator('.tray').waitFor({ state: 'detached' });
+    await page.locator('.tray:not(.orders)').waitFor({ state: 'detached' });
     if (act.twin) {
       await press('rule/push');
       await page.locator('[data-focus="rule/push"][aria-pressed="true"]')
         .waitFor();
     }
-    await valued('when', rule.when.value, when);
-    await valued('do', rule.do.value, act);
+    for (const [side, entry] of [['when', when], ['do', act]]) {
+      const { squad, value, place } = rule[side];
+      if (squad) await chosen(`rule/${side}/squad/${squad}`);
+      if (entry.asks && entry.asks.kind === 'order') {
+        await chosen(`rule/${side}/order/${value}`);
+        await placed(side, place);
+      } else await valued(side, value, entry);
+    }
   }
 
   return { press, reach, putAway, square, setTo, figure, design, card, control };

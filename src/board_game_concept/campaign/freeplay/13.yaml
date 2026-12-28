@@ -1,0 +1,75 @@
+# Level 13 of Freeplay, open to an army that has won Command.
+#
+# A wall, a guard and a counterattack, each of which needs something kept back.
+level: 13
+name: The Reserve
+asks: Break the wall before the reserve comes.
+opponent:
+  name: The Reserve
+  doctrine: five Walls, a Heavy that guards, and two Troopers that a Captain holds back until turn 12 and then sends for the enemy flag, before a Keep that carries their own
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 16, compute: 1, program: programs/hold.c}
+    - {name: Captain, symbol: C, attack: 1, health: 6, energy: 5, compute: 6, program: programs/captain.c}
+    - {name: Trooper, symbol: t, attack: 5, health: 8, energy: 14, compute: 6, program: programs/trooper.c}
+    - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 1, 1]
+    - [Wall, wall2, 2, 1]
+    - [Wall, wall3, 3, 1]
+    - [Wall, wall4, 4, 1]
+    - [Wall, wall5, 5, 1]
+    - [Captain, captain1, 4, 0]
+    - [Trooper, trooper1, 2, 0]
+    - [Trooper, trooper2, 2, 2]
+    - [Heavy, heavy1, 6, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 11
+      rules:
+        - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 4}}
+        - {when: {id: fewer_left, squad: Lance, value: 2}, do: {id: order, squad: Spear, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: line, place: 2}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Spear
+      symbol: '|'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 0, 2]
+    - [Spear, spear1, 1, 2]
+    - [Lance, lance2, 2, 3]
+    - [Spear, spear2, 3, 1]
+    - [Lance, lance3, 4, 3]
+    - [Spear, spear3, 5, 1]
+    - [Lance, lance4, 6, 2]
+    - [Spear, spear4, 7, 2]
+  flag: post1

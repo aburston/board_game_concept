@@ -1,0 +1,91 @@
+# Level eight of Command: when the orders stop.
+#
+# Two Stalkers come looking for whoever hits lightest, which is the headquarters,
+# while its army is away at the far edge waiting to be told to go. If it falls
+# first they wait for ever. The flag is not on the headquarters here, or that
+# would be the end of it. What the level adds is noticing that nobody has spoken.
+level: 8
+name: Silence
+asks: Go on when nobody is left to give orders.
+lesson: >-
+  The Stalkers are after your headquarters, so let another unit carry the
+  flag. An order stands even when whoever gave it is gone, but no new one
+  will come. Give your soldiers a card above their orders: when I have heard
+  no order for 4 turns, step towards the enemy flag.
+budget: 290
+targets: {points: 234, turns: 14, ticks: 16500}
+types: 5
+opponent:
+  name: The Hunters
+  doctrine: two Stalkers that look for whoever gives the orders, and five Walls before a Keep that carries the flag, its sides open
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 16, compute: 1, program: programs/hold.c}
+    - {name: Stalker, symbol: S, attack: 5, health: 10, energy: 24, compute: 6, program: programs/stalker.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 3, 2]
+    - [Wall, wall2, 2, 2]
+    - [Wall, wall3, 4, 2]
+    - [Wall, wall4, 2, 1]
+    - [Wall, wall5, 4, 1]
+    - [Stalker, stalker1, 5, 2]
+    - [Stalker, stalker2, 6, 2]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 11
+      rules:
+        - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 8]}}
+        - {when: {id: formed_up, squad: Spear}, do: {id: order, squad: Spear, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [8, 8]}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Bastion
+      symbol: B
+      attack: 4
+      health: 10
+      energy: 12
+      compute: 1
+      rules:
+        - {when: {id: fought}, do: {id: hold}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 10
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: silence, value: 4}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Spear
+      symbol: '|'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 10
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: silence, value: 4}, do: {id: to_enemy_flag}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 5, 1]
+    - [Bastion, bastion1, 2, 2]
+    - [Lance, lance1, 0, 2]
+    - [Lance, lance2, 1, 1]
+    - [Spear, spear1, 3, 2]
+    - [Spear, spear2, 4, 2]
+    - [Spear, spear3, 5, 3]
+  flag: bastion1

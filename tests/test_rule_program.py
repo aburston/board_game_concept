@@ -53,12 +53,14 @@ def a_value(entry):
 
 def with_every_condition():
     return [rule(entry.id, 'hold', when_value=a_value(entry))
-            for entry in rules_of.CONDITIONS.values()]
+            for entry in rules_of.VOCABULARY
+            if entry.kind == rules_of.CONDITION]
 
 
 def with_every_action():
     return [rule('always', entry.id, do_value=a_value(entry))
-            for entry in rules_of.ACTIONS.values()]
+            for entry in rules_of.VOCABULARY
+            if entry.kind == rules_of.ACTION]
 
 
 def forced(made):
@@ -131,7 +133,11 @@ def test_the_vocabulary_is_the_published_table():
 def test_no_identifier_is_used_twice():
     ids = [entry.id for entry in rules_of.VOCABULARY]
     assert len(ids) == len(set(ids)) == len(PUBLISHED)
-    assert set(rules_of.CONDITIONS) | set(rules_of.ACTIONS) == set(ids)
+    # the cards of Command are a table of their own, and share no name either
+    commanding = [entry.id for entry in rules_of.COMMAND]
+    assert len(ids + commanding) == len(set(ids + commanding))
+    assert set(rules_of.CONDITIONS) | set(rules_of.ACTIONS) == set(
+        ids + commanding)
 
 
 def test_every_entry_is_unlocked_by_the_last_step():

@@ -233,7 +233,15 @@ export const playSave = (number) =>
 export const clearSave = (number, id) =>
   call('DELETE', `${SAVES}/${number}?save=${id}`, undefined, FIGHT_PATIENCE);
 
-export const readArmy = () => get('/campaign/army');
+// what a card costs may depend on who stands in the formation of the level it
+// is for, which is `step`
+const forStep = (path, step) => get(
+  `${path}?step=${encodeURIComponent(step)}`);
+
+export const readArmy = (step) => forStep('/campaign/army', step);
+
+// add the types this level offers ready made, in its formation
+export const takeReady = (key) => post(`${stepPath(key)}/ready`);
 
 export const addCampaignType = (design) => post('/campaign/army', design);
 
@@ -251,9 +259,10 @@ export const removeCampaignType = (name, step) =>
 
 // the C a type's rules became and the machine code that compiled to, each
 // read only when somebody opens it
-export const readTypeC = (name) => get(`${typePath(name)}/c`);
+export const readTypeC = (name, step) => forStep(`${typePath(name)}/c`, step);
 
-export const readTypeMachine = (name) => get(`${typePath(name)}/machine`);
+export const readTypeMachine = (name, step) =>
+  forStep(`${typePath(name)}/machine`, step);
 
 export const readVocabulary = () => get('/campaign/vocabulary');
 

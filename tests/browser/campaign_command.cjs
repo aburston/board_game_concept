@@ -1,0 +1,246 @@
+// The screens that are Command's own.
+//
+// `on`: from the last level of Workshop, won, through the first two of Command
+// with a finger, taking the headquarters and the soldier ready made.
+// `card`: a card that gives an order, built with a pointer, a finger or the
+// keyboard: who it is for, what they are to do, and a row or a square.
+// `study`: what stood for a unit on a turn, and who told it so.
+
+const { walk, check, said, signIn, tabTo } = require('./walk.cjs');
+const { army, formation, hand, kept, misfits, openLevel, sentences, skipped, turnedIn,
+        until } = require('./level.cjs');
+
+walk(async (page, { base, username, password, part, keys, phone, second,
+                    shots, size }) => {
+  if (size) await page.setViewportSize({ width: size[0], height: size[1] });
+  await signIn(page, base, username, password);
+  const { press, reach, putAway, square, card, control } = hand(
+    page, keys, phone === 'finger');
+  let shot = 0;
+  /** Nothing scrolls, on this page or any other of what is open. */
+  const fits = async (what) => {
+    const turner = page.locator('.turn-page:visible');
+    for (let many = 1, at = 1; at <= many; at += 1) {
+      await turnedIn(page);
+      const wrong = await page.evaluate(misfits);
+      check(!wrong.length, `${what}: ${wrong.slice(0, 6).join('; ')}`);
+      shot += 1;
+      if (shots) {
+        await page.screenshot({ path: `${shots}/${part}-${phone || (keys
+          ? 'keys' : 'mouse')}-${String(shot).padStart(2, '0')}.png` });
+      }
+      if (!(await turner.count())) return;
+      many = Number(/of (\d+)/.exec(await turner.innerText())[1]);
+      if (keys) {
+        await tabTo(page, turner, 'the pages');
+        await page.keyboard.press('Enter');
+      } else await turner.click();
+    }
+  };
+  /** Have a type in the workshop, whichever is there. */
+  const shown = async (name) => press(await control(`place/${name}`).isVisible()
+    ? `place/${name}` : await control(`tab/${name}`).count() ? `tab/${name}`
+      : 'tab');
+  const typesOf = async () => (await army(page)).types;
+
+  if (part === 'on') {
+    await press('save/1');
+    // the last of Workshop, whose army is there
+    await page.locator('.level-main').waitFor();
+    if (await control('icons/away').count()) await press('icons/away');
+    await press('fight');
+    check(await skipped(page) === 'You win', 'the last of Workshop is not won');
+    check((await said(control('onward'))).startsWith('NEXT LEVEL'),
+          'there is no level after it');
+    await press('onward');
+    await page.waitForURL(/level\/command-1$/);
+    await page.locator('.new-icons').waitFor();
+    check(await said(page.locator('.level-chapter')) === 'Command',
+          'it is not of Command');
+    for (const words of ['do as I was told', 'the order: hold']) {
+      check(await page.locator('.new-icons li:has(.rule-icon)', {
+        hasText: words }).count() === 1, `"${words}" is not shown as new`);
+    }
+    await fits('what is new');
+    await press('ready');
+    await until(async () => (await typesOf()).some(
+      (type) => type.name === 'Post'), 'the pair in the army');
+    await until(async () => (await formation(page, 'command-1')).units
+      .length === 4, 'the pair in the formation');
+    // offered no more, once what was taken has been read and drawn
+    await page.locator('.shop .ready').waitFor({ state: 'detached' });
+    await page.locator('.board .unit.mine').nth(3)
+      .waitFor({ state: 'attached' });
+    await fits('the level with the pair in it');
+    await press('fight');
+    check(await skipped(page) === 'You win', 'the pair does not win');
+    await fits('the end of it');
+    await press('onward');
+    await page.waitForURL(/level\/command-2$/);
+    await page.locator('.new-icons').waitFor();
+    await press('icons/away');
+    // what the level wants, on top of what the army has
+    const { vocabulary } = await page.evaluate(() => fetch(
+      '/campaign/vocabulary').then((answer) => answer.json()));
+    await press('place/Post');
+    for (let left = await page.locator('.rule-card').count(); left; left -= 1) {
+      await press('card/0');
+      await press('rule/remove');
+      await until(async () => await page.locator('.rule-card').count()
+        === left - 1, 'a card taken out');
+    }
+    for (const rule of second.rules) await card(rule, vocabulary);
+    await putAway();
+    // the army has another version of it by now
+    await until(async () => (await typesOf()).some((type) => (
+      type.family === 'Post' && type.rules.length === second.rules.length
+        && type.used_in.includes('command-2'))), 'the orders kept');
+    await fits('the second level');
+    await press('fight');
+    const how = await skipped(page);
+    check(['You win', 'You lose', 'Draw', 'Stalemate'].includes(how),
+          `the second is not fought: ${how}`);
+    return;
+  }
+
+  if (part === 'card') {
+    await openLevel(page, base, 'command-8');
+    await shown('Post');
+    await putAway();
+    const before = await page.locator('.rule-card').count();
+    await press('card/add');
+    // the notice takes room, and what is beneath it goes over to other pages
+    await page.locator('.new-version').waitFor({ state: 'attached' });
+    await press('tray/always');
+    await press('tray/order');
+    // it is first for a squad that is there, and is no code to type
+    const open = page.locator('.rule-card.open');
+    check((await sentences(page))[0]
+      === 'always, order the Lance squad to take their flag',
+          `it begins as "${(await sentences(page))[0]}"`);
+    await fits('a card with an order');
+    await press('rule/do/squad/everyone');
+    await until(async () => (await sentences(page))[0]
+      === 'always, order everyone to take their flag', 'everyone');
+    await press('rule/do/squad/Lance');
+    await press('rule/do/order/line');
+    await page.locator('.place-board').waitFor({ state: 'attached' });
+    check(await page.locator('.place-square.on').count() === 8,
+          'a row is not shown whole');
+    // eight choices of row, and no more
+    while (await control('rule/do/row/more')
+      .getAttribute('aria-disabled') !== 'true') {
+      const was = (await sentences(page))[0];
+      await press('rule/do/row/more');
+      await until(async () => (await sentences(page))[0] !== was, 'a row on');
+    }
+    await until(async () => /on row 8$/.test((await sentences(page))[0]),
+                'the last row');
+    check(await control('rule/do/row/more')
+      .getAttribute('aria-disabled') === 'true', 'there is a ninth row');
+    await press('rule/do/order/goto');
+    await page.locator('[data-focus="rule/do/column/more"]')
+      .waitFor({ state: 'attached' });
+    if (keys) {
+      await press('rule/do/column/less');
+      await press('rule/do/row/less');
+      await press('rule/do/row/less');
+    } else {
+      await reach('rule/do/row/more');
+      const at = page.locator('[data-place="3,6"]');
+      if (phone) await at.tap();
+      else await at.click();
+    }
+    await until(async () => (await sentences(page))[0]
+      === 'always, order the Lance squad to go to column 3, row 6',
+                'the square');
+    check(await page.locator('.place-square.on').count() === 1
+      && await page.locator('.place-square.on').getAttribute('data-place')
+        === '3,6', 'the square is not marked');
+    await fits('an order to a square');
+    check(await open.locator('.sprite-picture').count() === 1
+      && await open.locator('.rule-icon').count() === 3
+      && await said(open.locator('.card-half.do .rule-value')) === '3, 6',
+          'the card does not show who, what and where');
+    await until(async () => (await typesOf()).some((type) => type.rules.some(
+      ({ do: act }) => act.id === 'order' && act.value === 'goto'
+        && act.squad === 'Lance' && `${act.place}` === '3,6')), 'it kept');
+
+    // --- a condition about a squad
+    await press('rule/when');
+    await press('tray/fewer_left');
+    await press('rule/when/more');
+    await until(async () => /^when the Lance squad has fewer than 2 left, /
+      .test((await sentences(page))[0]), 'the condition');
+    check(await control('rule/when/squad/everyone').count() === 0,
+          'a question may be asked of everyone');
+    await fits('a question about a squad');
+
+    // --- a squad with nobody on the board
+    await press('rule/when/squad/Moth');
+    await until(async () => await page.locator('.squad-gone').count() === 1,
+                'saying that it is gone');
+    check(/No Moth is on the board, so this is never so/.test(
+      await page.locator('.squad-gone').textContent())
+      && await said(open.locator('.gone-word')) === 'gone'
+      && /; no Moth is on the board$/.test(await open.getAttribute(
+        'aria-label')), 'a squad that is not here is not said to be gone');
+    await fits('a squad that is gone');
+    await putAway();
+    check(await page.locator('.rule-card').count() === before + 1
+      && await page.locator('.rule-card .gone-word').count() === 1,
+          'the card beside the others does not say it');
+    await fits('the cards');
+    check(await control('fight').isEnabled(), 'it cannot be fought');
+
+    // --- renamed, it is still who the card is for
+    await shown('Lance');
+    await press('looks');
+    await reach('looks/name');
+    await control('looks/name').fill('Spear');
+    await press('looks/save');
+    await until(async () => (await typesOf()).some((type) => type.rules.some(
+      ({ do: act }) => act.squad === 'Spear')), 'the card after the renaming');
+    return;
+  }
+
+  // --- study
+  await openLevel(page, base, 'command-1');
+  await press('fight');
+  check(await skipped(page) === 'You win', 'it is not won');
+  await press('study');
+  await page.locator('.scrubber').waitFor();
+  await page.keyboard.press('Home');
+  await page.locator('.turn-now', { hasText: /^Turn 1$/ }).waitFor();
+  const turn = async (number) => {
+    for (;;) {
+      const now = Number(/\d+/.exec(await page.locator('.turn-now')
+        .innerText())[0]);
+      if (now >= number) return;
+      await press('study/next');
+      await page.locator('.turn-now', { hasText: `Turn ${now + 1}` })
+        .waitFor();
+    }
+  };
+  const told = page.locator('.told');
+  await turn(2);
+  await square(3, 7);
+  await until(async () => /This turn it ordered the Lance squad to take their flag/
+    .test(await told.textContent().catch(() => '')), 'the order sent');
+  await turn(3);
+  // where the record has a soldier on that turn, once it is drawn there
+  const { turn: { units } } = await kept(
+    page, '/campaign/steps/command-1/fights/latest/turns/3');
+  const soldier = units.find((unit) => unit.type === 'Lance');
+  const lance = [soldier.x, soldier.y];
+  if (phone && await control('flip').innerText() === 'BOARD') {
+    await press('flip');
+  }
+  await page.locator(`.board .unit.mine[data-x="${lance[0]}"]`
+    + `[data-y="${lance[1]}"]`).waitFor();
+  await square(...lance);
+  await until(async () => /^Ordered to take their flag on turn 2 by Post 1/
+    .test((await told.textContent().catch(() => '')).trim()), 'the order heard');
+  check(await told.locator('.rule-icon').count() === 1, 'it has no picture');
+  await fits('a unit under orders');
+});

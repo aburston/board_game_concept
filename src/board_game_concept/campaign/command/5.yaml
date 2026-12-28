@@ -1,0 +1,79 @@
+# Level five of Command: two waves.
+#
+# A wall from side to side, so there is no way round it, and one line of eight is
+# spent on it before any is through. The first wave opens the way and the second
+# goes through it. What the level adds is asking how many of a squad are left,
+# and falling back.
+level: 5
+name: Waves
+asks: One line is not enough. Send a second.
+lesson: >-
+  The wall reaches almost from side to side, and one line is spent before it
+  is through. Make two squads. Send the first from its line, keep the second
+  behind it, and send that when the first has fewer than 2 left.
+budget: 330
+targets: {points: 302, turns: 27, ticks: 40000}
+types: 4
+opponent:
+  name: The Long Wall
+  doctrine: six Walls from side to side before a Keep that carries the flag; none of them moves, and each strikes back
+  rebuild: true
+  types:
+    - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
+    - {name: Wall, symbol: W, attack: 8, health: 10, energy: 19, compute: 1, program: programs/hold.c}
+  units:
+    - [Keep, keep1, 3, 0]
+    - [Wall, wall1, 1, 1]
+    - [Wall, wall2, 2, 1]
+    - [Wall, wall3, 3, 1]
+    - [Wall, wall4, 4, 1]
+    - [Wall, wall5, 5, 1]
+    - [Wall, wall6, 6, 1]
+  flag: keep1
+reference:
+  types:
+    - name: Post
+      symbol: P
+      attack: 1
+      health: 5
+      energy: 5
+      compute: 11
+      rules:
+        - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 4}}
+        - {when: {id: fewer_left, squad: Lance, value: 2}, do: {id: order, squad: Spear, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: line, place: 2}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Lance
+      symbol: '!'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+    - name: Spear
+      symbol: '|'
+      attack: 5
+      health: 8
+      energy: 14
+      compute: 8
+      rules:
+        - {when: {id: always}, do: {id: report}}
+        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: always}, do: {id: hold}}
+  units:
+    - [Post, post1, 3, 0]
+    - [Lance, lance1, 0, 3]
+    - [Spear, spear1, 1, 1]
+    - [Lance, lance2, 2, 3]
+    - [Spear, spear2, 3, 3]
+    - [Lance, lance3, 4, 3]
+    - [Spear, spear3, 5, 3]
+    - [Lance, lance4, 6, 3]
+    - [Spear, spear4, 7, 2]
+  flag: post1

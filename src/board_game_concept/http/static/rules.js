@@ -15,7 +15,7 @@
 // outside a browser; the builders beneath them are handed `ui` - the page's
 // `element` and `button` - by whoever draws with them.
 
-import { ruleIcon } from './sprites.js';
+import { ruleIcon, spritePicture } from './sprites.js';
 
 // --- a rule as words
 
@@ -40,10 +40,32 @@ export function shown(entry, value) {
   return String(value);
 }
 
+// what a card names instead of a squad when it orders all of them
+export const EVERYONE = 'everyone';
+
+/** Words with each `{}` of them filled in turn. */
+const filled = (text, given) => given.reduce(
+  (said, each) => said.replace('{}', () => String(each)), text);
+
+/** The order of this id an entry may give, or null. */
+export const orderOf = (entry, id) => (((entry && entry.asks) || {})
+  .choices || []).find((each) => each.id === id) || null;
+
+/** A squad as a sentence names it: `the Lance squad`, or `everyone`. */
+const squadSaid = (name) => (name === EVERYONE ? name : `the ${name} squad`);
+
+const placeOf = (part) => (part.place === undefined ? []
+  : [].concat(part.place));
+
 /** One side of a rule in words: `my energy is below a step`. */
 export function words(vocabulary, side, part) {
   const entry = entryOf(vocabulary, side, part.id);
   if (!entry) return part.id;
+  if (entry.squad) {
+    const order = orderOf(entry, part.value);
+    return filled(entry.words, [squadSaid(part.squad),
+      order ? filled(order.words, placeOf(part)) : part.value]);
+  }
   const said = shown(entry, part.value);
   return said === null ? entry.words : entry.words.replace('{}', said);
 }
@@ -61,23 +83,75 @@ export function sentence(vocabulary, rule) {
 export function defaultValue(entry) {
   const asks = entry && entry.asks;
   if (!asks) return undefined;
-  if (asks.choices && asks.choices.length) return asks.choices[0];
+  if (asks.choices && asks.choices.length) {
+    return asks.choices[0].id || asks.choices[0];
+  }
   if (asks.named && asks.named.length) return asks.named[0].value;
   return asks.low === null || asks.low === undefined ? 1 : asks.low;
 }
 
-/** A part of a rule naming this entry, keeping `value` where it suits. */
-export function partFor(entry, value) {
-  if (!entry.asks) return { id: entry.id };
-  return { id: entry.id,
-           value: suits(entry, value) ? value : defaultValue(entry) };
+/** The squad a card names when it is first given one: another's than the
+    type's own, and one that stands in the formation, if there is one. */
+function defaultSquad(entry, squads) {
+  const others = squads.filter((each) => !each.own);
+  const [first] = [...others.filter((each) => each.here), ...others,
+                   ...(entry.everyone ? [{ name: EVERYONE }] : []), ...squads];
+  return first ? first.name : EVERYONE;
+}
+
+/** The place an order is given with: `was` as far as it is one, or the
+    middle of the board. A row stands alone and a square is a pair. */
+export function placeFor(order, was) {
+  if (!order || !order.place.length) return undefined;
+  const given = [].concat(was === undefined ? [] : was);
+  // a row is the last of a square, and the other way about
+  const from = given.slice(-order.place.length);
+  while (from.length < order.place.length) from.unshift(undefined);
+  const place = order.place.map(([low, high], at) => (
+    Number.isInteger(from[at]) && from[at] >= low && from[at] <= high
+      ? from[at] : Math.floor((low + high) / 2)));
+  return place.length === 1 ? place[0] : place;
+}
+
+/** A part of a rule naming this entry, keeping what it can of `was`, the part
+    whose place it takes. `squads` are the squads there are to be named. */
+export function partFor(entry, was = {}, squads = []) {
+  const part = { id: entry.id };
+  if (entry.squad) {
+    part.squad = was.squad && (was.squad !== EVERYONE || entry.everyone)
+      ? was.squad : defaultSquad(entry, squads);
+  }
+  if (!entry.asks) return part;
+  part.value = suits(entry, was.value) ? was.value : defaultValue(entry);
+  const place = placeFor(orderOf(entry, part.value), was.place);
+  if (place !== undefined) part.place = place;
+  return part;
+}
+
+/** The rules with a squad that was called `old` named `name`. */
+export function renamed(all, old, name) {
+  const part = (each) => (each.squad === old ? { ...each, squad: name } : each);
+  return all.map((rule) => ({ ...rule, when: part(rule.when),
+                              do: part(rule.do) }));
+}
+
+/** What to say of a squad a card names that has nobody to hear it on this
+    level, or null. Nothing is known of it where no squads are. */
+export function goneSaid(vocabulary, part) {
+  const { squads } = vocabulary || {};
+  if (!squads || !part.squad || part.squad === EVERYONE) return null;
+  const squad = squads.find((each) => each.name === part.squad);
+  if (!squad) return `there is no ${part.squad} in the army`;
+  return squad.here ? null : `no ${part.squad} is on the board`;
 }
 
 /** Whether a value is one this entry's argument may hold. */
 export function suits(entry, value) {
   const asks = entry && entry.asks;
   if (!asks || value === undefined || value === null) return false;
-  if (asks.choices) return asks.choices.includes(value);
+  if (asks.choices) {
+    return asks.choices.some((each) => (each.id || each) === value);
+  }
   if ((asks.named || []).some((each) => each.value === value)) return true;
   const number = Number(value);
   return Number.isInteger(number) && typeof value !== 'boolean'
@@ -196,13 +270,19 @@ export function statusMark(status) {
 export function renderFace(ui, vocabulary, rule, parts) {
   const { element } = ui;
   const half = (side) => {
-    const entry = entryOf(vocabulary, side, rule[side].id);
-    const { icon, push } = faceOf(vocabulary, side, rule[side].id);
-    const value = brief(entry, rule[side].value);
+    const part = rule[side];
+    const entry = entryOf(vocabulary, side, part.id);
+    const { icon, push } = faceOf(vocabulary, side, part.id);
+    const order = orderOf(entry, part.value);
+    const place = placeOf(part).join(', ');
+    // an order is told by its own picture
+    const value = order ? place || null : brief(entry, part.value);
     const held = [ruleIcon(icon),
+      entry && entry.squad ? squadPicture(ui, vocabulary, part) : null,
+      order ? ruleIcon(`order_${order.id}`) : null,
       value === null ? null
         : element('span', { class: Number.isFinite(Number(value))
-          ? 'rule-value' : 'rule-value word' }, value)];
+          || place ? 'rule-value' : 'rule-value word' }, value)];
     return parts ? parts(side, held) : element('span', {
       class: `card-half ${side}` }, ...held,
       push ? element('span', { class: 'push on' }, 'PUSH') : null);
@@ -210,6 +290,116 @@ export function renderFace(ui, vocabulary, rule, parts) {
   return [half('when'),
     element('span', { class: 'then', 'aria-hidden': 'true' }, '▶'),
     half('do')];
+}
+
+/** The squad a card names, as its sprite. One that is not on the board is
+    struck through, with a word beside it. */
+function squadPicture(ui, vocabulary, { squad }) {
+  const { element } = ui;
+  if (squad === EVERYONE) {
+    return element('span', { class: 'card-squad' }, ruleIcon(EVERYONE));
+  }
+  const held = ((vocabulary && vocabulary.squads) || [])
+    .find((each) => each.name === squad);
+  const gone = goneSaid(vocabulary, { squad });
+  return element('span', { class: `card-squad${gone ? ' gone' : ''}` },
+    held ? spritePicture(held.sprite) : null,
+    gone ? element('span', { class: 'gone-word' }, 'gone') : null);
+}
+
+/** The squads a card may name, and everyone for an order. */
+function renderSquads(ui, vocabulary, entry, side, part, put) {
+  const { element, button } = ui;
+  const key = `rule/${side}/squad`;
+  const row = element('div', { class: 'value-row squads', role: 'group',
+    'aria-label': side === 'do' ? 'who is ordered' : 'which squad' });
+  const choice = (name, held, says) => button(held, () => put(
+    { ...part, squad: name }, `${key}/${name}`), {
+    class: 'squad-choice', title: name, 'aria-label': says,
+    'aria-pressed': name === part.squad ? 'true' : 'false',
+    'data-focus': `${key}/${name}` });
+  if (entry.everyone) {
+    row.append(choice(EVERYONE, [ruleIcon(EVERYONE),
+      element('span', { class: 'small' }, EVERYONE)], EVERYONE));
+  }
+  for (const { name, sprite, here } of vocabulary.squads || []) {
+    row.append(choice(name, [spritePicture(sprite),
+      element('span', { class: 'small' }, name),
+      here ? null : element('span', { class: 'small not-here' }, 'not here')],
+    here ? name : `${name}, not on the board`));
+  }
+  return row;
+}
+
+/** The orders a card may give, each its picture and its words. */
+function renderOrders(ui, entry, side, part, put) {
+  const { element, button } = ui;
+  const tray = element('div', { class: 'tray orders', role: 'group',
+                                'aria-label': 'the order' });
+  for (const order of entry.asks.choices) {
+    const focus = `rule/${side}/order/${order.id}`;
+    const { place: was, ...rest } = part;
+    const place = placeFor(order, was);
+    tray.append(button([ruleIcon(`order_${order.id}`),
+      element('span', {}, order.label)], () => put(
+      { ...rest, value: order.id, ...(place === undefined ? {} : { place }) },
+      focus), { class: 'tray-icon', 'data-row': '', 'data-order': order.id,
+                'aria-pressed': order.id === part.value ? 'true' : 'false',
+                'data-focus': focus }));
+  }
+  return tray;
+}
+
+/** Where an order sends: `-` and `+` for the row, and for the column where it
+    is to a square, over a small board to press the place on. A row is counted
+    from the army's own edge, which is the bottom of the board. */
+function renderPlace(ui, vocabulary, order, side, part, put) {
+  const { element, button } = ui;
+  const place = placeOf(part);
+  const names = place.length === 1 ? ['row'] : ['column', 'row'];
+  const put_ = (next, focus) => put({ ...part,
+    place: next.length === 1 ? next[0] : next }, focus);
+  const controls = element('div', { class: 'place-numbers' });
+  names.forEach((name, at) => {
+    const [low, high] = order.place[at];
+    const step = (by, sign, word) => {
+      const next = place[at] + by;
+      const can = next >= low && next <= high;
+      const focus = `rule/${side}/${name}/${word}`;
+      return button(sign, () => {
+        if (can) put_(place.map((each, i) => (i === at ? next : each)), focus);
+      }, { class: 'small step', 'aria-label': `${name}: ${word}`,
+           'aria-disabled': can ? null : 'true',
+           title: can ? null : 'It goes no further', 'data-focus': focus });
+    };
+    controls.append(element('div', { class: 'value-row', role: 'group',
+                                     'aria-label': `${name} ${place[at]}` },
+      element('span', { class: 'small place-name' }, name),
+      step(-1, '−', 'less'),
+      element('strong', { class: 'value-now' }, String(place[at])),
+      step(1, '+', 'more')));
+  });
+  // the board is for the pointer, and the buttons do all that it does
+  const [[, high]] = order.place;
+  const units = vocabulary.standing || [];
+  const board = element('div', { class: 'place-board', 'aria-hidden': 'true',
+                                 title: 'press a square' });
+  board.style.setProperty('--squares', high);
+  for (let row = high; row >= 1; row -= 1) {
+    for (let column = 1; column <= high; column += 1) {
+      const on = row === place[place.length - 1]
+        && (place.length === 1 || column === place[0]);
+      const unit = units.find((each) => each.x === column - 1
+        && each.y === high - row);
+      const square = element('i', { class: `place-square${on ? ' on' : ''}`,
+                                    'data-place': `${column},${row}` },
+        unit ? element('b', { class: unit.own ? 'own' : 'theirs' }) : null);
+      square.addEventListener('click', () => put_(
+        names.length === 1 ? [row] : [column, row], `rule/${side}/row/more`));
+      board.append(square);
+    }
+  }
+  return element('div', { class: 'place-choice' }, controls, board);
 }
 
 /** The controls an entry's argument is given with, or null for one that asks
@@ -220,7 +410,8 @@ function renderValue(ui, entry, side, value, onValue) {
   if (!asks) return null;
   const key = `rule/${side}`;
   const row = element('div', { class: 'value-row', role: 'group',
-                               'aria-label': entry.words.replace('{}', '…') },
+                               'aria-label': entry.squad ? entry.label
+                                 : entry.words.replace('{}', '…') },
                       ruleIcon(entry.twin || entry.id));
   if (asks.choices) {
     for (const choice of asks.choices) {
@@ -249,6 +440,7 @@ function renderValue(ui, entry, side, value, onValue) {
 function handOf(options, index) {
   const { vocabulary, rules, open, onChange } = options;
   const other = otherOf(vocabulary, rules[index].do.id);
+  const { squads } = vocabulary;
   return {
     other,
     put: (next, focus) => onChange(
@@ -262,7 +454,8 @@ function handOf(options, index) {
     remove: () => onChange(without(rules, index),
       rules.length > 1 ? `card/${Math.min(index, rules.length - 2)}`
                        : 'card/add', null),
-    push: (focus) => onChange(withPart(rules, index, 'do', partFor(other)),
+    push: (focus) => onChange(
+      withPart(rules, index, 'do', partFor(other, {}, squads)),
                               focus, open),
   };
 }
@@ -280,7 +473,10 @@ function renderCard(ui, options, index) {
     role: 'group', 'data-focus': card, 'data-card': index,
     'data-sound': 'choose',
     'aria-label': `rule ${number} of ${rules.length}: ${
-      sentence(vocabulary, rule)}`,
+      sentence(vocabulary, rule)}${['when', 'do'].map((side) => {
+      const gone = goneSaid(vocabulary, rule[side]);
+      return gone ? `; ${gone}` : '';
+    }).join('')}`,
     'aria-keyshortcuts': 'Enter Alt+ArrowUp Alt+ArrowDown Delete',
   });
   if (!open) {
@@ -344,7 +540,9 @@ export function renderCards(ui, options) {
   const { element, button } = ui;
   const { vocabulary, rules, onChange } = options;
   const most = (vocabulary && vocabulary.most_rules) || 16;
-  const saying = element('p', { class: 'saying', 'aria-hidden': 'true' });
+  const long = rules.some(({ when, do: act }) => when.squad || act.squad);
+  const saying = element('p', { class: long ? 'saying long' : 'saying',
+                                'aria-hidden': 'true' });
   const list = element('ol', { class: 'card-list' });
   rules.forEach((rule, index) => {
     const face = renderCard(ui, options, index);
@@ -370,6 +568,14 @@ export function renderCards(ui, options) {
   return { cards: element('div', { class: 'cards' }, list, add), saying };
 }
 
+/** The control that goes on with an entry just chosen: its squads, its
+    choices or its number. */
+function focusOf(entry, side, part) {
+  if (entry.squad) return `rule/${side}/squad/${part.squad}`;
+  if (part.value === undefined) return null;
+  return `rule/${side}/${entry.asks.choices ? part.value : 'more'}`;
+}
+
 /** The one card that is open: `head`, the card itself, and as `rows` its
     sentence, the tray of whichever half was chosen, its numbers, and what
     else may be done with it. */
@@ -383,6 +589,14 @@ export function renderOpenCard(ui, options) {
   const hand = handOf(options, index);
   const rows = [element('p', { class: 'card-sentence' },
                         sentence(vocabulary, rule))];
+  for (const side of ['when', 'do']) {
+    const gone = goneSaid(vocabulary, rule[side]);
+    if (gone) {
+      rows.push(element('p', { class: 'notice small squad-gone' },
+        `${gone[0].toUpperCase()}${gone.slice(1)}, so ${side === 'do'
+          ? 'this orders nobody.' : 'this is never so.'}`));
+    }
+  }
   const halves = element('p', { class: 'card-halves' });
   for (const [side, word] of [['when', 'WHEN'], ['do', 'DO']]) {
     const out = open.side === side;
@@ -400,17 +614,16 @@ export function renderOpenCard(ui, options) {
       'aria-label': side === 'when' ? 'conditions' : 'actions' });
     const now = faceOf(vocabulary, side, rule[side].id).icon;
     for (const entry of faces(vocabulary, side)) {
-      const part = partFor(entry, rule[side].value);
+      const part = partFor(entry, rule[side], vocabulary.squads);
       tray.append(button([ruleIcon(entry.id), element('span', {},
-        words(vocabulary, side, part))], () => {
+        entry.squad ? entry.label : words(vocabulary, side, part))], () => {
         // a card just added goes on from its condition to its action
         if (open.fresh && side === 'when') {
           hand.put({ side, part }, 'rule/do');
           onOpen({ index, side: 'do' },
                  `tray/${faceOf(vocabulary, 'do', rule.do.id).icon}`);
         } else {
-          hand.put({ side, part }, part.value === undefined ? card
-                                                  : `rule/${side}/more`);
+          hand.put({ side, part }, focusOf(entry, side, part) || card);
         }
       }, { class: 'tray-icon', 'data-icon': entry.id, 'data-row': '',
            'aria-pressed': entry.id === now ? 'true' : 'false',
@@ -419,10 +632,20 @@ export function renderOpenCard(ui, options) {
     rows.push(tray);
   }
   for (const side of ['when', 'do']) {
-    const row = renderValue(ui, entryOf(vocabulary, side, rule[side].id),
-      side, rule[side].value, (value, focus) => hand.put(
-        { side, part: { id: rule[side].id, value } }, focus));
+    const part = rule[side];
+    const entry = entryOf(vocabulary, side, part.id);
+    const put = (next, focus) => hand.put({ side, part: next }, focus);
+    if (entry && entry.squad) {
+      rows.push(renderSquads(ui, vocabulary, entry, side, part, put));
+    }
+    const order = orderOf(entry, part.value);
+    const row = order ? renderOrders(ui, entry, side, part, put)
+      : renderValue(ui, entry, side, part.value, (value, focus) => put(
+        { ...part, value }, focus));
     if (row) rows.push(row);
+    if (order && order.place.length) {
+      rows.push(renderPlace(ui, vocabulary, order, side, part, put));
+    }
   }
   const tools = element('p', { class: 'card-buttons' });
   if (hand.other) {

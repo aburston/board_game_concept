@@ -74,7 +74,7 @@ programs the catalogue gives it.
 ### Requirement: A Step Unlocks Vocabulary
 
 Each step SHALL name the conditions and actions of `rule-programs` it
-unlocks, and an entry no step names SHALL NOT exist. The first step SHALL
+unlocks, and an entry that neither a step nor a level of Command names SHALL NOT exist. The first step SHALL
 unlock walking forward and waiting for energy, and nothing else. What a
 step unlocks SHALL be unlocked when the step may first be fought, and SHALL
 stay unlocked.
@@ -92,7 +92,7 @@ stay unlocked.
 #### Scenario: By the last step everything is unlocked
 
 - **WHEN** an account may fight the last step
-- **THEN** every condition and action of the vocabulary is unlocked
+- **THEN** every condition and action a step names is unlocked, and none that a level of Command names
 
 #### Scenario: Before Workshop
 
@@ -152,7 +152,7 @@ Once the last step has been won, eight scripted doctrines SHALL each be offered 
 limit on the number of types. They SHALL be in a fixed order from the easiest,
 and SHALL be neither the stock army nor two that play alike. Every one SHALL be offered at once; winning
 one SHALL unlock nothing, and none SHALL be offered before the last step is
-won.
+won. The eight harder ones of `campaign-command` SHALL follow them.
 
 #### Scenario: After the last step
 
@@ -208,19 +208,63 @@ line SHALL be readable with the briefing of a step that is open.
 - **WHEN** an account reads the briefing of a step it may fight
 - **THEN** it reads one line of at most sixty characters and the longer statement of what the step teaches
 
-### Requirement: The Campaign Has Three Chapters
+### Requirement: The Campaign Has Four Chapters
 
-A campaign SHALL be three chapters in a fixed order - Basics, Workshop and
-Freeplay - each of eight levels numbered from one. Basics SHALL be the levels of
-`campaign-basics`, Workshop the eight steps, and Freeplay the eight doctrines
-offered after them. Every level SHALL have a key that no other has.
+A campaign SHALL be four chapters in a fixed order - Basics, Workshop, Command
+and Freeplay - each of levels numbered from one: sixteen in Freeplay and eight in
+each of the others. Basics SHALL be the levels of
+`campaign-basics`, Workshop the eight steps, Command those of `campaign-command`,
+and Freeplay the sixteen doctrines. Every level SHALL have a key that no other has.
 
 #### Scenario: Reading the campaign
 
 - **WHEN** an account reads its campaign
-- **THEN** it reads three chapters in order, each with its name and its eight levels, and whether each level is won, open or not yet open
+- **THEN** it reads four chapters in order, each with its name and its levels, and whether each level is won, open or not yet open
 
 #### Scenario: Two levels of one number
 
 - **WHEN** an account wins the third level of Basics
 - **THEN** the third step of Workshop is neither won nor opened by it
+
+### Requirement: An Opponent Does Not Step Onto Its Own
+
+No opponent the campaign ships, in any of its four chapters, SHALL order a
+unit onto a square where another of its own units stood when the turn began.
+Two of its units ordered into the same empty square are not held to this.
+
+#### Scenario: An enemy on the far side of a friend
+
+- **WHEN** a guard's step towards the nearest known enemy would take it onto the unit carrying its own flag
+- **THEN** it is not ordered onto that square, and the flag carrier is not struck by it
+
+#### Scenario: A flag carrier that walks
+
+- **WHEN** a flag carrier walking its own edge has one of its own units on the next square
+- **THEN** it does not step onto that square
+
+#### Scenario: The way is clear
+
+- **WHEN** a guard can afford a step and a strike, knows of an enemy within two squares, and none of its own stands on the square it would step to
+- **THEN** it steps towards that enemy
+
+#### Scenario: Every opponent shipped
+
+- **WHEN** each level of each chapter is fought
+- **THEN** no order of its opponent is onto a square one of the opponent's own units stood on when the turn began
+
+### Requirement: A Shipped Solution Takes The Flag Itself
+
+The formation shipped as the proof that a level of Basics or a step of Workshop
+can be won SHALL win it by destroying the enemy flag carrier with a blow of its
+own. A win in which only the enemy's own units strike the carrier on the turn
+it falls SHALL NOT count as that proof.
+
+#### Scenario: The last blow
+
+- **WHEN** a level is fought with its shipped solution
+- **THEN** on the turn the enemy flag carrier falls, at least one of the solution's units strikes it
+
+#### Scenario: A flag the enemy destroys
+
+- **WHEN** a shipped solution wins and only the enemy's own units struck the carrier on that turn
+- **THEN** the system's own tests fail, naming the level

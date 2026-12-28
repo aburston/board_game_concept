@@ -30,7 +30,8 @@ export function freshCampaign() {
     briefing: null,     // the level on the screen
     formation: null,    // and its formation
     level: freshLevel(),
-    map: {},            // which chapter of the map is shown, and its page
+    // which chapter of the map is shown, and its page, or the `next` to show
+    map: {},
     focus: null,        // the control to give the keyboard to
   };
 }
@@ -90,8 +91,9 @@ export async function loadCampaign(route) {
 
 export function leaveCampaign() {
   leaveLevel();
-  // the map opens again where the player has got to
-  state.campaign.map = {};
+  // the map opens again where the player has got to, unless it is said where
+  const { next } = state.campaign.map;
+  state.campaign.map = next ? { chapter: next } : {};
 }
 
 // --- the screen
@@ -195,7 +197,8 @@ function renderMap() {
 const SAYS = {
   basics: 'Learn the board with units you are given.',
   workshop: 'Design an army of your own.',
-  freeplay: 'Eight more armies to beat, in any order.',
+  command: 'Have one unit give the others their orders.',
+  freeplay: 'Beat them in any order. The last eight want a commander.',
 };
 
 /** What a chapter is, or what opens it. */

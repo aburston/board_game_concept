@@ -1,4 +1,5 @@
-// The eight themes of the music: one work of a great composer for each level.
+// The eight themes of the music: one work of a great composer for each level
+// of a chapter, and the same eight again for those past the eighth.
 //
 // They are written out here as somebody who reads music would check them
 // against a score, all set in A minor or C major, as the sounds of `sounds.js`
@@ -270,6 +271,9 @@ export const THEMES = WRITTEN.map((theme) => ({
     return [first, second];
   }),
 }));
+
+/** The theme of a level by its number. Past the last they go round again. */
+export const themeOf = (level) => THEMES[(level - 1) % THEMES.length];
 
 /**
  * The themes in an order left to chance: answers a function that deals one.

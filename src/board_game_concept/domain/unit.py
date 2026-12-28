@@ -98,7 +98,7 @@ class UnitType:
         self.compute = compute
         assert isinstance(compute, int) and not isinstance(compute, bool), (
             "compute must be an integer value")
-        assert 0 <= compute <= 10, "compute must be a value from 0 to 10"
+        assert 0 <= compute <= 20, "compute must be a value from 0 to 20"
         assert (energy > 0 or compute == 0), (
             "a type with no energy has no controller: compute must be 0")
 

@@ -18,7 +18,7 @@ who wants to read it, and `PROGRAMMING_GUIDE.md` is the guide to that language.
 This document is the guide to the rules. It was checked against
 `src/board_game_concept/domain/rule_program.py`, and
 `tests/test_rule_language_guide.py` holds every entry and every price in the
-table below to that module, so that what you read here is what the game does.
+tables below to that module, so that what you read here is what the game does.
 The requirements behind it are the `rule-programs` specification under
 `openspec/`.
 
@@ -208,3 +208,59 @@ functions the rules call stand above `main` with a comment on each saying
 what it does. The last line of `main` is a `halt()` that a run reaches only
 when no rule settled the turn. The program is yours to read and to learn
 from; to change it you change the rules, and the C follows.
+
+## 6. Command: squads and orders
+
+Winning the last level of Workshop opens the chapter **Command**, whose cards let
+one unit direct the others. Nothing new thinks: a headquarters is a unit like any
+other, whose cards happen to give orders, and it can be destroyed.
+
+| Icon | Card | Kind | Level | What it means |
+|---|---|---|---|---|
+| ![](art/rules/order.svg) | order *a squad* to *an order* | action | 1 | Sends the squad an order, one of those below. It never settles the turn, so one unit may order several squads and still act. The first card that orders a squad on a turn is the one that counts. |
+| ![](art/rules/obey.svg) | do as I was told | action | 1 | Carries out the last order this unit's squad was given: one step of the way there, and once there it holds. Passes on with no order, and when the order has no way on. |
+| ![](art/rules/turn.svg) | it is turn *N* or later | condition | 3 | Holds from that turn on, 1 to 100. |
+| ![](art/rules/report.svg) | report to headquarters | action | 4 | Tells every unit whose cards ask how a squad is that this one stands, and whether it is where its order leads. Never settles the turn. With nobody asking, it sends nothing. |
+| ![](art/rules/formed_up.svg) | *a squad* has formed up | condition | 4 | Holds from the first turn all of the squad that reported was in place, and for the rest of the fight, though the squad has gone on since. |
+| ![](art/rules/fewer_left.svg) | *a squad* has fewer than *N* left | condition | 5 | Holds when fewer of the squad than the number, 1 to 16, reported this turn and the turn before, once the squad has ever reported. One that is asleep does not report. |
+| ![](art/rules/flag_threatened.svg) | the nearest enemy is within *N* squares of my flag | condition | 7 | Holds when the enemy nearest to this unit, of those your army knows, is within 1 to 20 steps of your flag. |
+| ![](art/rules/silence.svg) | I have heard no order for *N* turns | condition | 8 | Holds when this unit's last order is that many turns old, 1 to 100. Before it has had any it counts from the start. |
+| ![](art/rules/no_orders.svg) | I have no orders | condition | 8 | Holds until this unit's squad is first given an order. |
+
+The level is that of Command which brings the card. These cards have no one
+price: listening and reporting cost more the more squads and headquarters stand in
+the formation, so a type is priced for the level you are on. **Costs** shows it.
+
+**A squad** is every unit of one type, whichever version of it the level uses, so
+a second squad is a second type. A card names one squad; an order may be to
+*everyone* instead ![](art/rules/everyone.svg), which is every squad, the
+headquarters' own among them. A card whose squad has nobody on the board says
+**gone** and does nothing: its order goes to nobody, and its question is never so.
+
+**An order** is one of these.
+
+| Icon | Order | Level | What the squad does |
+|---|---|---|---|
+| ![](art/rules/order_flag.svg) | take their flag | 1 | Walk at the nearest enemy flag. |
+| ![](art/rules/order_hold.svg) | hold | 1 | Stand where it is. |
+| ![](art/rules/order_guard.svg) | guard my flag | 2 | Go to within a step of your own flag, and stand there. |
+| ![](art/rules/order_line.svg) | form a line on row *R* | 3 | Go to the nearest free square of that row and stand there, stepping aside where its own is taken. |
+| ![](art/rules/order_back.svg) | fall back | 5 | Go to the first two rows of your own edge, and stand there. |
+| ![](art/rules/order_goto.svg) | go to column *C*, row *R* | 6 | Go to within a step of that square, and stand there. |
+| ![](art/rules/order_meet.svg) | meet the nearest enemy | 7 | Walk at the nearest enemy your army knows. With none known, there is no way on. |
+
+Rows are counted from your own edge, 1 to 8, and columns from the left. No order
+makes a unit step onto one of its own.
+
+**Hearing.** An order given on one turn is heard on the next, or when the unit
+next wakes, and it stands until another comes: a squad goes on with its last order
+when its headquarters is gone. Being heard is not being obeyed. A soldier needs
+the card *do as I was told*, and any card above it comes first. A unit reads the
+first eight messages that were waiting, and one whose cards ask how a squad is the
+first sixteen.
+
+**More thought.** Commanding takes thinking, so a type may have as much as 20
+points of compute.
+
+When you study a fight, a unit shows the order that stands for it, the turn it was
+given and who gave it, and what it ordered or reported on that turn.

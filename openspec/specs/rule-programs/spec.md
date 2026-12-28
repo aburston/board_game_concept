@@ -12,7 +12,7 @@ what a turn's run did with each rule.
 ### Requirement: A Rule Program Is An Ordered List Of Rules
 
 A rule program SHALL be an ordered list of rules, each one condition and one
-action from the vocabulary with whatever number or signal they ask for. It
+action from the vocabulary with whatever number, signal, squad, order or place they ask for. It
 SHALL be put together by choosing, and nothing in it SHALL be typed as code.
 It MAY be empty and SHALL hold no more than sixteen rules. A type with
 compute 0 SHALL carry none, having no controller to run one.
@@ -249,7 +249,8 @@ inbox every turn it runs.
 ### Requirement: A Unit Hears The First Eight Messages Waiting
 
 A unit SHALL hear the signals among the first eight messages that were
-waiting when it began to think. A signal that was only among later messages
+waiting when it began to think, or the first sixteen where its program asks how a
+squad is. A signal that was only among later messages
 SHALL NOT be heard, that turn or after.
 
 #### Scenario: More messages wait than a unit can read
@@ -266,8 +267,8 @@ SHALL NOT be heard, that turn or after.
 
 A rule list SHALL be turned into C against `unit.h` and compiled by the
 game's own compiler, so that a unit runs an ordinary program under the
-published tariff. The same rules for the same type SHALL always become the
-same C. Every rule list the vocabulary allows SHALL compile, and what it
+published tariff. The same rules for the same type, in a formation of the
+same types and units, SHALL always become the same C. Every rule list the vocabulary allows SHALL compile, and what it
 becomes SHALL hold no loop.
 
 #### Scenario: Any rule list compiles
@@ -282,7 +283,12 @@ becomes SHALL hold no loop.
 
 #### Scenario: The same rules, the same C
 
-- **WHEN** one rule list is turned into C twice for one type
+- **WHEN** one rule list is turned into C twice for one type and one formation
+- **THEN** the two texts are the same
+
+#### Scenario: Cards that name no squad
+
+- **WHEN** a program with no card of `command-cards` is turned into C for two different formations
 - **THEN** the two texts are the same
 
 ### Requirement: Each Rule Shows What It Costs

@@ -302,8 +302,8 @@ programs.
 
 The first level of Basics SHALL be open to every campaign, and each later one
 SHALL open when the one before it is first won, and in no other way. Winning the last level of Basics
-SHALL open the first step of Workshop, and winning the last step SHALL open all
-of Freeplay. Until Workshop is open an account SHALL be refused a type in its
+SHALL open the first step of Workshop, and winning the last step SHALL open the
+first level of Command and the first eight of Freeplay. Until Workshop is open an account SHALL be refused a type in its
 army, being told which level opens it.
 
 #### Scenario: From Basics to Workshop
@@ -320,3 +320,8 @@ army, being told which level opens it.
 
 - **WHEN** a new account adds a type to its army
 - **THEN** it is refused, saying that winning Basics opens it
+
+#### Scenario: From Workshop to Command
+
+- **WHEN** an account wins the last step of Workshop for the first time
+- **THEN** the first level of Command and the first eight levels of Freeplay may be fought, and no other level of either

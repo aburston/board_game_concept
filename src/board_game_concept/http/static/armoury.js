@@ -524,8 +524,8 @@ function renderDesigner(game) {
   // compute is the fourth statistic: what the type's controller has. 0 is a
   // type with no controller - a wall, a turret - which runs no program and
   // is exempt from needing the energy to move
-  const compute = bind('Compute (0–10)', 'number', 'compute',
-                       { min: 0, max: 10 });
+  const compute = bind('Compute (0–20)', 'number', 'compute',
+                       { min: 0, max: 20 });
 
   const cost = element('strong', {}, '3');
   const price = element('p', { class: 'small' }, 'Costs ', cost, ' points — ',

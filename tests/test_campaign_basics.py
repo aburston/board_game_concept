@@ -404,16 +404,16 @@ def test_what_follows_a_win(tmp_path):
     assert win(campaign, '3')['next'] == '4'
     assert campaign.overview()['arrive'] == '8'
     last = win(campaign, '8')
-    assert last['next'] is None and last['finished']
+    assert last['next'] == 'command-1' and last['finished']
     overview = campaign.overview()
-    assert overview['arrive'] is None
-    assert [chapter['open'] for chapter in overview['chapters']] == [True] * 3
+    assert overview['arrive'] == 'command-1'
+    assert [chapter['open'] for chapter in overview['chapters']] == [True] * 4
     # Freeplay is beaten in any order, and opens nothing
     fight = campaign.fight('doctrine-bulwark')
     assert fight['next'] is None and fight['step'] is None
 
 
-def test_freeplay_is_eight_doctrines_in_a_fixed_order():
+def test_freeplay_begins_with_eight_doctrines_in_a_fixed_order():
     offered = service.doctrines()
     assert [each.number for each in offered] == list(EIGHT)
     names = [each.key.removeprefix(service.DOCTRINE) for each in offered]

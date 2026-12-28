@@ -49,8 +49,11 @@ walk(async (page, args) => {
   for (const [key, says] of [
     ['basics-2', 'Level 2 of Basics is locked: win level 1 first.'],
     ['1', 'Level 1 of Workshop is locked: win level 8 of Basics first.'],
-    ['doctrine-advance',
-     'Level 2 of Freeplay is locked: win level 8 of Workshop first.']]) {
+    ['doctrine-bulwark',
+     'Level 2 of Freeplay is locked: win level 8 of Workshop first.'],
+    ['command-3', 'Level 3 of Command is locked: win level 2 first.'],
+    ['freeplay-9',
+     'Level 9 of Freeplay is locked: win level 8 of Command first.']]) {
     await page.goto(`${base}/#/campaign/level/${key}`);
     await page.locator('.not-open', { hasText: says.split(':')[0] }).waitFor();
     check((await said(page.locator('.not-open'))) === says,
@@ -74,16 +77,18 @@ walk(async (page, args) => {
     check(await places.nth(index).locator('a, button').count() === 0,
           `level ${index + 1} is locked and can be pressed`);
   }
-  for (const [name, opens, first] of [
-    ['Workshop', 'Win level 8 of Basics', 'Win level 8 of Basics'],
-    ['Freeplay', 'Win level 8 of Workshop', 'Win level 8 of Workshop']]) {
+  for (const [name, opens, many, first] of [
+    ['Workshop', 'Win level 8 of Basics', steps, 'Win level 8 of Basics'],
+    ['Command', 'Win level 8 of Workshop', steps, 'Win level 8 of Workshop'],
+    ['Freeplay', 'Win level 8 of Workshop', 2 * steps,
+     'Win level 8 of Workshop']]) {
     await chapter(name);
     check((await heading()).includes(`${opens} to open it`),
           `${name} says "${await heading()}"`);
-    check(await places.count() === steps
-      && await page.locator('.place.not-yet-open').count() === steps
+    check(await places.count() === many
+      && await page.locator('.place.not-yet-open').count() === many
       && await page.locator('.place a').count() === 0,
-          `${name} is not eight locked levels`);
+          `${name} is not ${many} locked levels`);
     check((await said(places.first())).includes(first),
           `the first of ${name} reads "${await said(places.first())}"`);
   }
@@ -186,18 +191,40 @@ walk(async (page, args) => {
   await at(`#/setup/${args.gameno}/1`);
   await out();
 
+  // --- one who had won Workshop: the first level of Command, with half of
+  // Freeplay open and what opens the other half said on each of it
+  await signIn(page, base, 'finisher', password);
+  await choose(1);
+  await at('#/campaign/level/command-1');
+  await page.goto(`${base}/#/campaign`);
+  await places.first().waitFor();
+  check((await heading()).startsWith('Command'),
+        `the map is at ${await heading()}`);
+  check((await said(places.nth(0))).includes('PLAY')
+    && (await said(places.nth(1))).includes('Win level 1'),
+        'the levels of Command are not open one by one');
+  await chapter('Freeplay');
+  check(await page.locator('.place a').count() === steps,
+        'the first half of Freeplay is not open');
+  for (let index = steps; index < 2 * steps; index += 1) {
+    const words = await said(places.nth(index));
+    check(words.includes('locked') && words.includes('Win level 8 of Command'),
+          `level ${index + 1} of Freeplay reads "${words}"`);
+  }
+  await out();
+
   // --- one who has won them all: the map, at Freeplay
   await signIn(page, base, 'master', password);
   await choose(1);
   await at('#/campaign');
   await places.first().waitFor();
   check((await heading()).startsWith('Freeplay')
-    && await page.locator('.place a').count() === steps,
+    && await page.locator('.place a').count() === 2 * steps,
         `the map is at ${await heading()}`);
   check(await page.locator('.map .stars').count() === 0, 'a doctrine has stars');
   await page.locator('.to-lobby').click();
   await entry.waitFor();
-  check((await said(entry)).includes('You have reached Freeplay, with 0 of its 8'),
+  check((await said(entry)).includes('You have reached Freeplay, with 0 of its 16'),
         `the lobby says "${await said(entry)}"`);
   await entry.locator('.campaign-link').click();
   await places.first().locator('a').click();
