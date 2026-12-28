@@ -22,4 +22,4 @@
 
 - [x] 4.1 Say what the warnings mean in `RULE_LANGUAGE.md` and `README.md`, and describe the field where the routes are listed
 - [x] 4.2 Add the new requirements to `SPEC_COVERAGE.md`, and verify that each names a test that exists
-- [ ] 4.3 Run the whole suite on both backends, browser walks included, and verify that it passes
+- [x] 4.3 Run the whole suite on both backends, browser walks included, and verify that it passes
