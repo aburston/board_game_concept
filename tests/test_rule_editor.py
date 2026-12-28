@@ -92,6 +92,33 @@ PARTS = [
 ]
 
 
+def _order(squad, when=None):
+    return {'when': when or {'id': 'always'},
+            'do': {'id': 'order', 'squad': squad, 'value': 'flag'}}
+
+
+FORMED = {'id': 'formed_up', 'squad': 'Lance'}
+
+# lists of cards, each with what the server says is wrong with them
+WARNED = [
+    [[_order('Lance'), _order('Lance', FORMED)],
+     [{'rule': 1, 'kind': 'never', 'above': 0}]],
+    [[_order('everyone', FORMED), _order('Lance', FORMED)],
+     [{'rule': 1, 'kind': 'never', 'above': 0}]],
+    [[rule('always', 'hold'), rule('always', 'forward')],
+     [{'rule': 1, 'kind': 'never', 'above': 0}]],
+    [[rule('always', 'obey'), rule('always', 'report')],
+     [{'rule': 1, 'kind': 'late', 'above': 0}]],
+    [[_order('Lance', FORMED)],
+     [{'rule': 0, 'kind': 'unheard', 'above': None}]],
+    [[_order('Lance'), _order('everyone')],
+     [{'rule': 0, 'kind': 'ignored', 'above': None},
+      {'rule': 1, 'kind': 'ignored', 'above': None}]],
+    # one this page does not know is not drawn
+    [[rule('always', 'hold')], [{'rule': 0, 'kind': 'new', 'above': None}]],
+]
+
+
 @pytest.fixture(name='asked', scope='module')
 def _asked(tmp_path_factory):
     """What Node made of every rule, with the vocabulary of a campaign that
@@ -129,6 +156,7 @@ def _asked(tmp_path_factory):
         'parts': PARTS,
         'gone': [{'squad': 'Lance'}, {'squad': 'Moth'}, {'squad': 'Crab'},
                  {'squad': 'everyone'}, {'id': 'hold'}],
+        'warned': WARNED,
         'statuses': [rule_program.NOT_REACHED, rule_program.PASSED_OVER,
                      rule_program.PASSED_ON, rule_program.ACTED_ON,
                      rule_program.HALTED_HERE, 'something else'],
@@ -253,3 +281,24 @@ def test_a_renamed_squad_is_named_so_by_every_card(asked):
     assert answer['renamed'] == [
         rule_program.about_squads([made], {'Lance': 'Spear'})[0]
         for made in given['commands']]
+
+
+def test_a_card_that_cannot_work_says_why_and_what_would_mend_it(asked):
+    _given, answer = asked
+    assert answer['warned'] == [
+        [None, 'never: card 1 always orders the Lance squad first, so this '
+               'order is never given. Move this above card 1.'],
+        [None, 'never: card 1 orders everyone first, so this order is never '
+               'given. Move this above card 1.'],
+        [None, 'never: card 1 always ends the turn first, so this is never '
+               'reached. Move this above card 1.'],
+        [None, 'too late: a unit in its place stops at card 1, so '
+               'headquarters never hears that it is there. Move this above '
+               'card 1.'],
+        ['unheard: no Lance reports, so this is never so. Give the Lance '
+         '"always, report to headquarters" as its first card.'],
+        ['ignored: no Lance does as it was told, so nobody carries this out. '
+         'Give the Lance "always, do as I was told".',
+         'ignored: no squad does as it was told, so nobody carries this out. '
+         'Give a squad "always, do as I was told".'],
+        [None]]

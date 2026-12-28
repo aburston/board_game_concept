@@ -665,6 +665,17 @@ def field_for(name, types, units):
         {held['name']: held['rules'] for held in types}, name)
 
 
+def squads_for(types, units):
+    """The rule lists of each squad in a formation, by its name: one for
+    every version of its type that stands there."""
+    held = {each['name']: each for each in types}
+    squads = {}
+    for name in sorted({unit['type'] for unit in units}):
+        squads.setdefault(_family(held[name]), []).append(
+            held[name]['rules'])
+    return squads
+
+
 def cost_of(design):
     return sum(int(design[stat]) for stat in DESIGN)
 
@@ -1347,11 +1358,10 @@ class Campaign:
         return [dict(copy.deepcopy(held), cost=cost_of(held))
                 for held in document['types']]
 
-    def _field(self, document, name, types=None, key=None):
-        """Who stands with a type, for what its cards cost: those in the
-        formation of the level named, or one of every type of the army where
-        none is."""
-        types = document['types'] if types is None else types
+    def _standing(self, document, types, key=None):
+        """The units a type's cards are priced and checked among: those in
+        the formation of the level named, or one of every type of the army
+        where none is."""
         if key is None:
             units = [{'type': held['name'], 'name': f'{held["name"]}1'}
                      for held in types]
@@ -1359,13 +1369,17 @@ class Campaign:
             units = self._formation(
                 document, self._open_challenge(document, key))['units']
         held = {each['name'] for each in types}
-        return field_for(name, types,
-                         [unit for unit in units if unit['type'] in held])
+        return [unit for unit in units if unit['type'] in held]
+
+    def _field(self, document, name, key=None):
+        """Who stands with a type of the army, for what its cards cost."""
+        return field_for(name, document['types'], self._standing(
+            document, document['types'], key))
 
     def check_rules(self, design, rules, key=None):
         """What a rule list would cost a type in the formation of the level
-        named. A type of the army is known by its name, and its cards are
-        taken for the ones given here."""
+        named, and which of its rules cannot work. A type of the army is known
+        by its name, and its cards are taken for the ones given here."""
         document = self.read()
         unlocked = self.unlocked(document)
         name = str(design.get('name') or 'type')
@@ -1377,17 +1391,22 @@ class Campaign:
         was = next((held for held in document['types']
                     if held['name'] == name), {'name': name})
         types.append(dict(was, rules=checked))
-        return priced(design, checked, unlocked,
-                      self._field(document, name, types, key))
+        units = self._standing(document, types, key)
+        return dict(
+            priced(design, checked, unlocked, field_for(name, types, units)),
+            warnings=rule_program.warnings(checked, squads_for(types, units)))
 
     def army_view(self, key=None):
         """The army as its account designs it, priced for the formation of
         the level named: every type with what it
         costs, the steps that use it, which version it is and of what, and
-        what its rule program costs; how many types the army may hold; and
+        what its rule program costs, with a warning of each rule that cannot
+        work; how many types the army may hold; and
         the step that makes room for another when it is full. No C and no
         machine word: those are asked for by name."""
         document = self.read()
+        units = self._standing(document, document['types'], key)
+        squads = squads_for(document['types'], units)
         types = []
         for held in document['types']:
             described = dict(copy.deepcopy(held), cost=cost_of(held),
@@ -1398,8 +1417,9 @@ class Campaign:
                 removed=bool(held.get('removed')),
                 used_in=sorted(_uses(document, held['name'])))
             described['price'] = (
-                rule_program.price(held, held['rules'], self._field(
-                    document, held['name'], key=key))
+                dict(rule_program.price(held, held['rules'], field_for(
+                    held['name'], document['types'], units)),
+                     warnings=rule_program.warnings(held['rules'], squads))
                 if int(held['compute']) > 0 else None)
             types.append(described)
         return {'types': types, 'room': self.room(document),

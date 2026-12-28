@@ -28,8 +28,6 @@ turn 6 and never moves again. In the right order the same army wins on turn 11.
 - Working out whether a plan is a good one, or whether a unit will ever get there.
 - Comparing conditions that differ: "energy below 3" under "energy below 5, sleep" can
   never act either, and is not warned of.
-- A squad that is ordered and has no *do as I was told*. It is a mistake of the same
-  kind and could be added the same way, but was not asked for.
 - Mending the cards for the player, or stopping a fight.
 - The Stock lists and the cards of Basics, which are the game's own and have none.
 
@@ -37,8 +35,8 @@ turn 6 and never moves again. In the right order the same army wins on turn 11.
 
 **The server decides, the page says.** The check goes beside the price, in the domain,
 and comes with it: a list `warnings`, each with the number of the rule, its kind -
-`never`, `unheard` or `late` - and the number of the rule above or the name of the
-squad. The page has the words. In the page it would be a second copy of which entries
+`never`, `late`, `unheard` or `ignored` - and the number of the rule above, if one is in
+its way. The page has the words, and the squad from the card. In the page it would be a second copy of which entries
 settle a turn, which the page does not know now, and which only a test in a browser
 could hold to the engine.
 
@@ -55,25 +53,32 @@ false warning, which is worse than none.
 unit has no order, or no way on - so "never" would be untrue. But a unit in its place
 holds there, at that card, so the one thing the report is for, that the squad is in
 place, is never sent. It is said to come too late, and counts as no report for whoever
-asks.
+asks whether the squad has formed up. For *has fewer than N left* it does count: a unit
+still on its way may be counted by it, so to call that question never so would be
+untrue.
+
+**An order is ignored only where nothing goes by it.** A squad with no *do as I was
+told* may still use an order as a sign, with *I have no orders* or *I have heard no
+order*, so either counts as going by it.
 
 **Asked of a squad, not of a type.** A squad is every version of a type in the
 formation, so one version that reports is enough for no warning: its reports are heard.
 A type with no compute runs no cards, and does not report.
 
 **One warning to a card.** A squad with nobody on the board is said to be gone and no
-more, as that is the thing to mend first; then `never`, then `late` or `unheard`. More
+more, as that is the thing to mend first; then `never`, `late`, `unheard` and `ignored`, in that order. More
 than one would not fit on a card at 360 wide.
 
-**The words.** On the card's face, where **gone** stands: **never** for `never`,
-**unheard** for `unheard` and **too late** for `late`. Opened:
+**The words.** At the end of the card's face, beneath its ticks where those are shown:
+**never**, **too late**, **unheard** and **ignored**. Opened:
 
 | Kind | Sentence |
 |---|---|
-| never, the turn is over | Card 2 always comes first and ends the turn, so this is never reached. Move this above it. |
-| never, already ordered | Card 1 always orders the Lances first, so this order is never given. Move this above it. |
-| late | A unit in its place stops at card 1, so headquarters never hears that it is there. Move this above it. |
+| never, the turn is over | Card 2 always ends the turn first, so this is never reached. Move this above card 2. |
+| never, already ordered | Card 1 always orders the Lance squad first, so this order is never given. Move this above card 1. |
+| late | A unit in its place stops at card 1, so headquarters never hears that it is there. Move this above card 1. |
 | unheard | No Lance reports, so this is never so. Give the Lance "always, report to headquarters" as its first card. |
+| ignored | No Lance does as it was told, so nobody carries this out. Give the Lance "always, do as I was told". |
 
 Where the card above has the same condition rather than `always`, "always" is left out.
 
@@ -82,7 +87,7 @@ Where the card above has the same condition rather than `always`, "always" is le
 - [A warning on a list that works] → Only the two cases that hold whatever the turn; a
   test that no list the game ships has one; and a test that fights lists with and
   without each card warned of as `never`, and finds the fights the same turn for turn.
-- [A card's face has little room on a phone] → The word takes the place **gone** has,
+- [A card's face has little room on a phone] → The word shares its place with the ticks,
   and is measured by the walks at 360 by 640, with the longest card there is.
 - [A player means to leave a card for later at the bottom] → It is a word on a card and
   stops nothing.

@@ -4,6 +4,8 @@
 // with a finger, taking the headquarters and the soldier ready made.
 // `card`: a card that gives an order, built with a pointer, a finger or the
 // keyboard: who it is for, what they are to do, and a row or a square.
+// `warned`: level six as it stalls, each card that cannot work warned of and
+// mended as its warning says, and the level won.
 // `study`: what stood for a unit on a turn, and who told it so.
 
 const { walk, check, said, signIn, tabTo } = require('./walk.cjs');
@@ -201,6 +203,102 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await press('looks/save');
     await until(async () => (await typesOf()).some((type) => type.rules.some(
       ({ do: act }) => act.squad === 'Spear')), 'the card after the renaming');
+    return;
+  }
+
+  if (part === 'warned') {
+    await openLevel(page, base, 'command-6');
+    /** The word on each card that has one, by the card's number. */
+    const warned = () => page.locator('.rule-card').evaluateAll(
+      (cards) => cards.map((node, at) => {
+        const word = node.querySelector('.warn-word');
+        return word ? `${at + 1} ${word.textContent}` : null;
+      }).filter(Boolean).join(', '));
+    const warns = async (what) => {
+      let now;
+      await until(async () => {
+        now = await warned();
+        return now === what;
+      }, `"${what}" on the cards, last ${now}`);
+    };
+    /** Open a card that has a warning, read why, and go on with it open. */
+    const read = async (at, why) => {
+      await press(`card/${at}`);
+      const text = page.locator('.card-warning');
+      await until(async () => await text.count() === 1
+        && why.test(await text.textContent()), `why: ${why}`);
+      const spoken = await page.locator('.rule-card.open')
+        .getAttribute('aria-label');
+      check(why.test(spoken), `a reader is told only "${spoken}"`);
+      await fits('a card with a warning');
+    };
+    await shown('Post');
+    await putAway();
+    await warns('2 never');
+    await fits('the cards of a headquarters that stalls');
+    // no fight is refused for it, and it stalls
+    check(await control('fight').isEnabled(), 'it cannot be fought');
+    await read(1, /card 1 always orders the Lance squad first, so this order is never given\. Move this above card 1/i);
+    await press('rule/up');
+    await putAway();
+    // what was hidden behind it: the soldiers report too late
+    await warns('1 unheard');
+    await read(0, /no Lance reports, so this is never so\. Give the Lance "always, report to headquarters" as its first card/i);
+    await putAway();
+    await shown('Lance');
+    await putAway();
+    await warns('2 too late');
+    await read(1, /a unit in its place stops at card 1, so headquarters never hears that it is there\. Move this above card 1/i);
+    await press('rule/up');
+    await putAway();
+    await warns('');
+    await shown('Post');
+    await warns('');
+    // nobody left who does as it was told
+    await shown('Lance');
+    await press('card/1');
+    await press('rule/remove');
+    await until(async () => await page.locator('.rule-card').count() === 2,
+                'obeying taken out');
+    await shown('Post');
+    await putAway();
+    await warns('1 ignored, 2 ignored');
+    await read(1, /no Lance does as it was told, so nobody carries this out\. Give the Lance "always, do as I was told"/i);
+    await putAway();
+    await shown('Lance');
+    await card({ when: { id: 'always' }, do: { id: 'obey' } },
+               (await kept(page, '/campaign/vocabulary')).vocabulary);
+    await putAway();
+    await warns('3 never');
+    await read(2, /card 2 always ends the turn first, so this is never reached\. Move this above card 2/i);
+    await press('rule/up');
+    await putAway();
+    await warns('');
+    await press('fight');
+    check(await skipped(page) === 'You win', 'mended, it is not won');
+
+    // the longest card there is, with its ticks beside its warning
+    await page.reload();
+    await openLevel(page, base, 'command-6');
+    await shown('Post');
+    await putAway();
+    await press('card/0');
+    await press('rule/when');
+    await press('tray/fewer_left');
+    await press('rule/do/order/goto');
+    await until(async () => /has fewer than 1 left, .* to go to column/
+      .test((await sentences(page))[0]), 'the longest card');
+    await putAway();
+    await warns('');
+    await shown('Lance');
+    await press('card/0');
+    await press('rule/remove');
+    await shown('Post');
+    await putAway();
+    await warns('1 unheard');
+    await press('costs');
+    await page.locator('.rule-ticks').first().waitFor({ state: 'attached' });
+    await fits('the longest card, with its warning and its ticks');
     return;
   }
 

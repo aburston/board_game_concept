@@ -259,6 +259,22 @@ the card *do as I was told*, and any card above it comes first. A unit reads the
 first eight messages that were waiting, and one whose cards ask how a squad is the
 first sixteen.
 
+**Cards that cannot work.** The workshop warns of a card that can do nothing where it
+is. It carries a word, and opened it says why, and what would mend it. It is only a
+warning: the cards are kept and may be fought with.
+
+| Word | What is wrong |
+|---|---|
+| **never** | A card above it always comes first. That is one with the condition *always*, or the very condition this one has, that either ends the turn - *hold*, *sleep* or *sleep as long as I may* - or, where both are orders, orders the same squad or *everyone*. The first order to a squad on a turn is the only one given. |
+| **too late** | It is a report below *do as I was told*. A unit that is in its place stops there, so its headquarters never hears that it is. |
+| **unheard** | It asks how a squad is, and no unit of that squad reports, or, for *has formed up*, reports in time. |
+| **ignored** | It orders a squad whose cards do not go by orders: it has no *do as I was told* that it could reach. |
+
+A plan of two stages needs the later order on top: "when the Lances have formed up,
+order the Lances to take their flag" above "always, order the Lances to form a line".
+Nothing is said of a card that could work on some turn, so a list with no warning
+may still be a poor plan.
+
 **More thought.** Commanding takes thinking, so a type may have as much as 20
 points of compute.
 

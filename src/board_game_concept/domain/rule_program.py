@@ -1353,6 +1353,107 @@ def price(design, rules, field=NOBODY):
     }
 
 
+# ------------------------------------------------ the rules that cannot work
+
+# what may be wrong with a rule. Each is certain whatever the turn is like:
+# a list that could work is warned of nothing
+NEVER = 'never'         # one above it always comes first
+LATE = 'late'           # a report no unit in its place gets as far as
+UNHEARD = 'unheard'     # asks about a squad that does not say
+IGNORED = 'ignored'     # an order to a squad that does not carry out any
+
+# the actions that end a turn whatever it is like: any other may find that it
+# cannot be done, and pass on
+_ENDS = ('hold', 'sleep', 'sleep_long')
+
+
+def _above(rules, index, stops):
+    """The first rule above this one whose action `stops` it and whose
+    condition holds whenever this one's does, or None. A condition has one
+    answer in a turn, so that is `always` and the very same one."""
+    when = rules[index]['when']
+    return next((
+        number for number, above in enumerate(rules[:index])
+        if above['when'] in ({'id': 'always'}, when)
+        and stops(above['do'])), None)
+
+
+def _kept_from(rules, index):
+    """The rule that always keeps this one from acting, or None."""
+    act = rules[index]['do']
+
+    def stops(above):
+        return above['id'] in _ENDS or (
+            above['id'] == act['id'] == 'order'
+            and above['squad'] in (EVERYONE, act['squad']))
+    return _above(rules, index, stops)
+
+
+def _late(rules, index):
+    """The `do as I was told` a unit in its place never gets past to this
+    report, or None. The report may still be sent on its way there."""
+    if rules[index]['do']['id'] != 'report':
+        return None
+    return _above(rules, index, lambda above: above['id'] == 'obey')
+
+
+def _any_rule(lists, wanted):
+    """Whether any of these rule lists has a rule that may act and that
+    `wanted(rules, index)` is true of."""
+    return any(_kept_from(rules, index) is None and wanted(rules, index)
+               for rules in lists for index in range(len(rules)))
+
+
+def _heeds(rules, index):
+    """Whether what a rule does depends on the unit's orders."""
+    return (rules[index]['do']['id'] == 'obey'
+            or rules[index]['when']['id'] in ('no_orders', 'silence'))
+
+
+def warnings(rules, squads):
+    """What is wrong with the rules that cannot work, at most one thing of
+    each, as `{'rule', 'kind', 'above'}`: the number of the rule from 0, what
+    is wrong, and for `NEVER` and `LATE` the rule that is in its way.
+
+    `squads` holds, by the name of each squad in the formation, the rule lists
+    of its types there. A rule about a squad that is not there is left out:
+    that is what is to be said of it."""
+    found = []
+    for index, rule in enumerate(rules):
+        named = [part['squad'] for part in rule.values() if 'squad' in part]
+        if any(squad != EVERYONE and squad not in squads for squad in named):
+            continue
+        for kind, above in ((NEVER, _kept_from(rules, index)),
+                            (LATE, _late(rules, index))):
+            if above is not None:
+                found.append({'rule': index, 'kind': kind, 'above': above})
+                break
+        else:
+            kind = _unanswered(rule, squads)
+            if kind:
+                found.append({'rule': index, 'kind': kind, 'above': None})
+    return found
+
+
+def _unanswered(rule, squads):
+    """What is wrong with a rule for what a squad's own rules leave out."""
+    when, act = rule['when'], rule['do']
+    if CONDITIONS[when['id']].squad:
+        # a late report is never that the unit is in its place, but it is
+        # counted where the question is how many are left
+        formed = when['id'] == 'formed_up'
+        if not _any_rule(squads[when['squad']], lambda rules, index: (
+                rules[index]['do']['id'] == 'report'
+                and not (formed and _late(rules, index) is not None))):
+            return UNHEARD
+    if act['id'] == 'order':
+        ordered = (sum(squads.values(), []) if act['squad'] == EVERYONE
+                   else squads[act['squad']])
+        if not _any_rule(ordered, _heeds):
+            return IGNORED
+    return None
+
+
 def most_a_turn_can_cost(source):
     """The dearest run of a compiled C program that holds no loop."""
     return _Paths(compiler.compile(source).program).most()

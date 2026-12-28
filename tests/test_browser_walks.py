@@ -624,6 +624,34 @@ def test_an_order_is_built_from_who_what_and_where(served, phone, keys, size):
              shots=os.environ.get('WALK_SHOTS'))
 
 
+@pytest.mark.parametrize('phone, keys, size', [
+    (None, False, None), ('finger', False, None), ('keys', True, None),
+    (None, False, (1280, 720))],
+    ids=['mouse', 'finger', 'keys', '1280x720'])
+def test_a_card_that_cannot_work_says_so(served, phone, keys, size):
+    app, base, base_path = served
+    stuck = past_workshop(a_campaign(app, base_path, 'marshal'), command=7)
+    always = {'id': 'always'}
+    hold = {'when': always, 'do': {'id': 'hold'}}
+    lances = {'id': 'order', 'squad': 'Lance'}
+    stuck.add_type(
+        {'name': 'Post', 'attack': 1, 'health': 5, 'energy': 5,
+         'compute': 10, 'sprite': 'crab'},
+        [{'when': always, 'do': dict(lances, value='line', place=8)},
+         {'when': {'id': 'formed_up', 'squad': 'Lance'},
+          'do': dict(lances, value='flag')}, hold])
+    stuck.add_type(
+        {'name': 'Lance', 'attack': 5, 'health': 8, 'energy': 14,
+         'compute': 8, 'sprite': 'tank'},
+        [{'when': always, 'do': {'id': 'obey'}},
+         {'when': always, 'do': {'id': 'report'}}, hold])
+    stuck.arrange('command-6', [{'type': 'Post', 'x': 3, 'y': 7}] + [
+        {'type': 'Lance', 'x': x, 'y': 4} for x in (0, 1, 6, 7)], 'post1')
+    run_walk('campaign_command', base=base, username='marshal', part='warned',
+             password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
 @pytest.mark.parametrize('phone', [None, 'finger'])
 def test_a_unit_studied_says_what_it_was_told_and_by_whom(served, phone):
     app, base, base_path = served

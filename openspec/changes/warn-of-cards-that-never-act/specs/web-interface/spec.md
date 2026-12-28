@@ -5,7 +5,7 @@
 ### Requirement: A Card That Cannot Work Says So
 
 A card in the workshop that can never act, that asks about a squad that does not
-report, or that reports too late SHALL say so on its face by a word as well as by
+report, that reports too late, or whose order nobody carries out SHALL say so on its face by a word as well as by
 its look. Opened, it SHALL say in a sentence what is in its way, naming the card by
 its number or the squad by its name, and what would mend it. A reader SHALL be told
 the same with the card.

@@ -20,6 +20,8 @@ work are, and a lost fight says nothing of why.
 - A *report to headquarters* below *always, do as I was told* says that it comes too
   late: a unit that has got to its place stops at that card, so its headquarters
   never hears that it is there.
+- An order to a squad that has no *do as I was told* says that nobody carries it out,
+  and what to give the squad.
 - These are warnings. The cards are kept, the level can still be fought, and nothing
   is moved or added for the player.
 - Only what is certain is warned of. None of the card lists the game ships - every
@@ -34,8 +36,8 @@ None.
 ### Modified Capabilities
 
 - `rule-programs`: which rules of a list can never act, and why
-- `command-cards`: when a question about a squad has nobody to answer it, and when a
-  report comes too late
+- `command-cards`: when a question about a squad has nobody to answer it, when a
+  report comes too late, and when an order has nobody to carry it out
 - `web-interface`: how a warning is shown on a card, in its sentence and to a reader
 
 ## Impact

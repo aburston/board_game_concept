@@ -47,6 +47,10 @@ const { pathToFileURL } = require('url');
     parts: asked.parts.map(([side, id, was]) => rules.partFor(
       rules.entryOf(vocabulary, side, id), was, vocabulary.squads)),
     gone: asked.gone.map((part) => rules.goneSaid(vocabulary, part)),
+    warned: asked.warned.map(([listed, warnings]) => listed.map((_rule, at) => {
+      const wrong = rules.warningOf(listed, { warnings }, at);
+      return wrong && `${wrong.word}: ${wrong.why}. ${wrong.mend}.`;
+    })),
     renamed: rules.renamed(asked.commands, 'Lance', 'Spear'),
     commands: asked.commands.map((rule) => rules.sentence(vocabulary, rule)),
     statuses: asked.statuses.map((status) => rules.statusMark(status)),

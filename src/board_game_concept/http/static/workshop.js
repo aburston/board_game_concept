@@ -468,7 +468,11 @@ function changeType(type, changes, focus) {
           formation.cost += by;
         }
       }
-      if (changes.rules) type.price = null;
+      if (changes.rules) {
+        type.price = null;
+        // what was wrong with another's may be mended by it
+        for (const { price } of army.types) if (price) price.warnings = [];
+      }
       const { name: called, ...rest } = changes;
       Object.assign(type, rest);
       // a name, a symbol and a sprite are every version's
