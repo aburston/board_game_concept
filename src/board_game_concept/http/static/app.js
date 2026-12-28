@@ -18,7 +18,7 @@ import { abandon, redrawBeside } from './level.js';
 import { isWriting, readCosts } from './program-editor.js';
 import { renderSaves, loadSaves } from './saves.js';
 import { SHUFFLE, wantMusic } from './soundtrack.js';
-import { fillHeading } from './sprites.js';
+import { buttonIcon, fillHeading } from './sprites.js';
 import { renderLobby } from './lobby.js';
 import { renderArmoury } from './armoury.js';
 import { renderPlay } from './play.js';
@@ -478,7 +478,7 @@ export function render() {
 /** The way out of an account, for whichever heading is up. Whoever signs in
     next is not left where this one was. */
 export function signOutButton() {
-  return button('sign out', async () => {
+  return button('sign-out', 'sign out', async () => {
     await api.signOut();
     api.forgetSave();
     leaving();
@@ -521,10 +521,9 @@ function renderSignIn() {
   const form = element('form', {});
   form.append(username.label, password.label,
               element('p', {},
-                      element('button', { class: 'primary', type: 'submit' },
-                              'Sign in'),
+                      submit('sign-in', 'Sign in', { class: 'primary' }),
                       ' ',
-                      button('Register instead', () =>
+                      button('register', 'Register instead', () =>
                         set({ route: { name: 'signIn', registering: true } }))));
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -544,7 +543,7 @@ function renderSignIn() {
     const rForm = element('form', {});
     rForm.append(element('h2', {}, 'Register'), rName.label, rPass.label,
                  element('p', {},
-                         element('button', { type: 'submit' }, 'Register')));
+                         submit('register', 'Register')));
     rForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       try {
@@ -577,8 +576,7 @@ function renderPassword() {
   const form = element('form', {});
   form.append(current.label, next.label,
               element('p', {},
-                      element('button', { class: 'primary', type: 'submit' },
-                              'Change it')));
+                      submit('password', 'Change it', { class: 'primary' })));
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
@@ -612,11 +610,43 @@ export function element(tag, attributes, ...children) {
   return node;
 }
 
-export function button(text, onClick, attributes) {
-  const node = element('button', { type: 'button', ...(attributes || {}) },
-                       text);
+/** The icon of a button and its words, or what a bare one holds. */
+function dressed(icon, words, bare) {
+  // the buttons that may be a picture alone, or hold what they are to choose:
+  // something chosen by its picture, a pair that makes something less or more,
+  // a number or signal to choose, and the settings where there is no room.
+  // Listed here since settings asks for its button while this file is read
+  const may = ['choice', 'step', 'value', 'settings'];
+  if (bare && !may.includes(bare)) throw new Error(`no such bare: ${bare}`);
+  if (!bare && !(icon && words)) {
+    throw new Error(`a button needs an icon and words: ${icon || words}`);
+  }
+  return [icon ? buttonIcon(icon) : null, words].flat();
+}
+
+/**
+ * A button: the name of its icon in `BUTTONS`, its words, and what it does.
+ * One without either is refused, unless its attribute `bare` says why.
+ */
+export function button(icon, words, onClick, { bare, ...attributes } = {}) {
+  const node = element('button', { type: 'button', 'data-bare': bare,
+                                   ...attributes },
+                       dressed(icon, words, bare));
   node.addEventListener('click', onClick);
   return node;
+}
+
+/** The button that sends a form. */
+export function submit(icon, words, attributes) {
+  return element('button', { type: 'submit', ...(attributes || {}) },
+                 dressed(icon, words));
+}
+
+/** Give a button another icon and other words, where either has changed. */
+export function relabel(node, icon, words) {
+  const now = node.querySelector('.button-icon');
+  if (now && now.dataset.icon === icon && node.textContent === words) return;
+  node.replaceChildren(...dressed(icon, words));
 }
 
 export function field(labelText, type, autocomplete, limits) {
@@ -637,6 +667,11 @@ export function field(labelText, type, autocomplete, limits) {
 
 export function link(text, hash, attributes) {
   return element('a', { href: hash, ...(attributes || {}) }, text);
+}
+
+/** A link that is drawn as a button is, or stands where one would. */
+export function linkButton(icon, words, hash, attributes) {
+  return link(dressed(icon, words), hash, attributes);
 }
 
 // --- start

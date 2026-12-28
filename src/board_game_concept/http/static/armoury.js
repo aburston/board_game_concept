@@ -13,7 +13,7 @@
 
 import * as api from './api.js';
 import { state, set, say, refuse, go, load, loadSeat, element, button,
-         field, link } from './app.js';
+         field, link, linkButton, submit } from './app.js';
 import { play as playSound } from './sound.js';
 import { renderBoard } from './board.js';
 import { budgetBlock, budgetBlocks, namedSprite, statisticKey,
@@ -102,7 +102,7 @@ function renderDeployed(game) {
       element('td', {}, namedSprite(unit.sprite, unit.name)),
       element('td', {}, unit.type),
       element('td', { class: 'number' }, `(${unit.x}, ${unit.y})`),
-      element('td', {}, button('take back', async () => {
+      element('td', {}, button('take-back', 'take back', async () => {
         try {
           await api.perform(game.gameno, game.number,
                             api.removeUnit(unit.name));
@@ -120,7 +120,7 @@ function renderDeployed(game) {
   // decision per unit to unmake one decision, and a player who has laid out
   // a dozen units and changed their mind was asked for a dozen of them
   card.append(element('p', {},
-    button(`Clear board (${mine.length} `
+    button('clear', `Clear board (${mine.length} `
            + `${mine.length === 1 ? 'unit' : 'units'})`,
            () => clearBoard(game, mine), { class: 'danger' })));
   card.append(element('p', { class: 'small muted' },
@@ -206,7 +206,7 @@ function renderFlag(game) {
   const row = element('p', {});
   for (const unit of mine) {
     const holds = Boolean(unit.flag);
-    row.append(button(holds ? `${unit.name} ✓` : unit.name, async () => {
+    row.append(button(holds ? 'confirm' : 'flag', unit.name, async () => {
       try {
         await api.perform(game.gameno, game.number, api.setFlag(unit.name));
         await loadSeat(game.gameno, game.number);
@@ -215,7 +215,8 @@ function renderFlag(game) {
         refuse(error);
       }
       set({});
-    }, { class: holds ? 'primary' : '' }), ' ');
+    }, { class: holds ? 'primary' : '',
+         'aria-pressed': String(holds) }), ' ');
   }
   card.append(row);
   return card;
@@ -267,7 +268,7 @@ function renderCommittedSetup(game) {
         + 'second setup: the game was played out from it, and the replay '
         + 'is on the board.'));
   card.append(element('p', {},
-    link('Go to the board',
+    linkButton('board', 'Go to the board',
          `#/play/${encodeURIComponent(game.gameno)}/${game.number}`,
          { class: 'primary-link' })));
   return card;
@@ -348,9 +349,9 @@ function renderAdminSetup(game) {
   const sizing = element('form', { class: 'row' });
   sizing.append(element('div', { class: 'grow' }, x.label),
                 element('div', { class: 'grow' }, y.label),
-                element('p', {}, element('button',
-                  { class: 'primary', type: 'submit' },
-                  game.board ? 'Resize board' : 'Set board')));
+                element('p', {}, submit('board',
+                  game.board ? 'Resize board' : 'Set board',
+                  { class: 'primary' })));
   sizing.addEventListener('submit', send(game,
     () => api.setBoard(Number(x.input.value), Number(y.input.value)),
     // sent and accepted, so the fields go back to reading the board itself
@@ -378,7 +379,7 @@ function renderAdminSetup(game) {
                 player.budget === null ? '—' : String(player.budget)),
         // registering a seat is a decision like any other in setup, and
         // every other one can be taken back until it is committed
-        element('td', {}, button('remove', async () => {
+        element('td', {}, button('remove', 'remove', async () => {
           if (!window.confirm(
             `Remove seat ${player.player} from this game?`)) return;
           try {
@@ -413,8 +414,7 @@ function renderAdminSetup(game) {
   const form = element('form', { class: 'row' });
   form.append(element('div', { class: 'grow' }, number.label),
               element('div', { class: 'grow' }, budget.label),
-              element('p', {}, element('button', { type: 'submit' },
-                                       'Add seat')));
+              element('p', {}, submit('seat', 'Add seat')));
   form.addEventListener('submit', send(game, () => api.addPlayer(
     Number(number.input.value),
     budget.input.value === '' ? undefined : Number(budget.input.value)),
@@ -434,7 +434,7 @@ function renderAdminSetup(game) {
     card.append(element('p', { class: 'notice small' },
       'Set the board first. A setup with no board cannot be committed.'));
   }
-  card.append(button('Commit setup', async () => {
+  card.append(button('commit', 'Commit setup', async () => {
     try {
       await api.commit(game.gameno, 0);
       await load();
@@ -575,7 +575,7 @@ function renderDesigner(game) {
     + 'with no compute need not: it holds a square and strikes what walks '
     + 'into it.'));
   form.append(element('p', {},
-    element('button', { class: 'primary', type: 'submit' }, 'Define type')));
+    submit('add', 'Define type', { class: 'primary' })));
   form.addEventListener('submit', send(game, () => api.addType(
     name.input.value.trim(), symbol.input.value.trim(),
     Number(attack.input.value), Number(health.input.value),
@@ -656,10 +656,10 @@ function renderTypes(game) {
       element('td', { class: 'small' }, brain === 0
         ? element('span', { class: 'muted' }, 'no controller')
         : (type.program
-          ? button('edit', () => set({ program: { type: type.name,
+          ? button('edit', 'edit', () => set({ program: { type: type.name,
                                                   text: null } }),
                    { class: 'small link' })
-          : button('write one', () => set({ program: { type: type.name,
+          : button('add', 'write one', () => set({ program: { type: type.name,
                                                        text: '' } }),
                    { class: 'small' }))),
       element('td', { class: 'number' }, String(cost)),
@@ -743,7 +743,7 @@ function renderProgramEditor(game) {
   // machine code, which stays open if it was
   const machine = element('div', {});
   const why = element('span', { class: 'small muted' });
-  const sender = button('Set program', async () => {
+  const sender = button('confirm', 'Set program', async () => {
     try {
       await api.perform(game.gameno, game.number,
                         api.setProgram(chosen.name, state.program.text));
@@ -960,7 +960,7 @@ function renderCommit(game) {
     card.append(element('p', { class: 'notice small' },
       'One of your units must carry your flag before you can commit.'));
   }
-  card.append(button('Commit setup', async () => {
+  card.append(button('commit', 'Commit setup', async () => {
     if (!window.confirm(
       'Commit? This cannot be withdrawn or amended, and the game plays out '
       + 'from it.')) return;

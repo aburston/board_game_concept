@@ -1,7 +1,7 @@
 // The volume controls, which are on the settings screen, the key that silences,
 // and the sound of whatever is pressed.
 
-import { state, element, button } from './app.js';
+import { state, element, button, relabel } from './app.js';
 import { canSound, play, setVolumes, start, volumes } from './sound.js';
 
 /** Whether nothing is to be heard, and how that is said. */
@@ -23,8 +23,8 @@ function show() {
   told();
   if (!box) return;
   const off = box.querySelector('.sound-switch');
-  off.textContent = !canSound()
-    ? 'SOUND IS NOT AVAILABLE' : `SOUND ${soundIs().toUpperCase()}`;
+  relabel(off, soundOff() ? 'sound-off' : 'sound', !canSound()
+    ? 'SOUND IS NOT AVAILABLE' : `SOUND ${soundIs().toUpperCase()}`);
   off.disabled = !canSound();
   off.setAttribute('aria-pressed', String(!soundOff()));
   for (const slider of box.querySelectorAll('input')) {
@@ -47,7 +47,7 @@ const KINDS = [['music', 'Music'], ['effects', 'Effects']];
 /** The controls: a switch for all of it, and a volume for each kind. */
 export function soundControls() {
   box = element('div', { class: 'sound-controls' });
-  box.append(button('', () => turnOff(!volumes.off),
+  box.append(button('sound', 'SOUND', () => turnOff(!volumes.off),
                     { class: 'sound-switch', 'data-sound': 'none' }));
   for (const [kind, name] of KINDS) {
     const slider = element('input', { type: 'range', min: 0, max: 100, step: 5,

@@ -7,7 +7,8 @@
 // to think with. Everything else is the server's to refuse, in its own words.
 
 import * as api from './api.js';
-import { state, set, say, refuse, tell, element, button } from './app.js';
+import { state, set, say, refuse, tell, element, button,
+         relabel, submit } from './app.js';
 import { budgetBlocks, statisticRows } from './blocks.js';
 import { askOf, change, closeOver, doneWriting, dragging, isInCode, openOver,
          putAway, renderHint, renderNewIcons, write } from './level.js';
@@ -18,7 +19,7 @@ import * as rules from './rules.js';
 import { SPRITES, STATISTICS, ruleIcon, spritePicture, statisticIcon }
   from './sprites.js';
 
-const ui = { element, button };
+const ui = { element, button, relabel };
 
 const RANGES = { attack: [0, 10], health: [1, 10], energy: [0, 100],
                  compute: [0, 20] };
@@ -180,9 +181,9 @@ function renderNotice() {
       ` ${capital(levelsOf(notice.kept_by))} ${many ? 'keep' : 'keeps'} ${
         notice.old}.`),
     element('p', { class: 'answers' },
-      button('Change it everywhere', changeEverywhere,
+      button('edit', 'Change it everywhere', changeEverywhere,
              { class: 'small', 'data-focus': 'version/everywhere' }),
-      button('OK', () => {
+      button('confirm', 'OK', () => {
         state.campaign.level.notice = null;
         state.campaign.focus = 'tab';
         set({});
@@ -214,7 +215,7 @@ export function renderReady() {
       element('span', {}, element('strong', {}, names.join(' and ')),
         ': one to give orders and one to follow them, ready made.')),
     element('p', { class: 'answers' },
-      button('TAKE THEM', take, { class: 'primary small',
+      button('bring', 'TAKE THEM', take, { class: 'primary small',
                                   'data-focus': 'ready' })));
 }
 
@@ -229,7 +230,7 @@ function renderVersions(type) {
     element('span', {}, element('strong', {}, each.name),
       element('span', { class: 'small muted' }, each.used_in.length
         ? ` · ${levelsOf(each.used_in)}` : ' · no level')),
-    button('Use here', () => {
+    button('bring', 'Use here', () => {
       choose(each.name);
       level.brought = each.name;
       state.campaign.focus = 'tab';
@@ -258,7 +259,7 @@ function paged(key, rows, { foot, find } = {}) {
 export function renderOver(css, heading, rows, options) {
   const { focus, away, says, foot, find } = options;
   return [element('div', { class: 'over-head' }, heading,
-    button(says || 'CLOSE', () => putAway(focus), {
+    button(says ? 'confirm' : 'close', says || 'CLOSE', () => putAway(focus), {
       class: 'primary put-away', 'data-focus': away || 'close' })),
   element('div', { class: `over ${css}` }, paged('over', rows, { foot, find }))];
 }
@@ -351,7 +352,7 @@ export function typesInReach(where) {
   const row = level.row === null ? Math.floor(chosen / many)
     : level.row % rows;
   return { types: types.slice(row * many, (row + 1) * many),
-           turner: button('›', () => {
+           turner: button('page', `${row + 1}/${rows}`, () => {
              level.row = (row + 1) % rows;
              tell(`Types, row ${level.row + 1} of ${rows}`);
              set({});
@@ -367,8 +368,9 @@ function renderTabs() {
   const { types, turner } = typesInReach('tab');
   for (const type of types) {
     const on = !level.reading && type.name === level.type;
-    row.append(button([spritePicture(type.sprite), numeralOf(type)],
+    row.append(button(null, [spritePicture(type.sprite), numeralOf(type)],
                       () => choose(type.name), {
+      bare: 'choice',
       class: `tab${on ? ' on' : ''}`, 'aria-label': type.name,
       title: type.name, 'aria-pressed': on ? 'true' : 'false',
       'data-focus': on ? 'tab' : `tab/${type.name}` }));
@@ -382,7 +384,7 @@ function renderTabs() {
     row.append(element('span', { class: 'small muted army-full' },
       `This level allows ${army.room} type${army.room === 1 ? '' : 's'}.`));
   } else if (army.types.length) {
-    row.append(button('+ TYPE', () => {
+    row.append(button('add', 'TYPE', () => {
       openOver('sprites');
       Object.assign(level, { reading: null, picked: null });
       state.campaign.focus = 'close';
@@ -409,10 +411,11 @@ function renderToBringIn() {
     element('p', { class: 'small muted', 'data-row': '', 'data-heads': '' },
             'Bring one in from Workshop, with its cards as C, or begin another.'),
     ...army.workshop.map(({ name, sprite, cost }) => button(
+      null,
       [spritePicture(sprite), element('span', {}, name),
        element('span', { class: 'small muted' }, `${cost} points`)],
       () => makeType(() => api.bringIn(level.key, name)),
-      { class: 'bring', 'data-row': '', 'data-focus': `bring/${name}`,
+      { bare: 'choice', class: 'bring', 'data-row': '', 'data-focus': `bring/${name}`,
         'aria-label': `bring in ${name}` })));
 }
 
@@ -442,8 +445,8 @@ function spriteTray(now, onChoose) {
   const tray = element('div', { class: 'sprites', role: 'group',
                                 'aria-label': 'sprites' });
   for (const sprite of Object.keys(SPRITES)) {
-    tray.append(button(spritePicture(sprite), () => onChoose(sprite), {
-      class: 'sprite-choice', 'aria-label': named(sprite), 'data-row': '',
+    tray.append(button(null, spritePicture(sprite), () => onChoose(sprite), {
+      bare: 'choice', class: 'sprite-choice', 'aria-label': named(sprite), 'data-row': '',
       title: named(sprite), 'data-focus': `sprite/${sprite}`,
       'aria-pressed': now ? String(sprite === now) : null,
       'data-sound': 'choose' }));
@@ -580,12 +583,12 @@ function renderCoded(type) {
   const { formation, level, army } = state.campaign;
   const { name } = type;
   const left = formation.budget - formation.cost;
-  const figures = button(Object.keys(STATISTICS).map((statistic) => (
+  const figures = button(null, Object.keys(STATISTICS).map((statistic) => (
     element('span', { class: `figure-of ${statistic}` },
             statisticIcon(statistic), String(type[statistic])))).concat(
     element('span', { class: left < 0 ? 'left over' : 'left' },
             left < 0 ? `${-left} over` : `${left} left`)),
-  opener('numbers'), { class: 'figures', 'data-focus': 'numbers',
+  opener('numbers'), { bare: 'choice', class: 'figures', 'data-focus': 'numbers',
     title: 'Change these', 'aria-label': `change the numbers: ${
       Object.entries(STATISTICS).map(([key, { word }]) => (
         `${word.toLowerCase()} ${type[key]}`)).join(', ')}; ${
@@ -608,10 +611,10 @@ function renderCoded(type) {
   return [renderName(type, sizes), figures, sheet,
     element('div', { class: 'code-foot' }, verdict,
       element('span', { class: 'code-tools' },
-        button('Costs', opener('costs'), { class: 'small',
+        button('costs', 'Costs', opener('costs'), { class: 'small',
           'data-focus': 'code/costs',
           'aria-label': 'what everything in the language costs' }),
-        button('Machine code', opener('words'), { class: 'small',
+        button('machine-code', 'Machine code', opener('words'), { class: 'small',
           'data-focus': 'code/words',
           'aria-label': `the machine code ${name}'s program compiled to` })))];
 }
@@ -638,7 +641,8 @@ function renderType(type) {
   const { level, vocabulary } = state.campaign;
   const { name } = type;
   const rows = [renderStatistics(type), renderBudget()];
-  const all = (foot) => [renderName(type), paged(`type/${name}`, rows, foot)];
+  const all = (foot) => [renderName(type),
+                         paged(`type/${name}`, rows, { foot })];
   if (type.compute < 1) {
     rows.push(element('p', { class: 'small muted no-controller' },
       'With no compute it cannot think: it stands where it is and strikes '
@@ -647,12 +651,12 @@ function renderType(type) {
   }
   const tools = element('span', { class: 'card-tools' });
   if ((vocabulary.doctrines || []).length) {
-    tools.append(button('Stock', opener('stock'),
+    tools.append(button('stock', 'Stock', opener('stock'),
       { class: 'small', 'data-focus': 'stock',
         'aria-label': 'start from a stock doctrine' }));
   }
   if (type.rules.length) {
-    tools.append(button('Costs', () => {
+    tools.append(button('costs', 'Costs', () => {
       level.costs = !level.costs;
       set({});
     }, { class: 'small', 'data-focus': 'costs',
@@ -669,10 +673,10 @@ function renderType(type) {
   if (type.rules.length) {
     rows.push(rules.renderMeter(ui, type.price, level.costs),
       element('p', { class: 'listings' },
-        button('The C', () => openListing(name, 'c'),
+        button('c', 'The C', () => openListing(name, 'c'),
           { class: 'small', 'data-focus': `${name}/fold/c`,
             'aria-label': `the C ${name}'s rules became` }),
-        button('Machine code', () => openListing(name, 'machine'),
+        button('machine-code', 'Machine code', () => openListing(name, 'machine'),
           { class: 'small', 'data-focus': `${name}/fold/machine`,
             'aria-label': 'the machine code that C compiled to' })));
   }
@@ -693,7 +697,7 @@ function renderName(type, sizes) {
   return element('div', { class: 'type-name' }, spritePicture(type.sprite),
     element('strong', { class: 'name' }, type.name),
     element('span', { class: 'small muted' }, `×${many}`), sizes || null,
-    button('Edit', () => {
+    button('edit', 'Edit', () => {
       level.looks = { name: type.family, symbol: type.symbol };
       opener('looks')();
     }, { class: 'small', 'data-focus': 'looks',
@@ -714,8 +718,8 @@ function renderLooks(type) {
   };
   const form = element('form', {}, typed('Name', 'name', 30),
     typed('Symbol', 'symbol', 1),
-    element('button', { type: 'submit', class: 'small',
-                        'data-focus': 'looks/save' }, 'Rename'));
+    submit('confirm', 'Rename', { class: 'small',
+                                  'data-focus': 'looks/save' }));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const name = level.looks.name.trim();
@@ -746,7 +750,7 @@ function renderLooks(type) {
           keep.length > 1 ? 'keep' : 'keeps'} them.`
         : `Remove ${family} and its ${inCode() ? 'code' : 'cards'}?`),
       element('p', {},
-        button(`Remove ${family}`, () => {
+        button('remove', `Remove ${family}`, () => {
           change(null, (who) => (isInCode(who.step)
             ? api.removeOwnType(who.step, who.name)
             : api.removeCampaignType(who.name, who.step)),
@@ -757,13 +761,13 @@ function renderLooks(type) {
               [level.type = null] = namesOffered();
             }, 'tab', { name: type.name, step: level.key });
         }, { class: 'danger', 'data-focus': 'remove/confirm' }), ' ',
-        button('Keep it', () => {
+        button('keep', 'Keep it', () => {
           level.removing = false;
           state.campaign.focus = 'remove';
           set({});
         }, { 'data-focus': 'remove/keep' }))));
   } else {
-    rows.push(element('p', {}, button('Remove this type', () => {
+    rows.push(element('p', {}, button('remove', 'Remove this type', () => {
       level.removing = true;
       state.campaign.focus = 'remove/keep';
       set({});
@@ -800,10 +804,10 @@ function renderStatistic(type, statistic) {
     if (why) refuse(why);
     else if (wanted !== value) changeType(type, { [statistic]: wanted }, focus);
   };
-  const by = (step, sign, verb) => {
+  const by = (step, icon, verb) => {
     const why = wrong(value + step);
-    return button(sign, () => turn(value + step, `${statistic}/${verb}`), {
-      class: 'step', 'aria-label': `${verb} ${word.toLowerCase()}`,
+    return button(icon, null, () => turn(value + step, `${statistic}/${verb}`), {
+      bare: 'step', class: 'step', 'aria-label': `${verb} ${word.toLowerCase()}`,
       'aria-disabled': why ? 'true' : null, title: why,
       'data-focus': `${statistic}/${verb}` });
   };
@@ -828,7 +832,7 @@ function renderStatistic(type, statistic) {
                                title: word, 'aria-label': `${word} ${value}` });
   row.append(statisticIcon(statistic), pips,
              element('strong', { class: 'figure' }, String(value)),
-             by(-1, '−', 'lower'), by(1, '+', 'raise'));
+             by(-1, 'less', 'lower'), by(1, 'add', 'raise'));
   return row;
 }
 
@@ -853,7 +857,7 @@ function renderStock(type) {
   const rows = [element('p', { class: 'small' }, type.rules.length
     ? 'These would take the place of its cards.' : 'Start from one of these.')];
   for (const doctrine of vocabulary.doctrines) {
-    rows.push(button([element('strong', {}, doctrine.name),
+    rows.push(button('stock', [element('strong', {}, doctrine.name),
                       element('span', { class: 'small' }, doctrine.says)],
       () => {
         closeOver();
@@ -883,7 +887,7 @@ function renderGiven(type) {
   return [element('div', { class: 'type-name' }, spritePicture(type.sprite),
     element('strong', { class: 'name' }, type.name),
     element('span', { class: 'small muted' }, `×${many}`)),
-  paged(`type/${type.name}`, rows, saying)];
+  paged(`type/${type.name}`, rows, { foot: saying })];
 }
 
 // --- the C and the machine code, read when they are asked for
@@ -990,7 +994,7 @@ function renderStudied() {
   if (state.replay.showC && ours && trace) {
     return [element('div', { class: 'over-head' },
       element('strong', { class: 'name' }, `${typeName}${number}: the C`),
-      button('CLOSE', () => {
+      button('close', 'CLOSE', () => {
         state.campaign.focus = 'study/c';
         set({ replay: { ...state.replay, showC: false } });
       }, { class: 'primary put-away', 'data-focus': 'close' })),
@@ -1036,7 +1040,7 @@ function renderStudied() {
   } else made.push(element('p', { class: 'small muted' }, 'It had no cards.'));
   if (trace) {
     made.push(renderTraceDetail(trace));
-    made.push(element('p', {}, button('The C, with what ran', () => {
+    made.push(element('p', {}, button('c', 'The C, with what ran', () => {
       state.campaign.focus = 'close';
       set({ replay: { ...state.replay, showC: true } });
     }, { class: 'small', 'data-focus': 'study/c' })));

@@ -40,7 +40,7 @@ See `proposal.md` for why. What shapes the approach:
 
 | kind | names |
 | --- | --- |
-| creatures | spider, scorpion, snake, bat, bee, snail, jellyfish, mantis, shark, turtle, frog, owl, wolf, bull, dragon, raven |
+| creatures | spider, scorpion, snake, bat, bee, snail, jellyfish, mantis, shark, turtle, frog, owl, wolf, bull, unicorn, raven |
 | machines | rocket, drone, mech, cannon, jeep, submarine, helicopter, satellite, crane, train, bomber, glider, digger, mortar, radar, robot |
 | characters | knight, archer, wizard, ninja, viking, pirate, monk, giant, ogre, mummy, imp, golem, alien, astronaut, samurai, jester |
 
@@ -89,9 +89,12 @@ that sound like machines in Hacker.
 
 Notes come from public-domain scores where one can be reached, and from memory where
 not. Each theme says in a comment which it was. No test can hear a wrong note, so the
-user listens to each batch on `listen.html` before it is wired to its levels, as was
-done for the first eight. A work that does not survive is changed for one of the three
-in reserve.
+user listens to them on `listen.html`, as was done for the first eight. A work that does not
+survive is changed for another.
+
+All of them were wired to their levels before being heard, since the user asked for the
+change to be applied in one go. A level's work is one line of a table, so one that is
+turned down is changed there.
 
 The four-bar test of two works alike is on the lead's pitches and lengths. It would
 catch one theme pasted over another.
@@ -101,8 +104,9 @@ catch one theme pasted over another.
 ```
 button('fight', 'FIGHT', fight, { … })      an icon by name, then words
 button(null, [spritePicture(…)], choose, { bare: 'choice' })
+button('less', null, lower, { bare: 'step' })
 submit('sign-in', 'Sign in')
-link('next', 'NEXT LEVEL', hash, { class: 'onward' })
+linkButton('next', 'NEXT LEVEL', hash, { class: 'onward' })
 ```
 
 `button` throws where the icon's name is unknown, and where there is none and no `bare`
@@ -110,9 +114,9 @@ saying why: `choice`, `step`, `value` or `settings`. `bare` is written on the no
 `data-bare`, which the walks read. `relabel(node, icon, words)` changes both together,
 for the page turner, play and pause, and the sound switch, in place of `textContent`.
 
-`link` takes an icon where it is drawn as a button: the classes `onward`,
+`linkButton` is for a link that is drawn as a button: the classes `onward`,
 `primary-link`, `to-map`, `to-saves` and `to-lobby`. A link in a sentence or a table is
-left as it is.
+made by `link`, as it was.
 
 *Instead of* a stylesheet that adds icons by class: the icon would be apart from the
 action, and nothing would notice one missing.
@@ -124,16 +128,17 @@ icon has the contrast its button's words have, on a plain, primary, dangerous or
 disabled button alike. The gear, lock, flag and speaker of `MARKS` are used by name
 where they already are the picture.
 
-About forty cover every button, one to an action and not one to a button:
+Fifty-eight cover every button, one to an action and not one to a button:
 
 | group | icons |
 | --- | --- |
-| going | back, next, map, lobby, saves, settings, close, confirm, page |
-| playing | fight, play, pause, step back, step on, first, last, skip, again, study, board, workshop |
-| making | add, remove, clear, edit, reset, take back, flag, push, up, down, open, shut, stock, bring |
-| reading | hint, costs, C, machine code, traces |
+| going | next, map, lobby, saves, settings, close, confirm, page |
+| playing | fight, play, pause, step back, step on, first, last, skip, again, study, latest, win, board, workshop |
+| making | add, less, remove, clear, keep, edit, reset, take back, flag, push, up, down, open, shut, stock, bring |
+| reading | hint, costs, C, machine code, traces, smaller text, larger text |
 | account | sign in, sign out, register, password, seat, commit |
-| map | one for each of the five chapters |
+| sound | sound, sound off |
+| map | Basics, Command, Freeplay, Hacker, a lock; Workshop has that of the workshop |
 
 Two actions that are alike in the player's eyes share one: every kind of closing is
 `close`, and `remove` and `take out` are one.
@@ -159,13 +164,13 @@ as its name for a reader. An icon or a word is not dropped.
 ## Risks / Trade-offs
 
 - [56 themes from memory will have wrong notes, and a famous tune shows them at once]
-  → Batches of eight, each heard by the user before the next is wired in.
+  → Fifty are copied from scores. The six from memory say so, to be heard first.
 - [48 sprites of 12 by 8 may not look like their names] → A sheet of all of them, at the
   size of the board and of the tray, for the user to look at before the names are fixed.
 - [Bars on a phone overflow with icons and words] → Done early, with `campaign_fits`
   run on every level at 360 by 640.
 - [Some works lean on chromatic notes, the Bumblebee most] → They are listed as strays,
-  which the spec allows. If it clashes with the strikes it gives way to a reserve.
+  which the spec allows. If it clashes with the strikes it gives way to another.
 - [Players who know Basics by its music hear other tunes] → Accepted: Workshop keeps
   its own.
 - [The music tests go over every theme on nine beats, eight times the work now] →

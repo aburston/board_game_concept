@@ -772,3 +772,18 @@ def test_the_armoury_writes_in_the_same_editor(served):
     run_walk('program_editor', base=base, username='smith',
              password=PLAYER_PASSWORD, gameno='open', seat=2,
              shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('size', [(360, 640), (1280, 720)],
+                         ids=lambda size: f'{size[0]}x{size[1]}')
+def test_every_button_has_an_icon_and_its_words(served, size):
+    app, base, base_path = served
+    a_stock_game(base_path, 'stock')
+    GameHarness(base_path, gameno='open').create(
+        army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
+    registry.create('bare', backend=DEFAULT_BACKEND, base_path=str(base_path))
+    a_campaign(app, base_path, 'presser').add_type(RUNNER, [FORWARD])
+    for gameno in ('stock', 'open'):
+        authorise(app, gameno, 2, username='presser')
+    run_walk('buttons', base=base, username='presser', size=size, seat=2,
+             password=PLAYER_PASSWORD, shots=os.environ.get('WALK_SHOTS'))

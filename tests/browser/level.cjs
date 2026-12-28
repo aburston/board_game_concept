@@ -2,7 +2,7 @@
 // with a pointer or with the keyboard and nothing else, and what the server
 // has kept.
 
-const { check, tabTo } = require('./walk.cjs');
+const { check, dressed, tabTo } = require('./walk.cjs');
 
 /** Something the server has kept, asked for as the page asks. */
 const kept = (page, path) => page.evaluate(
@@ -278,6 +278,7 @@ async function openLevel(page, base, key) {
   await page.locator('.level-main').waitFor();
   const away = page.getByRole('button', { name: 'GOT IT' });
   if (await away.count()) await away.click();
+  await dressed(page, `level ${key}`);
 }
 
 /** Go to the end of the fight being shown, and wait for how it ended. */

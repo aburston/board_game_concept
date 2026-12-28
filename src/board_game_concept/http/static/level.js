@@ -16,8 +16,8 @@
 // the screen: nothing that draws may look there.
 
 import * as api from './api.js';
-import { state, set, refuse, say, tell, lost, element, button, link, signOutButton,
-         freshReplay } from './app.js';
+import { state, set, refuse, say, tell, lost, element, button, linkButton,
+         signOutButton, freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
 import { isCovered } from './covered.js';
 import { renderBoard, describeUnit } from './board.js';
@@ -925,7 +925,7 @@ export function redrawBeside(main) {
 
 function renderTop(brief) {
   const top = element('div', { class: 'level-top' });
-  top.append(link('◀ MAP', '#/campaign', { class: 'to-map',
+  top.append(linkButton('map', 'MAP', '#/campaign', { class: 'to-map',
                                            'data-focus': 'map' }));
   if (brief) {
     top.append(element('span', { class: 'level-chapter small muted' },
@@ -939,7 +939,8 @@ function renderTop(brief) {
   }
   const who = [];
   if (state.account.multiplayer !== false) {
-    who.push(link('Multiplayer', '#/lobby', { class: 'to-lobby' }));
+    who.push(linkButton('lobby', 'Multiplayer', '#/lobby',
+                        { class: 'to-lobby' }));
   }
   // where there is only ever one player there is nobody to name
   if (!state.account.one_player) {
@@ -1065,11 +1066,11 @@ function renderResult(brief) {
   }
   const row = element('p', { class: 'after' });
   if (result.next) {
-    row.append(link('NEXT LEVEL ▶',
+    row.append(linkButton('next', 'NEXT LEVEL',
                     `#/campaign/level/${encodeURIComponent(result.next)}`,
                     { class: 'onward', 'data-focus': 'onward' }));
   } else if (won) {
-    const onward = link('TO THE MAP ▶', '#/campaign',
+    const onward = linkButton('map', 'TO THE MAP', '#/campaign',
                         { class: 'onward', 'data-focus': 'onward' });
     // to the rest of Freeplay, or to Hacker, wherever else the player has
     // got to
@@ -1081,14 +1082,14 @@ function renderResult(brief) {
     });
     row.append(onward);
   } else {
-    row.append(button('TRY AGAIN', () => build(),
+    row.append(button('workshop', 'TRY AGAIN', () => build(),
                       { class: 'primary onward', 'data-focus': 'onward' }));
   }
-  row.append(button('Fight again', fight, { 'data-focus': 'again' }),
-    button('Study it', () => study('latest', level.record.turn),
+  row.append(button('again', 'Fight again', fight, { 'data-focus': 'again' }),
+    button('study', 'Study it', () => study('latest', level.record.turn),
            { 'data-focus': 'study' }));
   if (won) {
-    row.append(button('Workshop', () => build(),
+    row.append(button('workshop', 'Workshop', () => build(),
                       { 'data-focus': 'workshop' }));
   }
   box.append(row);
@@ -1107,10 +1108,10 @@ function renderToPlace() {
   const { types, turner } = typesInReach('place');
   for (const type of types) {
     const on = !level.reading && type.name === level.type;
-    row.append(button([spritePicture(type.sprite), numeralOf(type)], () => {
+    row.append(button(null, [spritePicture(type.sprite), numeralOf(type)], () => {
       state.campaign.focus = `place/${type.name}`;
       choose(type.name);
-    }, { class: `tab${on ? ' on' : ''}`, title: type.name,
+    }, { class: `tab${on ? ' on' : ''}`, title: type.name, bare: 'choice',
          'aria-label': `place ${type.name}`, 'aria-pressed': String(on),
          'data-focus': `place/${type.name}` }));
   }
@@ -1133,7 +1134,7 @@ function renderBar(brief) {
     element('p', { class: 'board-tools' }, tools || null),
     element('p', { class: 'bar-buttons' },
       ['building', 'studying'].includes(phase)
-        ? button(there, flip, { class: 'flip', 'data-focus': 'flip',
+        ? button(there === 'BOARD' ? 'board' : 'workshop', there, flip, { class: 'flip', 'data-focus': 'flip',
           'aria-label': there === 'BOARD' ? 'show the board'
                                           : 'show the workshop' }) : null,
       go || null));
@@ -1177,17 +1178,17 @@ function renderBuilding(brief) {
         unit.flag ? ' has the flag' : ''}: choose a square${
         unit.flag && formation.exact ? '.' : ', or '}`),
       unit.flag ? null
-        : button('⚑ flag', () => giveFlag(unit.name),
+        : button('flag', 'flag', () => giveFlag(unit.name),
                  { class: 'small', 'data-focus': 'unit/flag',
                    'aria-label': `give ${unit.type} ${unit.number} the flag` }),
-      formation.exact ? null : button('take back', () => takeBack(unit.name),
-             { class: 'small', 'data-focus': 'unit/back',
+      formation.exact ? null : button('take-back', 'take back',
+        () => takeBack(unit.name), { class: 'small', 'data-focus': 'unit/back',
                'aria-label': `take back ${unit.type} ${unit.number}` }));
   } else if (wrong || refused) {
     line = element('p', { class: 'line refusal' },
                    wrong || `This cannot be fought yet: ${refused}.`);
   } else line = element('p', { class: 'line asks' }, brief.asks);
-  const tools = [button('Hint', () => {
+  const tools = [button('hint', 'Hint', () => {
     if (level.over === 'hint') {
       putAway('hint');
       return;
@@ -1198,12 +1199,12 @@ function renderBuilding(brief) {
   }, { class: 'small', 'data-focus': 'hint',
        'aria-expanded': level.over === 'hint' ? 'true' : 'false' })];
   if (brief.kept.length) {
-    tools.push(button('Study', () => study('latest'),
+    tools.push(button('study', 'Study', () => study('latest'),
       { class: 'small', 'data-focus': 'study',
         'aria-label': 'study the latest fight' }));
   }
   if (formation.arranged) {
-    tools.push(button('Reset', () => changeFormation(
+    tools.push(button('reset', 'Reset', () => changeFormation(
       (key) => api.proposeFormation(key), () => { level.picked = null; }),
     { class: 'small', 'data-focus': 'reset',
       ...(brief.given ? { title: 'Put the units back as the level began',
@@ -1211,7 +1212,7 @@ function renderBuilding(brief) {
         : { title: 'Fill the formation in again from your army',
             'aria-label': 'fill the formation in again from your army' }) }));
   }
-  return { line, tools, go: button('▶ FIGHT', fight, {
+  return { line, tools, go: button('fight', 'FIGHT', fight, {
     class: 'primary fight', 'data-focus': 'fight',
     disabled: Boolean(wrong || refused) }) };
 }
@@ -1222,7 +1223,7 @@ function renderShowing() {
     line: element('p', { class: 'line' },
       element('strong', { class: 'turn-now' },
               record ? `Turn ${record.turn}` : 'Get ready')),
-    go: button('SKIP ▶▶', () => {
+    go: button('skip', 'SKIP', () => {
       if (showing) showing.skip();
       else skipping = true;
     }, { 'data-focus': 'skip', class: 'skip' }) };
@@ -1246,20 +1247,22 @@ function renderStudying(brief) {
     element('span', { class: 'muted' }, `of ${last}`), range);
   if (brief.kept.length > 1) {
     for (const which of brief.kept.slice().reverse()) {
-      line.append(button(WHICH[which] || which, () => study(which), {
+      line.append(button(which === 'latest' ? 'latest' : 'win',
+        WHICH[which] || which, () => study(which), {
         class: 'small', 'data-focus': `study/${which}`,
         'aria-pressed': level.fight.fight === which ? 'true' : 'false' }));
     }
   }
   return { line, go: [
-    button('◀', () => step(-1), { 'aria-label': 'previous turn',
+    button('step-back', 'BACK', () => step(-1), { 'aria-label': 'previous turn',
       'data-focus': 'study/back', disabled: now <= first }),
-    button(replay.playing ? '❚❚' : '▶', playOrStop, {
+    button(replay.playing ? 'pause' : 'play',
+      replay.playing ? 'STOP' : 'PLAY', playOrStop, {
       'aria-label': replay.playing ? 'stop' : 'play',
       'data-focus': 'study/play' }),
-    button('▶|', () => step(1), { 'aria-label': 'next turn',
+    button('step-on', 'NEXT', () => step(1), { 'aria-label': 'next turn',
       'data-focus': 'study/next', disabled: now >= last }),
-    button('TRY AGAIN', () => build(), { class: 'primary',
+    button('workshop', 'TRY AGAIN', () => build(), { class: 'primary',
                                          'data-focus': 'try' })] };
 }
 
