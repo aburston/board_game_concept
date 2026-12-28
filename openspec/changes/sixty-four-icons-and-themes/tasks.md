@@ -38,7 +38,7 @@ notes, and four bars alike. Hearing them is a task of its own, 4.11.
 - [x] 4.8 Hold the table to `campaign.levels()`: verify that every level has a theme, no two the same, and no composer is twice in a chapter
 - [x] 4.9 Verify in `music.cjs` that a level of each chapter plays its own theme, a doctrine included, and that the turns keep to the beat
 - [x] 4.10 Put the 64 in `README.md`, and verify with a test that its tables name the works the game has
-- [ ] 4.11 Have the user listen to the 56 on `listen.html`, the six from memory first, change what they turn down, and verify that they accept the rest
+- [x] 4.11 Have the user listen to the 56 on `listen.html`, the six from memory first, change what they turn down, and verify that they accept the rest
 
 ## 5. The icons of buttons
 
