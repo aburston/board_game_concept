@@ -770,7 +770,10 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .tab .sprite-picture { width: 39px; height: 26px; display: block; }
 .tab:has(.numeral) { position: relative; }
 .numeral { position: absolute; right: 0; bottom: 0; padding: 0 0.2rem; background: var(--card); color: var(--ink); font-size: 0.75rem; line-height: 1rem; font-weight: 700; }
-.shop > .new-version { display: grid; gap: 0.35rem; font-size: 0.9rem; }
+/* no more room than the gap it would have under the pages: a phone's tallest
+   row has only just enough */
+.paged > .new-version { margin-block: 0.3rem; }
+.shop .new-version { flex: none; display: grid; gap: 0.35rem; font-size: 0.9rem; }
 .shop > .ready, .page-box > .ready { display: grid; gap: 0.35rem; font-size: 0.9rem; }
 .ready > p:first-child { display: flex; align-items: center; gap: 0.5rem; }
 .ready .sprite-picture { width: 39px; height: 26px; flex: none; }

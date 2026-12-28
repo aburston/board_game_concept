@@ -287,9 +287,15 @@ export function renderWorkshop() {
       shop.append(element('h2', {}, 'Your first type'), renderSprites());
     }
   }
-  const notice = renderNotice()
-    || (level.phase === 'building' && !opened ? renderReady() : null);
-  if (notice) shop.append(notice);
+  const notice = renderNotice();
+  const foot = shop.querySelector('.page-foot');
+  // it comes when the server has answered, whatever is about to be pressed by
+  // then: over the foot, so that neither that nor what is above it moves
+  if (notice && foot) foot.before(notice);
+  else if (notice) shop.append(notice);
+  else if (level.phase === 'building' && !opened) {
+    shop.append(renderReady() || '');
+  }
   shop.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !level.over) return;
     event.preventDefault();
