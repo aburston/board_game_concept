@@ -17,7 +17,8 @@ on any of them is the id of the one that is meant, and where that is not being
 played any more the answer is 409 with `save_changed`.
 
 A type's C and its machine code are answered only by the two routes that
-name them. The army, the rule check and the briefing answer neither.
+name them. The army, the rule check and the briefing answer neither. The types
+of a level of Hacker are answered with the C their player wrote.
 """
 
 from flask import jsonify, request
@@ -182,6 +183,48 @@ def register_routes(app):
     def take_ready(key):
         """Add the types a level offers ready made, in its formation."""
         return jsonify({'types': _campaign().take_ready(key)}), 201
+
+    # --- the types of a level of Hacker, which are its own
+
+    def _program(body):
+        program = body.get('program')
+        if program is not None and not isinstance(program, str):
+            raise GameError('a program is text')
+        return program
+
+    @app.get(f'{PREFIX}/steps/<key>/types')
+    def read_own_types(key):
+        """A level of Hacker's types with their programs, how many it may
+        hold, and the types of the army that may be brought in."""
+        return jsonify({'army': _campaign().own_types(key)})
+
+    @app.post(f'{PREFIX}/steps/<key>/types')
+    def add_own_type(key):
+        """Add a type to a level of Hacker: a design and its `program`."""
+        campaign = _campaign()
+        body = _body()
+        return jsonify({'type': campaign.add_own_type(
+            key, body, _program(body))}), 201
+
+    @app.post(f'{PREFIX}/steps/<key>/types/from/<name>')
+    def bring_in_type(key, name):
+        """Add a copy of a type of the army, with the C its cards become."""
+        return jsonify({'type': _campaign().bring_in(key, name)}), 201
+
+    @app.put(f'{PREFIX}/steps/<key>/types/<name>')
+    def change_own_type(key, name):
+        """Change a type of a level of Hacker; what the body does not name is
+        left as it was. A program is kept whether or not it compiles."""
+        campaign = _campaign()
+        body = _body()
+        return jsonify({'type': campaign.change_own_type(
+            key, name, body, _program(body))})
+
+    @app.delete(f'{PREFIX}/steps/<key>/types/<name>')
+    def remove_own_type(key, name):
+        """Take a type out of a level of Hacker, and its units with it."""
+        _campaign().remove_own_type(key, name)
+        return jsonify({'removed': name})
 
     @app.get(f'{PREFIX}/steps/<key>/formation')
     def read_formation(key):

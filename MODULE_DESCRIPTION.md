@@ -189,13 +189,16 @@ not know how it is drawn.
   up, decided, undecided - derived by reading the games tree.
 - **`campaign.py`** - the campaign: one account's army of rule-programmed
   types, a formation of it for each step of the ladder, and what has been
-  won. It has four chapters, each level a `Challenge` with its `chapter`
+  won. It has five chapters, each level a `Challenge` with its `chapter`
   and its `number` there: `basics()`, fought with types the level gives;
   `ladder()`, the steps, which are the levels of Workshop; and `doctrines()`,
   the first half of Freeplay in its order; `command_levels()`, those of
-  Command; and `harder_levels()`, the second half of Freeplay. `_types_for` is the one place that says
-  whether a challenge is fought with given types or with the army, so that a
-  given type and the army's of the same name do not meet; `trial` fights a
+  Command; `harder_levels()`, the second half of Freeplay; and
+  `hacker_levels()`, the steps again in C. `_types_for` is the one place that says
+  whether a challenge is fought with given types, with the army or, on a level
+  of Hacker, with types of its own, so that two of the same name do not meet.
+  Those are kept under `hacker`, begun from the level before's by `_begun` when
+  a level is first opened, with each program's text as it was typed; `trial` fights a
   formation of a level and keeps nothing, for `matches/basics.py`. `Campaign` reads and changes the account's document through a
   `CampaignStore`, holding it for the whole of each change. The army is held
   to what any type is held to by building the type, as `define_type` does,
@@ -525,6 +528,10 @@ pytest
   formations with `tests/command_check.py`; and the chapter in a campaign: what
   opens and unlocks what, the pair ready made, prices for a formation, a squad
   renamed, and the orders a kept fight shows.
+- `tests/test_campaign_hacker.py` - the chapter in C: each level its step's in
+  all but ticks, won by its shipped solution and by its step's cards brought in,
+  what opens what, the types a level keeps, a text kept as typed, and a program
+  that does not compile not fought.
 - `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
   language: the vocabulary as the published table, every refusal, the C a
   list becomes and that both compilers take it, what each condition and
@@ -610,7 +617,11 @@ it.
     what may be chosen, `GET /campaign/vocabulary`; and a rule list priced
     before it is kept, `POST /campaign/rules/check`. A step: its briefing,
     `GET /campaign/steps/<key>`; the types it offers ready made,
-    `POST /campaign/steps/<key>/ready`; its formation,
+    `POST /campaign/steps/<key>/ready`; the types of a level of Hacker,
+    `GET /campaign/steps/<key>/types`, `POST /campaign/steps/<key>/types`,
+    `POST /campaign/steps/<key>/types/from/<name>`,
+    `PUT /campaign/steps/<key>/types/<name>` and
+    `DELETE /campaign/steps/<key>/types/<name>`; its formation,
     `GET /campaign/steps/<key>/formation`,
     `PUT /campaign/steps/<key>/formation`,
     `DELETE /campaign/steps/<key>/formation`,

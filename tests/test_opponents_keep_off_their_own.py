@@ -105,10 +105,14 @@ def formations(level):
 def fought(tmp_path, level, setup):
     """The turns of a level fought with this setup, and how it ended."""
     trials = a_new_campaign(tmp_path)
-    # as a doctrine, so that the types are the setup's whatever the level
-    mine, _ = trials._player_setup({'types': setup['types']},
-                                   LEVELS[f'{service.DOCTRINE}garrison'],
-                                   setup)
+    if any('program' in held for held in setup['types']):
+        mine, _ = trials._player_setup(
+            {'hacker': {level.key: {'types': setup['types']}}}, level, setup)
+    else:
+        # as a doctrine, so that the types are the setup's whatever the level
+        mine, _ = trials._player_setup({'types': setup['types']},
+                                       LEVELS[f'{service.DOCTRINE}garrison'],
+                                       setup)
     theirs = service.doctrine_setup(level.opponent, level.base,
                                     service.OPPONENT_SEAT)
     repository = trials._resolve('own', level.budget, {

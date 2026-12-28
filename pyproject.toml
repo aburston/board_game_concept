@@ -40,6 +40,7 @@ include = ["board_game_concept", "board_game_concept.*"]
 "board_game_concept.campaign" = [
   "basics/*.yaml", "steps/*.yaml", "command/*.yaml", "freeplay/*.yaml",
   "doctrines/*.yaml", "doctrines/programs/*.c",
+  "hacker/*.yaml", "hacker/programs/*.c",
 ]
 
 [project.scripts]

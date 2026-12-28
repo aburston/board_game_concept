@@ -475,8 +475,8 @@ start again from the first level. **CLEAR THIS SAVE** in settings does the same
 for the one you are playing. Your other saves, the volume and any games against
 people are left alone.
 
-It has four chapters, each level of them on the full 8×8 board. The first three
-have eight levels and the last sixteen:
+It has five chapters, each level of them on the full 8×8 board. Freeplay has
+sixteen levels and each of the others eight:
 
 * **Basics** teaches the board and how a fight plays itself, with units you are
   given. Their blocks and cards are there to be read and cannot be changed: a
@@ -495,10 +495,18 @@ have eight levels and the last sixteen:
   many types as you like. The first eight are beaten in any order, and so are the
   last eight, which are much harder and go from the easiest: they are made for an
   army with cards from Command, though nothing else is refused.
+* **Hacker** is the eight levels of Workshop again, against the same opponents
+  and with the same points to spend, fought with C you type in. There are no
+  cards, and the whole of the language is yours from the first level;
+  `PROGRAMMING_GUIDE.md` is its guide. Its stars for thinking ask far more of a
+  program than Workshop's do of its cards.
 
 A level is opened by winning the one before it, Workshop by the last level of
 Basics, and Command and the first half of Freeplay by the last of Workshop. The
 last of Command opens the second half of Freeplay. There is no other way on.
+Hacker stands apart: its first level is open in every save from the start, each
+later one is opened by the one before it, and nothing in it opens or changes
+anything elsewhere.
 
 A level is one screen:
 
@@ -534,9 +542,18 @@ A level is one screen:
   those the level uses; press the type's name to see the others and **Use
   here** to bring one in. Removing a type takes it from the level you are on,
   and it is kept for the levels that still use it.
+* **the code** takes the cards' place on a level of Hacker. The first gives you
+  a program that works, with comments to read. Each line's cost is beside it, and
+  a line the compiler refuses is marked with what is wrong. What you type is kept
+  as you type it, working or not, though a fight waits until every program in it
+  compiles. Each level keeps types and programs of its own, begun from those of
+  the level before, so nothing you change on one reaches another. **+** adds a
+  type, or brings in a copy of one from Workshop with the C its cards became.
+  **Costs** lists what everything in the language costs, and **Machine code**
+  shows what your program compiled to. `Tab` leaves the editor.
 * **Hint** says what the level teaches, and what its stars ask.
 
-Nothing here scrolls. Where the workshop holds more than there is room for, a
+Nothing here scrolls, but for the text of a program within its editor. Where the workshop holds more than there is room for, a
 button at its bottom turns the page: **1 of 3 ›**. To take a card to another
 page, hold it over that button. What you open, such as a card, the hint or the
 C, fills the workshop until you press **CLOSE**. In a window less than 900 wide,
@@ -554,7 +571,8 @@ done, and a star once earned is kept. The first four levels of Basics have two,
 as there is nothing to spend, and Freeplay has none. Losing costs nothing: **TRY AGAIN** puts
 everything back as you left it. **Study it** goes through the fight turn by
 turn: choose any of your units to see which of its cards it acted on and what
-became of the others and, in an army that commands, the order it was under, who
+became of the others - or, on a level of Hacker, which lines of its code ran -
+and, in an army that commands, the order it was under, who
 gave it and when. The latest fight and the first win of every level are
 kept to be studied.
 
@@ -564,8 +582,9 @@ fit. Any level you have opened can be played again.
 
 Each level has an address, `#/campaign/level/<key>`, in the save being played;
 the map is `#/campaign`, and a save is chosen at `#/saves`. A level of Basics has the key `basics-1` to `basics-8`, a level of
-Workshop its number, one of Command `command-1` to `command-8`, and one of Freeplay
-`doctrine-<name>` or `freeplay-9` to `freeplay-16`.
+Workshop its number, one of Command `command-1` to `command-8`, one of Freeplay
+`doctrine-<name>` or `freeplay-9` to `freeplay-16`, and one of Hacker `hacker-1` to
+`hacker-8`.
 
 ## The campaign over HTTP
 
@@ -586,7 +605,7 @@ answer is 409 with `save_changed`, and nothing is done.
 | `GET /campaign/saves` | the three `saves`: each its `number`, whether it is the one `playing`, and its `state` - `empty`, `kept`, or `unreadable` if it is damaged. A kept one has its `id`, the `chapter`, `level` and `key` it has `reached` (no level or key once Freeplay is), and how many levels are `won` out of `levels` and `stars` earned out of `of`, for each of its `chapters` and in all. Reading it begins nothing |
 | `POST /campaign/saves/<number>/play` | play a save from now on, begun if it is empty. Answers as the list does |
 | `DELETE /campaign/saves/<number>` | empty a save, for good. `?save=<id>` is the save that was seen there: if another is there now, nothing is cleared and the answer is 409. The one being played is begun again |
-| `GET /campaign` | the `save` this is, its `number` and `id`; the four `chapters`, each with its name, whether it is `open`, what it is `opened_by` and its `levels`: each won, open or not yet open, with its `level` in the chapter, the `measures` it has stars for, how often it was fought and won, the best points, turns and ticks and the `stars` those earn. `arrive` is the key of the level the player has got to, or null once the last level of Command is won. `basics` and `steps` are the levels of Basics and of Workshop, and `doctrines` the first eight of Freeplay once they are open. Also what is unlocked, and how many types the army holds and may hold |
+| `GET /campaign` | the `save` this is, its `number` and `id`; the five `chapters`, each with its name, whether it is `open`, what it is `opened_by` and its `levels`: each won, open or not yet open, with its `level` in the chapter, the `measures` it has stars for, how often it was fought and won, the best points, turns and ticks and the `stars` those earn. `arrive` is the key of the level the player has got to, or null once the last level of Command is won. `basics` and `steps` are the levels of Basics and of Workshop, and `doctrines` the first eight of Freeplay once they are open. Also what is unlocked, and how many types the army holds and may hold |
 | `GET /campaign/army` | the army's types, each with its rules, its cost, what its rule program costs and the steps that use it, `used_in`. A version of a type names its `family`, its `version` and the type it was `made_from`; one that is `removed` is kept only for the steps that use it. `?step=<key>` is the level whose formation the rules are priced for, which matters to rules that give or follow orders |
 | `POST /campaign/army` | add a type: `attack`, `health`, `energy` and `compute`, with a `sprite`, a `name`, a `symbol` and `rules` if wanted. A name left out is taken from the sprite, and a symbol from the name |
 | `PUT /campaign/army/<name>` | change a type's name, symbol, sprite, statistics or rules; what the body does not name is left as it was. A type that is renamed keeps its units in every formation. With `step`, a change to its statistics or rules is that step's alone: where another step uses the type the answer is a new version, with the steps that keep the old one as `kept_by`, and the step's units become units of it. A name the step has a version in place of means that version, unless `exact` is true. Without `step` it is changed for every step |
@@ -598,6 +617,11 @@ answer is 409 with `save_changed`, and nothing is done.
 | `POST /campaign/rules/check` | what `rules` would cost a type of this `design`: each rule's sentence and ticks, the most a turn can cost, the cap, and the compute that would carry it. `step` is the level whose formation it is for. Nothing is kept |
 | `GET /campaign/steps/<key>` | a step's briefing: the one line it `asks`, its lesson, the `targets` its stars are earned within, budget, types, what it unlocks, and the opponent's units, flag and each opposing type's attack, health and energy. Never an opposing type's compute or program. It says the `chapter` and the `level` in it; a level not yet open says no more than that, its name and what it is `opened_by`. A level of Basics has as well the types it gives, `given`, with their rules and sentences, the `vocabulary` those are read with, and whether its units are an `exact` set. The first of Command has the types it offers ready made, `ready`, until the army has a type that gives orders |
 | `POST /campaign/steps/<key>/ready` | add the types a level offers `ready` made to the army, and put them in its formation in place of what was there |
+| `GET /campaign/steps/<key>/types` | the types of a level of Hacker, which are its own: each its design, its cost and the text of its `program`; how many it may hold, `room`; the `most` characters a program may have; and the types of the army that can be brought in, `workshop` |
+| `POST /campaign/steps/<key>/types` | add a type to a level of Hacker: a design as an army's is, with a `program` if wanted |
+| `POST /campaign/steps/<key>/types/from/<name>` | add a copy of a type of the army, with the C its cards become as its program |
+| `PUT /campaign/steps/<key>/types/<name>` | change such a type's name, symbol, sprite, statistics or `program`; what the body does not name is left as it was. A program is kept whether or not it compiles |
+| `DELETE /campaign/steps/<key>/types/<name>` | remove such a type, and its units with it |
 | `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
 | `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
 | `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
@@ -608,12 +632,13 @@ answer is 409 with `save_changed`, and nothing is done.
 | `POST /campaign/steps/<key>/fight` | fight the step. Answered when the fight is over: `result` (`won`, `lost`, `drawn` or `undecided`), the outcome, the score of a win, the targets it `met`, the `new_stars` it earned, the step it `opened`, the key of the level a win leads to as `next`, or null for the map, and the last turn worth showing, `shown_until` |
 | `GET /campaign/steps/<key>/fights/<which>` | a kept fight, `first_win` or `latest`: how it ended, its score, its turns, the last worth showing, and the account's types with the rules and sprites they fought with. Of an army that commands it has the `orders`: by unit, each time what it was told changed, with the turn it was heard, the turn it was `given` and `by` whom |
 | `GET /campaign/steps/<key>/fights/<which>/turns` | the fight's turn numbers, as a game's record lists them |
-| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it. In an army that commands, `told` is the order that stood for the unit and `sent` what it ordered and reported, in words |
-| `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on |
+| `GET /campaign/steps/<key>/fights/<which>/turns/<turn>` | one turn as a seat reads a resolved game, each of the account's own traces carrying `rules`: every rule as a sentence with what the turn did with it. On a level of Hacker there are none, and `ran` is the lines of the program that ran. In an army that commands, `told` is the order that stood for the unit and `sent` what it ordered and reported, in words |
+| `GET /campaign/steps/<key>/fights/<which>/programs/<type_name>` | one of the account's types as the fight was fought with it: the listing, and the lines each rule stands on where it was made from rules |
 
 `<key>` is `basics-1` to `basics-8` for a level of Basics, a step's number for
 one of Workshop, `command-1` to `command-8` for one of Command, and
-`doctrine-<name>`, or `freeplay-9` to `freeplay-16`, for one of Freeplay. A
+`doctrine-<name>`, or `freeplay-9` to `freeplay-16`, for one of Freeplay, and
+`hacker-1` to `hacker-8` for one of Hacker. A
 step is a level of Workshop: the army and its types belong to those, to Command
 and to Freeplay, and no type can be added before the first step is open. A fight is a real game, resolved by the
 code that resolves any game, but it is not one of the server's games: it is

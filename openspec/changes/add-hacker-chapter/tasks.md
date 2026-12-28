@@ -2,26 +2,26 @@
 
 ## 1. The levels
 
-- [ ] 1.1 Read a Hacker level file that names the step it repeats, and verify by test that opponent, budget, types and the targets for points and turns are the step's, and that a file with a missing or too generous tick target is refused
-- [ ] 1.2 Write the solutions and tick targets for levels 1 to 4, and verify by test that each wins with three stars
-- [ ] 1.3 Write the solutions and tick targets for levels 5 to 8, and verify by test that each wins with three stars
-- [ ] 1.4 Verify by test that each step's shipped cards, brought in as C, win their Hacker level turn for turn as the step is won, and miss only the tick star
-- [ ] 1.5 Verify by test that every shipped solution strikes the enemy flag itself on the turn it falls
+- [x] 1.1 Read a Hacker level file that names the step it repeats, and verify by test that opponent, budget, types and the targets for points and turns are the step's, and that a file with a missing or too generous tick target is refused
+- [x] 1.2 Write the solutions and tick targets for levels 1 to 4, and verify by test that each wins with three stars
+- [x] 1.3 Write the solutions and tick targets for levels 5 to 8, and verify by test that each wins with three stars
+- [x] 1.4 Verify by test that each step's shipped cards, brought in as C, win their Hacker level turn for turn as the step is won, and miss only the tick star
+- [x] 1.5 Verify by test that every shipped solution strikes the enemy flag itself on the turn it falls
 
 ## 2. The campaign
 
-- [ ] 2.1 Add the chapter to what a campaign reports and to what opens what, and verify by test that its first level is open in a new save, that each win opens only the next, and that arrival and the other chapters are unchanged
-- [ ] 2.2 Keep types and a formation for each level, begun from the level before or the first level's starting type, and verify by test that an edit on one level reaches no other and that an old win can be repeated
-- [ ] 2.3 Bring in a type from Workshop as the C its cards became, and verify by test its program, its independence, and the refusals for no room and no army
-- [ ] 2.4 Keep a program's text whether or not it compiles, up to 65,536 characters, and verify by test that a broken text is read back and an over-long one refused
-- [ ] 2.5 Fight a level, refusing a fielded program that does not compile by type and line, and verify by test that a refused fight is not counted
-- [ ] 2.6 Give a kept fight its programs and the lines that ran, and verify by test that they are as fought after the type is edited
-- [ ] 2.7 Verify by test on both backends that a save made before this change opens with every level, star and fight it had, and that clearing a save clears Hacker too
+- [x] 2.1 Add the chapter to what a campaign reports and to what opens what, and verify by test that its first level is open in a new save, that each win opens only the next, and that arrival and the other chapters are unchanged
+- [x] 2.2 Keep types and a formation for each level, begun from the level before or the first level's starting type, and verify by test that an edit on one level reaches no other and that an old win can be repeated
+- [x] 2.3 Bring in a type from Workshop as the C its cards became, and verify by test its program, its independence, and the refusals for no room and no army
+- [x] 2.4 Keep a program's text whether or not it compiles, up to 65,536 characters, and verify by test that a broken text is read back and an over-long one refused
+- [x] 2.5 Fight a level, refusing a fielded program that does not compile by type and line, and verify by test that a refused fight is not counted
+- [x] 2.6 Give a kept fight its programs and the lines that ran, and verify by test that they are as fought after the type is edited
+- [x] 2.7 Verify by test on both backends that a save made before this change opens with every level, star and fight it had, and that clearing a save clears Hacker too
 
 ## 3. The server
 
-- [ ] 3.1 Add the routes for a Hacker level's types and programs, and verify by test the answers, the refusals, and that another account's are not reachable
-- [ ] 3.2 Describe the chapter and its routes in the README, and verify each request shown works as written
+- [x] 3.1 Add the routes for a Hacker level's types and programs, and verify by test the answers, the refusals, and that another account's are not reachable
+- [x] 3.2 Describe the chapter and its routes in the README, and verify each request shown works as written
 
 ## 4. The editor
 

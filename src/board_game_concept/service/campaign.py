@@ -35,6 +35,9 @@ The document:
                 A step with none here has not been arranged, and is proposed
     swaps       by step key: which version takes the place of which on a
                 step it was made on. Absent until a version is made
+    hacker      by the key of a level of Hacker that has been opened: `types`,
+                each a design with the text of its `program`, and once it has
+                been arranged a `formation`. Absent until one is opened
     steps       by step key: how often fought and won, the best points,
                 turns and ticks of any win, and the two kept fights. A step's
                 stars are worked out from its bests and kept nowhere
@@ -52,6 +55,7 @@ import string
 from .. import campaign as content
 from ..storage import deployment
 from ..domain import Player, UnitType, army, placement, rule_program
+from ..domain.compiler import compile as compile_program
 from ..domain.events import players_in
 from ..domain.program import ProgramError
 from ..domain.sprites import SPRITES, numbers_among_types, sprite_for
@@ -82,8 +86,10 @@ BASICS = 'basics'
 WORKSHOP = 'workshop'
 COMMAND = 'command'
 FREEPLAY = 'freeplay'
+HACKER = 'hacker'
 CHAPTERS = {BASICS: 'Basics', WORKSHOP: 'Workshop', COMMAND: 'Command',
-            FREEPLAY: 'Freeplay'}
+            FREEPLAY: 'Freeplay',
+            HACKER: 'Hacker'}
 GIVEN = 'basics-'
 
 # the first half of Freeplay, the easiest first. Each was fought by seven
@@ -120,6 +126,19 @@ EMPTY = 'empty'
 UNREADABLE = 'unreadable'
 
 MAX_NAME = 24
+
+# the longest a program may be, working or not: it bounds both what a save
+# holds and what checking it costs
+MAX_PROGRAM = 65536
+
+# what a type added on a level of Hacker begins with
+NEW_PROGRAM = '''#include <unit.h>
+
+int main(void) {
+    hold();             /* stay where I am */
+}
+'''
+
 DESIGN = ('attack', 'health', 'energy', 'compute')
 
 # what a win is scored by, and a step's three targets are set for
@@ -154,13 +173,16 @@ class Challenge:
     is the types a level of Basics is fought with, None where they are the
     army's; `opens_with` is the formation such a level opens with; and
     `exact` is whether its units may be neither added to nor taken from; and
-    `ready` is types an account may take ready made, with a formation."""
+    `ready` is types an account may take ready made, with a formation; and
+    `begins` is the types a level of Hacker gives to start from, None for one
+    that starts from those of the level before."""
 
     def __init__(self, key, number, name, lesson, budget, types, unlocks,
                  opponent, base, reference=None, asks='', targets=None,
                  chapter=WORKSHOP, given=None, opens_with=None, exact=False,
-                 ready=None):
+                 ready=None, begins=None):
         self.key = key
+        self.begins = begins
         self.ready = ready
         self.chapter = chapter
         self.given = given
@@ -183,6 +205,11 @@ class Challenge:
         return self.chapter == WORKSHOP
 
     @property
+    def in_code(self):
+        """Whether its types are its own and run C a player wrote."""
+        return self.chapter == HACKER
+
+    @property
     def step(self):
         """The step's number, or None for a level that is no step."""
         return self.number if self.is_step else None
@@ -192,8 +219,8 @@ class Challenge:
         """What a refusal calls it."""
         if self.chapter == BASICS:
             return f'level {self.number} of Basics'
-        if self.chapter == COMMAND:
-            return f'level {self.number} of Command'
+        if self.chapter in (COMMAND, HACKER):
+            return f'level {self.number} of {CHAPTERS[self.chapter]}'
         return f'step {self.number}' if self.is_step else self.name
 
 
@@ -206,10 +233,11 @@ def _opponent_of(data):
 
 
 def _called(data):
-    if 'step' in data:
+    if 'step' in data and 'level' not in data:
         return f"step {data['step']}"
-    return (f"level {data['level']} of "
-            f"{'Command' if 'types' in data else 'Basics'}")
+    chapter = ('Hacker' if 'solution' in data
+               else 'Command' if 'types' in data else 'Basics')
+    return f"level {data['level']} of {chapter}"
 
 
 def _targets_of(data, budget, measures=MEASURES):
@@ -409,10 +437,47 @@ def harder_levels():
                  for number in content.freeplay_numbers())
 
 
+def _coded(types, base):
+    """The types a level of Hacker is written with, each with its program's
+    text, as a level holds them."""
+    return [_held_in_code(
+        dict(design, symbol=str(design['symbol'])),
+        content.read_program(design['program'], base)
+        if design.get('program') else '') for design in types]
+
+
+def hacker_level_from(data, base=content.HACKER):
+    """A level of Hacker from its file's content: the step it names, with a
+    target for ticks of its own."""
+    number = int(data['level'])
+    step = ladder()[int(data['step']) - 1]
+    ticks = int((data.get('targets') or {}).get('ticks') or 0)
+    if not 0 < ticks * 2 < step.targets['ticks']:
+        raise ValueError(f"level {number} of Hacker needs a target for ticks "
+                         f"of less than half its step's")
+    solution = data['solution']
+    begins = data.get('begins')
+    return Challenge(
+        key=f'{HACKER}-{number}', chapter=HACKER, number=number,
+        name=str(data['name']), lesson=str(data.get('lesson') or ''),
+        budget=step.budget, types=step.types, unlocks=(),
+        opponent=step.opponent, base=step.base, asks=_asks_of(data),
+        reference=dict(solution, types=_coded(solution['types'], base)),
+        targets=dict(step.targets, ticks=ticks),
+        begins=None if begins is None else _coded(begins, base))
+
+
+@functools.lru_cache(maxsize=None)
+def hacker_levels():
+    """The levels of Hacker the game ships, in order."""
+    return tuple(hacker_level_from(content.read_hacker(number))
+                 for number in content.hacker_numbers())
+
+
 def levels():
     """Everything a campaign may fight, in order."""
     return (basics() + ladder() + command_levels() + doctrines()
-            + harder_levels())
+            + harder_levels() + hacker_levels())
 
 
 def played_in_order():
@@ -508,7 +573,8 @@ def reference_setup(challenge, written=None):
               'attack': int(design['attack']), 'health': int(design['health']),
               'energy': int(design['energy']),
               'compute': int(design.get('compute', 0)),
-              'rules': list(design.get('rules') or [])}
+              **({'program': design['program']} if challenge.in_code
+                 else {'rules': list(design.get('rules') or [])})}
              for design in reference.get('types') or []]
     units = [{'type': type_name, 'name': name, 'x': int(x),
               'y': _depth_row(PLAYER_SEAT, int(depth))}
@@ -526,9 +592,12 @@ def _first_sprite(challenge):
 
 def _as_fought(held):
     """A type to be read and not changed: its design, and its rules with
-    their sentences."""
-    return {**{key: held[key] for key in ('name', 'symbol') + DESIGN},
-            'family': _family(held), 'sprite': _sprite_of(held),
+    their sentences, or its program where it is C a player wrote."""
+    design = {**{key: held[key] for key in ('name', 'symbol') + DESIGN},
+              'family': _family(held), 'sprite': _sprite_of(held)}
+    if 'program' in held:
+        return dict(design, program=held['program'])
+    return {**design,
             'rules': copy.deepcopy(held['rules']),
             'sentences': [rule_program.sentence(rule)
                           for rule in held['rules']]}
@@ -831,6 +900,38 @@ def checked_type(design, rules, unlocked):
                 rules=[copy.deepcopy(rule) for rule in rules])
 
 
+def _checked_text(program):
+    """The text of a program as it is kept, which need not compile."""
+    if not isinstance(program, str):
+        raise GameError('a program is text')
+    if len(program) > MAX_PROGRAM:
+        raise GameError(f'a program may be {MAX_PROGRAM:,} characters long, '
+                        f'and this is {len(program):,}')
+    try:
+        program.encode('utf-8')
+    except UnicodeEncodeError as error:
+        raise GameError('a program is text') from error
+    return program
+
+
+def _held_in_code(design, program):
+    """A type as a level of Hacker holds it, its design held to what any
+    type's is and its program kept as it was written."""
+    held = checked_type(design, [], None)
+    del held['rules']
+    return dict(held, program=_checked_text(program))
+
+
+@functools.lru_cache(maxsize=256)
+def _compiler_refuses(program):
+    """What the compiler says of a program it refuses, or None."""
+    try:
+        compile_program(program)
+    except ProgramError as error:
+        return str(error)
+    return None
+
+
 def priced(design, rules, unlocked=None, field=rule_program.NOBODY):
     """What a rule list would cost a type: each rule's sentence and price,
     the most a turn can cost, and the cap the type's compute buys. `field` is
@@ -1056,7 +1157,7 @@ class Campaign:
                     if self._is_open(document, level)), default=0)
 
     def _is_open(self, document, challenge):
-        if challenge.chapter == BASICS:
+        if challenge.chapter in (BASICS, HACKER):
             before = self._opened_by(challenge)
             return before is None or self._wins(document, before.key) > 0
         if challenge.is_step:
@@ -1071,8 +1172,9 @@ class Campaign:
         if challenge.chapter == FREEPLAY:
             return (ladder() if challenge in doctrines()
                     else command_levels())[-1]
-        before = levels().index(challenge) - 1
-        return levels()[before] if before >= 0 else None
+        ordered = hacker_levels() if challenge.in_code else levels()
+        before = ordered.index(challenge) - 1
+        return ordered[before] if before >= 0 else None
 
     def _is_won(self, document, challenge):
         if challenge.is_step:
@@ -1152,6 +1254,9 @@ class Campaign:
         if challenge.given is not None:
             raise GameError(f'the types of {challenge.title} are given, and '
                             f'cannot be changed')
+        if challenge.in_code:
+            raise GameError(f'{challenge.title} is not fought with the army, '
+                            f'but with types of its own')
         return challenge
 
     # --- the overview
@@ -1567,6 +1672,169 @@ class Campaign:
         view['end'] = generated.end
         return view
 
+    # --- the types of a level of Hacker
+
+    def _begun(self, document, challenge):
+        """What this save keeps of a level of Hacker. One not opened before
+        is begun with copies of the types the level before it now holds, or
+        with those the first is given."""
+        kept = document.setdefault('hacker', {})
+        if challenge.key not in kept:
+            types = challenge.begins
+            if types is None:
+                types = self._types_for(document, self._opened_by(challenge))
+            kept[challenge.key] = {'types': copy.deepcopy(types)}
+        return kept[challenge.key]
+
+    @contextlib.contextmanager
+    def _opening(self, key):
+        """The document and an open level of it, to be read: written back
+        only where reading it is what begins it."""
+        with self.store.held(self.account_id):
+            document = self._load()
+            challenge = self._open_challenge(document, key)
+            begins = (challenge.in_code and challenge.key
+                      not in (document.get('hacker') or {}))
+            yield document, challenge
+            if begins:
+                self._begun(document, challenge)
+                self._played.write(self.account_id, document)
+
+    def _in_code(self, document, key):
+        """An open level of Hacker, or a refusal: any other's types are the
+        army's or the game's."""
+        challenge = self._open_challenge(document, key)
+        if not challenge.in_code:
+            raise GameError(f'{challenge.title} has no types of its own')
+        return challenge
+
+    def _own_type(self, document, challenge, name):
+        for held in self._types_for(document, challenge):
+            if held['name'] == name:
+                return held
+        raise GameError(f'{challenge.title} has no type called {name}')
+
+    @staticmethod
+    def _told(held):
+        """A type of a level of Hacker as its account reads it."""
+        return dict(held, cost=cost_of(held))
+
+    def own_types(self, key):
+        """The types a level of Hacker holds with their programs, how many it
+        may, and the types of the army that can be brought in."""
+        with self._opening(key) as (document, challenge):
+            challenge = self._in_code(document, key)
+            return {
+                'types': [self._told(held) for held
+                          in self._types_for(document, challenge)],
+                'room': challenge.types,
+                'most': MAX_PROGRAM,
+                'workshop': [
+                    {'name': held['name'], 'sprite': _sprite_of(held),
+                     'cost': cost_of(held)}
+                    for held in document['types'] if not held.get('removed')]}
+
+    def _add_own(self, document, challenge, design, program):
+        types = self._types_for(document, challenge)
+        if len(types) >= challenge.types:
+            raise GameError(
+                f'{challenge.title} allows {challenge.types} '
+                f"type{'' if challenge.types == 1 else 's'}, and holds as "
+                f'many')
+        if design.get('symbol') is None:
+            design['symbol'] = _symbol_for(str(design['name']) or '?', types)
+        if design['name'] in _names_taken({'types': types}):
+            raise GameError(
+                f"{challenge.title} already has a type called "
+                f"{design['name']}")
+        types.append(_held_in_code(design, program))
+        return self._told(types[-1])
+
+    def add_own_type(self, key, design, program=None):
+        """Add a type to a level of Hacker, if it has room. A name or a
+        symbol left out is given, and so is a program."""
+        with self._changing() as document:
+            challenge = self._in_code(document, key)
+            design = dict(design)
+            if design.get('sprite') is not None:
+                _checked_sprite(design['sprite'])
+            if design.get('name') is None:
+                stats = _design(dict(design, name='', symbol=''))
+                design['name'] = _name_for(
+                    design.get('sprite') or _sprite_of(stats),
+                    self._types_for(document, challenge))
+            design['name'] = str(design['name'])
+            return self._add_own(document, challenge, design,
+                                 NEW_PROGRAM if program is None else program)
+
+    def bring_in(self, key, name):
+        """Add a copy of a type of the army to a level of Hacker, with the C
+        its cards become as its program."""
+        with self._changing() as document:
+            challenge = self._in_code(document, key)
+            held = self._type(document, name)
+            if held.get('removed'):
+                raise GameError(f'the army has no type called {name}')
+            program = ''
+            if int(held['compute']) > 0:
+                program = rule_program.generate(
+                    held, held['rules'], self._field(document, name)).source
+            types = self._types_for(document, challenge)
+            design = {stat: held[stat] for stat in DESIGN}
+            design.update(name=name, sprite=_sprite_of(held))
+            number = 2
+            while design['name'] in _names_taken({'types': types}):
+                design['name'] = f'{name}{number}'
+                number += 1
+            if held['symbol'] not in {each['symbol'] for each in types}:
+                design['symbol'] = held['symbol']
+            return self._add_own(document, challenge, design, program)
+
+    def change_own_type(self, key, name, design=None, program=None):
+        """Change a type of a level of Hacker, on that level alone. What is
+        not named is left as it was. A program is kept as it is written,
+        whether or not it compiles."""
+        with self._changing() as document:
+            challenge = self._in_code(document, key)
+            held = self._own_type(document, challenge, name)
+            wanted = dict(held, sprite=_sprite_of(held))
+            for part in ('name', 'symbol', 'sprite') + DESIGN:
+                if (design or {}).get(part) is not None:
+                    wanted[part] = design[part]
+            changed = _held_in_code(
+                wanted, held['program'] if program is None else program)
+            if changed['name'] != name:
+                types = self._types_for(document, challenge)
+                if changed['name'] in _names_taken({'types': types}):
+                    raise GameError(
+                        f"{challenge.title} already has a type called "
+                        f"{changed['name']}")
+                # its units keep the names they have, arranged or proposed
+                formation = self._formation(document, challenge)
+                for unit in formation['units']:
+                    if unit['type'] == name:
+                        unit['type'] = changed['name']
+                self._begun(document, challenge)['formation'] = formation
+            held.clear()
+            held.update(changed)
+            return self._told(held)
+
+    def remove_own_type(self, key, name):
+        """Take a type out of a level of Hacker, and its units with it."""
+        with self._changing() as document:
+            challenge = self._in_code(document, key)
+            held = self._own_type(document, challenge, name)
+            formation = self._formation(document, challenge)
+            gone = {unit['name'] for unit in formation['units']
+                    if unit['type'] == name}
+            formation['units'] = [unit for unit in formation['units']
+                                  if unit['name'] not in gone]
+            if formation.get('flag') in gone:
+                formation['flag'] = None
+            kept = self._begun(document, challenge)
+            kept['formation'] = formation
+            kept['types'].remove(held)
+
     # --- formations
 
     @staticmethod
@@ -1578,12 +1846,20 @@ class Campaign:
             number += 1
         return f'{stem}{number}'
 
-    @staticmethod
-    def _types_for(document, challenge):
-        """The types a level is fought with: those it gives, or the
+    def _types_for(self, document, challenge):
+        """The types a level is fought with: those it gives, its own, or the
         army's."""
+        if challenge.in_code:
+            return self._begun(document, challenge)['types']
         return (document['types'] if challenge.given is None
                 else challenge.given)
+
+    def _arranged(self, document, challenge):
+        """Where a level's formation is kept once it is arranged, and by what
+        key."""
+        if challenge.in_code:
+            return self._begun(document, challenge), 'formation'
+        return document['formations'], challenge.key
 
     def _cost(self, document, challenge, units):
         costs = {held['name']: cost_of(held)
@@ -1624,13 +1900,13 @@ class Campaign:
         if challenge.given is not None:
             return copy.deepcopy(challenge.opens_with)
         # one that is kept only for the steps that use it is not proposed
-        offered = [held for held in document['types']
+        offered = [held for held in self._types_for(document, challenge)
                    if not held.get('removed')]
         types = {held['name']: held for held in offered}
         if not types:
             return {'units': [], 'flag': None}
         swaps = (document.get('swaps') or {}).get(challenge.key) or {}
-        if challenge.is_step and challenge.number == 1:
+        if challenge.number == 1 and (challenge.is_step or challenge.in_code):
             x, y = self._flag_square()
             first = offered[0]
             first = types.get(swaps.get(first['name']), first)
@@ -1692,7 +1968,8 @@ class Campaign:
 
     def _formation(self, document, challenge):
         """A step's formation: as arranged, or proposed."""
-        kept = document['formations'].get(challenge.key)
+        place, key = self._arranged(document, challenge)
+        kept = place.get(key)
         if kept is not None:
             return copy.deepcopy(kept)
         return self._proposal(document, challenge)
@@ -1729,11 +2006,11 @@ class Campaign:
     def formation(self, key):
         """A step's formation, with what it costs against the step's budget
         and why it could not be fought as it stands, if it could not."""
-        document = self.read()
-        challenge = self._open_challenge(document, key)
-        return self._described(
-            document, challenge, self._formation(document, challenge),
-            challenge.key in document['formations'])
+        with self._opening(key) as (document, challenge):
+            place, kept = self._arranged(document, challenge)
+            return self._described(
+                document, challenge, self._formation(document, challenge),
+                kept in place)
 
     @contextlib.contextmanager
     def _arranging(self, key):
@@ -1748,7 +2025,8 @@ class Campaign:
             if challenge.exact and _counted(formation['units']) != given:
                 raise GameError(f'{challenge.title} gives exactly these '
                                 f'units, and every unit is fought with')
-            document['formations'][challenge.key] = formation
+            place, kept = self._arranged(document, challenge)
+            place[kept] = formation
             result.update(self._described(document, challenge, formation,
                                           True))
 
@@ -1768,6 +2046,8 @@ class Campaign:
                 if held['name'] == name:
                     return held
             raise GameError(f'{challenge.title} gives no type called {name}')
+        if challenge.in_code:
+            return self._own_type(document, challenge, name)
         held = self._type(document, name)
         if held.get('removed') and str(key) not in _uses(document, name):
             raise GameError(f'{name} has been removed from the army, and is '
@@ -1851,7 +2131,8 @@ class Campaign:
         """Put a step's formation back to what the campaign proposes."""
         with self._changing() as document:
             challenge = self._open_challenge(document, key)
-            document['formations'].pop(challenge.key, None)
+            place, kept = self._arranged(document, challenge)
+            place.pop(kept, None)
             return self._described(
                 document, challenge, self._proposal(document, challenge),
                 False)
@@ -1934,6 +2215,13 @@ class Campaign:
         names = {unit['name'] for unit in formation['units']}
         if formation.get('flag') not in names:
             return 'a unit must carry the flag'
+        if challenge.in_code:
+            for name in sorted(used):
+                if int(types[name]['compute']) > 0:
+                    refused = _compiler_refuses(types[name]['program'])
+                    if refused is not None:
+                        return f'{name}: {refused}'
+            return None
         # what is given may use what is still locked
         unlocked = (self.unlocked(document) if challenge.given is None
                     else None)
@@ -1951,7 +2239,8 @@ class Campaign:
 
     def _player_setup(self, document, challenge, formation):
         """The player's formation as a setup: the types it uses, each with
-        the C its rules become, and the lines each rule stands on."""
+        the C its rules become, and the lines each rule stands on; or the C
+        that was written for it."""
         used = {unit['type'] for unit in formation['units']}
         types = []
         fought = []
@@ -1961,7 +2250,9 @@ class Campaign:
             design = {key: held[key] for key in ('name', 'symbol') + DESIGN}
             design['sprite'] = _sprite_of(held)
             snapshot = dict(copy.deepcopy(held), sprite=design['sprite'])
-            if int(held['compute']) > 0:
+            if int(held['compute']) > 0 and challenge.in_code:
+                design['program'] = held['program']
+            elif int(held['compute']) > 0:
                 generated = rule_program.generate(
                     held, held['rules'], field_for(
                         held['name'], self._types_for(document, challenge),
@@ -2100,7 +2391,8 @@ class Campaign:
                 raise GameError(refusal)
             # a formation that is fought is the formation of its step from
             # here on, whether it was arranged or proposed
-            document['formations'][challenge.key] = formation
+            place, held_at = self._arranged(document, challenge)
+            place[held_at] = formation
 
             number = int(document.get('fights') or 0) + 1
             fight = f'f{number}'
@@ -2116,7 +2408,7 @@ class Campaign:
             entry = {'fight': fight, 'result': result, 'outcome': outcome,
                      'flag_fell': flag_fell, 'score': score, 'types': fought,
                      'shown_until': self._shown_until(repository, outcome)}
-            if orders.commands(fought):
+            if not challenge.in_code and orders.commands(fought):
                 entry['orders'] = orders.followed(
                     (repository.read_turn(turn) or {}
                      for turn in repository.turn_numbers()),
@@ -2168,8 +2460,9 @@ class Campaign:
     @staticmethod
     def _next(challenge):
         """The key of the level that follows this one, or None where the map
-        does: after the last of Command, and any of Freeplay."""
-        ordered = played_in_order()
+        does: after the last of Command or of Hacker, and any of Freeplay."""
+        ordered = (hacker_levels() if challenge.in_code
+                   else played_in_order())
         if challenge not in ordered[:-1]:
             return None
         return ordered[ordered.index(challenge) + 1].key
@@ -2228,6 +2521,8 @@ class Campaign:
                 trace['sent'], trace['said'] = orders.sent(
                     trace.get('said') or [], squads)
             held = fought.get(types.get(trace.get('unit')))
+            if held and 'program' in held:
+                trace['type'] = held['name']
             if not held or 'lines' not in held:
                 continue
             trace['type'] = held['name']
@@ -2265,7 +2560,8 @@ class Campaign:
 
     def kept_program(self, key, which, type_name):
         """A type's program as a kept fight was fought with it: the C its
-        units ran, line by line, and the rule list it was made from."""
+        units ran, line by line, and the rule list it was made from, or none
+        where the C was written."""
         entry = self._kept(key, which)
         for held in entry.get('types') or []:
             if held['name'] == type_name:
@@ -2277,6 +2573,8 @@ class Campaign:
         if record is None:
             raise GameError(f'there is no type of yours called {type_name}')
         view = replay.program_view(record)
+        if 'program' in held:
+            return view
         view['rules'] = [{'sentence': rule_program.sentence(rule),
                           **lines}
                          for rule, lines in zip(held['rules'],
@@ -2293,6 +2591,12 @@ def with_reference(campaign, key):
     challenge = campaign.challenge(key)
     setup = reference_setup(challenge)
     if challenge.given is not None:
+        return campaign.arrange(key, setup['units'], setup['flag'])
+    if challenge.in_code:
+        for held in campaign.own_types(key)['types']:
+            campaign.remove_own_type(key, held['name'])
+        for held in setup['types']:
+            campaign.add_own_type(key, held, held['program'])
         return campaign.arrange(key, setup['units'], setup['flag'])
     wanted = {design['name'] for design in setup['types']}
     held = set()
