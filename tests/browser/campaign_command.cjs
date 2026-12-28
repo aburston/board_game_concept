@@ -67,10 +67,10 @@ walk(async (page, { base, username, password, part, keys, phone, second,
       (type) => type.name === 'Post'), 'the pair in the army');
     await until(async () => (await formation(page, 'command-1')).units
       .length === 4, 'the pair in the formation');
+    // offered no more, once what was taken has been read and drawn
+    await page.locator('.shop .ready').waitFor({ state: 'detached' });
     await page.locator('.board .unit.mine').nth(3)
       .waitFor({ state: 'attached' });
-    check(!(await page.locator('.shop .ready').count()),
-          'the pair is still offered');
     await fits('the level with the pair in it');
     await press('fight');
     check(await skipped(page) === 'You win', 'the pair does not win');
