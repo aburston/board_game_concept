@@ -560,6 +560,56 @@ def test_basics_is_played_from_registering_and_on_into_workshop(served, how):
              first=the_proof(campaigns.ladder()[0]))
 
 
+def lines_of(meter, charged, step, strike, theirs):
+    """What the five bubbles of the first attack read, where the Pawn has 2
+    energy before it and after it."""
+    before, ticks, after = meter
+    left = 2 - charged - step - strike
+    return [
+        [f'Meter before | {before}',
+         f'Thinking | the ticks it thought for | +{ticks}',
+         *(['Full | emptied, for 1 energy | −300'] if charged else []),
+         f'Meter now | {after} of 300'],
+        ['Held | 2',
+         'Thinking | the meter filled | −1' if charged
+         else 'Thinking | the meter did not fill | 0',
+         'Step | a quarter of its health of 4, rounded up | −1' if step
+         else 'Step | it stood still | 0',
+         'Strike | its attack is 1 | −1' if strike
+         else 'Strike | it needs 1 and has 0: no strike | 0',
+         f'Left | {left}'],
+        [f'Left | {left}', f'End of turn | up to 2, every turn | +{2 - left}',
+         'Now | 2 of 2'],
+        ['Had | 4', "The Stray's strike | its attack is 1 | −1", 'Now | 3 of 4'],
+        ['Had | 2',
+         "Your Pawn's strike | its attack is 1 | −1" if strike
+         else "Your Pawn's strike | it had no energy for it | 0",
+         f'Now | {theirs} of 2']]
+
+
+# a square for each way the first attack can go
+WAYS = [{'square': square, 'bubbles': lines_of(*held)} for square, held in (
+    ([3, 7], ((0, 96, 96), 0, 1, 1, 1)),
+    ([1, 7], ((84, 99, 183), 0, 0, 1, 1)),
+    ([0, 6], ((288, 99, 87), 1, 0, 1, 1)),
+    ([3, 6], ((204, 96, 0), 1, 1, 0, 2)))]
+
+
+@pytest.mark.parametrize('part, how, squares', [
+    ('sums', 'mouse', WAYS[:2]), ('sums', 'mouse', WAYS[2:]),
+    # in the middle, at the top edge and at each side
+    ('fits', 'mouse', [[3, 7], [2, 6]]), ('fits', 'mouse', [[0, 6], [7, 6]]),
+    ('fits', 'mouse', [[0, 5], [7, 4]]),
+    ('goes', 'mouse', None), ('goes', 'finger', None), ('goes', 'keys', None),
+    ('ends', 'mouse', None)])
+def test_the_first_attack_is_explained(served, part, how, squares):
+    app, base, base_path = served
+    a_beginner(app, base_path, 'newcomer', 2)
+    run_walk('campaign_explain', base=base, username='newcomer',
+             password=PLAYER_PASSWORD, part=part, how=how, squares=squares,
+             phone='finger' if how == 'finger' else None)
+
+
 @pytest.mark.parametrize('first, last', [(1, 3), (4, 5), (6, 7), (8, 8)])
 def test_command_is_played_from_its_first_level_to_its_last(
         served, first, last):

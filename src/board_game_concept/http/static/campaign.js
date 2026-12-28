@@ -109,7 +109,7 @@ export function restoreFocus() {
   if (!wanted || isCovered()) return;
   const caret = now && ((now.tagName === 'INPUT' && now.type === 'text')
       || now.tagName === 'TEXTAREA')
-    ? now.selectionStart : null;
+    ? [now.selectionStart, now.selectionEnd] : null;
   // once the screen that is being built has been put on the page
   queueMicrotask(() => {
     const node = [...document.querySelectorAll('[data-focus]')]
@@ -127,7 +127,7 @@ export function restoreFocus() {
     // is left where the reader scrolled it to
     node.focus({ preventScroll: !asked });
     if (caret !== null && node.setSelectionRange) {
-      node.setSelectionRange(caret, caret);
+      node.setSelectionRange(...caret);
     }
   });
 }

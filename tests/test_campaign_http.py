@@ -938,6 +938,11 @@ def test_a_basics_level_is_briefed_arranged_and_fought(bea):
     kept = bea.get(
         '/campaign/steps/basics-1/fights/latest').get_json()['fight']
     assert kept['types'][0]['name'] == 'Pawn'
+    attack, after = (bea.get(
+        f'/campaign/steps/basics-1/fights/latest/turns/{turn}').get_json()[
+            'turn'] for turn in (5, 6))
+    assert attack['account']['energy']['left'] == 0
+    assert 'account' not in after
     for refusal, words in (
             ('basics-3', 'level 3 of Basics is not open: level 2 of Basics'),
             ('1', 'step 1 is not open: level 8 of Basics'),

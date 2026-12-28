@@ -398,6 +398,102 @@ def test_a_level_has_as_many_stars_as_targets(beginner):
     assert beginner.briefing(key(5))['targets']['points'] < 160
 
 
+def accounts(campaign, number):
+    """The accounts a level's latest fight carries, by turn."""
+    kept = campaign.kept_fight(key(number), 'latest')
+    turns = {turn: campaign.kept_turn(key(number), 'latest', turn)
+             for turn in kept['turns']}
+    return {turn: view['account'] for turn, view in turns.items()
+            if 'account' in view}, turns
+
+
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_the_first_attack_is_accounted_for(tmp_path, backend):
+    beginner = a_new_campaign(tmp_path, backend)
+    beginner.fight(key(1))
+    held, _turns = accounts(beginner, 1)
+    assert held == {5: {
+        'compute': {'compute': 3, 'before': 0, 'ticks': 96, 'cap': 300,
+                    'charged': 0, 'after': 96},
+        'energy': {'before': 2, 'thinking': 0,
+                   'step': {'fare': 1, 'ordered': True, 'paid': True},
+                   'strike': {'cost': 1, 'paid': True},
+                   'left': 0, 'rest': 2, 'rest_most': 2, 'after': 2,
+                   'most': 2},
+        'health': [
+            {'player': 2, 'unit': 'pawn1', 'type': 'Pawn', 'before': 4,
+             'after': 3, 'most': 4,
+             'blows': [{'type': 'Stray', 'damage': 1}]},
+            {'player': 1, 'unit': 'stray1', 'type': 'Stray', 'before': 2,
+             'after': 1, 'most': 2,
+             'blows': [{'type': 'Pawn', 'damage': 1}]}]}}
+    # it is worked out as it is read, so a fight kept from before has it
+    kept = beginner.read()['steps'][key(1)]['latest']
+    assert 'account' not in str(kept) and 'explains' not in str(kept)
+
+
+def test_no_other_level_has_an_attack_accounted_for(beginner):
+    assert [level.key for level in service.levels()
+            if level.explains] == [key(1)]
+    having_begun(beginner, 2)
+    beginner.fight(key(2))
+    held, turns = accounts(beginner, 2)
+    assert not held
+    assert any(event['kind'] == 'attacked'
+               for view in turns.values() for event in view['events'])
+
+
+def test_the_account_is_true_wherever_the_unit_began(tmp_path):
+    campaign = a_new_campaign(tmp_path)
+    ways = {}
+    for y in campaign.formation(key(1))['rows']:
+        for x in range(8):
+            unit = campaign.formation(key(1))['units'][0]
+            if (unit['x'], unit['y']) != (x, y):
+                campaign.move(key(1), 'pawn1', x, y)
+            campaign.fight(key(1))
+            held, turns = accounts(campaign, 1)
+            [(turn, account)] = held.items()
+            assert not any(event['kind'] == 'attacked'
+                           for before in range(turn)
+                           for event in turns[before]['events'])
+            now, was = ({unit['player']: unit for unit in turns[each]['units']}
+                        for each in (turn, turn - 1))
+            compute, energy = account['compute'], account['energy']
+            step, strike = energy['step'], energy['strike']
+            assert compute['before'] + compute['ticks'] == (
+                compute['cap'] * compute['charged'] + compute['after'])
+            assert energy['before'] == was[2]['energy']
+            assert energy['after'] == now[2]['energy']
+            assert energy['left'] >= 0 and 0 <= energy['rest'] <= 2
+            assert (energy['before'] - energy['thinking']
+                    - step['fare'] * step['paid']
+                    - strike['cost'] * strike['paid']
+                    + energy['rest']) == energy['after']
+            for told in account['health']:
+                assert told['before'] == was[told['player']]['health']
+                assert told['after'] == now[told['player']]['health']
+                assert told['before'] - sum(
+                    blow['damage'] for blow in told['blows']) == told['after']
+            # nothing of how the opponent thinks, or what it paid
+            assert set(account['health'][1]) == {
+                'player', 'unit', 'type', 'before', 'after', 'most', 'blows'}
+            way = (step['paid'], strike['paid'], energy['thinking'])
+            ways[way] = ways.get(way, 0) + 1
+    assert ways == {(True, True, 0): 12, (False, True, 0): 10,
+                    (False, True, 1): 4, (True, False, 1): 6}
+
+
+def test_what_a_level_explains_is_something_the_game_knows():
+    first = content.read_basics(1)
+    assert service.basics_from(first).explains == service.FIRST_ATTACK
+    with pytest.raises(ValueError, match='explains .the weather.'):
+        service.basics_from(dict(first, explains='the weather'))
+    second = dict(content.read_basics(2), explains='first attack')
+    with pytest.raises(ValueError, match='not one unit against one'):
+        service.basics_from(second, service.basics()[0].given)
+
+
 def test_what_follows_a_win(tmp_path):
     campaign = having_won(past_basics(a_new_campaign(tmp_path)),
                           *range(1, 8))

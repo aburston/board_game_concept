@@ -675,7 +675,8 @@ it.
     a record is kept), `campaign.js` (where a player arrives, the campaign's
     map, and giving the keyboard back after a redraw), `level.js` (a level's
     one screen: its board, the queue that keeps every change in order, the
-    fight and how it ended, and studying it), `program-editor.js` (where C is
+    fight and how it ended, and studying it), `explain.js` (an attack explained
+    in bubbles over the board, from the account the server gives of it), `program-editor.js` (where C is
     written, in the armoury and on a level of Hacker), `workshop.js` (what stands
     beside the board: a type's sprite, statistics and cards, or a unit being
     studied), `rules.js` (rules as cards of icons, and the meter of what they

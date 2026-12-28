@@ -190,7 +190,7 @@ army, formation and fight pages and the walks that held them.
 | `web-interface` — a level is one screen whose board does not move | `campaign_screen`, with one type and with eight, at 1280 and at 360 wide |
 | `web-interface` — the workshop, its cards, the push, the meter, what is folded, new icons once | `campaign_workshop`; `test_rule_editor.py` for the words of a card |
 | `campaign-army`, `campaign-progress` — an edit on one step makes a version and leaves the others, what is proposed, room, removal, a version put everywhere | `test_campaign_service.py`, with a won step fought again turn for turn on both backends; `test_campaign_http.py` for the routes |
-| `web-interface` — a new version announced, meant for every level, and which versions are offered | `campaign_versions`; `campaign_workshop` for a removal |
+| `web-interface` — a new version announced, meant for every level, and which versions are offered | `campaign_versions`; `campaign_workshop` for a removal; `campaign_command` (`on`) for a notice that comes as something is about to be pressed |
 | `web-interface` — cards ordered by mouse, by finger and by keyboard | `campaign_order` |
 | `web-interface` — what is changed is kept, and a fight waits for it | `campaign_kept` |
 | `web-interface` — the formation on the level's board, and an enemy read there | `campaign_formation` |
@@ -223,6 +223,8 @@ army, formation and fight pages and the walks that held them.
 | `unit-sprites` (the `sixty-four-icons-and-themes` change) — the set is of 64 and no two are nearly the same shape | `test_sprites.py`, on both backends; `test_sprite_pictures.py` for the shapes, the palettes and their contrast with the page |
 | `web-interface` (the `sixty-four-icons-and-themes` change) — The Whole Set Of Sprites Can Be Looked Through | `campaign_workshop`: every page at 360 by 640 from the keyboard and at 1280 by 720 by pointer, and opened again at the sprite a type has; `buttons` for the armoury |
 | `web-interface` (the `sixty-four-icons-and-themes` change) — Every Button Has An Icon And Words, Some Buttons Are A Picture Alone, Button Icons Are Drawn Alike | `buttons`: every screen outside the campaign at 360 by 640 and 1280 by 720, play becoming pause, and a button with no icon refused; `campaign_fits` for every state of a level and the map at each size, and every walk where it opens a level; `test_sprite_pictures.py` for the icons' shapes and that each is used |
+| `campaign-basics` (the `explain-the-first-attack` change) — the first level's first attack accounted for, true from every square, with nothing of how the enemy thinks | `test_campaign_basics.py`: `test_the_first_attack_is_accounted_for`, on both backends, `test_no_other_level_has_an_attack_accounted_for`, `test_the_account_is_true_wherever_the_unit_began` over all 32 squares; `test_campaign_http.py` for what is served |
+| `web-interface` (the `explain-the-first-attack` change) — the bubbles and their sums, a fight that waits for them, gone through by mouse, by finger and from the keyboard, what ends them, and that each fits at 360 by 640 and 1280 by 720 | `campaign_explain`, by `test_the_first_attack_is_explained`: the words for a square of each way the attack can go, and the places for six |
 | `rule-programs` — an icon for every entry, no two alike in one colour | `test_sprite_pictures.py`; `test_rule_language_guide.py` for the guide's |
 
 The `campaign_*` names and `turns_in_order` are walks under `tests/browser/`,

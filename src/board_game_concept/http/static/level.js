@@ -19,11 +19,12 @@ import * as api from './api.js';
 import { state, set, refuse, say, tell, lost, element, button, linkButton,
          signOutButton, freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
-import { isCovered } from './covered.js';
+import { isCovered, uncovered } from './covered.js';
 import { renderBoard, describeUnit } from './board.js';
 import { unitsOf, flagsOf, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
+import { bubblesOf, placeBubble, renderBubble, sayBubble } from './explain.js';
 import { faceOf } from './rules.js';
 import { dividePages } from './pages.js';
 import { play as playSound } from './sound.js';
@@ -72,6 +73,7 @@ export function freshLevel() {
     withheld: null,     // how the fight being shown ends: not to be drawn
     result: null,       // how the fight just shown ended
     fight: null,        // the kept fight being shown or studied
+    explaining: null,   // the attack being explained: its bubbles, and `at`
     studied: null,      // the unit being studied, as `player/name`
     studiedType: null,  // and its type, for when it is gone from the board
     making: false,      // whether a new type has been asked for
@@ -464,6 +466,7 @@ let theirSpeed = null;
 function endFight() {
   visit += 1;
   if (showing) showing.stop();
+  stopExplaining();
   showing = null;
   skipping = false;
   forgetTurns();
@@ -478,6 +481,72 @@ function endFight() {
   level.fight = null;
   level.studied = null;
 }
+
+// --- an attack explained
+//
+// The turn of it waits until the player has done with the bubbles. Whatever
+// ends the fight's showing ends them too, by the same way
+
+let stopExplaining = () => {};
+
+/** Explain a turn that has an account, a beat after it is shown: its units
+    have met by then, and its blows been heard. Answers when that is done. */
+function explain(record) {
+  if (!record.account || skipping) return null;
+  const level = here();
+  return new Promise((done) => {
+    let over = false;
+    const wait = window.setTimeout(async () => {
+      await uncovered();
+      if (over) return;
+      level.explaining = { bubbles: bubblesOf(record.account), at: 0 };
+      showBubble(0);
+    }, Math.max(shownAt() + BEAT - performance.now(), 0));
+    stopExplaining = () => {
+      stopExplaining = () => {};
+      over = true;
+      window.clearTimeout(wait);
+      level.explaining = null;
+      done();
+    };
+  });
+}
+
+function showBubble(at) {
+  const { explaining } = here();
+  explaining.at = at;
+  const { bubbles } = explaining;
+  tell(sayBubble(bubbles[at], at, bubbles.length));
+  state.campaign.focus = 'explain/next';
+  set({});
+}
+
+/** The player has done with the bubbles: the fight goes on. */
+function goOn() {
+  stopExplaining();
+  tell('The fight goes on.');
+  state.campaign.focus = 'skip';
+  set({});
+}
+
+function renderExplaining() {
+  const { explaining, record } = here();
+  if (!explaining) return null;
+  const { bubbles, at } = explaining;
+  const placed = (wanted) => record.units.find(wanted) || null;
+  const { player, unit } = bubbles[at];
+  return renderBubble({
+    bubbles, at,
+    square: placed((each) => each.player === player && each.name === unit),
+    other: placed((each) => each.player !== player),
+  }, { onTo: showBubble, onDone: goOn });
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || isCovered() || !here().explaining) return;
+  goOn();
+  event.preventDefault();
+});
 
 /** Back to the workshop, with everything as it was left. */
 export function build(focus) {
@@ -544,6 +613,7 @@ export async function fight() {
       show: (record) => {
         level.record = record;
         set({});
+        return explain(record);
       },
       done: tellResult,
       failed: giveUp,
@@ -894,9 +964,11 @@ export function renderLevel() {
   if (level.drawn && level.drawn !== level.side) wrap.classList.add('flipped');
   level.drawn = level.side;
   wrap.append(element('div', { class: 'level-main', 'data-fits': '' },
-    renderStage(brief), renderToPlace(), renderBar(brief), renderWorkshop()));
+    renderStage(brief), renderToPlace(), renderBar(brief), renderWorkshop(),
+    ...[renderExplaining()].filter(Boolean)));
   // once it is on the page, and before it is painted
   queueMicrotask(dividePages);
+  queueMicrotask(placeBubble);
   return wrap;
 }
 
@@ -982,8 +1054,10 @@ function renderStage(brief) {
   const building = level.phase === 'building';
   const studying = level.phase === 'studying';
   const { units, turn, flags, marks } = onTheBoard();
-  const chosen = studying ? level.studied
-    : building && level.picked && `${OURS}/${level.picked}`;
+  const { explaining } = level;
+  const about = explaining && explaining.bubbles[explaining.at];
+  const chosen = about ? `${about.player}/${about.unit}`
+    : studying ? level.studied : building && level.picked && `${OURS}/${level.picked}`;
   const drawn = renderBoard({
     size_x: brief.size_x, size_y: brief.size_y, empty: '.',
     rows: Array.from({ length: brief.size_y },
@@ -1224,8 +1298,11 @@ function renderShowing() {
       element('strong', { class: 'turn-now' },
               record ? `Turn ${record.turn}` : 'Get ready')),
     go: button('skip', 'SKIP', () => {
+      skipping = true;
       if (showing) showing.skip();
-      else skipping = true;
+      stopExplaining();
+      state.campaign.focus = 'skip';
+      set({});
     }, { 'data-focus': 'skip', class: 'skip' }) };
 }
 

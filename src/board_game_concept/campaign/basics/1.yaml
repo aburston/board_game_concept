@@ -3,7 +3,8 @@
 # One Pawn against one unit that walks at it with the flag. It is won from
 # every square of the half, so whatever a beginner does first is right, and
 # what they see is the whole of the game: units move by their own cards,
-# meet, strike, and a flag that falls ends it.
+# meet, strike, and a flag that falls ends it. The showing stops at the first
+# blow, to say what it did to every number and how each is worked out.
 level: 1
 name: Press Fight
 asks: Press FIGHT, and watch your Pawn meet their flag.
@@ -13,6 +14,7 @@ lesson: >-
   lose yours and you lose. Your Pawn's cards are beside the board. It does
   the first one it can, every turn.
 targets: {turns: 7, ticks: 550}
+explains: first attack
 new: {type: Pawn, rules: vanguard}
 opponent:
   name: The Stray

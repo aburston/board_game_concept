@@ -290,9 +290,15 @@ export function renderWorkshop() {
       shop.append(element('h2', {}, 'Your first type'), renderSprites());
     }
   }
-  const notice = renderNotice()
-    || (level.phase === 'building' && !opened ? renderReady() : null);
-  if (notice) shop.append(notice);
+  const notice = renderNotice();
+  const foot = shop.querySelector('.page-foot');
+  // it comes when the server has answered, whatever is about to be pressed by
+  // then: over the foot, so that neither that nor what is above it moves
+  if (notice && foot) foot.before(notice);
+  else if (notice) shop.append(notice);
+  else if (level.phase === 'building' && !opened) {
+    shop.append(renderReady() || '');
+  }
   shop.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !level.over) return;
     event.preventDefault();
@@ -456,8 +462,12 @@ function spriteTray(now, onChoose) {
 
 // --- a type
 
-/** Change some of a type: on the screen now, and kept when its turn comes. */
-function changeType(type, changes, focus) {
+/** Change some of a type: on the screen now, and kept when its turn comes.
+    What was pressed may have been drawn of an army read before this one, as
+    nothing is drawn while it is held down: it is the type there is now that is
+    changed. */
+function changeType(drawn, changes, focus) {
+  const type = typeOf(drawn.name) || drawn;
   const { formation, level, army } = state.campaign;
   const [first] = Object.keys(changes);
   const { name, family } = type;

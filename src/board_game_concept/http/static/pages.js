@@ -66,6 +66,7 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
   const remember = () => {
     held.page = page;
     held.row = all.indexOf(pages[page][0]);
+    held.first = held.row;
   };
   const turn = () => {
     show((page + 1) % pages.length);
@@ -97,7 +98,15 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
         last.bottom = Math.max(last.bottom, bottom);
       } else lines.push({ rows: [row], top, bottom });
     }
-    let room = box.clientHeight + 0.5;
+    // where something has come to stand under the rows, what is in sight stays
+    // where it is and only what no longer fits goes over: the page goes on
+    // beginning with the row it began with, until there is more room again
+    const { clientWidth: width, clientHeight: height } = box;
+    if (held.width !== width || height > held.height) held.begins = null;
+    else if (height < held.height) held.begins = held.first;
+    const begins = held.begins ? lines.findIndex(
+      (line) => line.rows.includes(all[held.begins])) : -1;
+    let room = height + 0.5;
     let fits = true;
     if (lines[lines.length - 1].bottom - lines[0].top > room) {
       relabel(turner, 'page', '1 of 1');
@@ -107,6 +116,11 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
       let from = 0;
       lines.forEach((line, at) => {
         if (line.bottom - line.top > room) fits = false;
+        if (at === begins && at > from) {
+          divided.push(lines.slice(from, at));
+          from = at;
+          return;
+        }
         if (line.bottom - lines[from].top <= room) return;
         // a heading goes over with what it is the heading of
         const heads = at - 1 > from && 'heads' in lines[at - 1].rows[0].dataset;
@@ -129,7 +143,10 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
     else if (held.size === size) show(held.page);
     else show(pageOf(all[Math.min(held.row, all.length - 1)]));
     held.page = page;
+    held.first = all.indexOf(pages[page][0]);
     held.size = size;
+    held.width = width;
+    held.height = height;
     return fits;
   };
 
@@ -144,6 +161,7 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
       if (wanted !== page) show(wanted);
       held.page = page;
       held.row = all.indexOf(row);
+      held.first = all.indexOf(pages[page][0]);
     },
   });
   return paged;
