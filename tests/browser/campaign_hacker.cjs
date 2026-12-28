@@ -7,6 +7,7 @@
 // `study`: a kept fight, with the lines that ran marked.
 // `typing`: the caret, the keyboard, the costs and what scrolls while a program
 // is typed and the server is slow.
+// `sizes`: the text of a program made smaller and larger, and kept so.
 // `last`: the last level, won with every type of its solution typed in.
 
 const { walk, check, focused, said, signIn, tabTo } = require('./walk.cjs');
@@ -238,6 +239,151 @@ walk(async (page, { base, username, password, part, keys, phone, programs,
           'it is not the code as it was written');
     await reach('page').catch(() => {});
     await fits('the code with what ran');
+    return;
+  }
+
+  if (part === 'sizes') {
+    const small = size ? [40, 95] : [24, 52];
+    const less = control('code/less');
+    const more = control('code/more');
+    /** What of the program is in view, and whether the costs stand by it. */
+    const seen = () => page.evaluate(() => {
+      const sheet = document.querySelector('.code-sheet');
+      const area = sheet.querySelector('.code-text');
+      const rows = [...sheet.querySelectorAll('.code-line')];
+      const style = getComputedStyle(area);
+      const pen = document.createElement('canvas').getContext('2d');
+      pen.font = style.font;
+      const one = rows[0].getBoundingClientRect().height;
+      const total = rows.reduce(
+        (all, row) => all + row.getBoundingClientRect().height, 0);
+      return { px: parseFloat(style.fontSize), lines: sheet.clientHeight / one,
+        across: (area.clientWidth - parseFloat(style.paddingLeft)
+          - parseFloat(style.paddingRight)) / pen.measureText('0').width,
+        apart: Math.abs(total - area.scrollHeight),
+        tall: rows[3].getBoundingClientRect().height / one,
+        beside: getComputedStyle(rows[0].querySelector('.code-at')).fontSize,
+        // a number stands at the first row of its line
+        off: Math.max(...rows.slice(0, 8).map((row) => Math.abs(
+          row.querySelector('.code-at').getBoundingClientRect().top
+            - row.getBoundingClientRect().top))) };
+    });
+    const top = () => page.evaluate(() => {
+      const from = document.querySelector('.code-sheet').scrollTop;
+      return [...document.querySelectorAll('.code-line')].findIndex(
+        (row) => row.offsetTop + row.offsetHeight > from + 1);
+    });
+    const inView = (line) => page.evaluate((at) => {
+      const sheet = document.querySelector('.code-sheet').getBoundingClientRect();
+      const row = document.querySelectorAll('.code-line')[at]
+        .getBoundingClientRect();
+      return row.bottom > sheet.top && row.top < sheet.bottom;
+    }, line);
+    // the server takes its time over everything
+    await page.route(/\/(campaign|_\/program)\b/, async (route) => {
+      await new Promise((go) => { setTimeout(go, 200); });
+      await route.continue().catch(() => {});
+    });
+    await openLevel(page, base, 'hacker-1');
+    await reach('code');
+    check((await seen()).px === 14.4, 'it does not begin at the size it was');
+    check(await more.getAttribute('aria-disabled') === 'true'
+      && await less.getAttribute('aria-disabled') === 'false',
+          'the largest does not say that it is');
+
+    // the longest name there may be, beside them
+    const name = async (called) => {
+      await press('looks');
+      await reach('looks/name');
+      await control('looks/name').fill(called);
+      await press('looks/save');
+      await putAway();
+      await reach('code');
+      await until(async () => (await said(page.locator('.type-name .name')))
+        === called, `the name ${called}`);
+    };
+    await name('W'.repeat(24));
+    await fits('the longest name');
+    await name('Runner');
+
+    // a wide line, one that is refused, and enough to scroll
+    const wide = `    int far = 1${' + 1'.repeat(60)};`;
+    const text = ['#include <unit.h>', '', 'int main(void) {', wide, '    nope;',
+                  ...Array.from({ length: 120 }, (_, at) => `    int v${at} = 1;`),
+                  '}'].join('\n');
+    await write(text);
+    await judged(/line 5: /);
+    // in the middle of it, with something just typed
+    const place = text.indexOf('    int v60');
+    await page.evaluate((at) => {
+      const area = document.querySelector('.code-text');
+      area.focus();
+      area.setSelectionRange(at, at);
+      document.querySelectorAll('.code-line')[60].scrollIntoView();
+    }, place);
+    await page.keyboard.insertText('/*x*/');
+    const typed = text.slice(0, place) + '/*x*/' + text.slice(place);
+    const at = await top();
+    const px = [];
+    for (const wanted of [3, 2, 1]) {
+      await press('code/less');
+      await until(async () => new RegExp(`Text size ${wanted} of 4`).test(
+        await page.locator('#told').textContent()), 'the size told');
+      check(await inView(at), `the line at the top is lost at ${wanted}`);
+      check(await code.inputValue() === typed, 'what was typed is lost');
+      check(await code.evaluate((node) => node.selectionStart)
+        === place + 5, 'the caret has moved');
+      if (keys) {
+        check(await focused(page) === 'code/less', 'the keyboard has gone');
+      } else {
+        check(await focused(page) === 'code', 'the program was left');
+      }
+      await fits(`the text at size ${wanted}`);
+      const now = await seen();
+      px.push(now.px);
+      check(now.apart < 2 && now.off < 2 && parseFloat(now.beside) === now.px,
+            `the text and its costs part: ${JSON.stringify(now)}`);
+    }
+    check(px.join() === '12,10,8', `the sizes are ${px}`);
+    const tiny = await seen();
+    check(tiny.lines >= small[0] && tiny.across >= small[1] && tiny.tall > 1.9,
+          `too little is in view: ${JSON.stringify(tiny)}`);
+    await judged(/line 5: /);
+    check((await beside(5)).startsWith('✖5'), 'the refused line is not marked');
+    check(await less.getAttribute('aria-disabled') === 'true',
+          'the smallest does not say that it is');
+    await press('code/less');
+    check((await seen()).px === 8, 'it goes smaller yet');
+
+    // typing goes on from where the caret was
+    if (keys) await enter();
+    await page.keyboard.insertText('/*y*/');
+    if (!keys) {
+      check(await code.inputValue()
+        === typed.replace('/*x*/', '/*x*//*y*/'), 'it is typed elsewhere');
+      // and what was typed before the change can still be undone
+      await page.keyboard.press('Control+Z');
+      await page.keyboard.press('Control+Z');
+      check(await code.inputValue() === text, 'it cannot be undone');
+    }
+
+    // --- remembered, on every level, and when what is kept makes no sense
+    await page.goto(`${base}/#/campaign`);
+    await page.locator('.map').waitFor();
+    await page.reload();
+    await openLevel(page, base, 'hacker-1');
+    await reach('code');
+    check((await seen()).px === 8, 'the size is not remembered');
+    await press('code/more');
+    check((await seen()).px === 10, 'it does not grow');
+    for (const odd of ['7', '"length"', '1.5', 'null', '{']) {
+      await page.evaluate((kept) => localStorage.setItem(
+        'board-game/code-size', kept), odd);
+      await page.reload();
+      await openLevel(page, base, 'hacker-1');
+      await reach('code');
+      check((await seen()).px === 14.4, `${odd} is taken for a size`);
+    }
     return;
   }
 

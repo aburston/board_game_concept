@@ -14,7 +14,7 @@
 // it alone while `isWriting()`.
 
 import * as api from './api.js';
-import { state, element } from './app.js';
+import { state, element, button, tell } from './app.js';
 
 // how long after the last key the compiler is asked
 const PAUSE = 400;
@@ -41,11 +41,85 @@ export const isWriting = () => Boolean(document.activeElement
   && document.activeElement.classList.contains('code-text')
   && document.activeElement.isConnected);
 
+// --- how large the text is
+//
+// It is the browser's to remember and not the save's: what can be read is a
+// matter of the screen. No size is under 8 pixels, as an Android WebView, which
+// the app is drawn in, draws nothing smaller unless it is told to.
+
+const KEPT = 'board-game/code-size';
+// each its text's height and its lines', in the text's own; the first is
+// what it is where none was chosen
+const SIZES = [['0.9rem', 1.45], ['0.75rem', 1.35], ['0.625rem', 1.3],
+               ['0.5rem', 1.2]];
+
+let size = (() => {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(KEPT));
+    return Number.isInteger(kept) && SIZES[kept] ? kept : 0;
+  } catch {
+    return 0;
+  }
+})();
+
+function keepSize(next) {
+  size = next;
+  try {
+    window.localStorage.setItem(KEPT, JSON.stringify(size));
+  } catch {
+    // a browser that keeps nothing holds it for as long as the page is open
+  }
+}
+
+function dressSheet(sheet) {
+  const [height, line] = SIZES[size];
+  sheet.style.setProperty('--code-size', height);
+  sheet.style.setProperty('--code-line', line);
+}
+
+/** Give a sheet another size, with the line at its top still there. */
+function resize(sheet, next) {
+  const rows = [...sheet.querySelectorAll('.code-line')];
+  const from = sheet.scrollTop;
+  const top = rows.find((row) => row.offsetTop + row.offsetHeight > from);
+  const into = top && (from - top.offsetTop) / top.offsetHeight;
+  keepSize(next);
+  dressSheet(sheet);
+  if (top) sheet.scrollTop = top.offsetTop + into * top.offsetHeight;
+}
+
+/** The buttons that make a sheet's text smaller and larger. */
+function sizeButtons(sheet) {
+  const by = (step, sign, css, says) => {
+    const node = button(sign, () => {
+      const next = size + step;
+      if (!SIZES[next]) return;
+      resize(sheet, next);
+      dress();
+      tell(`Text size ${SIZES.length - size} of ${SIZES.length}`);
+    }, { class: `small ${css}`, title: says, 'aria-label': says,
+         'data-focus': `code/${css}` });
+    // the keyboard stays in the program, and a phone's stays up
+    node.addEventListener('mousedown', (event) => event.preventDefault());
+    return node;
+  };
+  const less = by(1, 'A−', 'less', 'smaller text');
+  const more = by(-1, 'A+', 'more', 'larger text');
+  const dress = () => {
+    less.setAttribute('aria-disabled', String(!SIZES[size + 1]));
+    more.setAttribute('aria-disabled', String(!SIZES[size - 1]));
+  };
+  dress();
+  return element('span', { class: 'text-sizes', role: 'group',
+                           'aria-label': 'the size of the text' }, less, more);
+}
+
 const perCompute = () => (state.costs && state.costs.ticks_per_compute) || 100;
 
 /**
- * The editor: `sheet`, the text with its costs, and `verdict`, what the
- * compiler says of the whole.
+ * The editor: `sheet`, the text with its costs, `verdict`, what the compiler
+ * says of the whole, and where it is asked to be `sized`, `sizes`, the buttons
+ * that change how large the text is.
  *
  * `held` is an object the caller keeps between one drawing and the next, in
  * which where the sheet is scrolled to and where the caret is are remembered.
@@ -53,7 +127,7 @@ const perCompute = () => (state.costs && state.costs.ticks_per_compute) || 100;
  * says of the text as it stands, or null while it has not yet, and
  * `onLeave()` that the keyboard has gone elsewhere.
  */
-export function renderCodeEditor({ text, compute, label, most, held, attributes,
+export function renderCodeEditor({ text, compute, label, most, held, attributes, sized,
                                    onText, onCheck, onLeave }) {
   const cap = Number(compute) * perCompute();
   const area = element('textarea', { class: 'code-text', spellcheck: 'false',
@@ -64,6 +138,7 @@ export function renderCodeEditor({ text, compute, label, most, held, attributes,
   const copy = element('div', { class: 'code-copy', 'aria-hidden': 'true' });
   const sheet = element('div', { class: 'code-sheet' },
                         element('div', { class: 'code-page' }, copy, area));
+  if (sized) dressSheet(sheet);
   const verdict = element('p', { class: 'code-verdict small' });
   let last = null;      // the last answer, shown until there is another
   let timer = null;
@@ -156,7 +231,7 @@ export function renderCodeEditor({ text, compute, label, most, held, attributes,
     if (held.caret) area.setSelectionRange(...held.caret);
     if (held.top) sheet.scrollTop = held.top;
   });
-  return { sheet, verdict };
+  return { sheet, verdict, sizes: sized ? sizeButtons(sheet) : null };
 }
 
 /** What there is to say of a whole program. */

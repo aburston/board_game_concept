@@ -433,7 +433,7 @@ export function render() {
 
   chrome.hidden = !state.account;
   whoami.replaceChildren();
-  if (state.account) {
+  if (state.account && !state.account.one_player) {
     whoami.append(
       element('span', {}, `${state.account.username} (${state.account.kind})`),
       ' · ',

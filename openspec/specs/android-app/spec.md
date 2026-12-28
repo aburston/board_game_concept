@@ -53,7 +53,7 @@ of the game, and a refused request SHALL change nothing that is kept.
 
 #### Scenario: The player plays
 
-- **WHEN** the player opens the app, fights a level, and signs out in the page
+- **WHEN** the player opens the app, and fights a level
 - **THEN** the page is answered throughout, as it was before this requirement
 
 ### Requirement: The Proof Is New Each Time And Kept By The App
@@ -102,3 +102,18 @@ kept in the app from before SHALL be left as they are and not deleted.
 
 - **WHEN** the same version of the game is served by `bgcapiserver` and opened in a browser
 - **THEN** multiplayer is offered as before
+
+### Requirement: The App Has No Account To See
+
+No screen of the app SHALL name the account it plays as or offer to sign out, as
+there is only ever one player and nobody else to sign in as.
+
+#### Scenario: Looking for it
+
+- **WHEN** the player opens the saves, the map, a level and settings in the app
+- **THEN** there is no user name and no way to sign out on any of them
+
+#### Scenario: An app updated
+
+- **WHEN** an app that showed them is updated and opened again
+- **THEN** they are gone, and the player's saves are as they were

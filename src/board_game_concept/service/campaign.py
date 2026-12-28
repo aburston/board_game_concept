@@ -51,6 +51,7 @@ import functools
 import io
 import re
 import string
+import threading
 
 from .. import campaign as content
 from ..storage import deployment
@@ -297,7 +298,28 @@ def command_level_from(data, base=content.DOCTRINES):
         ready=data.get('ready'))
 
 
-@functools.lru_cache(maxsize=None)
+# one at a time, whichever list is being read: some are read for others
+_reading = threading.RLock()
+
+
+def _read_once(read):
+    """A list of levels read the first time it is asked for, and the same
+    list ever after. Levels are told apart by which they are, so two requests
+    that arrive together on a server just started must not each be given one
+    of their own, as `functools.lru_cache` alone would."""
+    kept = []
+
+    @functools.wraps(read)
+    def once():
+        if not kept:
+            with _reading:
+                if not kept:
+                    kept.append(read())
+        return kept[0]
+    return once
+
+
+@_read_once
 def command_levels():
     """The levels of Command the game ships, in order."""
     return tuple(command_level_from(content.read_command(number))
@@ -375,7 +397,7 @@ def basics_from(data, before=(), base=content.DOCTRINES):
         chapter=BASICS, given=given, opens_with=opens_with, exact=exact)
 
 
-@functools.lru_cache(maxsize=None)
+@_read_once
 def basics():
     """The levels of Basics the game ships, in order, each giving the types
     of the one before and one more."""
@@ -386,14 +408,14 @@ def basics():
     return tuple(levels)
 
 
-@functools.lru_cache(maxsize=None)
+@_read_once
 def ladder():
     """The steps the game ships, in order."""
     return tuple(step_from(content.read_step(number))
                  for number in content.step_numbers())
 
 
-@functools.lru_cache(maxsize=None)
+@_read_once
 def doctrines():
     """The doctrines offered after the ladder, from the easiest, at the
     default budget with no limit on types."""
@@ -421,7 +443,7 @@ def harder_level_from(data, base=content.DOCTRINES):
         reference=data['reference'], asks=_asks_of(data))
 
 
-@functools.lru_cache(maxsize=None)
+@_read_once
 def harder_levels():
     """The second half of Freeplay, from the easiest. No reference army of a
     step beats any. Eight armies that command were fought against each from ten
@@ -467,7 +489,7 @@ def hacker_level_from(data, base=content.HACKER):
         begins=None if begins is None else _coded(begins, base))
 
 
-@functools.lru_cache(maxsize=None)
+@_read_once
 def hacker_levels():
     """The levels of Hacker the game ships, in order."""
     return tuple(hacker_level_from(content.read_hacker(number))

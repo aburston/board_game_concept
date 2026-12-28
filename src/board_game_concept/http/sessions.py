@@ -47,6 +47,7 @@ def register_routes(app):
             # being refused the token: the token is what it changes it with
             'must_change_password': account.must_change,
             'multiplayer': app.config['MULTIPLAYER'],
+            'one_player': app.config['ONE_PLAYER'],
             'token': token,
         }
         response = jsonify(payload)
@@ -72,6 +73,7 @@ def register_routes(app):
             'kind': account.kind,
             'must_change_password': account.must_change,
             'multiplayer': app.config['MULTIPLAYER'],
+            'one_player': app.config['ONE_PLAYER'],
             'seats': [{'gameno': gameno, 'number': number}
                       for gameno, number
                       in store().seats_of_account(account.account_id)],

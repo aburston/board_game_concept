@@ -381,7 +381,9 @@ def test_whether_there_is_multiplayer_is_said(tmp_path, multiplayer):
     who = client.get('/accounts/current').get_json()
     assert who['multiplayer'] is multiplayer
     assert set(who) == {'username', 'kind', 'must_change_password', 'seats',
-                        'multiplayer'}
+                        'multiplayer', 'one_player'}
+    # that is the app's to say, and no other server's
+    assert who['one_player'] is said.get_json()['one_player'] is False
 
 
 # --- an account kept by the version before
