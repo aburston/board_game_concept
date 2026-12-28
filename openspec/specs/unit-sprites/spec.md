@@ -10,7 +10,7 @@ that a picture never changes how the game is played.
 
 ### Requirement: There Is One Fixed Set Of Sprites
 
-The system SHALL provide one fixed set of at least sixteen named sprites,
+The system SHALL provide one fixed set of at least sixty-four named sprites,
 shipped with the game and the same for every player. It SHALL offer no way to
 add, draw or upload another.
 
@@ -24,16 +24,26 @@ add, draw or upload another.
 - **WHEN** a type is defined with a sprite from the set
 - **THEN** that type reads back with the same sprite name
 
+#### Scenario: A new installation
+
+- **WHEN** the game is installed with nothing added to it and the sprites are counted
+- **THEN** there are at least sixty-four
+
+#### Scenario: A game saved when there were sixteen
+
+- **WHEN** a game or campaign saved before the set grew is opened
+- **THEN** every type has the sprite it had, drawn as it was
+
 ### Requirement: Sprites Can Be Told Apart Without Colour
 
 No two sprites in the set SHALL have the same shape, in either of their
 frames, so that types can be told apart by a player who cannot tell their
-colours.
+colours. Any two SHALL differ in at least eight of their ninety-six pixels.
 
 #### Scenario: Two sprites compared
 
 - **WHEN** any two sprites of the set are compared in one colour
-- **THEN** their pictures differ
+- **THEN** their pictures differ in at least eight pixels, whichever frame of each is taken
 
 ### Requirement: Each Sprite Has Colours Of Its Own
 
