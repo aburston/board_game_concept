@@ -6,7 +6,7 @@
 // window, or be under something else where it is to be pressed. Where there
 // are pages, each is turned to, and every row must be seen once and in order.
 
-const { walk, check, signIn,
+const { walk, check, dressed, signIn,
         settingsShut } = require('./walk.cjs');
 const { hand, misfits, openLevel, skipped, turnedIn,
         until } = require('./level.cjs');
@@ -18,6 +18,7 @@ walk(async (page, { base, username, password, sizes, short }) => {
     await turnedIn(page);
     const wrong = await page.evaluate(misfits);
     check(!wrong.length, `${state} at ${size}: ${wrong.slice(0, 6).join('; ')}`);
+    await dressed(page, `${state} at ${size}`);
   };
   /** Turn through every page there is, and say how many. */
   const pages = async (state) => {

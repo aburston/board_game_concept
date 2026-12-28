@@ -5,7 +5,8 @@
 // others.
 
 import * as api from './api.js';
-import { state, set, refuse, tell, lost, element, button, link, go } from './app.js';
+import { state, set, refuse, tell, lost, element, button, link,
+         linkButton, go } from './app.js';
 import { dropCampaign, furthest, restoreFocus } from './campaign.js';
 import { markPicture } from './sprites.js';
 
@@ -49,10 +50,12 @@ export function renderQuestion(save, keep, clear) {
     element('p', { id: 'save-question' }, element('strong', {}, words),
             ` ${lose} will be lost for good. This cannot be undone.`),
     element('div', { class: 'save-buttons' },
-      button('KEEP', keep, { class: 'primary', 'data-focus': 'save/keep',
-                             'aria-describedby': 'save-question' }),
-      button('CLEAR', clear, { class: 'danger', 'data-focus': 'save/clear',
-                               'aria-describedby': 'save-question' })));
+      button('keep', 'KEEP', keep, {
+        class: 'primary', 'data-focus': 'save/keep',
+        'aria-describedby': 'save-question' }),
+      button('clear', 'CLEAR', clear, {
+        class: 'danger', 'data-focus': 'save/clear',
+        'aria-describedby': 'save-question' })));
 }
 
 // --- the screen where one is chosen
@@ -130,13 +133,14 @@ function renderSave(save) {
     ? 'cannot be read' : `${reachedBy(save)}, ${starsOf(save)}`;
   const buttons = element('div', { class: 'save-buttons' });
   if (save.state !== 'unreadable') {
-    buttons.append(button(empty ? 'NEW GAME' : '▶ PLAY', () => choose(save), {
+    buttons.append(button(empty ? 'add' : 'play',
+      empty ? 'NEW GAME' : 'PLAY', () => choose(save), {
       class: save.playing ? 'primary' : '', 'data-focus': `save/${save.number}`,
       'aria-label': `${empty ? 'New game in' : 'Play'} save ${save.number}: ${
         says}${save.playing && !empty ? ', last played' : ''}` }));
   }
   if (!empty) {
-    buttons.append(button('CLEAR', () => wonder(save), {
+    buttons.append(button('clear', 'CLEAR', () => wonder(save), {
       class: 'save-clear', 'data-focus': `save/${save.number}/clear`,
       'aria-label': `Clear save ${save.number}` }));
   }
@@ -166,7 +170,7 @@ export function renderSaves() {
   }
   if (state.account.multiplayer !== false) {
     wrap.append(element('p', { class: 'small elsewhere' },
-      link('Multiplayer', '#/lobby', { class: 'to-lobby' })));
+      linkButton('lobby', 'Multiplayer', '#/lobby', { class: 'to-lobby' })));
   }
   restoreFocus();
   return wrap;

@@ -10,11 +10,13 @@ import os
 import re
 import shutil
 import subprocess
+from itertools import combinations
 
 import pytest
 
 from board_game_concept.domain import rule_program
 from board_game_concept.domain.sprites import SPRITES
+from board_game_concept.service import campaign as campaigns
 
 STATIC = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -80,6 +82,35 @@ def test_no_two_are_the_same_shape(pictures):
             shape = tuple(re.sub(r'[^.]', '#', row) for row in rows)
             assert seen.setdefault(shape, name) == name, (
                 f'{name} is the shape of {seen[shape]}')
+
+
+def test_any_two_differ_in_eight_pixels_whichever_frame_of_each(pictures):
+    shapes = [(name, re.sub(r'[^.]', '#', ''.join(rows)))
+              for name, picture in pictures.items()
+              for rows in picture['frames']]
+    for index, (name, one) in enumerate(shapes):
+        for its, other in shapes[index + 1:]:
+            apart = sum(a != b for a, b in zip(one, other))
+            assert name == its or apart >= 8, f'{name}, {its}: {apart}'
+
+
+def _light(colour):
+    parts = [int(colour[at:at + 2], 16) / 255 for at in (1, 3, 5)]
+    red, green, blue = (
+        part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4
+        for part in parts)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def test_the_most_of_each_can_be_seen_on_the_page(pictures):
+    """What stands out from the page by 3 to 1 is over half of a sprite."""
+    page = _light(_sheet_colour('--card')) + 0.05
+    for name, picture in pictures.items():
+        for rows in picture['frames']:
+            drawn = ''.join(rows).replace('.', '')
+            seen = sum((_light(picture['colours'][cell]) + 0.05) / page >= 3
+                       for cell in drawn)
+            assert seen * 2 > len(drawn), name
 
 
 def test_no_two_palettes_are_alike_or_use_a_players_colour(pictures):
@@ -242,3 +273,40 @@ def test_the_guides_icons_are_the_interfaces(icons):
     for name, rows in icons.items():
         with open(os.path.join(ART, f'{name}.svg'), encoding='utf-8') as file:
             assert file.read() == as_svg(rows), name
+
+
+@pytest.fixture(name='buttons', scope='module')
+def _buttons(run):
+    return run('sprites.BUTTONS')
+
+
+def test_a_buttons_icon_is_twelve_squares_each_way_in_one_ink(buttons):
+    for name, rows in buttons.items():
+        assert [len(row) for row in rows] == [12] * 12, name
+        assert set(''.join(rows)) == {'.', '#'}, name
+
+
+def test_any_two_buttons_icons_differ_in_eight_squares(buttons):
+    flat = {name: ''.join(rows) for name, rows in buttons.items()}
+    for (one, mine), (other, theirs) in combinations(flat.items(), 2):
+        assert sum(a != b for a, b in zip(mine, theirs)) >= 8, (one, other)
+
+
+def test_every_buttons_icon_is_on_a_button_and_there_is_one_for_each(buttons):
+    """By name, wherever a button is made: one that is spelt wrong would only
+    be found by coming to its screen."""
+    said = set()
+    asked = set()
+    for name in os.listdir(STATIC):
+        if not name.endswith('.js') or name == 'sprites.js':
+            continue
+        with open(os.path.join(STATIC, name), encoding='utf-8') as file:
+            source = file.read()
+        said |= set(re.findall(r"'([a-z-]+)'", source))
+        asked |= set(re.findall(
+            r"(?:\b(?:button|submit|linkButton)\(|relabel\(\w+, )'([a-z-]+)'",
+            source))
+    chapters = {level.chapter for level in campaigns.levels()}
+    assert asked and asked <= set(buttons)
+    assert chapters <= set(buttons)
+    assert set(buttons) <= said | chapters

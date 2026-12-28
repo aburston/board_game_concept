@@ -2,7 +2,7 @@
 // with a finger, and from the keyboard. The order on the screen is the order
 // that is kept, and a finger that is not on a handle does not move a card.
 
-const { walk, check, signIn, focused } = require('./walk.cjs');
+const { walk, check, signIn, signOut, focused } = require('./walk.cjs');
 const { army, hand, openLevel, until } = require('./level.cjs');
 
 walk(async (page, { base, username, many, password }) => {
@@ -85,7 +85,7 @@ walk(async (page, { base, username, many, password }) => {
 
     // --- across the pages: the last of sixteen above the first
     await touch.goto(`${base}/#/campaign`);
-    await touch.locator('[data-focus="sign-out"]:visible').first().click();
+    await signOut(touch);
     await signIn(touch, base, many, password);
     await openLevel(touch, base, 8);
     const { reach } = hand(touch);

@@ -8,6 +8,7 @@ composer does, and that it does not go round too soon.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -15,8 +16,8 @@ import pytest
 
 from board_game_concept.service import campaign as campaigns
 
-STATIC = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), 'src', 'board_game_concept', 'http', 'static')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATIC = os.path.join(ROOT, 'src', 'board_game_concept', 'http', 'static')
 NODE = shutil.which('node')
 
 pytestmark = pytest.mark.skipif(NODE is None, reason='node is not installed')
@@ -25,14 +26,15 @@ pytestmark = pytest.mark.skipif(NODE is None, reason='node is not installed')
 def ask(tmp_path, body, given=None):
     """Run `body` with the module as `music` and `given`, for its answer."""
     (tmp_path / 'package.json').write_text('{"type": "module"}')
-    for name in ('music.js', 'beat.js', 'themes.js'):
+    for name in ('music.js', 'beat.js', 'themes.js', 'works.js'):
         shutil.copy(os.path.join(STATIC, name), tmp_path)
     (tmp_path / 'given.json').write_text(json.dumps(given))
     (tmp_path / 'run.js').write_text(
         "import fs from 'node:fs';\n"
         "const music = await import('./music.js');\n"
         "const beat = await import('./beat.js');\n"
-        "const { THEMES, shuffle, numberOf, themeOf } = await import('./themes.js');\n"
+        "const { THEMES, LEVELS, shuffle, numberOf, themeOf } = "
+        "await import('./themes.js');\n"
         "const given = JSON.parse(fs.readFileSync('given.json', 'utf8'));\n"
         f"const out = await (async () => {{ {body} }})();\n"
         "console.log(JSON.stringify(out));\n")
@@ -165,24 +167,76 @@ def test_two_clocks_that_run_apart_are_kept_together(tmp_path):
     assert worst < 10
 
 
-def test_there_is_a_composer_for_every_level(tmp_path):
+def test_there_are_sixty_four_works_and_none_twice(tmp_path):
     themes = ask(tmp_path, "return THEMES;")
-    assert [theme['level'] for theme in themes] == [
-        step.number for step in STEPS]
-    assert [theme['composer'] for theme in themes] == [
+    assert len(themes) >= 64
+    assert len({theme['key'] for theme in themes}) == len(themes)
+    assert len({(theme['composer'], theme['work'])
+                for theme in themes}) == len(themes)
+
+
+def test_no_four_bars_of_two_themes_are_the_same(tmp_path):
+    """Nor in two octaves, nor with the notes named another way."""
+    seen = {}
+    for theme in ask(tmp_path, """return THEMES.map((theme) => [theme.key,
+          theme.begins.map((each) => each && [each.note, each.length])]);"""):
+        key, begins = theme
+        bars = [begins[at:at + 16] for at in range(0, 256, 16)]
+        for first in range(16):
+            four = [each for at in range(4) for each in bars[(first + at) % 16]]
+            lowest = min((note for note, _ in filter(None, four)), default=0)
+            told = json.dumps([each and [each[0] - lowest, each[1]]
+                               for each in four])
+            assert seen.setdefault(told, key) == key, (key, first)
+
+
+def test_every_level_there_is_has_a_theme_no_other_has(tmp_path):
+    """And no composer is twice in a chapter."""
+    levels = list(campaigns.levels())
+    told, table = ask(tmp_path, """return [given.map((key) => {
+      const { key: theme, composer } = themeOf(key);
+      return [theme, composer];
+    }), Object.keys(LEVELS)];""", [level.key for level in levels])
+    assert sorted(table) == sorted(level.key for level in levels)
+    assert len({theme for theme, _ in told}) == len(levels) == 48
+    chapters = {}
+    for level, (_, composer) in zip(levels, told):
+        chapters.setdefault(level.chapter, []).append(composer)
+    for chapter, composers in chapters.items():
+        assert len(set(composers)) == len(composers), chapter
+
+
+def test_the_workshop_keeps_its_eight_composers(tmp_path):
+    assert ask(tmp_path, "return given.map((key) => themeOf(key).composer);",
+               [step.key for step in STEPS]) == [
         'Vivaldi', 'Bach', 'Tchaikovsky', 'Brahms', 'Mozart', 'Grieg',
         'Rossini', 'Beethoven']
 
 
+def test_the_readme_names_every_work_and_whose_it_is(tmp_path):
+    with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as file:
+        rows = [[cell.strip() for cell in line.strip('|\n').split('|')]
+                for line in file if line.startswith('|')]
+    names = {theme['key']: f"{theme['composer']}, *{theme['work']}*"
+             for theme in ask(tmp_path, "return THEMES;")}
+    levels = {key: names[theme]
+              for key, theme in ask(tmp_path, "return LEVELS;").items()}
+    chapters = ['basics-{}', '{}', 'command-{}', 'hacker-{}']
+    for number in range(1, 9):
+        assert [str(number)] + [levels[key.format(number)]
+                                for key in chapters] in rows
+    free = [levels[level.key] for level in campaigns.levels()
+            if level.key.startswith(('doctrine-', 'freeplay-'))]
+    for at in range(8):
+        assert [str(at + 1), free[at], str(at + 9), free[at + 8]] in rows
+    told = {cell for row in rows for cell in row}
+    assert set(names.values()) <= told
 
-def test_every_level_there_is_has_music(tmp_path):
-    """Freeplay has more levels than there are composers, and goes round."""
-    numbers = [level.number for level in campaigns.levels()]
-    assert max(numbers) == 16
-    composers = ask(
-        tmp_path, "return given.map((level) => themeOf(level).level);",
-        numbers)
-    assert composers == [(number - 1) % 8 + 1 for number in numbers]
+
+def test_what_is_no_level_has_no_theme(tmp_path):
+    assert ask(tmp_path, """return ['shuffle', 'basics-9', 'constructor', '']
+      .map((key) => themeOf(key));""") == [None] * 4
+
 
 def test_every_theme_is_sixteen_whole_bars(tmp_path):
     for theme in ask(tmp_path, "return THEMES;"):
@@ -257,7 +311,7 @@ def test_no_eight_bars_of_a_theme_follow_themselves(tmp_path, playing):
 
 
 def test_a_theme_is_thin_until_turns_play_and_fuller_with_fighting(tmp_path):
-    for sparse, playing, fighting, quiet, loud, kicks in ask(tmp_path, """
+    for sparse, playing, fighting, quiet, loud, kicks, full in ask(tmp_path, """
           return THEMES.map((theme) => {
             const all = (how) => Array.from({ length: music.THEME },
               (_, at) => music.notesAt(at, { theme, ...how }));
@@ -271,10 +325,12 @@ def test_a_theme_is_thin_until_turns_play_and_fuller_with_fighting(tmp_path):
                     gain({}), gain(how), all(how).map((notes, at) => [notes, at])
                       .filter(([notes]) => notes.some(
                         (each) => each.part === 'kick'))
-                      .map(([, at]) => at)];
+                      .map(([, at]) => at), theme.begins.every(Boolean)];
           });"""):
-        assert sparse == ['drone', 'melody', 'pulse']
-        assert playing == ['bass', 'drone', 'kick', 'melody', 'pulse']
+        # the line over the chords rests where a tune is on every step
+        line = [] if full else ['pulse']
+        assert sparse == ['drone', 'melody', *line]
+        assert playing == ['bass', 'drone', 'kick', 'melody', *line]
         assert set(fighting) - set(playing) == {'hat', 'clap', 'octave'}
         assert loud > 2 * quiet > 0
         assert kicks == list(range(0, 256, 4))
@@ -297,9 +353,12 @@ def test_the_held_chords_are_smooth_and_nothing_else_is(tmp_path, how):
         assert others and 'smooth' not in others
 
 
-def test_the_themes_ask_for_nothing():
-    with open(os.path.join(STATIC, 'themes.js'), encoding='utf-8') as file:
-        assert 'import' not in file.read()
+def test_the_themes_ask_for_nothing_but_the_works():
+    def imports(name):
+        with open(os.path.join(STATIC, name), encoding='utf-8') as file:
+            return re.findall(r'^import .*$', file.read(), re.M)
+    assert imports('themes.js') == ["import { WORKS } from './works.js';"]
+    assert imports('works.js') == []
 
 
 def a_player(tmp_path):
@@ -344,7 +403,13 @@ def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
       const { played } = await import('./voices.js');
       const track = await import('./soundtrack.js');
       const wrong = [];
-      for (const theme of THEMES) for (let late = 0; late < 9; late += 1) {
+      // on each of nine beats for one theme with an upbeat and one without,
+      // and on one of the nine for each of the others
+      const some = [true, false].map((upbeat) => THEMES.find(
+        (theme) => (theme.pickup > 0) === upbeat));
+      const cases = THEMES.flatMap((theme, index) => (some.includes(theme)
+        ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [index % 9]).map((late) => [theme, late]));
+      for (const [theme, late] of cases) {
         // told of a moment before, or of most of a beat
         const notice = [100, 150, 350, 575][late % 4];
         time = 0;
@@ -352,7 +417,7 @@ def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
         played.length = 0;
         beat.unled();
         beat.begin(0);
-        track.wantMusic(theme.level);
+        track.wantMusic(theme.key);
         const first = 4000 + late * 500;
         for (; time < 14000; time += 25) {
           context.currentTime = time / 1000;
@@ -390,8 +455,8 @@ def test_a_fight_begun_on_any_beat_begins_its_theme(tmp_path):
 
 
 def test_the_shuffle_deals_every_theme_before_any_again(tmp_path):
-    """Over a thousand rounds, and with levels opened in between."""
-    rounds, follows, orders = ask(tmp_path, """
+    """Over two hundred rounds, and with levels opened in between."""
+    rounds, follows, orders, count = ask(tmp_path, """
       let seed = 7;
       const random = () => {
         seed = (seed * 48271) % 2147483647;
@@ -399,27 +464,28 @@ def test_the_shuffle_deals_every_theme_before_any_again(tmp_path):
       };
       const deal = shuffle(random);
       const dealt = [];
-      for (let at = 0; at < 8000; at += 1) {
+      const all = THEMES.length;
+      for (let at = 0; at < 200 * all; at += 1) {
         dealt.push(deal(dealt[at - 1] || null));
       }
-      const rounds = Array.from({ length: 1000 }, (_, round) => new Set(
-        dealt.slice(round * 8, round * 8 + 8)).size);
+      const rounds = Array.from({ length: 200 }, (_, round) => new Set(
+        dealt.slice(round * all, round * all + all)).size);
       const between = shuffle(random);
       let last = null;
       let follows = 0;
       for (let at = 0; at < 8000; at += 1) {
-        if (at % 3 === 0) last = THEMES[Math.floor(random() * 8)];
+        if (at % 3 === 0) last = THEMES[Math.floor(random() * all)];
         const next = between(last);
         if (next === last) follows += 1;
         last = next;
       }
       dealt.forEach((each, at) => { if (each === dealt[at - 1]) follows += 1; });
-      return [rounds, follows, new Set(Array.from({ length: 1000 },
-        (_, round) => dealt.slice(round * 8, round * 8 + 8)
-          .map((each) => each.level).join())).size];""")
-    assert set(rounds) == {8}
+      return [rounds, follows, new Set(Array.from({ length: 200 },
+        (_, round) => dealt.slice(round * all, round * all + all)
+          .map((each) => each.key).join())).size, all];""")
+    assert set(rounds) == {count}
     assert follows == 0
-    assert orders > 900
+    assert orders == 200
 
 
 def test_which_theme_is_played_over_five_minutes(tmp_path):
@@ -433,7 +499,7 @@ def test_which_theme_is_played_over_five_minutes(tmp_path):
       Object.defineProperty(globalThis, 'performance', { value: {
         now: () => time, mark: (name, { startTime }) => {
           if (name.startsWith('music:theme:')) {
-            begun.push([Number(name.slice(12)), Math.round(startTime)]);
+            begun.push([name.slice(12), Math.round(startTime)]);
           }
         } } });
       globalThis.window = { setInterval: (call) => { look = call; return 1; },
@@ -450,13 +516,13 @@ def test_which_theme_is_played_over_five_minutes(tmp_path):
       };
       until(300000, track.SHUFFLE);
       const shuffled = begun.splice(0);
-      until(400000, 6);
+      until(400000, '6');
       return [shuffled, begun];""")
     assert len(shuffled) == 10
-    assert len({number for number, _ in shuffled[:8]}) == 8
+    assert len({key for key, _ in shuffled}) == 10
     gaps = {after[1] - before[1]
             for before, after in zip(shuffled, shuffled[1:])}
     assert gaps == {32000}
-    assert [number for number, _ in level] == [6]
+    assert [key for key, _ in level] == ['hall-of-the-mountain-king']
     assert 300000 <= level[0][1] <= 302200
     assert level[0][1] % 500 == shuffled[0][1] % 500

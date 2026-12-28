@@ -7,7 +7,7 @@
 // or the keyboard, and goes on at its pace; and `ends`, everything that takes
 // them away.
 
-const { walk, check, signIn, said, focused, tabTo, settingsShut } =
+const { dressed, walk, check, signIn, said, focused, tabTo, settingsShut } =
   require('./walk.cjs');
 const { kept, misfits, openLevel, until } = require('./level.cjs');
 
@@ -102,6 +102,7 @@ walk(async (page, { base, username, password, part, squares, how }) => {
             wait();
           }));
           const what = `bubble ${number} from ${square} at ${width}`;
+          await dressed(page, what);
           const wrong = await page.evaluate(misfits);
           check(!wrong.length, `${what}: ${wrong.slice(0, 4).join('; ')}`);
           if (process.env.WALK_SHOTS) {

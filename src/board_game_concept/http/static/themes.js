@@ -1,20 +1,8 @@
-// The eight themes of the music: one work of a great composer for each level
-// of a chapter, and the same eight again for those past the eighth.
-//
-// They are written out here as somebody who reads music would check them
-// against a score, all set in A minor or C major, as the sounds of `sounds.js`
-// are. A theme is sixteen bars of sixteen steps, four to a beat, and its second
-// eight are never its first again.
-//
-// `lead` has a bar to a line: a note begins where it is named, goes on over
-// each `-` and is silent at each `.`. `chords` are those under each bar, a
-// second one coming in halfway. `pickup` is how many steps of the last bar are
-// played before the first, so that a tune with an upbeat begins with it.
-//
-// `bass`, `hat` and `clap` are the piece's own rhythm in a bar: `x` is a stroke
-// and `o` one an octave up. The kick is on every beat whatever the piece, since
-// the units move to it. `strays` are the notes outside the key that the piece
-// itself has.
+// The themes of the music: the works of `works.js` as they are played, and
+// which of them each level has. Every level has its own, and the works that are
+// no level's are heard with the rest where there is none, in the shuffle.
+
+import { WORKS } from './works.js';
 
 export const STEPS = 16;
 export const BARS = 16;
@@ -52,217 +40,7 @@ export function read(lead) {
   return steps;
 }
 
-const WRITTEN = [
-  {
-    level: 1, composer: 'Vivaldi', work: 'Spring, from The Four Seasons',
-    pickup: 4, strays: [],
-    lead: [
-      'E5 - E5 - E5 - D5 C5 G5 - - - - - G5 F5',
-      'E5 - E5 - E5 - D5 C5 G5 - - - - - G5 F5',
-      'E5 - F5 G5 F5 - E5 - D5 - - - - - C5 -',
-      'E4 - E4 - E4 - D4 C4 G4 - - - - - G4 F4',
-      'E4 - E4 - E4 - D4 C4 G4 - - - - - G4 F4',
-      'E4 - F4 G4 F4 - E4 - D4 - - - - - C5 -',
-      'G5 - F5 E5 F5 - G5 - A5 - G5 - - - C5 -',
-      'G5 - F5 E5 F5 - G5 - A5 - G5 - - - C5 -',
-      'A5 - G5 - F5 - E5 - D5 - - - C5 - C5 -',
-      'G4 - F4 E4 F4 - G4 - A4 - G4 - - - C4 -',
-      'G4 - F4 E4 F4 - G4 - A4 - G4 - - - C4 -',
-      'A4 - G4 - F4 - E4 - D4 - - - C4 - C5 -',
-      'E5 - E5 - E5 - D5 C5 G5 - - - - - G5 F5',
-      'E5 - F5 G5 F5 - E5 - D5 - - - - - C5 -',
-      'A5 - G5 - F5 - E5 - D5 - - - G4 - - -',
-      'C5 - - - - - - - . . . . . . C5 -',
-    ],
-    chords: ['C', 'C', 'C G', 'C', 'C', 'C G', 'C F', 'C F', 'F G',
-             'C F', 'C F', 'F G', 'C', 'C G', 'F G', 'C'],
-    bass: '..x...x...x...x.', hat: '..x...x...x...x.', clap: '....x.......x...',
-  },
-  {
-    level: 2, composer: 'Bach', work: 'Toccata and Fugue in D minor',
-    pickup: 0, strays: ['G#', 'C#', 'F#'],
-    // the flourishes that open the toccata, and then the fugue's subject
-    lead: [
-      'E5 D5 E5 - - - - - . . D5 C5 B4 A4 G#4 -',
-      'A4 - - - - - - - . . . . . . . .',
-      'E4 D4 E4 - - - - - . . B3 - C4 - G#3 -',
-      'A3 - - - - - - - . . . . . . . .',
-      'E4 D4 E4 - - - - - . . D4 C4 B3 A3 G#3 -',
-      'A3 - - - - - - - . . . . . . . .',
-      'G#3 - B3 - D4 - F4 - G#4 - B4 - D5 - - -',
-      'D5 - - - C#5 - - - - - - - . . . .',
-      '. E5 D5 E5 C5 E5 B4 E5 A4 E5 G#4 E5 A4 E5 B4 E5',
-      'C5 E5 E4 E5 F#4 E5 G#4 E5 A4 E5 G#4 E5 A4 E5 B4 E5',
-      'C5 E5 B4 E5 A4 E5 G4 E5 F4 E5 G4 E5 A4 D5 F4 D5',
-      'B4 D5 A4 D5 G4 D5 F4 D5 E4 D5 F4 D5 G4 C5 E4 C5',
-      'A4 C5 G4 C5 F4 C5 E4 C5 D4 C5 E4 C5 F4 B4 D4 B4',
-      'G#4 B4 F4 B4 E4 B4 D4 B4 C4 B4 D4 B4 E4 A4 C4 A4',
-      'E5 D5 C5 B4 A4 G4 F4 E4 D4 - F4 - E4 - G#4 -',
-      'A4 - - - - - - - - - - - . . . .',
-    ],
-    chords: ['Am E', 'Am', 'Am E', 'Am', 'Am E', 'Am', 'E', 'A', 'Am', 'Am',
-             'Am Dm', 'G C', 'F Dm', 'E Am', 'Am E', 'Am'],
-    bass: '..xx..xx..xx..xo', hat: '..x...x...x...xx', clap: '....x.......x...',
-  },
-  {
-    level: 3, composer: 'Tchaikovsky', work: 'Swan Lake',
-    pickup: 0, strays: ['G#'],
-    lead: [
-      'E5 - - - - - - - A4 - B4 - C5 - D5 -',
-      'E5 - - - - - C5 - E5 - - - - - C5 -',
-      'E5 - - - - - A4 - C5 - A4 - F4 - C5 -',
-      'A4 - - - - - - - . . D5 - C5 - B4 -',
-      'E5 - - - - - - - A4 - B4 - C5 - D5 -',
-      'E5 - - - - - C5 - E5 - - - - - C5 -',
-      'E5 - - - - - A4 - C5 - A4 - F4 - C5 -',
-      'A4 - - - - - - - - - - - . . . .',
-      // the same an octave down, with an answer over its long notes
-      'E4 - - - A5 - E5 - A4 - B4 - C5 - D5 -',
-      'E4 - - - C5 - C4 - E4 - - - A5 - C4 -',
-      'E4 - - - C5 - A3 - C4 - A3 - F4 - C4 -',
-      'A3 - - - E5 - C5 - A4 - D4 - C4 - B3 -',
-      'E4 - - - A5 - E5 - A4 - B4 - C5 - D5 -',
-      'E4 - - - C5 - C4 - E4 - - - A5 - C4 -',
-      'F4 - A4 - C5 - F5 - E5 - D5 - B4 - G#4 -',
-      'A4 - - - - - - - - - - - . . . .',
-    ],
-    chords: ['Am', 'Am', 'Am F', 'Dm Am', 'Am', 'Am', 'Am F', 'Am', 'Am',
-             'Am', 'Am F', 'Dm Am', 'Am', 'Am', 'F E', 'Am'],
-    bass: '.xox.xox.xox.xox', hat: '..x...x...x...x.', clap: '............x...',
-  },
-  {
-    level: 4, composer: 'Brahms', work: 'Hungarian Dance No. 5',
-    pickup: 0, strays: ['G#'],
-    lead: [
-      'E4 - - - - - A4 - C5 - - - - - A4 -',
-      'G#4 - - - - - A4 - B4 - - - - - - -',
-      'D5 - - E5 D5 - C5 - C5 - - D5 C5 - B4 -',
-      'B4 - A4 - G#4 - B4 - A4 - - - . . . .',
-      'E4 - - - - - A4 - C5 - - - - - A4 -',
-      'G#4 - - - - - A4 - B4 - - - - - - -',
-      'D5 - - E5 D5 - C5 - C5 - - D5 C5 - B4 -',
-      'E5 - D5 - B4 - G#4 - A4 - . . A4 - . .',
-      'E5 - - - - - A5 - C6 - - - - - A5 -',
-      'G#5 - - - - - A5 - B5 - - - - - - -',
-      'D5 - F5 - A5 - F5 - C5 - E5 - A5 - E5 -',
-      'B4 - D5 - G#4 - B4 - A4 - . . A4 - . .',
-      'E5 . E5 E5 A5 . A5 A5 C6 . C6 C6 A5 . A5 A5',
-      'G#5 . G#5 G#5 A5 . A5 A5 B5 - - - - - - -',
-      'D5 - - E5 D5 - C5 - C5 - - D5 C5 - B4 -',
-      'B4 - A4 - G#4 - B4 - A4 - . . A3 - . .',
-    ],
-    chords: ['Am', 'E', 'Dm Am', 'E Am', 'Am', 'E', 'Dm Am', 'E Am', 'Am',
-             'E', 'Dm Am', 'E Am', 'Am', 'E', 'Dm Am', 'E Am'],
-    bass: '..x...x...x...x.', hat: '..xx..x...xx..x.', clap: '....x.......x.x.',
-  },
-  {
-    level: 5, composer: 'Mozart', work: 'Rondo alla Turca',
-    pickup: 4, strays: ['G#', 'D#', 'F#', 'C#'],
-    lead: [
-      'C5 - . . D5 C5 B4 C5 E5 - . . F5 E5 D#5 E5',
-      'B5 A5 G#5 A5 B5 A5 G#5 A5 C6 - - - A5 - C6 -',
-      'B5 - A5 - G5 - A5 - B5 - A5 - G5 - A5 -',
-      'B5 - A5 - G5 - F#5 - E5 - - - E5 - F5 -',
-      'G5 - G5 - A5 G5 F5 E5 D5 - - - E5 - F5 -',
-      'G5 - G5 - A5 G5 F5 E5 D5 - - - C5 - D5 -',
-      'E5 - E5 - F5 E5 D5 C5 B4 - - - C5 - D5 -',
-      'E5 - E5 - F5 E5 D5 C5 B4 - - - B4 A4 G#4 A4',
-      'C5 - . . D5 C5 B4 C5 E5 - . . F5 E5 D#5 E5',
-      'B5 A5 G#5 A5 B5 A5 G#5 A5 C6 - - - A5 - B5 -',
-      'C6 - B5 - A5 - G#5 - A5 - E5 - F5 - D5 -',
-      'C5 - - - B4 - - A4 A4 - - - A5 - B5 -',
-      // the janissaries' march, in A major
-      'C#6 - - - A5 - B5 - C#6 - B5 - A5 - G#5 -',
-      'F#5 - G#5 - A5 - B5 - G#5 - E5 - A5 - B5 -',
-      'C#6 - - - A5 - B5 - C#6 - B5 - A5 - G#5 -',
-      'F#5 - B5 - G#5 - E5 - A5 - - - B4 A4 G#4 A4',
-    ],
-    chords: ['Am', 'Am', 'Em', 'B Em', 'C G', 'C G', 'Am E', 'Am E', 'Am',
-             'Am F', 'Am Dm', 'E Am', 'A', 'D E', 'A', 'E A'],
-    bass: '..x...x...x...x.', hat: 'x.xxx.x.x.xxx.x.', clap: '....x.......x...',
-  },
-  {
-    level: 6, composer: 'Grieg', work: 'In the Hall of the Mountain King',
-    pickup: 0, strays: ['D#', 'A#', 'F#', 'G#'],
-    lead: [
-      'A3 - B3 - C4 - D4 - E4 - C4 - E4 - . .',
-      'D#4 - B3 - D#4 - . . D4 - Bb3 - D4 - . .',
-      'A3 - B3 - C4 - D4 - E4 - C4 - E4 - A4 -',
-      'G4 - E4 - C4 - E4 - G4 - - - - - . .',
-      'E4 - F#4 - G#4 - A4 - B4 - G#4 - B4 - . .',
-      'C5 - G#4 - C5 - . . B4 - G#4 - B4 - . .',
-      'E4 - F#4 - G#4 - A4 - B4 - G#4 - B4 - . .',
-      'C5 - G#4 - C5 - . . B4 - - - - - . .',
-      'A4 - B4 - C5 - D5 - E5 - C5 - E5 - . .',
-      'D#5 - B4 - D#5 - . . D5 - Bb4 - D5 - . .',
-      'A4 - B4 - C5 - D5 - E5 - C5 - E5 - A5 -',
-      'G5 - E5 - C5 - E5 - G5 - - - - - . .',
-      'E5 - F#5 - G#5 - A5 - B5 - G#5 - B5 - . .',
-      'C6 - G#5 - C6 - . . B5 - G#5 - B5 - . .',
-      'E5 - F#5 - G#5 - A5 - B5 - G#5 - B5 - . .',
-      'C6 - G#5 - C6 - . . B5 - - - - - . .',
-    ],
-    chords: ['Am', 'B Bb', 'Am', 'C', 'E', 'E', 'E', 'E', 'Am', 'B Bb', 'Am',
-             'C', 'E', 'E', 'E', 'E'],
-    bass: 'x...o...x...o...', hat: '......x.......x.', clap: '....x.......x...',
-  },
-  {
-    level: 7, composer: 'Rossini', work: 'William Tell overture, the finale',
-    pickup: 4, strays: ['G#'],
-    lead: [
-      'G4 . G4 G4 G4 . G4 G4 G4 . C5 . D5 . E5 .',
-      'G4 . G4 G4 G4 . G4 G4 C5 . E5 E5 D5 . B4 .',
-      'G4 . G4 G4 G4 . G4 G4 G4 . C5 . D5 . E5 .',
-      'C5 E5 G5 - - F5 E5 D5 C5 . E5 . C5 . G4 G4',
-      'G4 . G4 G4 G4 . G4 G4 G4 . C5 . D5 . E5 .',
-      'G4 . G4 G4 G4 . G4 G4 C5 . E5 E5 D5 . B4 .',
-      'G4 . G4 G4 G4 . G4 G4 G4 . C5 . D5 . E5 .',
-      'C5 E5 G5 - - F5 E5 D5 C5 . E5 . C5 . E5 E5',
-      // the gallop taken into the minor and home again
-      'E5 . E5 E5 E5 . E5 E5 E5 . A4 . B4 . C5 .',
-      'E5 . E5 E5 E5 . E5 E5 A4 . C5 C5 B4 . G#4 .',
-      'E5 . E5 E5 E5 . E5 E5 E5 . A4 . B4 . C5 .',
-      'A4 C5 E5 - - D5 C5 B4 A4 . C5 . A4 . G5 G5',
-      'G5 . G5 G5 G5 . G5 G5 G5 . C5 . D5 . E5 .',
-      'G5 . G5 G5 G5 . G5 G5 C5 . E5 E5 D5 . B4 .',
-      'G4 . G4 G4 G4 . G4 G4 G4 . C5 . D5 . E5 .',
-      'C5 E5 G5 - - F5 E5 D5 C5 . C5 . . . G4 G4',
-    ],
-    chords: ['C', 'C G', 'C', 'G C', 'C', 'C G', 'C', 'G C', 'Am', 'Am E',
-             'Am', 'E Am', 'C', 'C G', 'C', 'G C'],
-    bass: '..xx..xx..xx..xx', hat: '..xx..xx..xx..xx', clap: '....x.......x...',
-  },
-  {
-    level: 8, composer: 'Beethoven', work: 'Symphony No. 5',
-    pickup: 0, strays: ['G#', 'C#', 'A#'],
-    // an eighth of the score to a step, or it would be at half its speed
-    lead: [
-      '. E4 E4 E4 C4 - - - - - - - . D4 D4 D4',
-      'B3 - - - - - - - . E4 E4 E4 C4 F4 F4 F4',
-      'E4 C5 C5 C5 A4 - - - - - - - . E4 E4 E4',
-      'B3 F4 F4 F4 E4 D5 D5 D5 B4 - - - - E5 E5 D5',
-      'C5 - - - B4 E5 E5 D5 C5 - - - B4 E5 E5 D5',
-      'C5 - . . A4 - . . E5 - - - - - - -',
-      '. F4 F4 F4 D4 - - - - - - - . F4 F4 F4',
-      'D4 - - - - - - - - - - - C4 E4 A4 A4',
-      'A4 - - - G#4 G#4 G#4 B4 B4 - - - A4 A4 A4 C5',
-      'C5 B4 B4 D5 D5 C#5 C#5 E5 E5 D5 D5 F5 F5 E5 E5 G5',
-      'G5 F5 F5 A5 A5 G#5 G#5 B5 A5 C6 C6 C6 A5 E5 E5 E5',
-      'C5 A4 E4 E4 C4 A3 A3 A3 G#3 D6 B5 B5 G#5 E5 D5 D5',
-      'B4 G#4 E4 D4 B3 G#3 A3 A3 A3 - - - . . . .',
-      // the horns' call, and the second subject that answers it
-      '. G4 G4 G4 C5 - - - D5 - - - G4 - - -',
-      'G4 - C5 - B4 - C5 - D5 - A4 - A4 - G4 -',
-      'G4 - A4 - Bb4 - A4 - G4 - A4 - G4 - F4 -',
-    ],
-    chords: ['Am', 'E Am', 'Am', 'E', 'Am', 'Am E', 'Dm', 'Dm Am', 'Am E',
-             'E Dm', 'Dm Am', 'Am E', 'E Am', 'C G', 'C', 'C F'],
-    bass: '.xxx.xxx.xxx.xxx', hat: '..x...x...x...x.', clap: '....x.......x...',
-  },
-];
-
-/** The themes in the order of the levels, with what begins on each step. */
-export const THEMES = WRITTEN.map((theme) => ({
+export const THEMES = WORKS.map((theme) => ({
   ...theme,
   begins: read(theme.lead),
   // the chord on each half of each bar
@@ -272,8 +50,68 @@ export const THEMES = WRITTEN.map((theme) => ({
   }),
 }));
 
-/** The theme of a level by its number. Past the last they go round again. */
-export const themeOf = (level) => THEMES[(level - 1) % THEMES.length];
+const BY_KEY = new Map(THEMES.map((theme) => [theme.key, theme]));
+
+/** Which theme each level has, by the key the campaign gives the level. */
+export const LEVELS = {
+  // Basics
+  'basics-1': 'ode-to-joy',
+  'basics-2': 'eine-kleine-nachtmusik',
+  'basics-3': 'canon-in-d',
+  'basics-4': 'surprise-symphony',
+  'basics-5': 'carmen',
+  'basics-6': 'can-can',
+  'basics-7': 'new-world-largo',
+  'basics-8': 'hallelujah-chorus',
+  // Workshop
+  1: 'spring',
+  2: 'toccata-and-fugue',
+  3: 'swan-lake',
+  4: 'hungarian-dance-no-5',
+  5: 'rondo-alla-turca',
+  6: 'hall-of-the-mountain-king',
+  7: 'william-tell',
+  8: 'symphony-no-5',
+  // Command
+  'command-1': 'stars-and-stripes',
+  'command-2': 'soldiers-march',
+  'command-3': 'dies-irae',
+  'command-4': 'bridal-chorus',
+  'command-5': 'wedding-march',
+  'command-6': 'funeral-march',
+  'command-7': 'marche-militaire',
+  'command-8': 'new-world-finale',
+  // Freeplay
+  'doctrine-advance': 'violin-concerto-in-a-minor',
+  'doctrine-bulwark': 'winter',
+  'doctrine-garrison': 'les-sauvages',
+  'doctrine-runners': 'pathetique-rondo',
+  'doctrine-heavies': 'symphony-no-40',
+  'doctrine-fugitive': 'march-of-the-trolls',
+  'doctrine-lancers': 'la-rejouissance',
+  'doctrine-executioner': 'cold-song',
+  'freeplay-9': 'happy-farmer',
+  'freeplay-10': 'great-gate-of-kiev',
+  'freeplay-11': 'pavane',
+  'freeplay-12': 'american-quartet',
+  'freeplay-13': 'revolutionary-etude',
+  'freeplay-14': 'flight-of-the-bumblebee',
+  'freeplay-15': 'thunder-and-lightning',
+  'freeplay-16': 'prelude-in-c-sharp-minor',
+  // Hacker
+  'hacker-1': 'prelude-in-c',
+  'hacker-2': 'clementi-sonatina',
+  'hacker-3': 'facile-sonata',
+  'hacker-4': 'moment-musical',
+  'hacker-5': 'kuhlau-sonatina',
+  'hacker-6': 'arabesque',
+  'hacker-7': 'gnossienne',
+  'hacker-8': 'caprice-no-24',
+};
+
+/** The theme of a level, or the one with a key itself; null for neither. */
+export const themeOf = (key) => BY_KEY.get(
+  Object.hasOwn(LEVELS, key) ? LEVELS[key] : key) || null;
 
 /**
  * The themes in an order left to chance: answers a function that deals one.

@@ -114,14 +114,14 @@ export function renderBubble({ bubbles, at, square, other }, { onTo, onDone }) {
   element('div', { class: 'bubble-body' },
     element('div', { class: 'bubble-head' }, statisticIcon(statistic),
       element('h2', {}, title), blocks,
-      button('×', onDone, { class: 'bubble-close', 'data-focus': 'explain/away',
+      button('close', 'close', onDone, { class: 'bubble-close', 'data-focus': 'explain/away',
                             'aria-label': 'close, and go on with the fight' })),
     list, element('p', { class: 'note' }, note),
     element('p', { class: 'bubble-ways' },
       element('span', { class: 'muted' }, `${at + 1} of ${bubbles.length}`),
-      at ? button('BACK', () => onTo(at - 1),
+      at ? button('step-back', 'BACK', () => onTo(at - 1),
                   { 'data-focus': 'explain/back' }) : null,
-      button(last ? 'GO ON ▶' : 'NEXT ▶', () => (last ? onDone()
+      button(last ? 'play' : 'step-on', last ? 'GO ON' : 'NEXT', () => (last ? onDone()
         : onTo(at + 1)), { class: 'primary', 'data-focus': 'explain/next' }))));
   for (const [name, at_] of [['at', square], ['other', other]]) {
     if (at_) made.dataset[name] = `${at_.x},${at_.y}`;

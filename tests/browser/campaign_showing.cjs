@@ -9,7 +9,7 @@
 // stalemate cut short and a draw, each with its reason, and what each offers
 // next with the keyboard already on it.
 
-const { walk, check, signIn, said, focused } = require('./walk.cjs');
+const { walk, check, signIn, signOut, said, focused } = require('./walk.cjs');
 const { hand, kept, openLevel, skipped, until } = require('./level.cjs');
 
 // writes down the page each time it shows another turn
@@ -61,7 +61,7 @@ async function watched(page, patience = 25000) {
     const all = `${each.title} ${each.words} ${each.labels}`;
     const told = TELLS.exec(all);
     check(!told, `turn ${each.turn} tells "${told && told[0]}"`);
-    check(each.controls.join() === 'SKIP ▶▶',
+    check(each.controls.join() === 'SKIP',
           `turn ${each.turn} offers ${JSON.stringify(each.controls)}`);
   }
   const gaps = turns.slice(1).map((each, index) => each.at - turns[index].at);
@@ -81,7 +81,7 @@ walk(async (page, { base, username, loser, password }) => {
   const { gaps } = await watched(page);
   // nor does the workshop, where a win makes room for another type
   check(await page.evaluate(() => window.shown.every((each) => each.turn
-    === 'over' || !each.words.includes('+ TYPE'))),
+    === 'over' || !each.words.includes('TYPE'))),
         'room for another type is told before the win');
   const sorted = gaps.slice().sort((one, other) => one - other);
   check(sorted[0] >= 450, `a turn was up for ${sorted[0]} ms only`);
@@ -194,7 +194,7 @@ walk(async (page, { base, username, loser, password }) => {
         'the workshop is not as it was left');
 
   // --- a loss, watched through, with one press to try again
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await signIn(page, base, loser, password);
   await openLevel(page, base, 2);
   await watch(page);

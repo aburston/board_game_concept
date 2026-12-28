@@ -27,9 +27,18 @@ CATALOGUE_SPRITES = {
 }
 
 # every sprite there is: the catalogue's, then the ones drawn for the types a
-# player designs
+# player designs, as creatures, machines and characters after the first few
 SPRITES = tuple(CATALOGUE_SPRITES.values()) + (
-    GENERAL, 'crab', 'squid', 'saucer', 'beetle', 'moth', 'tank', 'ghost')
+    GENERAL, 'crab', 'squid', 'saucer', 'beetle', 'moth', 'tank', 'ghost',
+    'spider', 'scorpion', 'snake', 'bat', 'bee', 'snail', 'jellyfish',
+    'mantis', 'shark', 'turtle', 'frog', 'owl', 'wolf', 'bull', 'dragon',
+    'raven',
+    'rocket', 'drone', 'mech', 'cannon', 'jeep', 'submarine', 'helicopter',
+    'satellite', 'crane', 'train', 'bomber', 'glider', 'digger', 'mortar',
+    'radar', 'robot',
+    'knight', 'archer', 'wizard', 'ninja', 'viking', 'pirate', 'monk',
+    'giant', 'ogre', 'mummy', 'imp', 'golem', 'alien', 'astronaut', 'samurai',
+    'jester')
 
 
 def sprite_for(name, attack, energy):

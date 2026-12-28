@@ -62,7 +62,7 @@ const up = () => {
 // what the page asks for, as a screen of the game does
 const which = () => {
   const theme = engine.themes.THEMES[now.theme];
-  return theme ? theme.level : engine.soundtrack.SHUFFLE;
+  return theme ? theme.key : engine.soundtrack.SHUFFLE;
 };
 
 const music = add(at('transport'), 'MUSIC', async () => {
@@ -89,9 +89,11 @@ const fighting = add(at('transport'), 'FIGHTING', () => {
   now.fighting = !now.fighting;
   draw();
 });
-const { THEMES } = engine.themes;
+const { LEVELS, THEMES } = engine.themes;
+const whose = Object.fromEntries(Object.entries(LEVELS).map(
+  ([level, key]) => [key, /^\d/.test(level) ? `workshop-${level}` : level]));
 const tunes = THEMES.map((theme, index) => add(at('tunes'),
-  `${theme.level}. ${theme.composer}: ${theme.work}`, async () => {
+  `${whose[theme.key] || 'shuffle only'}. ${theme.composer}: ${theme.work}`, async () => {
     now.theme = index;
     now.music = true;
     await up();

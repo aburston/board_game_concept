@@ -24,7 +24,8 @@
 
 import { isCovered } from './covered.js';
 import * as api from './api.js';
-import { state, set, say, loadSeat, element, button, link } from './app.js';
+import { state, set, say, loadSeat, element, button, link,
+         linkButton } from './app.js';
 import { renderBoard } from './board.js';
 import { play as playSound } from './sound.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
@@ -239,25 +240,25 @@ function renderControls(game, record) {
     scrubber));
 
   const row = element('p', { class: 'replay-buttons' });
-  row.append(button('⏮', () => { pause(); showTurn(game, first); },
+  row.append(button('first', 'first', () => { pause(); showTurn(game, first); },
                     { class: 'control', title: 'first turn (Home)',
                       'aria-label': 'first turn' }));
-  row.append(button('◀ step', () => { pause(); stepTurn(game, -1); },
+  row.append(button('step-back', 'back', () => { pause(); stepTurn(game, -1); },
                     { class: 'control', title: 'previous turn (←)',
                       'aria-label': 'previous turn' }));
   row.append(replay.playing
-    ? button('❚❚ pause', () => pause(),
+    ? button('pause', 'pause', () => pause(),
              { class: 'control primary', title: 'pause (space)',
                'aria-label': 'pause', 'aria-pressed': 'true',
                'data-sound': 'press' })
-    : button('▶ play', () => play(game),
+    : button('play', 'play', () => play(game),
              { class: 'control primary', title: 'play (space)',
                'aria-label': 'play', 'aria-pressed': 'false',
                'data-sound': 'press' }));
-  row.append(button('step ▶', () => { pause(); stepTurn(game, 1); },
+  row.append(button('step-on', 'next', () => { pause(); stepTurn(game, 1); },
                     { class: 'control', title: 'next turn (→)',
                       'aria-label': 'next turn' }));
-  row.append(button('⏭', () => { pause(); showTurn(game, last); },
+  row.append(button('last', 'last', () => { pause(); showTurn(game, last); },
                     { class: 'control', title: 'final turn (End)',
                       'aria-label': 'final turn' }));
 
@@ -328,7 +329,8 @@ function renderControls(game, record) {
 function renderPaneSwitch() {
   const trays = state.pane === 'trays';
   return element('p', { class: 'pane-switch-wrap' },
-    button(trays ? 'Traces and forces shown — show the board'
+    button(trays ? 'board' : 'traces',
+           trays ? 'Traces and forces shown — show the board'
                  : 'Board shown — show traces and forces',
            () => {
              const pane = trays ? 'board' : 'trays';
@@ -586,7 +588,7 @@ function renderBubble(game, record) {
   bubble.append(body);
   body.append(element('div', { class: 'bubble-head' },
     element('strong', {}, `${name} on turn ${record.turn}`),
-    button('×', () => set({ selected: [] }),
+    button('close', 'close', () => set({ selected: [] }),
            { class: 'link bubble-close', 'aria-label': `close ${name}` })));
   // what anyone on the board can see of it, either side's
   if (unit) body.append(renderUnitStats(unit));
@@ -985,7 +987,7 @@ function renderWaiting(game) {
     + 'replay opens here of its own accord. There is nothing to reload.'));
   if (!committed && game.number !== 1000 && game.number !== 0) {
     card.append(element('p', {},
-      link('Set up your army',
+      linkButton('workshop', 'Set up your army',
            `#/setup/${encodeURIComponent(game.gameno)}/${game.number}`,
            { class: 'primary-link' })));
   }

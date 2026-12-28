@@ -7,7 +7,7 @@
 // marked. The first win is studied after the type has changed, with the cards
 // it was won with. A card in which thinking halted says so.
 
-const { walk, check, signIn, said } = require('./walk.cjs');
+const { walk, check, signIn, signOut, said } = require('./walk.cjs');
 const { hand, openLevel, skipped } = require('./level.cjs');
 
 walk(async (page, { base, username, sleeper, halter, password }) => {
@@ -18,7 +18,7 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   const does = async () => (await page.locator('.rule-card .did')
     .allInnerTexts()).map((words) => words.replace(/\s+/g, ' ').trim());
   const again = async (who, level) => {
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await signIn(page, base, who, password);
     await openLevel(page, base, level);
     await press('fight');

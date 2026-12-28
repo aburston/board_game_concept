@@ -360,9 +360,9 @@ function renderSquads(ui, vocabulary, entry, side, part, put) {
   const key = `rule/${side}/squad`;
   const row = element('div', { class: 'value-row squads', role: 'group',
     'aria-label': side === 'do' ? 'who is ordered' : 'which squad' });
-  const choice = (name, held, says) => button(held, () => put(
+  const choice = (name, held, says) => button(null, held, () => put(
     { ...part, squad: name }, `${key}/${name}`), {
-    class: 'squad-choice', title: name, 'aria-label': says,
+    bare: 'choice', class: 'squad-choice', title: name, 'aria-label': says,
     'aria-pressed': name === part.squad ? 'true' : 'false',
     'data-focus': `${key}/${name}` });
   if (entry.everyone) {
@@ -387,10 +387,11 @@ function renderOrders(ui, entry, side, part, put) {
     const focus = `rule/${side}/order/${order.id}`;
     const { place: was, ...rest } = part;
     const place = placeFor(order, was);
-    tray.append(button([ruleIcon(`order_${order.id}`),
+    tray.append(button(null, [ruleIcon(`order_${order.id}`),
       element('span', {}, order.label)], () => put(
       { ...rest, value: order.id, ...(place === undefined ? {} : { place }) },
-      focus), { class: 'tray-icon', 'data-row': '', 'data-order': order.id,
+      focus), { bare: 'choice', class: 'tray-icon', 'data-row': '',
+                'data-order': order.id,
                 'aria-pressed': order.id === part.value ? 'true' : 'false',
                 'data-focus': focus }));
   }
@@ -409,22 +410,22 @@ function renderPlace(ui, vocabulary, order, side, part, put) {
   const controls = element('div', { class: 'place-numbers' });
   names.forEach((name, at) => {
     const [low, high] = order.place[at];
-    const step = (by, sign, word) => {
+    const step = (by, icon, word) => {
       const next = place[at] + by;
       const can = next >= low && next <= high;
       const focus = `rule/${side}/${name}/${word}`;
-      return button(sign, () => {
+      return button(icon, null, () => {
         if (can) put_(place.map((each, i) => (i === at ? next : each)), focus);
-      }, { class: 'small step', 'aria-label': `${name}: ${word}`,
+      }, { bare: 'step', class: 'small step', 'aria-label': `${name}: ${word}`,
            'aria-disabled': can ? null : 'true',
            title: can ? null : 'It goes no further', 'data-focus': focus });
     };
     controls.append(element('div', { class: 'value-row', role: 'group',
                                      'aria-label': `${name} ${place[at]}` },
       element('span', { class: 'small place-name' }, name),
-      step(-1, '−', 'less'),
+      step(-1, 'less', 'less'),
       element('strong', { class: 'value-now' }, String(place[at])),
-      step(1, '+', 'more')));
+      step(1, 'add', 'more')));
   });
   // the board is for the pointer, and the buttons do all that it does
   const [[, high]] = order.place;
@@ -462,24 +463,24 @@ function renderValue(ui, entry, side, value, onValue) {
                       ruleIcon(entry.twin || entry.id));
   if (asks.choices) {
     for (const choice of asks.choices) {
-      row.append(button(choice, () => onValue(choice, `${key}/${choice}`), {
-        class: 'small choice', 'data-focus': `${key}/${choice}`,
+      row.append(button(null, choice, () => onValue(choice, `${key}/${choice}`), {
+        bare: 'value', class: 'small choice', 'data-focus': `${key}/${choice}`,
         'aria-pressed': choice === value ? 'true' : 'false' }));
     }
     return row;
   }
-  const step = (by, sign, word) => {
+  const step = (by, icon, word) => {
     const next = stepped(entry, value, by);
-    return button(sign, () => {
+    return button(icon, null, () => {
       if (next !== null) onValue(next, `${key}/${word}`);
-    }, { class: 'small step', 'aria-label': `${word}: ${entry.label}`,
+    }, { bare: 'step', class: 'small step', 'aria-label': `${word}: ${entry.label}`,
          'aria-disabled': next === null ? 'true' : null,
          title: next === null ? 'It goes no further' : null,
          'data-focus': `${key}/${word}` });
   };
-  row.append(step(-1, '−', 'less'),
+  row.append(step(-1, 'less', 'less'),
              element('strong', { class: 'value-now' }, shown(entry, value)),
-             step(1, '+', 'more'));
+             step(1, 'add', 'more'));
   return row;
 }
 
@@ -536,14 +537,16 @@ function renderCard(ui, options, index) {
   }
   face.append(...renderFace(ui, vocabulary, rule, (side, held) => {
     const out = Boolean(open) && open.side === side;
-    return button(held, () => onOpen({ index, side: out ? null : side }, card),
-      { class: `card-half ${side}${out ? ' out' : ''}`, tabindex: '-1',
+    return button(null, held,
+      () => onOpen({ index, side: out ? null : side }, card),
+      { bare: 'choice', class: `card-half ${side}${out ? ' out' : ''}`,
+        tabindex: '-1',
         'aria-label': `change the ${side === 'when' ? 'condition' : 'action'}`
           + ` of rule ${number}` });
   }));
   if (other) {
     const { push } = faceOf(vocabulary, 'do', rule.do.id);
-    face.append(button('PUSH', () => doPush(card), {
+    face.append(button('push', 'PUSH', () => doPush(card), {
       class: `push${push ? ' on' : ''}`, tabindex: '-1',
       'aria-pressed': push ? 'true' : 'false',
       'aria-label': `push: go even onto my own, rule ${number}`,
@@ -610,7 +613,7 @@ export function renderCards(ui, options) {
   const fresh = firstRule(vocabulary);
   const full = rules.length >= most;
   const add = element('p', { class: 'card-add', 'data-row': '' },
-    button('+ CARD', () => onChange(
+    button('add', 'CARD', () => onChange(
       rules.concat([fresh]), `card/${rules.length}`,
       { index: rules.length, side: 'when', fresh: true }),
       { 'data-focus': 'card/add', disabled: !fresh || full }),
@@ -659,7 +662,7 @@ export function renderOpenCard(ui, options) {
   const halves = element('p', { class: 'card-halves' });
   for (const [side, word] of [['when', 'WHEN'], ['do', 'DO']]) {
     const out = open.side === side;
-    halves.append(button(`${word} ${out ? '▴' : '▾'}`, () => onOpen(
+    halves.append(button(out ? 'shut' : 'open', word, () => onOpen(
       { index, side: out ? null : side }, `rule/${side}`),
       { class: 'small', 'aria-expanded': out ? 'true' : 'false',
         'aria-label': `${side === 'when' ? 'conditions' : 'actions'} for `
@@ -674,7 +677,7 @@ export function renderOpenCard(ui, options) {
     const now = faceOf(vocabulary, side, rule[side].id).icon;
     for (const entry of faces(vocabulary, side)) {
       const part = partFor(entry, rule[side], vocabulary.squads);
-      tray.append(button([ruleIcon(entry.id), element('span', {},
+      tray.append(button(null, [ruleIcon(entry.id), element('span', {},
         entry.squad ? entry.label : words(vocabulary, side, part))], () => {
         // a card just added goes on from its condition to its action
         if (open.fresh && side === 'when') {
@@ -684,7 +687,7 @@ export function renderOpenCard(ui, options) {
         } else {
           hand.put({ side, part }, focusOf(entry, side, part) || card);
         }
-      }, { class: 'tray-icon', 'data-icon': entry.id, 'data-row': '',
+      }, { bare: 'choice', class: 'tray-icon', 'data-icon': entry.id, 'data-row': '',
            'aria-pressed': entry.id === now ? 'true' : 'false',
            'data-focus': `tray/${entry.id}` }));
     }
@@ -709,20 +712,20 @@ export function renderOpenCard(ui, options) {
   const tools = element('p', { class: 'card-buttons' });
   if (hand.other) {
     const { push } = faceOf(vocabulary, 'do', rule.do.id);
-    tools.append(button('PUSH', () => hand.push('rule/push'), {
+    tools.append(button('push', 'PUSH', () => hand.push('rule/push'), {
       class: `small push${push ? ' on' : ''}`, 'data-focus': 'rule/push',
       'aria-pressed': push ? 'true' : 'false',
       'aria-label': 'push: go even onto my own' }), ' ');
   }
   tools.append(
-    button('▲', () => hand.moveTo(index - 1), { class: 'small',
+    button('up', 'UP', () => hand.moveTo(index - 1), { class: 'small',
       disabled: index === 0, 'aria-label': `move rule ${number} up`,
       'data-focus': 'rule/up' }), ' ',
-    button('▼', () => hand.moveTo(index + 1), { class: 'small',
+    button('down', 'DOWN', () => hand.moveTo(index + 1), { class: 'small',
       disabled: index === rules.length - 1,
       'aria-label': `move rule ${number} down`,
       'data-focus': 'rule/down' }), ' ',
-    button('TAKE OUT', hand.remove, { class: 'small danger',
+    button('remove', 'TAKE OUT', hand.remove, { class: 'small danger',
       'aria-label': `take out rule ${number}`,
       'data-focus': 'rule/remove' }));
   rows.push(tools);

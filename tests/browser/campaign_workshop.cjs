@@ -9,9 +9,9 @@
 // gives it another look, turns the push on and off, starts from a stock
 // doctrine and removes a type once they have confirmed.
 
-const { walk, check, signIn, said } = require('./walk.cjs');
-const { army, formation, hand, kept, openLevel, same, sentences,
-        until } = require('./level.cjs');
+const { walk, check, signIn, signOut, said, tabTo } = require('./walk.cjs');
+const { army, formation, hand, kept, misfits, openLevel, same, sentences,
+        turnedIn, until } = require('./level.cjs');
 
 walk(async (page, { base, username, veteran, password }) => {
   await signIn(page, base, username, password);
@@ -182,7 +182,7 @@ walk(async (page, { base, username, veteran, password }) => {
         'a type that cannot think is offered cards');
 
   // --- another player, with two levels won: a third type fills the army
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await signIn(page, base, veteran, password);
   await openLevel(page, base, 3);
   await press('tab/add');
@@ -212,6 +212,55 @@ walk(async (page, { base, username, veteran, password }) => {
       && held.sprite === 'moth';
   }, 'the new name, symbol and look kept');
   await putAway();
+
+  // --- all of the sprites, a page at a time: by the keyboard in one window
+  // and by the pointer in the other. The one the type has is come back to
+  const turner = page.locator('.turn-page:visible');
+  const seen = () => page.locator('.sprite-choice:visible').evaluateAll(
+    (nodes) => nodes.map((node) => node.dataset.focus.slice(7)));
+  const wide = page.viewportSize();
+  for (const [width, height, last] of [[360, 640, 'jester'],
+                                       [1280, 720, 'samurai']]) {
+    const at = `at ${width} by ${height}`;
+    const small = width < 900;
+    await page.setViewportSize({ width, height });
+    if (small) await press('flip');
+    await press('looks');
+    const fits = async (what) => {
+      await turnedIn(page);
+      const wrong = await page.evaluate(misfits);
+      check(!wrong.length, `${what} ${at}: ${wrong.slice(0, 4).join('; ')}`);
+    };
+    const press_ = async (node) => {
+      if (small) {
+        await tabTo(page, node, 'a button of the looks');
+        await page.keyboard.press('Enter');
+      } else await node.click();
+    };
+    while (!(await turner.innerText()).startsWith('1 of')) await press_(turner);
+    const pages = Number(/of (\d+)/.exec(await turner.innerText())[1]);
+    const all = [];
+    for (let number = 1; number <= pages; number += 1) {
+      await fits(`page ${number} of the looks`);
+      all.push(...await seen());
+      await press_(turner);
+    }
+    check(all.length >= 64 && new Set(all).size === all.length,
+          `${at} ${all.length} sprites are offered: ${all}`);
+    while (!(await seen()).includes(last)) await press_(turner);
+    await press_(control(`sprite/${last}`));
+    await until(async () => (await army(page)).types.slice(-1)[0].sprite
+      === last, `${last} kept`);
+    await putAway();
+    await press('looks');
+    await fits('the looks opened again');
+    check((await seen()).includes(last) && await control(`sprite/${last}`)
+      .getAttribute('aria-pressed') === 'true',
+          `${at} the looks open at ${await seen()}, and the type is a ${last}`);
+    await putAway();
+    if (small) await press('flip');
+  }
+  await page.setViewportSize(wide);
 
   // --- the push, on the card and off again
   const now = (await kept(page, '/campaign/vocabulary')).vocabulary;

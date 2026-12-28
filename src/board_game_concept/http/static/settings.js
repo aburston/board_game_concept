@@ -17,13 +17,14 @@ import { cover, isCovered } from './covered.js';
 import { settled } from './level.js';
 import { renderProgress, renderQuestion } from './saves.js';
 import { onSound, soundControls, soundIs, soundOff } from './sound-control.js';
-import { markPicture } from './sprites.js';
+import { buttonIcon, markPicture } from './sprites.js';
 
 const dialog = () => document.getElementById('settings');
 const buttons = () => document.querySelectorAll('.settings-button');
 
 function dress(node) {
-  node.replaceChildren(markPicture('gear'));
+  node.replaceChildren(buttonIcon('settings'),
+                       element('span', { class: 'settings-word' }, 'Settings'));
   if (soundOff()) node.append(markPicture('speakerOff'));
   node.setAttribute('aria-label', `settings, sound is ${soundIs()}`);
   node.title = `Settings - sound is ${soundIs()}`;
@@ -31,9 +32,9 @@ function dress(node) {
 
 /** The button that opens settings, for a heading. */
 export function settingsButton() {
-  const node = button('', open, { class: 'settings-button',
-                                  'data-focus': 'settings',
-                                  'aria-haspopup': 'dialog' });
+  const node = button('settings', null, open, {
+    bare: 'settings', class: 'settings-button', 'data-focus': 'settings',
+    'aria-haspopup': 'dialog' });
   dress(node);
   return node;
 }
@@ -110,13 +111,13 @@ async function showSave() {
 }
 
 function drawSave(save, focus) {
-  const clearing = button('CLEAR THIS SAVE', () => wonder(save), {
+  const clearing = button('clear', 'CLEAR THIS SAVE', () => wonder(save), {
     class: 'save-clear', 'data-focus': 'settings/clear',
     'aria-label': `Clear save ${save.number}`,
     disabled: save.state === 'empty' });
   putSave(element('h2', {}, `Save ${save.number}`), renderProgress(save),
     element('div', { class: 'save-buttons' },
-      button('CHANGE SAVE', () => leaveFor('#/saves'),
+      button('saves', 'CHANGE SAVE', () => leaveFor('#/saves'),
              { 'data-focus': 'settings/saves' }), clearing));
   if (focus) clearing.focus();
 }
@@ -156,7 +157,7 @@ function build() {
   box.append(
     element('div', { class: 'settings-head' },
       element('h1', { id: 'settings-title' }, 'Settings'),
-      button('✕ CLOSE', putSettingsAway, { class: 'settings-close' })),
+      button('close', 'CLOSE', putSettingsAway, { class: 'settings-close' })),
     element('section', { 'aria-label': 'Sound' },
             element('h2', {}, 'Sound'), soundControls()),
     element('section', { class: 'settings-save', 'aria-label': 'Save' }),

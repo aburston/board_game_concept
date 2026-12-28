@@ -33,7 +33,7 @@ export function pagerOf(node) {
  * told when the button is pressed.
  */
 export function renderPages(ui, { rows, foot, held, onTurn }) {
-  const { element, button } = ui;
+  const { element, button, relabel } = ui;
   const box = element('div', { class: 'page-box' }, rows);
   for (const row of box.children) {
     if (!row.matches('[data-row]') && !row.querySelector('[data-row]')) {
@@ -59,7 +59,7 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
         && holder.contains(row));
     }
     const says = `${page + 1} of ${pages.length}`;
-    turner.textContent = `${says} ›`;
+    relabel(turner, 'page', says);
     turner.setAttribute('aria-label', `page ${says}: show the next`);
   };
   const pageOf = (row) => pages.findIndex((each) => each.includes(row));
@@ -72,7 +72,7 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
     show((page + 1) % pages.length);
     remember();
   };
-  const turner = button('', () => {
+  const turner = button('page', '1 of 1', () => {
     turn();
     if (onTurn) onTurn(page + 1, pages.length);
   }, { class: 'turn-page', 'data-focus': 'page' });
@@ -109,7 +109,7 @@ export function renderPages(ui, { rows, foot, held, onTurn }) {
     let room = height + 0.5;
     let fits = true;
     if (lines[lines.length - 1].bottom - lines[0].top > room) {
-      turner.textContent = '1 of 1 ›';
+      relabel(turner, 'page', '1 of 1');
       turner.hidden = false;
       room = box.clientHeight + 0.5;
       const divided = [];

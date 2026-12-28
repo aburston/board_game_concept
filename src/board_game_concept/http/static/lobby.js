@@ -4,7 +4,8 @@
 // cannot be found before it is held.
 
 import * as api from './api.js';
-import { state, set, say, go, load, element, button, link } from './app.js';
+import { state, set, say, go, load, element, button, link,
+         linkButton, submit } from './app.js';
 import { chapterReached, levelOf } from './campaign.js';
 
 export function renderLobby() {
@@ -52,7 +53,7 @@ function renderCampaignEntry() {
   }
   card.append(element('p', { class: 'campaign-reached' }, reached));
   card.append(element('p', {},
-    link(begun ? 'Continue the campaign' : 'Open the campaign',
+    linkButton('map', begun ? 'Continue the campaign' : 'Open the campaign',
          '#/campaign', { class: 'primary-link campaign-link' })));
   return card;
 }
@@ -89,8 +90,7 @@ function renderCreate() {
   const form = element('form', { class: 'row' });
   form.append(element('label', { class: 'grow' }, 'New game', input),
               element('p', {},
-                      element('button', { class: 'primary', type: 'submit' },
-                              'Create')));
+                      submit('add', 'Create', { class: 'primary' })));
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
@@ -243,7 +243,7 @@ function seatAction(game, seat, isMine) {
     const actions = element('span', {},
       link('Play', `#/${where}/${encodeURIComponent(game.gameno)}/${seat.number}`));
     if (game.state === 'setting up' && !seat.committed) {
-      actions.append(' ', button('give up', async () => {
+      actions.append(' ', button('remove', 'give up', async () => {
         try {
           await api.releaseSeat(game.gameno, seat.number);
           await load();
@@ -261,7 +261,7 @@ function seatAction(game, seat, isMine) {
   if (game.state !== 'setting up') {
     return element('span', { class: 'muted small' }, 'game has started');
   }
-  return button('take seat', async () => {
+  return button('seat', 'take seat', async () => {
     try {
       await api.claimSeat(game.gameno, seat.number);
       await load();

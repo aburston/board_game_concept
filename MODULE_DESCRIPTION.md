@@ -656,8 +656,10 @@ it.
     for what has to wait for it), `saves.js` (choosing a save, and the question
     before one is cleared), `music.js` (what the music plays
     on each step, a plain function; the tempo is `TEMPO` in `beat.js`, which
-    moves the music and the turns together), `themes.js` (the eight
-    composers' themes, written out a bar to a line, and the shuffle of them),
+    moves the music and the turns together), `works.js` (the notes
+    of the sixty-four works, written out a bar to a line, and nothing else),
+    `themes.js` (those works as themes, which of them each level has, and the
+    shuffle of them all),
     `soundtrack.js` (which theme is being played and since when, and the clock
     the turns follow), `sprites.js` (every picture, as rows of
     characters: the sprites, digits, icons, marks and heading letters),

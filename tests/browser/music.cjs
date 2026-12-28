@@ -251,19 +251,21 @@ walk(async (page, { base, username, password, seat, part, third }) => {
     const begun = () => page.evaluate(() => performance
       .getEntriesByType('mark')
       .filter(({ name }) => name.startsWith('music:theme:'))
-      .map(({ name, startTime }) => ({ level: Number(name.slice(12)),
-                                       at: startTime })));
+      .map(({ name, startTime }) => ({ theme: name.slice(12), at: startTime })));
     const last = async () => (await begun()).pop();
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
     await until(async () => (await begun()).length, 'a theme on the map');
-    // every level of Basics, and one of each chapter after it: the theme is
-    // that of its place in its chapter
-    const opened = [1, 2, 3, 4, 5, 6, 7, 8].map((at) => [`basics-${at}`, at]);
-    for (const [key, level] of [...opened, ['6', 6], [third, 3]]) {
+    // one level of each chapter, and two in the same place of theirs: every
+    // level has its own
+    const { LEVELS } = await page.evaluate(() => import('/static/themes.js'));
+    for (const key of ['basics-1', 'basics-6', '6', 'command-3', third,
+                       'hacker-1']) {
+      const level = LEVELS[key];
+      check(level, `${key} has no theme`);
       await openLevel(page, base, key);
       const from = await page.evaluate(() => performance.now());
-      await until(async () => (await last()).level === level,
+      await until(async () => (await last()).theme === level,
                   `the theme of ${key}`, 3500);
       check((await last()).at < from + 2300,
             `the theme of ${key} was more than a bar in coming`);
@@ -274,7 +276,7 @@ walk(async (page, { base, username, password, seat, part, third }) => {
     await page.locator('.map > .place a').first().waitFor();
     await until(async () => (await begun()).length === had + 1,
                 'another theme on the map');
-    check((await last()).level !== 3, 'a theme followed itself');
+    check((await last()).theme !== LEVELS['hacker-1'], 'a theme followed itself');
     had += 1;
     await page.goto(`${base}/#/play/stock/${seat}`);
     await page.locator('.turn-label').waitFor();
@@ -283,7 +285,7 @@ walk(async (page, { base, username, password, seat, part, third }) => {
           'from the map to a replay the theme changed');
 
     // a replay begins it again with its first turn, and a speed does not
-    const { level } = await last();
+    const { theme } = await last();
     await page.keyboard.press('Home');
     await turnShown(page, 0);
     await watch(page);
@@ -293,15 +295,15 @@ walk(async (page, { base, username, password, seat, part, third }) => {
     await passed(page, 8);
     // `watch` cleared what there was before it
     const again = await begun();
-    check(again.length === 1 && again[0].level === level,
-          `playing began ${JSON.stringify(again)}, after level ${level}'s`);
+    check(again.length === 1 && again[0].theme === theme,
+          `playing began ${JSON.stringify(again)}, after ${theme}`);
     const [first] = await marks(page, 'music:kick');
     check(Math.abs(again[0].at - first) < 5,
           'the theme did not begin with the first beat');
 
     // and so does a fight, twice, over a beat that goes on
     await openLevel(page, base, 1);
-    await until(async () => (await last()).level === 1, 'level 1 again');
+    await until(async () => (await last()).theme === LEVELS['1'], 'level 1 again');
     await page.waitForTimeout(700);
     await page.evaluate(() => performance.clearMarks());
     for (const round of [1, 2]) {
@@ -310,7 +312,7 @@ walk(async (page, { base, username, password, seat, part, third }) => {
       await page.locator('.result').waitFor({ timeout: 25000 });
       const themes = await begun();
       check(themes.length === round && themes.every(
-        (each) => each.level === 1), `fight ${round} began ${
+        (each) => each.theme === LEVELS['1']), `fight ${round} began ${
         JSON.stringify(themes)}`);
       if (round === 1) {
         await page.waitForTimeout(2300);

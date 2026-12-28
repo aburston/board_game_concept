@@ -152,7 +152,7 @@ so the animation is a CSS transition rather than a library. The repository
 stays one language with one toolchain.
 
 Every type is drawn as a **sprite**, a small picture in its own colours, on the
-board and wherever it is listed. You pick one of sixteen when you design a
+board and wherever it is listed. You pick one of 64 when you design a
 type, or leave it to be chosen for you; it has no effect on play. Whose a unit
 is is said by the frame round its square: unbroken for yours, broken for an
 enemy's. Numbers are drawn as blocks you can count, one to a point — orange
@@ -257,22 +257,45 @@ Fighting is heard as units arrive, a strike or an explosion for each square, and
 a flag falling has a sound of its own. Buttons and choices are heard too.
 
 Music plays in the campaign and with a replay, and the turns keep to its beat.
-Each level has the theme of a great composer, the same for its place in every
-chapter:
+Each of the 48 levels has a theme of its own, by a great composer:
 
-| level | composer | work |
-| --- | --- | --- |
-| 1 | Vivaldi | *Spring*, from The Four Seasons |
-| 2 | Bach | Toccata and Fugue in D minor |
-| 3 | Tchaikovsky | *Swan Lake* |
-| 4 | Brahms | Hungarian Dance No. 5 |
-| 5 | Mozart | *Rondo alla Turca* |
-| 6 | Grieg | *In the Hall of the Mountain King* |
-| 7 | Rossini | *William Tell* overture, the finale |
-| 8 | Beethoven | Symphony No. 5 |
+| level | Basics | Workshop | Command | Hacker |
+| --- | --- | --- | --- | --- |
+| 1 | Beethoven, *Ode to Joy, from Symphony No. 9* | Vivaldi, *Spring, from The Four Seasons* | Sousa, *The Stars and Stripes Forever* | Bach, *Prelude in C, from The Well-Tempered Clavier* |
+| 2 | Mozart, *Eine kleine Nachtmusik* | Bach, *Toccata and Fugue in D minor* | Schumann, *Soldiers' March* | Clementi, *Sonatina in C, Op. 36 No. 1* |
+| 3 | Pachelbel, *Canon in D* | Tchaikovsky, *Swan Lake* | Mozart, *Requiem, the Dies irae* | Mozart, *Piano Sonata No. 16, "Facile"* |
+| 4 | Haydn, *Surprise Symphony, the Andante* | Brahms, *Hungarian Dance No. 5* | Wagner, *Lohengrin, the Bridal Chorus* | Schubert, *Moment musical No. 3* |
+| 5 | Bizet, *Carmen, the prelude* | Mozart, *Rondo alla Turca* | Mendelssohn, *A Midsummer Night's Dream, the Wedding March* | Kuhlau, *Sonatina in C, Op. 20 No. 1* |
+| 6 | Offenbach, *Orpheus in the Underworld, the galop* | Grieg, *In the Hall of the Mountain King* | Chopin, *Piano Sonata No. 2, the Funeral March* | Burgmüller, *Arabesque* |
+| 7 | Dvořák, *New World Symphony, the Largo* | Rossini, *William Tell overture, the finale* | Schubert, *Marche militaire No. 1* | Satie, *Gnossienne No. 1* |
+| 8 | Handel, *Messiah, the Hallelujah chorus* | Beethoven, *Symphony No. 5* | Dvořák, *New World Symphony, the finale* | Paganini, *Caprice No. 24* |
+
+| level | Freeplay | level | Freeplay |
+| --- | --- | --- | --- |
+| 1 | Bach, *Violin Concerto in A minor* | 9 | Schumann, *The Happy Farmer* |
+| 2 | Vivaldi, *Winter, from The Four Seasons, the Largo* | 10 | Mussorgsky, *Pictures at an Exhibition, The Great Gate of Kiev* |
+| 3 | Rameau, *Les Sauvages* | 11 | Fauré, *Pavane* |
+| 4 | Beethoven, *Pathétique Sonata, the rondo* | 12 | Dvořák, *American Quartet* |
+| 5 | Mozart, *Symphony No. 40* | 13 | Chopin, *Revolutionary Étude* |
+| 6 | Grieg, *March of the Trolls* | 14 | Rimsky-Korsakov, *Flight of the Bumblebee* |
+| 7 | Handel, *Music for the Royal Fireworks, La Réjouissance* | 15 | Johann Strauss II, *Thunder and Lightning Polka* |
+| 8 | Purcell, *King Arthur, the Cold Song* | 16 | Rachmaninoff, *Prelude in C sharp minor* |
+
+Sixteen more are heard only where the themes are shuffled:
+
+| only in the shuffle | |
+| --- | --- |
+| Mozart, *The Magic Flute, the overture* | Schubert, *The Trout* |
+| Bach, *Orchestral Suite No. 3, the Air* | Schubert, *Rosamunde, as in the Impromptu in B flat* |
+| Beethoven, *Symphony No. 7, the Allegretto* | Schumann, *Träumerei, from Scenes from Childhood* |
+| Bach, *Concerto for Two Violins in D minor* | Grieg, *Wedding Day at Troldhaugen* |
+| Mozart, *Symphony No. 25* | Beethoven, *Pathétique Sonata, the Adagio* |
+| Tchaikovsky, *Violin Concerto in D* | Bach, *Little Fugue in G minor* |
+| Chopin, *Prelude in E minor, Op. 28 No. 4* | Chopin, *Prelude in D flat, the Raindrop* |
+| Bach, *Two-part Invention No. 13* | Rameau, *Tambourin* |
 
 It is quiet while you build, and a fight begins it from the first note, with a
-beat. The map and a replay shuffle all eight.
+beat. The map and a replay shuffle all 64.
 
 **Settings**, the gear at the top of every screen, sets the music and the effects
 apart, and `M` turns all sound off and on. Your browser remembers both. A fight
@@ -523,7 +546,7 @@ A level is one screen:
   points you have left. Everything is kept as you change it.
 * **its cards** are its program. Each has two icons: when, and what to do. A
   unit does the first of its cards that it can, so their order is the program:
-  drag a card by its handle, or press `Alt` with `↑` or `↓`. **+ CARD** opens
+  drag a card by its handle, or press `Alt` with `↑` or `↓`. **CARD** opens
   the tray of icons you have unlocked, and a card pointed at is read out as a
   sentence. One meter shows how much of its thinking the type is using, and
   says when it is too much. **Costs** shows what each card costs, **Stock**
@@ -559,7 +582,7 @@ A level is one screen:
 * **Hint** says what the level teaches, and what its stars ask.
 
 Nothing here scrolls, but for the text of a program within its editor. Where the workshop holds more than there is room for, a
-button at its bottom turns the page: **1 of 3 ›**. To take a card to another
+button at its bottom turns the page: **1 of 3**. To take a card to another
 page, hold it over that button. What you open, such as a card, the hint or the
 C, fills the workshop until you press **CLOSE**. In a window less than 900 wide,
 such as a phone's, the screen has two sides: the board, with your types beneath

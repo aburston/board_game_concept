@@ -1,7 +1,7 @@
 // The saves and settings: choosing a save on opening the game, leaving it for
 // another, clearing one, and what settings does to the screen beneath it.
 
-const { walk, check, focused, signIn, said, tabTo,
+const { walk, check, focused, signIn, signOut, said, tabTo,
         settingsShut } = require('./walk.cjs');
 const { until, hand, kept, openLevel, skipped } = require('./level.cjs');
 
@@ -125,6 +125,8 @@ walk(async (page, args) => {
     // the one being played, from settings
     await press('save/2');
     await at('#/campaign/level/basics-2');
+    // the button there was is replaced as the level comes
+    await page.locator('.level-main').waitFor();
     await open();
     await settings.locator('.save-says').waitFor();
     check(/Save 2 Basics, level 2/.test(await said(settings)),
@@ -327,7 +329,7 @@ walk(async (page, args) => {
     check(await fresh('2'), 'cards never seen are not shown as new');
     await press('icons/away');
     check(!(await fresh('1')) && !(await fresh('2')), 'cards are new twice');
-    await page.locator('[data-focus="sign-out"]:visible').click();
+    await signOut(page);
     // a save that was cleared is a campaign that has shown nothing
     await signIn(page, base, args.begunAgain, password);
     check(await fresh('1'), 'a save begun again does not show its cards as new');

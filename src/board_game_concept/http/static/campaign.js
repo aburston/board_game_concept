@@ -14,12 +14,13 @@
 // once the screen is drawn, unless something else was asked for.
 
 import * as api from './api.js';
-import { state, set, tell, element, button, link } from './app.js';
+import { state, set, tell, element, button, link,
+         linkButton, relabel } from './app.js';
 import { isCovered } from './covered.js';
 import { freshLevel, leaveLevel, loadLevel, renderLevel, renderStars,
          settled, wayTo } from './level.js';
 import { dividePages, pagerOf, renderPages } from './pages.js';
-import { markPicture, spritePicture } from './sprites.js';
+import { buttonIcon, markPicture, spritePicture } from './sprites.js';
 
 /** A campaign nobody has opened yet. */
 export function freshCampaign() {
@@ -154,11 +155,12 @@ function renderMap() {
   const wrap = element('div', { class: 'campaign map-screen', 'data-fits': '' });
   wrap.append(element('div', { class: 'map-head' },
     element('h1', {}, 'Campaign'),
-    link(`◀ SAVES${overview ? ` · THIS IS SAVE ${overview.save.number}` : ''}`,
-         '#/saves', { class: 'to-saves', 'data-focus': 'saves' })));
+    linkButton('saves',
+      `SAVES${overview ? ` · THIS IS SAVE ${overview.save.number}` : ''}`,
+      '#/saves', { class: 'to-saves', 'data-focus': 'saves' })));
   const elsewhere = element('p', { class: 'small elsewhere' },
     state.account.multiplayer === false ? null
-      : link('Multiplayer', '#/lobby', { class: 'to-lobby' }));
+      : linkButton('lobby', 'Multiplayer', '#/lobby', { class: 'to-lobby' }));
   if (!overview) {
     wrap.append(element('p', { class: state.busy ? 'waiting' : 'muted' },
       state.busy ? 'Loading' : 'The campaign could not be read.'), elsewhere);
@@ -170,7 +172,7 @@ function renderMap() {
   const ways = element('div', { class: 'chapters', role: 'group',
                                 'aria-label': 'chapters' });
   for (const each of overview.chapters) {
-    ways.append(button([each.open ? null : markPicture('lock'), each.name],
+    ways.append(button(each.open ? each.key : 'lock', each.name,
       () => {
         map.chapter = each.key;
         state.campaign.focus = `chapter/${each.key}`;
@@ -188,7 +190,7 @@ function renderMap() {
   wrap.append(ways,
     element('div', { class: 'chapter-head' }, element('h2', {}, chapter.name),
             element('p', { class: 'small muted' }, saysOf(chapter))),
-    renderPages({ element, button }, {
+    renderPages({ element, button, relabel }, {
       rows: [list], foot: elsewhere, held,
       onTurn: (page, count) => tell(`Page ${page} of ${count}`) }));
   queueMicrotask(dividePages);
@@ -227,6 +229,7 @@ function renderPlace(level) {
     number, spritePicture(level.sprite), name,
     won && level.measures.length
       ? renderStars(level.stars.length, level.measures.length)
-      : element('span', { class: 'place-says' }, won ? 'WON' : '▶ PLAY')));
+      : element('span', { class: 'place-says' },
+                won ? null : buttonIcon('play'), won ? 'WON' : 'PLAY')));
   return place;
 }

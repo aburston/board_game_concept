@@ -90,21 +90,21 @@ function resize(sheet, next) {
 
 /** The buttons that make a sheet's text smaller and larger. */
 function sizeButtons(sheet) {
-  const by = (step, sign, css, says) => {
-    const node = button(sign, () => {
+  const by = (step, icon, css, says) => {
+    const node = button(icon, null, () => {
       const next = size + step;
       if (!SIZES[next]) return;
       resize(sheet, next);
       dress();
       tell(`Text size ${SIZES.length - size} of ${SIZES.length}`);
     }, { class: `small ${css}`, title: says, 'aria-label': says,
-         'data-focus': `code/${css}` });
+         'data-focus': `code/${css}`, bare: 'step' });
     // the keyboard stays in the program, and a phone's stays up
     node.addEventListener('mousedown', (event) => event.preventDefault());
     return node;
   };
-  const less = by(1, 'A−', 'less', 'smaller text');
-  const more = by(-1, 'A+', 'more', 'larger text');
+  const less = by(1, 'text-smaller', 'less', 'smaller text');
+  const more = by(-1, 'text-larger', 'more', 'larger text');
   const dress = () => {
     less.setAttribute('aria-disabled', String(!SIZES[size + 1]));
     more.setAttribute('aria-disabled', String(!SIZES[size - 1]));
