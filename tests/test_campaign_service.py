@@ -7,6 +7,8 @@ suite is run for. Nothing here goes near `tests/games`.
 
 import copy
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -24,6 +26,8 @@ from conftest import past_basics
 from game_harness import DEFAULT_BACKEND, GameHarness
 
 BACKENDS = ('yaml', 'sqlite')
+SOURCE = os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), 'src')
 ACCOUNT = 7
 
 
@@ -1804,3 +1808,28 @@ def test_a_campaign_from_before_versions_is_one_version_of_everything(
         'name'] == 'Runner-II'
     # and is as it was left under a new store
     assert named(a_campaign(tmp_path, backend)) == ['Runner', 'Runner-II']
+
+
+@pytest.mark.parametrize('read', [
+    'basics', 'ladder', 'command_levels', 'doctrines', 'harder_levels',
+    'hacker_levels', 'levels'])
+def test_requests_that_arrive_together_are_given_the_same_levels(read):
+    """A server just started has read no level, and levels are told apart by
+    which they are: two requests given one each would not find their own in
+    the other's list. Asked of a process of its own, which has read none."""
+    done = subprocess.run([sys.executable, '-c', f'''
+import threading
+from board_game_concept.service import campaign
+begin, given = threading.Barrier(8), []
+def ask():
+    begin.wait()
+    given.append(campaign.{read}())
+asking = [threading.Thread(target=ask) for _ in range(8)]
+for each in asking: each.start()
+for each in asking: each.join()
+assert len(given) == 8 and given[0]
+for each in given[1:]:
+    assert all(one is other for one, other in zip(given[0], each, strict=True))
+'''], capture_output=True, text=True, timeout=60, check=False,
+        env={**os.environ, 'PYTHONPATH': SOURCE})
+    assert done.returncode == 0, done.stderr
