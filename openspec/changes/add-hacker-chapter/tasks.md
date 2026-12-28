@@ -25,7 +25,7 @@
 
 ## 4. The editor
 
-- [ ] 4.1 Lift the editor, listing and cost table out of the armoury into a shared module, and verify that the armoury's existing browser walks pass unchanged
+- [x] 4.1 Lift the editor, listing and cost table out of the armoury into a shared module, and verify that the armoury's existing browser walks pass unchanged
 - [x] 4.2 Show Hacker on the map and open its levels, and verify in a browser that a new player can reach and win the first level by touch and by keyboard
 - [x] 4.3 Put the editor in the workshop's place on a Hacker level, with statistics, looks, adding, removing and bringing in types, and verify in a browser that a program is written, refused, corrected and fought
 - [x] 4.4 Verify in a browser that typing keeps the caret while checks arrive, that `Tab` leaves the editor, and that a long and a wrapped line keep their costs beside them
@@ -35,5 +35,5 @@
 ## 5. Together
 
 - [x] 5.1 Add the new requirements to `SPEC_COVERAGE.md`, and verify each names a test that exists
-- [ ] 5.2 Run the whole suite on both backends, browser walks included, and verify it passes
-- [ ] 5.3 Play the chapter's first and last levels in the Android build's screen size, and look at screenshots of the editor, the refusal and the replay
+- [x] 5.2 Run the whole suite on both backends, browser walks included, and verify it passes
+- [x] 5.3 Play the chapter's first and last levels in the Android build's screen size, and look at screenshots of the editor, the refusal and the replay
