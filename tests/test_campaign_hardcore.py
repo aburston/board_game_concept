@@ -351,7 +351,8 @@ def held_to(view, record, named):
             assert cell == (
                 at[where] if where in at else FLAG_SYMBOL if where in flags
                 else replay.ENEMY_SYMBOL if where in marked
-                else view['board']['empty'] if where in walked else replay.UNKNOWN_SYMBOL), where
+                else view['board']['empty'] if where in walked
+                else replay.UNKNOWN_SYMBOL), where
     assert {(x, y) for x, y, *_ in view['map'].get('enemies') or []} == (
         marked - set(at))
 
