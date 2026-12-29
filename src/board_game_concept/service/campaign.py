@@ -1099,6 +1099,7 @@ class Campaign:
         self.account_id = account_id
         self.save = save
         self._number = 1
+        self._hardcore = False
         self._played = store
         self.backend = backend or store.backend
 
@@ -1111,6 +1112,7 @@ class Campaign:
         if self.save is not None and self.save != playing:
             raise SaveChanged('another save is being played now')
         self._number = index['playing']
+        self._hardcore = self._is_hardcore(index, playing)
         self._played = self.store.at(playing)
         return self._played.read(self.account_id)
 
@@ -1148,9 +1150,24 @@ class Campaign:
             return self._saves(self.store.read_index(self.account_id))
 
     def _saves(self, index):
-        return [{'number': number, 'playing': number == index['playing'],
+        told = [{'number': number, 'playing': number == index['playing'],
                  **self._told_of(index['saves'].get(str(number)))}
                 for number in range(1, SAVES + 1)]
+        # an empty one is neither until it is begun
+        return [save if save['state'] == EMPTY else dict(
+            save, hardcore=self._is_hardcore(index, save['id']))
+                for save in told]
+
+    @staticmethod
+    def _is_hardcore(index, save):
+        """Whether the save with this id is hardcore. The index says, so that
+        one write begins a save and says what it is."""
+        return save in (index.get('hardcore') or [])
+
+    @staticmethod
+    def _set_hardcore(index, save, hardcore):
+        kept = [each for each in index.get('hardcore') or [] if each != save]
+        index['hardcore'] = kept + [save] if hardcore else kept
 
     def _told_of(self, save):
         """What is told of the save with this id, or of none."""
@@ -1202,19 +1219,30 @@ class Campaign:
         index['saves'][slot] = index['next']
         index['next'] += 1
 
-    def play(self, number):
-        """Play this save from now on, begun if it is empty."""
+    def play(self, number, hardcore=None):
+        """Play this save from now on, begun if it is empty: as a hardcore
+        one if `hardcore` says so. What a save already begun is cannot be
+        changed, and asking for it to be the other is refused."""
         slot = self._numbered(number)
         with self.store.held(self.account_id):
             index = self.store.read_index(self.account_id)
+            before = copy.deepcopy(index)
             if slot not in index['saves']:
                 self._begin(index, slot)
-            store = self.store.at(index['saves'][slot])
-            if self._told_of(store.save)['state'] == EMPTY:
-                store.write(self.account_id, _fresh())
-            if index['playing'] != number:
-                index['playing'] = number
+            save = index['saves'][slot]
+            store = self.store.at(save)
+            empty = self._told_of(save)['state'] == EMPTY
+            index['playing'] = number
+            if empty:
+                if bool(hardcore) != self._is_hardcore(index, save):
+                    self._set_hardcore(index, save, bool(hardcore))
+            elif hardcore not in (None, self._is_hardcore(index, save)):
+                raise GameError(f'save {number} is already begun, and what it '
+                                f'is cannot be changed')
+            if index != before:
                 self.store.write_index(self.account_id, index)
+            if empty:
+                store.write(self.account_id, _fresh())
             self.store.sweep(self.account_id)
             return self._saves(index)
 
@@ -1224,7 +1252,8 @@ class Campaign:
 
         It is cleared by the one write of the index, which names it no more;
         what it held is deleted after that. The save being played has to have
-        a campaign to be played, and is given one nobody has begun."""
+        a campaign to be played, and is given one nobody has begun, hardcore
+        if this one was."""
         slot = self._numbered(number)
         with self.store.held(self.account_id):
             index = self.store.read_index(self.account_id)
@@ -1232,9 +1261,14 @@ class Campaign:
             if save is not None and save != held:
                 raise SaveChanged('that save has changed since it was read')
             if held is not None:
+                hardcore = self._is_hardcore(index, held)
                 del index['saves'][slot]
+                if hardcore:
+                    self._set_hardcore(index, held, False)
                 if number == index['playing']:
                     self._begin(index, slot)
+                    if hardcore:
+                        self._set_hardcore(index, index['saves'][slot], True)
                 self.store.write_index(self.account_id, index)
                 self.store.sweep(self.account_id)
             return self._saves(index)
@@ -1395,8 +1429,9 @@ class Campaign:
             if level.is_step:
                 entry['step'] = level.number
             if self._is_open(document, level):
+                if not self._hardcore:
+                    entry['sprite'] = _first_sprite(level)
                 entry.update(budget=level.budget, types=level.types,
-                             sprite=_first_sprite(level),
                              unlocks=list(level.unlocks),
                              **self._tally(document, level.key))
             entries[level.chapter].append(entry)
@@ -1410,6 +1445,7 @@ class Campaign:
         room = self.room(document)
         return {
             'save': {'number': self._number, 'id': self._played.save},
+            'hardcore': self._hardcore,
             'chapters': chapters,
             'arrive': self._arrive(document),
             'basics': entries[BASICS],
@@ -2275,7 +2311,8 @@ class Campaign:
         symbol, attack, health and energy. Never an opposing type's compute
         or program. A level of Basics says as well what types it gives, with
         their rules and the words those are read with. A level not yet open
-        is its number, its name and what opens it alone."""
+        is its number, its name and what opens it alone. In a hardcore save
+        the opponent is its name alone."""
         document = self.read()
         challenge = self.challenge(key)
         brief = {'key': challenge.key, 'step': challenge.step,
@@ -2305,10 +2342,18 @@ class Campaign:
                 'units': [dict(unit, flag=unit['name'] == setup['flag'])
                           for unit in setup['units']],
             },
+            'hardcore': self._hardcore,
             'size_x': SIZE_X,
             'size_y': SIZE_Y,
             **self._tally(document, challenge.key),
         })
+        if self._hardcore:
+            # a flag is shown to everybody, and not what carries it
+            carrier = next(unit for unit in setup['units']
+                           if unit['name'] == setup['flag'])
+            brief['opponent'] = {
+                'name': challenge.opponent.get('name'),
+                'flag': {'x': carrier['x'], 'y': carrier['y']}}
         if challenge.ready and self._offers_ready(document):
             brief['ready'] = [
                 dict(_as_fought(held), cost=cost_of(held))
@@ -2446,14 +2491,19 @@ class Campaign:
         return total
 
     @staticmethod
-    def _flag_fell(repository, outcome):
-        """Whether the player's flag carrier was gone when the fight ended,
+    def _flag_fell(repository, outcome, seat=PLAYER_SEAT):
+        """Whether a seat's flag carrier was gone when the fight ended,
         which is how a fight is lost unless an army could not play at all."""
         record = repository.read_turn(int(outcome.get('turn') or 0)) or {}
         return not any(
-            int(unit.get('player')) == PLAYER_SEAT and unit.get('flag')
+            int(unit.get('player')) == seat and unit.get('flag')
             and int(unit.get('health') or 0) > 0
             for unit in record.get('units') or [])
+
+    def _theirs_fell(self, repository, result, outcome):
+        """Whether a fight was won by the opponent's flag falling."""
+        return result == WON and self._flag_fell(repository, outcome,
+                                                 OPPONENT_SEAT)
 
     @staticmethod
     def _shown_until(repository, outcome):
@@ -2536,6 +2586,8 @@ class Campaign:
                          and self._flag_fell(repository, outcome))
             entry = {'fight': fight, 'result': result, 'outcome': outcome,
                      'flag_fell': flag_fell, 'score': score, 'types': fought,
+                     'their_flag_fell': self._theirs_fell(
+                         repository, result, outcome),
                      'shown_until': self._shown_until(repository, outcome)}
             if not challenge.in_code and orders.commands(fought):
                 entry['orders'] = orders.followed(
@@ -2574,6 +2626,7 @@ class Campaign:
                 'result': result,
                 'outcome': outcome,
                 'flag_fell': flag_fell,
+                'their_flag_fell': entry['their_flag_fell'],
                 'score': score,
                 'met': self._stars(challenge.key, score or {}),
                 'new_stars': [star for star in self._stars(
@@ -2612,14 +2665,24 @@ class Campaign:
 
     def kept_fight(self, key, which):
         """A kept fight: how it ended, what it scored, its turns and how far
-        it is worth showing, and each of the player's types as it fought."""
+        it is worth showing, and each of the player's types as it fought. In a
+        hardcore save it has as well the enemies `met`, and all that meeting
+        them disclosed on any of its turns."""
         entry = self._kept(key, which)
         repository = self._repository(entry['fight'])
+        turns = list(repository.turn_numbers())
+        met = {'met': replay.enemies_met(
+            (repository.read_turn(turn) for turn in turns),
+            PLAYER_SEAT)} if self._hardcore else {}
         return {'key': str(key), 'fight': which, 'result': entry['result'],
                 'outcome': entry['outcome'],
                 'flag_fell': bool(entry.get('flag_fell')),
+                # one kept before this was asked is asked it now
+                'their_flag_fell': entry['their_flag_fell']
+                if 'their_flag_fell' in entry else self._theirs_fell(
+                    repository, entry['result'], entry['outcome']),
                 'score': entry['score'],
-                'turns': list(repository.turn_numbers()),
+                'turns': turns, **met,
                 'shown_until': (
                     entry.get('shown_until')
                     or self._shown_until(repository, entry['outcome'])),
@@ -2633,14 +2696,19 @@ class Campaign:
         own units' traces - each with what the turn did with every rule of
         the program the unit ran. Nothing of the opponent's controllers. Where
         the level has its first attack explained, that turn has an `account`
-        of it."""
+        of it. In a hardcore save it is the board as the player's army knew it
+        and what its own units took part in, whatever `known` asks for."""
         entry = self._kept(key, which)
         repository = self._repository(entry['fight'])
         record = repository.read_turn(int(turn))
         if not record:
             raise NoSuchFight(f'that fight has no turn {turn}')
-        view = replay.turn_view(record, PLAYER_SEAT, False, known=known)
-        view['events'] = self._seen(record)
+        if self._hardcore:
+            view = replay.seat_view(record, PLAYER_SEAT)
+        else:
+            view = replay.turn_view(record, PLAYER_SEAT, False, known=known)
+            view['events'] = self._seen(record)
+        view['hardcore'] = self._hardcore
         if self.challenge(key).explains == FIRST_ATTACK:
             account = self._first_attack(repository, record)
             if account:

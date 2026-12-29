@@ -201,7 +201,8 @@ export function renderBoard(board, units, options) {
       });
       rect.dataset.x = x;
       rect.dataset.y = y;
-      if (settings.onSquare && !isOutOfPlay(settings, y)) {
+      if ((settings.onSquare && !isOutOfPlay(settings, y))
+          || settings.everySquare) {
         rect.addEventListener('click', (event) => {
           event.stopPropagation();
           settings.onSquare(x, y, event);
@@ -211,11 +212,24 @@ export function renderBoard(board, units, options) {
       if (marks.has(`${x},${y}`)) rect.classList.add('fought');
       squares.append(rect);
       const title = svg('title', {});
-      title.textContent = describeSquare(board, units, x, y, empty)
-        + describeKnowledge(knowledge, known, x, y)
+      const taken = unitAt(units, x, y);
+      title.textContent = (knowledge === 'unknown' && !taken
+        ? `(${x}, ${y}) unknown to this army`
+        : describeSquare(board, units, x, y, empty)
+          + describeKnowledge(knowledge, known, x, y))
         + describeFight(marks.get(`${x},${y}`))
         + (settings.hint ? '. Arrow keys move about the board' : '');
       rect.append(title);
+      if (knowledge === 'unknown' && !taken && !flags.some(
+        (flag) => flag.x === x && flag.y === y)) {
+        // said by a mark as well as by a colour
+        const mark = svg('text', {
+          class: 'unknown-mark', x: PAD + (x + 0.5) * SQUARE,
+          y: PAD + y * SQUARE + SQUARE / 2 + 5, 'font-size': 14,
+          'text-anchor': 'middle', 'aria-hidden': 'true' });
+        mark.textContent = UNKNOWN_SYMBOL;
+        squares.append(mark);
+      }
     }
   }
   root.append(squares);
@@ -225,6 +239,8 @@ export function renderBoard(board, units, options) {
   // than as a unit, because it is a memory and not a sighting
   if (known) {
     for (const [x, y, turn, attack, health] of known.enemies || []) {
+      // on the turn it is fought over, what the fight did is drawn there
+      if (marks.has(`${x},${y}`)) continue;
       const group = svg('g', {
         class: 'remembered-enemy',
         transform: `translate(${PAD + x * SQUARE}, ${PAD + y * SQUARE})`,
@@ -268,6 +284,14 @@ export function renderBoard(board, units, options) {
       : `player ${flag.player}'s flag, at (${flag.x}, ${flag.y}). `
         + 'Destroy what carries it and they are out of the game';
     group.append(title);
+    // it lies over its square, which is what a press on it means
+    if (settings.onSquare && settings.everySquare) {
+      group.style.cursor = 'pointer';
+      group.addEventListener('click', (event) => {
+        event.stopPropagation();
+        settings.onSquare(flag.x, flag.y, event);
+      });
+    }
     root.append(group);
   }
 
@@ -609,10 +633,11 @@ export function knownAt(known, x, y) {
 
 function describeKnowledge(knowledge, known, x, y) {
   if (!knowledge) return '';
-  if (knowledge === 'unknown') return '. Unknown to this army';
   if (knowledge === 'empty') {
     const [, , turn] = (known.visited || []).find(
       ([vx, vy]) => vx === x && vy === y);
+    // where the army is to be placed is known, and nobody has stood there
+    if (turn === undefined) return '';
     return `. Known empty, last stood on by this army on turn ${turn}`;
   }
   return '';

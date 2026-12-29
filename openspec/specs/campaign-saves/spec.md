@@ -66,7 +66,8 @@ SHALL be the same after the game or the server is started again.
 An account SHALL be able to read its three saves without changing which is being
 played. For each it SHALL be told whether it is empty, whether it is being
 played, the chapter and level it has reached, how many levels it has won, and
-its stars out of those there are, for each chapter and in all.
+its stars out of those there are, for each chapter and in all, and whether it is
+hardcore.
 
 #### Scenario: Reading the list
 
@@ -83,12 +84,19 @@ its stars out of those there are, for each chapter and in all.
 - **WHEN** what is kept of one save is damaged
 - **THEN** that save says so and can be cleared, and the others are listed and played as usual
 
+#### Scenario: A hardcore save
+
+- **WHEN** a player with one hardcore save reads the list
+- **THEN** that save alone is marked as hardcore, in words and not by colour alone
+
 ### Requirement: A Save Is Chosen When The Game Is Opened
 
 A player who opens the interface at no particular address, or signs in there,
 SHALL be asked which save to play before anything of a campaign is shown. All
 three SHALL be shown, each with the chapter and level it has reached and its
-stars, or as empty, and the one last played SHALL be marked and have the keyboard.
+stars, or as empty, and the one last played SHALL be marked and have the keyboard. An empty save
+SHALL offer to be begun as an ordinary game first and as a hardcore one beside it, with
+a line saying what hardcore hides.
 
 #### Scenario: A new player
 
@@ -104,6 +112,11 @@ stars, or as empty, and the one last played SHALL be marked and have the keyboar
 
 - **WHEN** the page is reloaded on a level
 - **THEN** that level is shown, in the save being played, and no save is asked for
+
+#### Scenario: Beginning a hardcore game
+
+- **WHEN** a player chooses hardcore on an empty save
+- **THEN** one press begins a hardcore game in it
 
 ### Requirement: A Save Can Be Left For Another
 

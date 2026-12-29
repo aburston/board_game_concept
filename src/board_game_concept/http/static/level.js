@@ -20,12 +20,13 @@ import { state, set, refuse, say, tell, lost, element, button, linkButton,
          signOutButton, freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
 import { isCovered, uncovered } from './covered.js';
-import { renderBoard, describeUnit } from './board.js';
-import { unitsOf, flagsOf, marksFrom } from './play.js';
+import { renderBoard, describeUnit, knownAt } from './board.js';
+import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
 import { bubblesOf, placeBubble, renderBubble, sayBubble } from './explain.js';
 import { faceOf } from './rules.js';
+import { hardcoreTag } from './saves.js';
 import { dividePages } from './pages.js';
 import { play as playSound } from './sound.js';
 import { settingsButton } from './settings.js';
@@ -638,7 +639,7 @@ async function tellResult(skipped) {
     : shownAt() + 2 * HALF });
   showing = null;
   held.focus = 'onward';
-  const { word, why } = verdict(level.result, level.record);
+  const { word, why } = verdict(level.result);
   tell(`${word}. ${why}.`);
   set({});
   // the level's stars, and whatever a win opened, now that it is told
@@ -665,14 +666,12 @@ const tuneOf = ({ result }) => (['won', 'lost', 'drawn'].includes(result)
   ? result : 'stalemate');
 
 /** How a fight ended: a word for it, and why in a few more. */
-export function verdict(result, record) {
+export function verdict(result) {
   const outcome = result.outcome || {};
   const on = `on turn ${outcome.turn}`;
   if (result.result === 'won') {
-    const stands = ((record && record.units) || []).some(
-      (unit) => unit.player === THEIRS && unit.flag && unit.health > 0);
-    return { word: 'You win', why: stands
-      ? `They could not go on ${on}` : `Their flag fell ${on}` };
+    return { word: 'You win', why: result.their_flag_fell
+      ? `Their flag fell ${on}` : `They could not go on ${on}` };
   }
   if (result.result === 'lost') {
     return { word: 'You lose', why: result.flag_fell
@@ -724,7 +723,7 @@ export async function study(which, from) {
 }
 
 /** Begin with a unit of the type that was in the workshop. */
-function studyFirst(record) {
+export function studyFirst(record) {
   const level = here();
   const ours = record.units.filter((unit) => unit.player === OURS);
   const unit = ours.find((each) => each.type === level.type) || ours[0];
@@ -737,7 +736,7 @@ const turnBounds = () => {
 };
 
 const study_ = { number: OURS };
-const goTo = (turn) => { pause(); showTurn(study_, turn); };
+export const goTo = (turn) => { pause(); showTurn(study_, turn); };
 const step = (by) => { pause(); stepTurn(study_, by); };
 const playOrStop = () => (state.replay.playing ? pause() : play(study_));
 
@@ -769,10 +768,20 @@ const changeFormation = (send, show, focus, who) => {
 const unitOf = (name) => state.campaign.formation.units.find(
   (unit) => unit.name === name);
 
+/** Say why nothing is put on the other half of the board. */
+const notOurs = (x, y) => {
+  const { hardcore, opponent } = state.campaign.briefing;
+  const { flag } = opponent;
+  refuse(!hardcore ? 'That half of the board is the opponent\'s.'
+    : flag.x === x && flag.y === y
+      ? 'Their flag stands there. What carries it is not known.'
+      : 'That half is the opponent\'s, and nothing is known there.');
+};
+
 function moveTo(name, x, y) {
   const { formation } = state.campaign;
   if (!formation.rows.includes(y) || x < 0 || x >= formation.size_x) {
-    refuse('That half of the board is the opponent\'s.');
+    notOurs(x, y);
     return;
   }
   playSound('drop');
@@ -821,12 +830,23 @@ function press(x, y) {
       playSound('choose');
       level.studied = `${unit.player}/${unit.name}`;
       level.side = 'shop';
+    } else {
+      // a mark is of an enemy met there, and what was learned of it is kept
+      const [, , turn] = (((state.replay.record || {}).map || {}).enemies || [])
+        .find(([ex, ey]) => ex === x && ey === y) || [];
+      const met = ((level.fight || {}).met || []).find((each) => each.seen.some(
+        (seen) => seen.turn === turn && seen.x === x && seen.y === y));
+      if (met) {
+        playSound('choose');
+        level.studied = `${met.player}/${met.name}`;
+        level.side = 'shop';
+      }
     }
     set({});
     return;
   }
   const own = at(formation.units);
-  const enemy = at(briefing.opponent.units);
+  const enemy = at(briefing.opponent.units || []);
   if (enemy) {
     playSound('choose');
     closeOver();
@@ -848,7 +868,7 @@ function press(x, y) {
   } else if (level.picked) {
     moveTo(level.picked, x, y);
   } else if (!formation.rows.includes(y)) {
-    refuse('That half of the board is the opponent\'s.');
+    notOurs(x, y);
   } else if (level.reading) {
     level.reading = null;
     set({});
@@ -901,7 +921,19 @@ function onBoardKey(event) {
 
 /** What stands on a square, in words. */
 function sayAt({ x, y }) {
-  const unit = onTheBoard().units.find((each) => each.x === x && each.y === y);
+  const { units, known, flags } = onTheBoard();
+  const unit = units.find((each) => each.x === x && each.y === y);
+  if (known && !unit) {
+    const flag = flags.some((each) => each.x === x && each.y === y)
+      ? 'the opponent\'s flag, ' : '';
+    const [, , turn] = known.enemies.find(
+      ([ex, ey]) => ex === x && ey === y) || [];
+    return `(${x}, ${y}): ${flag}${{
+      unknown: here().phase === 'building'
+        ? 'unknown, the opponent\'s half' : 'unknown',
+      enemy: `an enemy was met here on turn ${turn}`,
+      empty: 'empty' }[knownAt(known, x, y)]}`;
+  }
   const { formation } = state.campaign;
   const half = !unit && here().phase === 'building' && formation
     && !formation.rows.includes(y) ? ', the opponent\'s half' : '';
@@ -1008,6 +1040,7 @@ function renderTop(brief) {
                              Object.keys(brief.targets).length));
     }
     top.append(element('span', { class: 'level-name muted' }, brief.name));
+    if (brief.hardcore) top.append(hardcoreTag());
   }
   const who = [];
   if (state.account.multiplayer !== false) {
@@ -1035,17 +1068,25 @@ function onTheBoard() {
     const ours = new Set(units.filter((unit) => unit.player === OURS)
       .map((unit) => unit.name));
     return { units, turn: record.turn, flags: flagsOf(record, units),
-             marks: marksFrom(record.events, (name) => ours.has(name)) };
+             marks: marksFrom(record.events, (name) => ours.has(name)),
+             known: record.hardcore ? knownMap(record) : null };
   }
   const drawn = (types, player) => (unit) => {
     const type = types.find((each) => each.name === unit.type) || {};
     return { ...unit, player, sprite: type.sprite || unit.sprite,
              attack: type.attack, health: type.health, energy: type.energy };
   };
-  const units = briefing.opponent.units
+  const units = (briefing.opponent.units || [])
     .map(drawn(briefing.opponent.types, THEIRS))
     .concat(formation.units.map(drawn(typesHere(), OURS)));
-  return { units, turn: 0, marks: new Map(), flags: flagsOf({}, units) };
+  // before a hardcore fight a player knows their own half, and the flag
+  const known = briefing.hardcore ? { enemies: [], visited:
+    formation.rows.flatMap((y) => Array.from(
+      { length: briefing.size_x }, (_, x) => [x, y])) } : null;
+  const flags = flagsOf({}, units);
+  const { flag } = briefing.opponent;
+  if (flag) flags.push({ ...flag, player: THEIRS, standing: true });
+  return { units, turn: 0, marks: new Map(), flags, known };
 }
 
 function renderStage(brief) {
@@ -1053,7 +1094,7 @@ function renderStage(brief) {
   const { formation } = state.campaign;
   const building = level.phase === 'building';
   const studying = level.phase === 'studying';
-  const { units, turn, flags, marks } = onTheBoard();
+  const { units, turn, flags, marks, known } = onTheBoard();
   const { explaining } = level;
   const about = explaining && explaining.bubbles[explaining.at];
   const chosen = about ? `${about.player}/${about.unit}`
@@ -1063,7 +1104,9 @@ function renderStage(brief) {
     rows: Array.from({ length: brief.size_y },
                      () => Array(brief.size_x).fill('.')),
   }, units, {
-    mine: OURS, turn, flags, marks,
+    mine: OURS, turn, flags, marks, known,
+    // a square nothing is known of is pressed to be told so
+    everySquare: building && Boolean(known),
     // a fight being shown or studied, whose units come into each turn
     record: building ? null : level.fight || (level.withheld || {}).fight,
     began: shownAt(),
@@ -1072,7 +1115,8 @@ function renderStage(brief) {
     anyUnit: true,
     cursor: building || studying ? level.cursor : null,
     onUnit: building || studying ? (unit) => press(unit.x, unit.y) : null,
-    onSquare: building ? press : null,
+    // and one with a mark on it, to read what was learned there
+    onSquare: building || (studying && known) ? press : null,
     onDrop: building ? (unit, x, y) => moveTo(unit.name, x, y) : null,
   });
   const stage = element('div', { class: 'stage' });
@@ -1117,7 +1161,7 @@ function renderResult(brief) {
   const level = here();
   const { result } = level;
   const won = result.result === 'won';
-  const { word, why } = verdict(result, level.record);
+  const { word, why } = verdict(result);
   const box = element('div', { class: `result ${result.result}`,
                                'data-fits': '' });
   box.append(element('h2', { class: 'verdict' }, word),

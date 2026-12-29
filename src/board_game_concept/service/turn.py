@@ -605,8 +605,25 @@ def turn_record(game, turn_number, feed, progress):
         'maps': {str(number): army_map.record()
                  for number, army_map in sorted(board.maps.items())},
         'traces': list(board.traces),
+        'contacts': contacts_on(board),
         'progress': dict(progress),
     }
+
+
+def contacts_on(board):
+    """Whom each army met this turn and left standing: for each player, the
+    owner and the name of every such enemy. A unit is met by whoever it met,
+    the fallen too, which is how a published view has it."""
+    met = {}
+    for unit in board.units:
+        if unit.player is None or unit.destroyed or not unit.on_board:
+            continue
+        for number in sorted({other.player.number for other in unit.seen_by
+                              if other.player is not None}
+                             - {unit.player.number}):
+            met.setdefault(str(number), []).append(
+                [unit.player.number, unit.name])
+    return met
 
 
 def state_record(game):

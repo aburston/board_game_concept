@@ -226,8 +226,10 @@ export const readCampaign = async () => {
 // is still being fought is waited for, however long that is
 export const readSaves = () => get(SAVES);
 
-export const playSave = (number) =>
-  call('POST', `${SAVES}/${number}/play`, undefined, FIGHT_PATIENCE);
+// `hardcore` is what an empty one is begun as, and is left out of any other
+export const playSave = (number, hardcore) =>
+  call('POST', `${SAVES}/${number}/play`,
+       hardcore === undefined ? undefined : { hardcore }, FIGHT_PATIENCE);
 
 // `id` is the save that was seen under this number: another is not cleared
 export const clearSave = (number, id) =>

@@ -8,7 +8,7 @@ import * as api from './api.js';
 import { state, set, refuse, tell, lost, element, button, link,
          linkButton, go } from './app.js';
 import { dropCampaign, furthest, restoreFocus } from './campaign.js';
-import { markPicture } from './sprites.js';
+import { buttonIcon, markPicture } from './sprites.js';
 
 /** How far a save has got, in words. */
 export const reachedBy = ({ reached }) => (reached.level === null
@@ -16,10 +16,17 @@ export const reachedBy = ({ reached }) => (reached.level === null
 
 const starsOf = ({ stars, of }) => `${stars} of ${of} stars`;
 
+/** What a hardcore save is marked with, wherever it is shown. */
+export const hardcoreTag = () => element('span', {
+  class: 'tag warn hardcore' }, buttonIcon('hardcore'),
+  element('span', { class: 'said' }, 'hardcore'),
+  element('span', { class: 'hardcore-word', 'aria-hidden': 'true' }, 'HARDCORE'));
+
 /** What a save has, drawn: how far it has got and its stars. */
 export function renderProgress(save) {
   if (save.state === 'unreadable') {
-    return element('p', { class: 'save-says' }, 'This save cannot be read.');
+    return element('div', { class: 'save-says' }, element('p', {},
+      'This save cannot be read.', save.hardcore ? hardcoreTag() : null));
   }
   if (save.state === 'empty') {
     return element('p', { class: 'save-says muted' }, 'Empty');
@@ -31,7 +38,8 @@ export function renderProgress(save) {
               element('span', { 'aria-hidden': 'true' },
                       `${save.stars}/${save.of}`))),
     // a chapter with no stars to earn is told by what is won of it
-    element('p', { class: 'small muted' }, save.chapters
+    element('p', { class: 'small muted' }, save.hardcore ? hardcoreTag() : null,
+      save.chapters
       .filter((chapter) => chapter.won)
       .map((chapter) => `${chapter.name} ${chapter.of
         ? `★ ${chapter.stars}/${chapter.of}`
@@ -94,8 +102,8 @@ async function ask(what) {
   }
 }
 
-const choose = (save) => ask(async () => {
-  await api.playSave(save.number);
+const choose = (save, hardcore) => ask(async () => {
+  await api.playSave(save.number, hardcore);
   api.forgetSave();
   go(await furthest());
 });
@@ -122,7 +130,8 @@ const clear = (save) => ask(async () => {
 });
 
 function renderSave(save) {
-  const row = element('li', { class: `save${save.playing ? ' last' : ''}`,
+  const row = element('li', { class: `save ${save.state}${
+    save.playing ? ' last' : ''}`,
                               'data-save': String(save.number) });
   if (asking === save.number) {
     row.append(renderQuestion(save, () => keep(save), () => clear(save)));
@@ -130,14 +139,22 @@ function renderSave(save) {
   }
   const empty = save.state === 'empty';
   const says = empty ? 'empty' : save.state === 'unreadable'
-    ? 'cannot be read' : `${reachedBy(save)}, ${starsOf(save)}`;
+    ? 'cannot be read' : `${save.hardcore ? 'hardcore, ' : ''}${
+      reachedBy(save)}, ${starsOf(save)}`;
   const buttons = element('div', { class: 'save-buttons' });
   if (save.state !== 'unreadable') {
     buttons.append(button(empty ? 'add' : 'play',
-      empty ? 'NEW GAME' : 'PLAY', () => choose(save), {
+      empty ? 'NEW GAME' : 'PLAY',
+      () => choose(save, empty ? false : undefined), {
       class: save.playing ? 'primary' : '', 'data-focus': `save/${save.number}`,
       'aria-label': `${empty ? 'New game in' : 'Play'} save ${save.number}: ${
         says}${save.playing && !empty ? ', last played' : ''}` }));
+  }
+  if (empty) {
+    buttons.append(button('hardcore', 'HARDCORE', () => choose(save, true), {
+      'data-focus': `save/${save.number}/hardcore`,
+      'aria-label': `New hardcore game in save ${save.number}`,
+      'aria-describedby': 'about-hardcore' }));
   }
   if (!empty) {
     buttons.append(button('clear', 'CLEAR', () => wonder(save), {
@@ -167,6 +184,11 @@ export function renderSaves() {
   } else {
     wrap.append(element('ol', { class: 'saves' },
                         ...state.saves.map(renderSave)));
+    if (state.saves.some((save) => save.state === 'empty')) {
+      wrap.append(element('p', { class: 'muted small', id: 'about-hardcore' },
+        element('strong', {}, 'HARDCORE'), ': you see only what your '
+          + 'units see, for the life of the save.'));
+    }
   }
   if (state.account.multiplayer !== false) {
     wrap.append(element('p', { class: 'small elsewhere' },
