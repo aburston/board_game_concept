@@ -255,7 +255,14 @@ walk(async (page, args) => {
       storageState: await page.context().storageState() });
     const other = await context.newPage();
     const inOther = (focus) => other.locator(`[data-focus="${focus}"]:visible`);
+    // the page is loaded once: again, it would take away what was chosen since
+    let loads = 0;
+    other.on('request', (each) => {
+      if (each.url().endsWith('/accounts/current')) loads += 1;
+    });
     await other.goto(`${base}/`);
+    await inOther('save/2').waitFor();
+    check(loads === 1, `the page was loaded ${loads} times on being opened`);
     await inOther('save/2').click();
     await other.locator('.level-main').waitFor();
     const read = () => kept(other, '/campaign');
@@ -289,7 +296,10 @@ walk(async (page, args) => {
     await win('basics-1');
     // the lobby speaks of the save being played, whichever tab chose it
     // and what the map had asked of the one before, refused after the map was
-    // left, takes nobody away from it
+    // left, takes nobody away from it. What was said of the change before has to
+    // be gone first, or it is taken for what is said of this one
+    const notice = page.locator('#say', { hasText: 'Another save is being played' });
+    await notice.waitFor({ state: 'hidden' });
     const late = async (route) => {
       await new Promise((go) => { setTimeout(go, 700); });
       await route.continue();
@@ -303,13 +313,12 @@ walk(async (page, args) => {
     await other.evaluate(() => fetch('/campaign/saves/1/play', { method: 'POST' }));
     await page.goto(`${base}/#/lobby`);
     await refused;
-    await page.unroute('**/campaign?save=*', late);
-    await page.locator('#say', { hasText: 'Another save is being played' })
-      .waitFor();
-    await page.waitForTimeout(500);
+    // it is said once the lobby has been read again. A request that is lost is
+    // given up after 15 seconds and asked again, which is not a failure
+    await notice.waitFor({ timeout: 25000 });
     await at('#/lobby');
     await page.locator('.campaign-reached', { hasText: 'level 1 of Workshop' })
-      .waitFor();
+      .waitFor({ timeout: 25000 });
     return;
   }
 

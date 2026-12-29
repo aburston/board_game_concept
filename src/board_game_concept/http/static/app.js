@@ -718,5 +718,8 @@ api.onSaveChanged(() => {
 });
 
 window.addEventListener('hashchange', () => { leaving(); load(); });
-window.addEventListener('DOMContentLoaded', () => { load(); });
+// Once and not twice: this is run before the page is said to be ready, and a
+// second load drew the form again under whoever was signing in, and took whoever
+// had chosen a save by then back to the saves
 if (document.readyState !== 'loading') load();
+else window.addEventListener('DOMContentLoaded', () => { load(); });
