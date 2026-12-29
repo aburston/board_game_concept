@@ -34,27 +34,33 @@ begin it again as the kind it was; a save left empty SHALL be free to be begun a
 - **WHEN** a player updates the game
 - **THEN** each of their saves is ordinary and shows what it showed before
 
-### Requirement: A Hardcore Player Is Told Nothing Of The Enemy Before A Fight
+### Requirement: A Hardcore Player Is Told Only Where The Flag Is Before A Fight
 
-Before a level of a hardcore save is fought, its player SHALL NOT be told where any
-opposing unit stands, which carries the flag or where, what types there are, their
-statistics or pictures, or how many units there are. The level's name, its one line, its
+Before a level of a hardcore save is fought, its player SHALL be shown the square the
+opponent's flag stands on. They SHALL NOT be told what carries it, where any other
+opposing unit stands, what types there are, their statistics or pictures, or how many
+units there are. The level's name, its one line, its
 lesson, its budget, its targets and the opponent's name SHALL be told as in any save.
 
 #### Scenario: Opening a level
 
 - **WHEN** a player opens a level of a hardcore save
-- **THEN** the opponent's half of the board is drawn as unknown, with no unit and no flag
+- **THEN** the opponent's half of the board is drawn as unknown, with no unit, and their flag is drawn on its square
+
+#### Scenario: Pressing the flag
+
+- **WHEN** the player chooses the square the opponent's flag stands on
+- **THEN** they are told that it is their flag, and that what carries it is not known
 
 #### Scenario: Pressing the unknown
 
-- **WHEN** the player chooses a square of the opponent's half
-- **THEN** they are told that nothing is known of it, whether or not an enemy will stand there
+- **WHEN** the player chooses any other square of the opponent's half
+- **THEN** they are told that nothing is known there, whether or not an enemy will stand there
 
 #### Scenario: After losing
 
 - **WHEN** a level that has been fought is prepared again
-- **THEN** the opponent's half is again drawn as unknown
+- **THEN** the opponent's half is again drawn as unknown but for the flag
 
 ### Requirement: A Hardcore Fight Shows What The Army Knows
 
@@ -110,6 +116,37 @@ SHALL be told as in any save.
 
 - **WHEN** a client asks for a turn of the fight and says that it wants the whole board
 - **THEN** it is answered with what the army knew
+
+### Requirement: What Was Learned Of The Enemy Is Kept In The Replay
+
+Everything that meeting an opposing unit disclosed SHALL be readable whenever that fight
+is studied, whatever turn is shown: its type, its sprite, the attack, health and energy it
+was built with, and for each turn it was met on where it stood, the health and energy it
+was left with, whether it carried the flag and whether it was destroyed. A unit destroyed
+on the turn it was first met SHALL be among them. Every unit met SHALL be listed, and one
+that is chosen SHALL lead to the turns it was met on. Nothing SHALL be told of a unit that
+was never met, of a turn on which a unit was not met, or of how any of them thinks.
+
+#### Scenario: Reading of an enemy on another turn
+
+- **WHEN** a player studying a fight chooses an enemy they met and goes to a turn it was not met on
+- **THEN** what was learned of it is still shown, and that it is not seen on this turn
+- **AND** the board does not show where it is
+
+#### Scenario: Choosing a mark left on the board
+
+- **WHEN** a player studying a fight chooses the mark of an enemy met before
+- **THEN** what was learned of that enemy is shown
+
+#### Scenario: An enemy that fell at once
+
+- **WHEN** an opposing unit was destroyed on the only turn it was met
+- **THEN** it is listed with its type and what it was built with, as destroyed on that turn
+
+#### Scenario: A fight in which nobody was met
+
+- **WHEN** a player lists the enemies met in a fight in which there were none
+- **THEN** they are told that nothing was learned
 
 ### Requirement: What Is Hidden Is Not Sent
 

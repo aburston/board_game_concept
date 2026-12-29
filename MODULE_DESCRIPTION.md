@@ -173,7 +173,9 @@ not know how it is drawn.
 - **`replay.py`** - reading the record back: one turn as a seat may see it
   (the board after it, drawn whole or as one army knew it, what it did, what
   it would not do for the player, and the player's own traces) and a type's
-  program listed with the ticks each line costs. Entitlement is decided here
+  program listed with the ticks each line costs. `seat_view` is a turn as one
+  army knew it and nothing else, and `enemies_met` all that contact disclosed
+  over a whole game: they are what a hardcore save is shown. Entitlement is decided here
   and nowhere else.
 - **`turn_feed.py`** - what each seat is told the turn did. The engine's
   events, turned into records and filtered per seat: a seat reads anything one
@@ -265,7 +267,7 @@ not know how it is drawn.
 - **`campaign_store.py`** - `CampaignStore`, where campaigns are kept: up to
   three for each account, its saves. An index, `saves.yaml` or
   `saves.sqlite3`, says which id each save's number holds, which is played and
-  the next id; an id is never used again, and clearing is the one write that
+  the next id, and which are `hardcore`; an id is never used again, and clearing is the one write that
   stops the index naming it, after which `sweep` deletes what is not named.
   `at(id)` is the store of one save: id 1 is where an account's one campaign
   was before there were saves, and is all an account with no index has, and
@@ -509,6 +511,9 @@ pytest
   kept apart, listed, changed between, cleared and interrupted while clearing,
   damaged, meant by a request that names another, and an account played by the
   version before there were any.
+- `tests/test_campaign_hardcore.py` - a hardcore save: begun, cleared and never
+  changed, and every answer about every level read for what the player's army
+  did not learn.
 - `tests/test_campaign_store.py`, `test_campaign_service.py` - the campaign
   beneath HTTP: the store on both backends, the mark a fight's game carries,
   the army and every refusal it gives beside the one a multiplayer seat

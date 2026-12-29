@@ -14,8 +14,8 @@ what their units see, and nothing else.
 - **A save can be hardcore.** An empty save offers NEW GAME and HARDCORE. The choice
   is for the life of the save, is marked wherever the save is shown, and is kept if the
   save is cleared from settings. Every existing save stays ordinary.
-- **Before a fight the enemy is hidden.** The opponent's half is drawn as unknown. No
-  unit, flag, type, statistic or count of the enemy is shown. The level's name, one
+- **Before a fight the enemy is hidden.** The opponent's half is drawn as unknown, with
+  their flag on its square. No unit, type, statistic or count of the enemy is shown. The level's name, one
   line and hint are still there, and are all the player is told.
 - **During a fight the board is what the army knows**, turn by turn:
 
@@ -30,18 +30,19 @@ what their units see, and nothing else.
 
 - **After a fight it stays hidden.** Studying a fight, won or lost, shows the same
   board. Opponents never change, so one look at the whole board would end the mode for
-  that level. What was learnt by fighting is the player's to use.
+  that level. What was learnt by fighting is the player's to use, and is kept in the
+  replay: every enemy met is listed, with what it was built with and how it was on each
+  turn it was met.
 - **What is hidden is not sent.** The server leaves it out of every answer, so it is not
   in the page, in what a screen reader is told, in the sounds or in the browser's tools.
 - Rules, cards, prices, opponents, targets and stars are the same. Every level is still
   proven winnable by the same solutions.
 
-### Two choices to confirm
+### Choices made
 
-- **The enemy flag shows once the fight begins.** Every unit is told where the enemy flag
-  is, and many cards walk to it, so "what the units can see" includes it. It is hidden
-  while the army is being placed. Hiding it during the fight too would be a small change
-  to the drawing, but the player would then know less than their own units.
+- **The enemy flag always shows, while the army is being placed too.** Every unit is told where the enemy flag
+  is, and many cards walk to it, so "what the units can see" includes it. Without
+  it some levels would be found out by tedious trial. What carries it is not shown.
 - **Hardcore belongs to a save, not to a level.** A switch on each level would let the
   player look, switch, and fight. The cost is that hardcore starts from the first level
   of Basics.
@@ -61,7 +62,7 @@ what their units see, and nothing else.
 
 ### Modified Capabilities
 
-- `campaign-ladder`: a briefing in a hardcore save tells nothing of the opponent's army
+- `campaign-ladder`: a briefing in a hardcore save tells nothing of the opponent's army but where its flag is
 - `campaign-progress`: a kept fight of a hardcore save shows what the army knew, not the whole board
 - `campaign-saves`: an empty save may be begun as hardcore, and the list says which are
 - `visibility`: the whole board of a resolved game is not shown for a hardcore fight

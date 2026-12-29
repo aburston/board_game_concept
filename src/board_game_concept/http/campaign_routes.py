@@ -79,8 +79,12 @@ def register_routes(app):
 
     @app.post(f'{PREFIX}/saves/<int:number>/play')
     def play_save(number):
-        """Play a save from now on, begun if it is empty."""
-        return jsonify({'saves': _of(None).play(number)})
+        """Play a save from now on, begun if it is empty: as a hardcore one
+        where the body says `hardcore`."""
+        hardcore = (_body() if request.data else {}).get('hardcore')
+        if hardcore is not None and not isinstance(hardcore, bool):
+            raise GameError('hardcore is true or false')
+        return jsonify({'saves': _of(None).play(number, hardcore)})
 
     @app.delete(f'{PREFIX}/saves/<int:number>')
     def clear_save(number):

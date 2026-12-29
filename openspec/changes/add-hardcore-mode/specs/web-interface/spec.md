@@ -8,7 +8,7 @@ An open level of an ordinary save SHALL draw the opponent's units where they wil
 their flag, and no table of them. Choosing one SHALL show its type's name,
 sprite, attack, health and energy in the workshop's place, as blocks with
 their figures, and SHALL say that how it thinks is not shown. In a hardcore save the opponent's half SHALL be drawn as
-unknown, told apart from an empty square by more than colour. An opposing unit shown
+unknown, told apart from an empty square by more than colour, with their flag on its square. An opposing unit shown
 while a hardcore fight is studied SHALL be able to be chosen in the same way.
 
 #### Scenario: Choosing an enemy
@@ -24,4 +24,4 @@ while a hardcore fight is studied SHALL be able to be chosen in the same way.
 #### Scenario: A hardcore save
 
 - **WHEN** a player opens a level of a hardcore save
-- **THEN** every square of the opponent's half is drawn as unknown, and a reader is told so
+- **THEN** every square of the opponent's half is drawn as unknown but the one with their flag, and a reader is told so

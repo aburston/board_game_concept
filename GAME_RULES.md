@@ -709,6 +709,15 @@ seat's traces and programs are its own (**R6.2**) - and the board as *your
 army knew it* is yours to switch to at any turn, which is what your
 controllers were reading.
 
+**R6.11 A hardcore save of the campaign is the exception to R6.10.** Its fights
+are shown, and studied afterwards, as your army knew them and never whole: your
+own units, the enemies met on that very turn (**R6.2**), a mark where one was
+met before (**R6.9**), and the flags (**R6.5**). Before a fight the flag is all that
+is shown of the opponent. What meeting a unit disclosed is kept for the whole
+replay: its type and what it was built with, and where it stood and what it had
+left on each turn you met it, including one you destroyed at once. The rules
+themselves are the same.
+
 **R6.8 You are told what a turn did to your own units, and nothing of what
 other players did to each other.** A fight is told to the people in it: if one
 of your units struck, was struck, moved or fell, you are told, by name and

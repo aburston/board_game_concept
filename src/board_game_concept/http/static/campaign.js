@@ -226,7 +226,10 @@ function renderPlace(level) {
   const won = level.state === 'won';
   place.append(element('a', { class: 'place-card', href: levelHash(level.key),
                               'data-focus': `level/${level.key}` },
-    number, spritePicture(level.sprite), name,
+    number, level.sprite ? spritePicture(level.sprite)
+      // a hardcore save is not told whom it is fought against
+      : element('span', { class: 'place-unknown', 'aria-hidden': 'true' }, '?'),
+    name,
     won && level.measures.length
       ? renderStars(level.stars.length, level.measures.length)
       : element('span', { class: 'place-says' },

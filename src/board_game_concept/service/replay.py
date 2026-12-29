@@ -126,6 +126,94 @@ def turn_view(record, player_number, sees_everything, known=False,
     }
 
 
+def seat_view(record, player_number):
+    """One turn of the record as this seat's army knew it, and nothing else:
+    what `turn_view` answers, for a reader who is not to be shown the rest.
+
+    Its units are the seat's own and the enemies met on this very turn; an
+    enemy is not numbered, which would say how many there are. The map has no
+    mark where one of those stands now. A flag is drawn on its square, as
+    every seat is told of it, and nothing is told of a carrier not met.
+    """
+    number = int(player_number)
+    view = turn_view(record, number, False, known=True)
+    met = {(int(owner), name) for owner, name
+           in (record.get('contacts') or {}).get(str(number)) or []}
+    view['units'] = [
+        unit if unit['player'] == number else dict(unit, number=None)
+        for unit in view['units']
+        if unit['player'] == number or (unit['player'], unit['name']) in met]
+
+    # that a carrier fell to one of the seat's own is told with its fall
+    fell = {str(entry['detail'].get('unit')) for entry in view['events']
+            if entry['kind'] == 'destroyed'
+            and number not in players_in(entry['detail'])}
+    view['events'] += [
+        {'turn': view['turn'], **entry} for entry in record.get('events') or []
+        if entry.get('kind') == 'flag_fallen'
+        and number not in players_in(entry['detail'])
+        and str(entry['detail'].get('unit')) in fell]
+
+    board = view['board']
+    legend = {(entry['symbol'], entry['player'], entry['type']): None
+              for entry in board['legend']}
+    standing = {(unit['x'], unit['y']) for unit in view['units']}
+    for unit in view['units']:
+        if unit['player'] == number:
+            continue
+        board['rows'][unit['y']][unit['x']] = str(unit['symbol'])
+        legend[(str(unit['symbol']), unit['player'], unit['type'])] = None
+    for flag in record.get('flags') or []:
+        x, y = _as_int(flag.get('x')), _as_int(flag.get('y'))
+        if not flag.get('standing') or x is None or (x, y) in standing:
+            continue
+        board['rows'][y][x] = FLAG_SYMBOL
+        legend[(FLAG_SYMBOL, _as_int(flag.get('player')), 'flag')] = None
+    view['board'] = _board(board['size_x'], board['size_y'], board['empty'],
+                           board['rows'], legend)
+    view['map'] = dict(view['map'], enemies=[
+        mark for mark in view['map'].get('enemies') or []
+        if (mark[0], mark[1]) not in standing])
+    return view
+
+
+def enemies_met(records, player_number):
+    """Everything contact disclosed to a seat in a whole game: each enemy unit
+    it met, with the design of its type and how it was on every turn it was
+    met - where it stood, and the health and energy it was left with. One that
+    fell to the seat is met on that turn too, though it stands nowhere after
+    it. Nothing here is of how it thinks, or of a turn it was not met on.
+    """
+    number = int(player_number)
+    met = {}
+    for record in records:
+        told = {(int(owner), name) for owner, name
+                in (record.get('contacts') or {}).get(str(number)) or []}
+        fell = set()
+        for entry in turn_feed.for_seat(record.get('events') or [], number):
+            owners = players_in(entry['detail'])
+            if entry['kind'] == 'destroyed' and number not in owners:
+                fell |= {(owner, str(entry['detail'].get('unit')))
+                         for owner in owners}
+        for unit in record.get('units') or []:
+            who = (_as_int(unit.get('player')), unit.get('name'))
+            if who not in told | fell:
+                continue
+            held = met.setdefault(who, {
+                'player': who[0], 'name': who[1], 'type': unit.get('type'),
+                'sprite': drawn_as(unit),
+                'attack': _as_int(unit.get('type_attack')),
+                'health': _as_int(unit.get('type_health')),
+                'energy': _as_int(unit.get('type_energy')), 'seen': []})
+            held['seen'].append({
+                'turn': _as_int(record.get('turn')),
+                'x': _as_int(unit.get('x')), 'y': _as_int(unit.get('y')),
+                'health': max(0, _as_int(unit.get('health')) or 0),
+                'energy': _as_int(unit.get('energy')),
+                'flag': bool(unit.get('flag')), 'fell': who in fell})
+    return list(met.values())
+
+
 def record_board(record):
     """The board after a turn, drawn from the record: every standing unit,
     and a flag where its carrier stands."""

@@ -382,7 +382,7 @@ export function flagsOf(record, units) {
  * the squares the army has stood on with the turn it last did, and the
  * enemies it remembers with the turn they were met and what they were.
  */
-function knownMap(record) {
+export function knownMap(record) {
   const map = record.map || {};
   return { visited: map.visited || [], enemies: map.enemies || [] };
 }

@@ -610,6 +610,25 @@ def test_the_first_attack_is_explained(served, part, how, squares):
              phone='finger' if how == 'finger' else None)
 
 
+def made_hardcore(campaign):
+    """Make a save that holds a campaign hardcore, as no player can."""
+    index = campaign.store.read_index(campaign.account_id)
+    campaign.store.write_index(campaign.account_id, dict(index, hardcore=[1]))
+
+
+@pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
+def test_a_hardcore_save_shows_what_its_army_knows(served, how):
+    app, base, base_path = served
+    make_player(app, 'blind')
+    veteran = a_campaign(app, base_path, 'veteran')
+    made_hardcore(veteran)
+    run_walk('campaign_hardcore', base=base, username='blind', how=how,
+             password=PLAYER_PASSWORD, keys=how == 'keys', veteran='veteran',
+             other='basics-8',
+             phone='finger' if how == 'finger' else None,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
 @pytest.mark.parametrize('first, last', [(1, 3), (4, 5), (6, 7), (8, 8)])
 def test_command_is_played_from_its_first_level_to_its_last(
         served, first, last):
@@ -668,12 +687,21 @@ def test_command_is_begun_with_a_finger_from_the_last_of_workshop(served):
     (None, False, None), ('finger', False, None), ('keys', True, None),
     (None, False, (1280, 720))],
     ids=['mouse', 'finger', 'keys', '1280x720'])
-def test_an_order_is_built_from_who_what_and_where(served, phone, keys, size):
+def test_an_order_is_built_from_who_what_and_where(served, phone, keys, size,
+                                                   hardcore=False):
     app, base, base_path = served
-    commanding(past_workshop(a_campaign(app, base_path, 'marshal'), command=7))
+    marshal = commanding(past_workshop(
+        a_campaign(app, base_path, 'marshal'), command=7))
+    if hardcore:
+        made_hardcore(marshal)
     run_walk('campaign_command', base=base, username='marshal', part='card',
              password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
-             shots=os.environ.get('WALK_SHOTS'))
+             hardcore=hardcore, shots=os.environ.get('WALK_SHOTS'))
+
+
+def test_an_order_is_built_where_only_their_flag_is_known(served):
+    test_an_order_is_built_from_who_what_and_where(served, None, False, None,
+                                                   hardcore=True)
 
 
 @pytest.mark.parametrize('phone, keys, size', [

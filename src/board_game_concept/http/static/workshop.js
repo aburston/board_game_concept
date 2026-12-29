@@ -10,8 +10,8 @@ import * as api from './api.js';
 import { state, set, say, refuse, tell, element, button,
          relabel, submit } from './app.js';
 import { budgetBlocks, statisticRows } from './blocks.js';
-import { askOf, change, closeOver, doneWriting, dragging, isInCode, openOver,
-         putAway, renderHint, renderNewIcons, write } from './level.js';
+import { askOf, change, closeOver, doneWriting, dragging, goTo, isInCode,
+         openOver, putAway, renderHint, renderNewIcons, studyFirst, write } from './level.js';
 import { pagerOf, renderPages } from './pages.js';
 import { renderProgramRun, renderTraceDetail } from './play.js';
 import { checkOf, renderCodeEditor, renderCostRows } from './program-editor.js';
@@ -27,6 +27,9 @@ const RANGES = { attack: [0, 10], health: [1, 10], energy: [0, 100],
 // what a new type is begun with: lawful, cheap enough for the first level,
 // and with no cards, so it stands where it is put
 const START = { attack: 1, health: 2, energy: 4, compute: 1 };
+
+// what is studied where it is no unit, but the list of the enemies met
+const MET = 'met';
 
 const named = (sprite) => sprite[0].toUpperCase() + sprite.slice(1);
 
@@ -535,7 +538,9 @@ function squadsFor(type) {
   const at = (own) => ({ x, y }) => ({ x, y, own });
   return { squads: [...squads.values()],
            standing: [...formation.units.map(at(true)),
-                      ...briefing.opponent.units.map(at(false))] };
+                      // a hardcore save is told of the flag alone
+                      ...(briefing.opponent.units
+                        || [briefing.opponent.flag]).map(at(false))] };
 }
 
 /** What the cards of a type are drawn with, all of them or one. */
@@ -970,6 +975,103 @@ function renderTold(record, { told, sent }) {
   return box;
 }
 
+// what a hardcore player learns of the enemy is what meeting them discloses.
+// It is kept for the whole of a fight being studied, whatever turn is shown
+
+/** An enemy as it was on a turn it was met, in words. */
+const asMet = (seen) => (seen.fell ? 'destroyed'
+  : `health ${seen.health}, energy ${seen.energy}`);
+
+/** Study an enemy that was met, and go to a turn if one is meant. */
+function studyMet(unit, turn) {
+  const { level } = state.campaign;
+  level.studied = `${unit.player}/${unit.name}`;
+  if (turn === undefined) set({});
+  else goTo(turn);
+}
+
+/** The button that lists the enemies met, over the unit being studied. */
+function metButton() {
+  const { level } = state.campaign;
+  const { met } = level.fight || {};
+  if (!met) return null;
+  return button('hardcore', `Enemies met: ${met.length}`, () => {
+    level.studied = MET;
+    state.campaign.focus = 'close';
+    set({});
+  }, { class: 'small enemies-met', 'data-focus': 'study/met' });
+}
+
+/** Every enemy met in the fight, under the type it is of. */
+function renderMet() {
+  const { level } = state.campaign;
+  const { met } = level.fight;
+  const types = new Map();
+  for (const unit of met) {
+    if (!types.has(unit.type)) types.set(unit.type, []);
+    types.get(unit.type).push(unit);
+  }
+  const rows = [...types].flatMap(([type, units]) => [
+    element('div', { class: 'type-name', 'data-row': '' },
+      spritePicture(units[0].sprite),
+      element('strong', { class: 'name' }, type),
+      element('span', { class: 'small muted' }, `×${units.length} met`)),
+    statisticRows({ attack: units[0].attack, health: units[0].health,
+                    energy: units[0].energy }),
+    ...units.map((unit) => {
+      const last = unit.seen[unit.seen.length - 1];
+      const on = unit.seen.map((seen) => seen.turn).join(', ');
+      return element('p', {}, button('traces',
+        `Turn ${on}${last.fell ? ' · destroyed' : ''}`,
+        () => studyMet(unit, unit.seen[0].turn),
+        { class: 'small', 'data-focus': `met/${unit.name}`,
+          'aria-label': `study the ${type} met on turn ${on}` }));
+    })]);
+  if (!rows.length) {
+    rows.push(element('p', { class: 'muted' },
+      'Your army met no enemy in this fight, so nothing was learned.'));
+  }
+  return [element('div', { class: 'over-head' },
+    element('h2', {}, 'Enemies met'), button('close', 'CLOSE', () => {
+      level.studied = null;
+      studyFirst(state.replay.record);
+      state.campaign.focus = 'study/met';
+      set({});
+    }, { class: 'primary put-away', 'data-focus': 'close' })),
+  element('div', { class: 'over met' }, paged('met', rows))];
+}
+
+/** One enemy that was met: its design, how it was when it was last seen, and
+    every turn it was met on, to go to. */
+function renderEnemyMet(unit, record) {
+  const now = unit.seen.find((seen) => seen.turn === record.turn);
+  const before = unit.seen.filter((seen) => seen.turn < record.turn);
+  const seen = now || before[before.length - 1] || unit.seen[0];
+  const rows = [
+    statisticRows({ attack: unit.attack, health: seen.health,
+                    energy: seen.energy },
+    { health: unit.health, energy: unit.energy }),
+    now ? null : element('p', { class: 'notice small' },
+      `Not seen on this turn. This is how it was on turn ${seen.turn}.`),
+    element('p', { class: 'small' },
+      `Built with attack ${unit.attack}, health ${unit.health} and energy ${
+        unit.energy}.`),
+    ...unit.seen.map((each) => element('p', {}, button('traces',
+      `Turn ${each.turn} at (${each.x}, ${each.y}): ${asMet(each)}`,
+      () => studyMet(unit, each.turn),
+      { class: `small${each === now ? ' on' : ''}`,
+        'data-focus': `seen/${each.turn}` }))),
+    element('p', { class: 'small muted not-shown' },
+      'How it thinks is not shown.')];
+  return [element('div', { class: 'type-name' }, spritePicture(unit.sprite),
+    element('strong', { class: 'name' }, unit.type),
+    element('span', { class: 'tag' }, 'theirs'),
+    element('span', { class: 'small muted' }, `${seen.fell ? 'fell at '
+      : 'at '}(${seen.x}, ${seen.y})${seen.flag ? ', with the flag' : ''}`),
+    metButton()),
+  paged(`study/${unit.player}/${unit.name}`, rows)];
+}
+
 function renderStudied() {
   const { briefing, level } = state.campaign;
   const vocabulary = { ...(briefing.vocabulary || state.campaign.vocabulary),
@@ -981,6 +1083,11 @@ function renderStudied() {
     return [element('p', { class: record ? 'muted' : 'waiting' },
                     record ? 'Choose a unit on the board.' : 'Loading')];
   }
+  const { met } = level.fight || {};
+  if (met && level.studied === MET) return renderMet();
+  const enemy = (met || []).find(
+    (each) => level.studied === `${each.player}/${each.name}`);
+  if (enemy) return renderEnemyMet(enemy, record);
   const [player, ...rest] = level.studied.split('/');
   const name = rest.join('/');
   const ours = Number(player) === 2;
@@ -1000,7 +1107,7 @@ function renderStudied() {
     ours ? null : element('span', { class: 'tag' }, 'theirs'),
     unit ? element('span', { class: 'small muted' },
       `at (${unit.x}, ${unit.y})${unit.flag ? ', with the flag' : ''}`)
-      : null);
+      : null, metButton());
   if (state.replay.showC && ours && trace) {
     return [element('div', { class: 'over-head' },
       element('strong', { class: 'name' }, `${typeName}${number}: the C`),

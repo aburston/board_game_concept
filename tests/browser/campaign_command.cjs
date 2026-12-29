@@ -13,7 +13,7 @@ const { army, formation, hand, kept, misfits, openLevel, sentences, skipped, tur
         until } = require('./level.cjs');
 
 walk(async (page, { base, username, password, part, keys, phone, second,
-                    shots, size }) => {
+                    shots, size, hardcore }) => {
   if (size) await page.setViewportSize({ width: size[0], height: size[1] });
   await signIn(page, base, username, password);
   const { press, reach, putAway, square, card, control } = hand(
@@ -164,6 +164,10 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await press('rule/do/squad/Lance');
     await press('rule/do/order/line');
     await page.locator('.place-board').waitFor({ state: 'attached' });
+    // of the enemy a hardcore save knows of a flag, and so does the card
+    const theirs = await page.locator('.place-board .theirs').count();
+    check((hardcore ? theirs === 1 : theirs > 1) && await page.locator('.place-board .own').count(),
+          'the board of the card shows other units than it should');
     check(await page.locator('.place-square.on').count() === 8,
           'a row is not shown whole');
     // eight choices of row, and no more
