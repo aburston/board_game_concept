@@ -46,8 +46,11 @@ need, and the other side something to put out.
   seen as well as what was met, and so do the cards about known enemies: an enemy within
   so many squares, the enemy near my flag, step towards or away from the nearest, meet
   the nearest. An alarm can ring before the first blow.
-- **Seeing costs a point a step, and no energy.** A unit sees while it stands, asleep or
-  awake, and what it sees wakes nobody. A guard that is to answer has to be awake.
+- **More sight costs much more.** Sight costs a point for every square it reaches on an
+  open board: 4 points for one step, 12 for two and 24 for three. Three steps cost most
+  of what a soldier does.
+- **Seeing costs no energy.** A unit sees while it stands, asleep or awake, and what it
+  sees wakes nobody. A guard that is to answer has to be awake.
 - **Flags are known to all**, as now. Sight is by distance alone: nothing blocks it.
 - **Sight is known as health is.** It is disclosed with a type's other statistics when
   the type is met, and shown wherever they are shown.
@@ -72,7 +75,7 @@ the same seeds and then on others:
 | The reading as proposed shows | Then |
 |---|---|
 | More tiers than no sight, or a steeper climb between the same bands; counters still at the top; armies that see and armies that do not both in the mix | It is adopted |
-| Every army of the mix sees, or none does | The price is wrong, and is read again at two and three points a step |
+| Every army of the mix sees, or none does | The price is wrong, and is read again at half and at double |
 | No more of a ladder than no sight, at every price | It is not adopted, and this proposal is closed with the readings kept |
 
 If one of the two plainer kinds of sight reads deeper than the swap, that is said beside
@@ -87,10 +90,9 @@ the result, and the choice is made then.
   what it saw.
 - **Nothing has been tried of sight as a capability.** The rough leagues bred a
   headquarters and soldiers, and neither could have seen.
-- **For a headquarters the swap is nearly free.** One that stands by its flag gives up
-  little by never moving, so most armies may give theirs eyes. That is the alarm a
-  defence needs. It also leaves the price as the only cost there, which is one reason
-  the price is read and not guessed.
+- **For a headquarters the swap is nearly free, so there the price is the cost.** One
+  that stands by its flag gives up little by never moving. One step of sight on it is 4
+  points, and three are 24. That is the alarm a defence needs, bought and not given.
 - **Warning is short.** What is seen is known a turn later, and an order is heard a turn
   after it is given. Three steps of sight round a flag buy a guard a step or two. Posts
   further out buy more, which is the reason to place them.
@@ -106,8 +108,12 @@ the result, and the choice is made then.
 - **Three kinds, from the three things given up.** The scout and the watch post are
   units the game already has. The sentry is new: a unit that thinks and strikes back and
   does not move. It is what a headquarters that sees is.
-- **Three steps at most, at a point a step.** Further than that is most of an eight by
-  eight board. The price is a first setting, and the meter reads others.
+- **Priced by what it reaches.** Each further step costs more than the last, because it
+  shows more. At a point a step, eight posts on the front row would see three of the
+  other army's four rows from the first turn for 32 points, a tenth of a budget. Priced
+  by the squares reached, the same costs 200. The price is a first setting, and the
+  meter reads others.
+- **Three steps at most.** A fourth would cost 40 points and see most of the other half.
 - **Where, and not what.** That something is coming is worth acting on. What it is still
   has to be found out by meeting it.
 - **Before the levels are rebuilt.** Opponents that can see are built differently, and
@@ -130,7 +136,7 @@ the result, and the choice is made then.
 
 - `unit-types`: a type has a statistic for sight, from 0 to 3, and one that sees has no attack, or no compute, or is never moved
 - `unit-movement`: a unit that sees, fights and thinks is never moved
-- `point-budget`: sight is counted in what a type costs
+- `point-budget`: what a type's sight costs - 4, 12 or 24 points - is added to the sum of its other statistics
 - `visibility`: an enemy within sight is known without contact; what seeing discloses and what only fighting does; an enemy type's sight is disclosed with its other statistics
 - `unit-program`: the army's map and the sensors that read it answer with what is seen
 - `rule-programs`: the conditions and steps about known enemies speak of enemies seen as well as met; a step on a type that is never moved is said to do nothing
