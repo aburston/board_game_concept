@@ -56,9 +56,10 @@ need, and the other side something to put out.
   the type is met, and shown wherever they are shown.
 - **A player is shown what their army sees**, wherever they are shown what it knows: the
   known board of a replay, and a hardcore fight.
-- **In a game between players it is there from the start. In the campaign one level
-  brings it**, as a level brings a card. Which level is settled with
-  `harden-the-top-levels`.
+- **In a game between players it is there from the start. In the campaign a level brings
+  it**, as a level brings a card: Command 7, Alarm, whose cards are the ones sight feeds.
+  The level itself stays as it is. `harden-the-top-levels` builds the level where seeing
+  is needed, and may move where it is brought.
 
 ### How it is judged
 
@@ -88,8 +89,18 @@ the result, and the choice is made then.
   of 128 fights without sight, 50 seeing one step and 42 seeing two, and Lances sent
   round the last row won all eight each time. No opponent's program was written to use
   what it saw.
-- **Nothing has been tried of sight as a capability.** The rough leagues bred a
-  headquarters and soldiers, and neither could have seen.
+- **The alarm rings a turn or two sooner, and that is no gift.** The shipped solution of
+  Command 7 was fought over 41 starts with its headquarters seeing 0 to 3 steps. Where
+  the alarm rang at all, it rang at turn 9.8 with no sight, 8.8 seeing one step and 7.8
+  seeing two or three. The solution won 32, 31, 29 and 29 of the 41: a plan written for
+  a late alarm did a little worse with an early one.
+- **The price bites where it should.** Three rough leagues were bred, ten generations
+  each. At 4, 12 and 24 points, 11 of 16 champions saw, for 6 points on average, and no
+  headquarters was given three steps. At a point a step, 5 of 16 headquarters were.
+- **Nothing is known yet of depth.** No champion's soldier had a rule that answers what
+  its army knows. Against the league with no sight, the league that paid 4, 12 and 24
+  won 98 pairings and lost 140. With more to search, it bred weaker armies in the same
+  time. The meter is the tool for this, and these leagues are not.
 - **For a headquarters the swap is nearly free, so there the price is the cost.** One
   that stands by its flag gives up little by never moving. One step of sight on it is 4
   points, and three are 24. That is the alarm a defence needs, bought and not given.
@@ -99,18 +110,19 @@ the result, and the choice is made then.
 
 ### Choices made
 
-- **Given up for good, and not for a turn.** "A swap with movement, fighting or thinking"
-  is read here as how a unit is built: a unit that sees is one that cannot do one of the
-  three. The other reading is that looking is something a unit does on a turn in place
-  of a step, a blow or its thinking, paid in the energy they would have cost. That puts
-  the choice in every program on every turn. This reading puts it in the army: eyes are
-  units of their own, they can be counted, and they can be put out.
+- **Given up for good, and not for a turn.** The swap is how a unit is built: a unit that
+  sees is one that cannot do one of the three. Looking as something a unit does on a
+  turn, in place of a step, a blow or its thinking, was the other way to read it. It
+  would put the choice in every program on every turn. Built in, the choice is in the
+  army: eyes are units of their own, they can be counted, and they can be put out.
+- **What is given up is read off the statistics.** Nobody picks a kind. A type that sees
+  and has no attack moves. One with an attack and compute does not.
 - **Three kinds, from the three things given up.** The scout and the watch post are
   units the game already has. The sentry is new: a unit that thinks and strikes back and
   does not move. It is what a headquarters that sees is.
 - **Priced by what it reaches.** Each further step costs more than the last, because it
   shows more. At a point a step, eight posts on the front row would see three of the
-  other army's four rows from the first turn for 32 points, a tenth of a budget. Priced
+  other army's four rows after the first turn for 32 points, a tenth of a budget. Priced
   by the squares reached, the same costs 200. The price is a first setting, and the
   meter reads others.
 - **Three steps at most.** A fourth would cost 40 points and see most of the other half.
@@ -137,23 +149,34 @@ the result, and the choice is made then.
 - `unit-types`: a type has a statistic for sight, from 0 to 3, and one that sees has no attack, or no compute, or is never moved
 - `unit-movement`: a unit that sees, fights and thinks is never moved
 - `point-budget`: what a type's sight costs - 4, 12 or 24 points - is added to the sum of its other statistics
-- `visibility`: an enemy within sight is known without contact; what seeing discloses and what only fighting does; an enemy type's sight is disclosed with its other statistics
+- `visibility`: the army's map holds what was seen; what a sighting discloses and what only contact does; a type's sight is disclosed with its other statistics
 - `unit-program`: the army's map and the sensors that read it answer with what is seen
-- `rule-programs`: the conditions and steps about known enemies speak of enemies seen as well as met; a step on a type that is never moved is said to do nothing
+- `rule-programs`: an enemy that is seen counts as known; a step on a type that is never moved passes on, and is said never to act
 - `campaign-hardcore`: what the army knows, and so what is shown, includes what it sees
-- `campaign-ladder`: a level may bring sight, and a briefing shows each opposing type's
-- `web-interface`: sight is set, priced and shown wherever the statistics are, and an enemy seen and not yet fought is drawn as unknown
+- `campaign-ladder`: level 7 of Command brings sight, and a briefing shows each opposing type's
+- `campaign-army`: a campaign type has no sight until the level that brings it may be fought
+- `web-interface`: sight is set, priced and shown wherever the statistics are, an enemy seen and not yet fought is drawn as unknown, and what a chosen unit sees is marked
+- `player-client`: a type's sight is given after its compute in `add type`, and listed with its statistics
+- `game-persistence`: a type's sight is kept with it, and a stored type with none is read as having none
+- `depth-meter`: the armies bred reach every kind of unit that sees, and a reading says what its champions spent on sight
 
 ## Impact
 
-- `domain/unit.py`: the statistic, who may have it, and the unit that is never moved.
-  `domain/army_map.py`: what the map learns each turn. Its first line, that nothing in
-  this game is sensed at a distance, stops being so. Nothing else in how a turn
-  resolves.
-- Every place a type is written or stored gains a field that is 0 where it is absent, so
-  no save, level or record changes.
-- `service/replay.py`, `board.js`, `turns.js`: the unknown unit. The workshop and the
-  armoury: a row of blocks, and a type told that it will not move.
-- `GAME_RULES.md` R2, R6 and R9, `PROGRAMMING_GUIDE.md`, `RULE_LANGUAGE.md`.
+- `domain/unit.py`: the statistic and its price. `domain/army_map.py`: what the map
+  learns each turn. Its first line, that nothing in this game is sensed at a distance,
+  stops being so. `domain/board.py`: a sentry's order to move is dropped. Nothing else
+  in how a turn resolves.
+- `service/turn.py`: a state that repeats still repeats while something is watched.
+- Every place a type is written or stored gains a field that is written only where it
+  is above 0 and read as 0 where it is absent, so no save, level or record of today
+  changes.
+- `service/campaign.py` and the lesson of Command 7: the level that brings sight. No
+  opponent, formation, target or shipped solution changes.
+- `domain/rule_program.py`: a step on a sentry passes on. Every type with no sight
+  becomes the C it became.
+- The clients: a sight after the compute in `add type`; `sight` wherever the served
+  interface takes a type; a row of blocks in the workshop and the armoury; the mark of
+  an unknown unit in `board.js` and `turns.js`.
+- `GAME_RULES.md` R2, R6 and R9, `PROGRAMMING_GUIDE.md`, `RULE_LANGUAGE.md`, `README.md`.
 - Depends on `add-depth-meter`, which must breed scouts, watch posts and sentries to
-  judge it.
+  judge it. It is built on a branch and merged only if the readings say so.

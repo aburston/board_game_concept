@@ -44,7 +44,7 @@ player builds a final army from.
   | The flag is on the middle square of the back row | It stands somewhere else from level to level: a corner, a side, behind its own lines |
   | Its sides are open | It is closed in, so that the way to it is the way the level teaches |
   | Most opponents wait | From Command 7 on, part of every opponent comes for the player's flag, soon enough to take one left alone |
-  | A defender answers only what strikes it | Defenders answer what their army knows: an alarm from their headquarters, and what they see if `let-units-see` is adopted |
+  | A defender answers only what strikes it | Defenders answer what their army knows: an alarm from their headquarters, and what its watch posts see if `let-units-see` is adopted |
 
 - **The last four opponents may be outspent.** The opponents of Freeplay 13 to 16 may
   cost up to a quarter more than the player is given: 400 points against 320. Every
