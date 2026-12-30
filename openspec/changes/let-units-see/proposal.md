@@ -8,9 +8,9 @@ while it is set up. Defence suffers most: a guard cannot answer an attacker it h
 touched, which is how an army that walks round the walls takes a flag unopposed.
 
 Skill in this game lives in the programs, and a program can only be clever about what it
-can see. In two rough leagues the game was fair and wide, and armies bred for longer
-were only a little better against armies they had never met (see `add-depth-meter`).
-Letting units see is the one change aimed at that slope.
+can see. In two rough leagues the game was fair and wide, and its ladder was short: at
+best, armies bred for longer beat earlier ones they had never met two times in three
+(see `add-depth-meter`). Letting units see is the one change aimed at that slope.
 
 ## What Changes
 
