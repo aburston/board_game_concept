@@ -201,7 +201,18 @@ not know how it is drawn.
   of Hacker, with types of its own, so that two of the same name do not meet.
   Those are kept under `hacker`, begun from the level before's by `_begun` when
   a level is first opened, with each program's text as it was typed; `trial` fights a
-  formation of a level and keeps nothing, for `matches/basics.py`. `Campaign` reads and changes the account's document through a
+  formation of a level and keeps nothing, for `matches/basics.py`. `duel`
+  fights two armies against each other, one in each seat at one budget, and
+  keeps nothing either, for `matches/depth.py`: an army is written as a
+  level's reference is, in cards or with the text of a program in C, and
+  `army_setup` makes of it what a seat fields. The answer is the seat that
+  won, or none, and the turn. `pairing` is two such fights, each army once in
+  either seat, and `pairing_won` the rule for who won it: an army that won
+  both, or one where the other had no winner. `refusal` says why an army
+  could not be fielded, by fielding it alone and committing it, so that the
+  words are the game's own; a program that cannot fit its type's compute is
+  refused besides, which the game would run and stop half way. None of the
+  three reads or writes the campaign's document. `Campaign` reads and changes the account's document through a
   `CampaignStore`, holding it for the whole of each change. The army is held
   to what any type is held to by building the type, as `define_type` does,
   and to what the campaign sets: one more type for each step won, and only
@@ -538,6 +549,15 @@ pytest
   all but ticks, won by its shipped solution and by its step's cards brought in,
   what opens what, the types a level keeps, a text kept as typed, and a program
   that does not compile not fought.
+- `tests/test_depth_meter.py` - the depth meter, `matches/depth.py`: two
+  armies fought by the game and by nothing else, an army the game refuses
+  fought by nobody, a pairing as two fights; the league and its figures
+  worked by hand and then read on made-up games whose depth is known, in
+  `tests/made_up_games.py`; a thousand fresh armies and a thousand changes
+  of one, each accepted by the game; a small reading of the game from the
+  command line, the same from the same seeds on any number of workers; and
+  the folder it leaves. `pytest -m slow tests/test_depth_meter.py` plays a
+  pairing of bred armies through the real roles.
 - `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule
   language: the vocabulary as the published table, every refusal, the C a
   list becomes and that both compilers take it, what each condition and

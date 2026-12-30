@@ -958,6 +958,85 @@ is: the share of two hundred formations, drawn from what the level allows, that
 win it. `tests/test_campaign_basics.py` holds the shares it answers and that each
 is less than the last.
 
+## Measuring how deep the game is
+
+`python matches/depth.py` takes a **reading** of how deep the game is:
+whether a better army beats a worse one, and a better one still beats that,
+for as far as breeding can climb. Armies made of cards are bred at equal
+points in runs that never meet. In each generation of a run new armies -
+changed copies of its newest champions, and fresh ones - fight its champions
+old and new, and the best of them becomes the next champion. Then champions
+of every run fight a round robin, every pairing once from either seat, and
+the figures are counted from that alone. A fight is `Campaign.duel` in
+`service/campaign.py`, which fields two armies written as a level's reference
+army is and resolves the game by the calls a campaign fight makes: the meter
+decides no result, and changes nothing of the game.
+
+```
+python matches/depth.py                    # a usual reading: 4 runs of 63 generations,
+                                           # most of an hour on four cores
+python matches/depth.py --seeds 5 6 7 8    # the same again from other seeds
+python matches/depth.py --size small --out /tmp/reading    # seconds, to see the shape of one
+python matches/depth.py --size small --out /tmp/entered --enter src/board_game_concept/campaign/doctrines/lancers.yaml
+```
+
+A reading prints five figures, each with the counts it comes from:
+
+  * **Fair** - how many pairings changed their winner with the seat. Near
+    none is a game where it does not matter who sits where.
+  * **Decided** - how many fights had a winner. The rest were drawn, or
+    stopped undecided.
+  * **Tiers** - the ladder. Champions are sorted into bands by how long
+    their run had been bred - generation 1, then 2 to 3, 4 to 7, each twice
+    as long as the last - and a tier is a band that wins twice for every
+    once it loses against the tier below, counting only armies of runs it
+    never met, and only where twenty such pairings have a winner. More
+    tiers is a deeper game, and a usual reading can find five. Every band
+    against every earlier one is printed as well, so that a slope too gentle
+    to make a tier can still be seen.
+  * **Counters** - the width. Of the threes of champions in which every
+    pairing has a winner, how many beat each other in a circle: among all
+    the champions, and among those of the last band alone. Circles in the
+    last band are styles that beat each other at the top. Circles only
+    among the early bands are a game with one best way to play.
+  * **The best all-rounder and the mix** - the army with the best record
+    of the round robin, and a mix of armies, each with a share, that no
+    army wins against more often than it loses. One army holding the whole
+    mix is a cookie cutter; many armies with small shares is a game with no
+    one answer.
+
+Breeding is a weak player, so a reading is the least depth the game has and
+never the most. What it is for is setting two sets of rules side by side.
+The seeds choose which armies are tried and nothing within a fight, so the
+same seeds and size give the same reading on any machine and any number of
+cores, and a reading taken before a rule change and one taken after differ
+by the rule alone. A change is judged on a second reading, from seeds it was
+not tuned with.
+
+A reading writes a folder - `matches/depth/<size>-<seeds>` unless `--out`
+names another - with `reading.yaml`, which holds the commit, the board, the
+budget, the seeds, the size and every figure; `armies/`, every army of the
+round robin as a file, written as a level's reference army is; and
+`results.csv`, every fight of the round robin. An army file can be entered
+in another reading with `--enter`, and so can one of your own, in cards or
+with programs in C named as a doctrine names them. It fights the round robin
+and is listed with its record and its place among the champions, in no band
+and counting toward no tier. To watch two armies of a reading fight through
+the real roles, write them out as doctrines and hand them to the arena:
+
+```
+python matches/depth.py --doctrine /tmp/reading/armies/r1g3.yaml /tmp/reading/armies/r2g3.yaml --out /tmp/reading/doctrines
+python matches/arena.py --game 901 --p1 /tmp/reading/doctrines/r1g3.yaml --p2 /tmp/reading/doctrines/r2g3.yaml
+```
+
+The first reading of the game is written up in `matches/RESULTS-DEPTH.md`,
+with its folder beside it under `matches/depth/`. `tests/test_depth_meter.py`
+holds the league and its figures to made-up games whose depth is known - one
+that is all ladder, one that is all counters and one that is both - before
+they are trusted with this one, and `pytest -m slow tests/test_depth_meter.py`
+plays a pairing of bred armies through the real roles and checks that it
+ends as the reading said.
+
 # Console scripts
 
 Installing the package puts one command on your path per role:

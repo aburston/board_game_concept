@@ -1065,6 +1065,102 @@ def priced(design, rules, unlocked=None, field=rule_program.NOBODY):
         raise GameError(str(error)) from error
 
 
+# ------------------------------------------- one army against another
+
+# the armies of a pairing, as `pairing_won` and `Campaign.pairing` name them
+FIRST, SECOND = 0, 1
+
+
+def _written_unit(unit, seat):
+    """A unit of an army as it is written, on its square in a seat."""
+    try:
+        type_name, name, x, depth = unit
+        return {'type': str(type_name), 'name': str(name), 'x': int(x),
+                'y': _depth_row(seat, int(depth))}
+    except (TypeError, ValueError) as error:
+        raise GameError('a unit is written as its type, its name, its column '
+                        'and its depth from its own edge') from error
+
+
+@functools.lru_cache(maxsize=1024)
+def _dearest_turn(program):
+    """The most one turn of a program in C can cost, or None for a program
+    that loops, which has no dearest way through it."""
+    code = compile_program(program).program.code
+    if any(item.op in ('branch', '0branch') and item.arg <= at
+           for at, item in enumerate(code)):
+        return None
+    return rule_program.most_a_turn_can_cost(program)
+
+
+def _written_type(design):
+    """A type of an army as it is written: its design, and its rules in
+    their one stored form or the text of its program in C."""
+    held = _design(dict(design, compute=design.get('compute', 0)))
+    if design.get('sprite'):
+        held['sprite'] = design['sprite']
+    if design.get('program'):
+        return dict(held, rules=[], program=_checked_text(design['program']))
+    try:
+        return dict(held, rules=rule_program.normalise(design.get('rules')))
+    except rule_program.RuleError as error:
+        raise GameError(f"{held['name']}: {error}") from error
+
+
+def army_setup(written, seat):
+    """What an army fields in a seat, as plain data. The army is written as
+    a level's reference is: `types`, each a name, a symbol, its statistics
+    and its `rules`, or in their place the text of a `program` in C; `units`,
+    each `[type, name, column, depth]` with the depth counted from the seat's
+    own edge; and `flag`, the carrier.
+
+    Two things are refused here, naming the type: rules the vocabulary does
+    not hold, and a program that can cost more than its type's compute buys,
+    which the game would run and stop half way through a turn. A program in C
+    that loops has no dearest turn to be held to, and is left to the game,
+    which stops it at its cap. Whatever else is wrong with an army is the
+    game's to refuse when it is fielded.
+    """
+    units = [_written_unit(unit, seat) for unit in written.get('units') or []]
+    types = [_written_type(design) for design in written.get('types') or []]
+    named = {held['name'] for held in types}
+    standing = [unit for unit in units if unit['type'] in named]
+    setup = []
+    for held in types:
+        design = {key: value for key, value in held.items() if key != 'rules'}
+        thinks = held['compute'] > 0
+        try:
+            if 'program' not in held and (thinks or held['rules']):
+                design['program'] = rule_program.generate(
+                    held, held['rules'],
+                    field_for(held['name'], types, standing)).source
+            most = (_dearest_turn(design['program'])
+                    if thinks and 'program' in design else None)
+        except ProgramError as error:
+            raise GameError(f"{held['name']}: the program is refused at "
+                            f"{error}") from error
+        if most is not None and most > cap(held['compute']):
+            raise GameError(
+                f"{held['name']}: a turn of its program can cost {most} "
+                f"ticks, and compute {held['compute']} buys "
+                f"{cap(held['compute'])}")
+        setup.append(design)
+    return {'types': setup, 'units': units, 'flag': written.get('flag')}
+
+
+def pairing_won(first, second):
+    """Who won a pairing, and whether its two fights agreed. A pairing is
+    two fights, each army once in either seat, and `first` and `second` say
+    which army won each: `FIRST`, `SECOND` or None for a fight nobody won.
+
+    It is won by an army that won both, or that won one where the other had
+    no winner. Where each won one, nobody won it. The fights agree where
+    both ended for the same army, or both for neither.
+    """
+    winners = {first, second} - {None}
+    return (winners.pop() if len(winners) == 1 else None), first == second
+
+
 # -------------------------------------------------------------- a campaign
 
 def _fresh():
@@ -2439,10 +2535,9 @@ class Campaign:
         return {'types': types, 'units': copy.deepcopy(formation['units']),
                 'flag': formation['flag']}, fought
 
-    def _resolve(self, fight, budget, setups):
-        """Make a two-seat game on the default board, field a setup in each
-        seat, commit them and resolve the game to its end. Every step is a
-        call a person's commands make."""
+    def _set_up(self, fight, budget):
+        """Make a two-seat game on the default board, with this budget a
+        seat and nothing fielded yet."""
         self._played.remove_fight(self.account_id, fight)
         repository = self._repository(fight)
         repository.ensure()
@@ -2455,11 +2550,21 @@ class Campaign:
                                                         budget=budget))
         if not server.serverSave():
             raise GameError('the fight could not be set up')
+
+    def _commit(self, fight, seat, setup):
+        """Field a setup in a seat of a game that is set up, and commit it."""
+        session = Game(self._repository(fight), seat)
+        session.load()
+        field(session, setup)
+        session.clientSave()
+
+    def _resolve(self, fight, budget, setups):
+        """Make a two-seat game on the default board, field a setup in each
+        seat, commit them and resolve the game to its end. Every step is a
+        call a person's commands make."""
+        self._set_up(fight, budget)
         for seat in SEATS:
-            session = Game(self._repository(fight), seat)
-            session.load()
-            field(session, setups[seat])
-            session.clientSave()
+            self._commit(fight, seat, setups[seat])
         # resolution reports the orders it refuses on the standard error,
         # which is a person at a terminal's to read and a server's log's to
         # be spared
@@ -2553,6 +2658,73 @@ class Campaign:
                 document, challenge, formation, 'trial')
             self._played.remove_fight(self.account_id, 'trial')
             return score
+
+    # --- one army against another
+
+    @contextlib.contextmanager
+    def _measuring(self, fight):
+        """Hold the account while a game named `fight` is made and looked
+        at, and delete the game whatever came of it. The campaign's document
+        is not written, and none is begun."""
+        with self.store.held(self.account_id):
+            self._find()
+            try:
+                yield
+            finally:
+                self._played.remove_fight(self.account_id, fight)
+
+    def duel(self, armies, budget=Player.DEFAULT_BUDGET):
+        """Fight two armies against each other and keep nothing of it.
+
+        `armies` is the army of each seat, written as a level's reference is
+        - see `army_setup` - and `budget` what each of them may spend. The
+        answer is the seat that won, or None for a fight that was drawn or
+        stopped undecided, whether it was decided, and the turn it ended on.
+
+        An army the game would refuse is refused in the game's own words,
+        and one whose program does not fit its compute as `army_setup` says;
+        then nothing is fought. For measuring the game, and no level of it.
+        """
+        setups = {seat: army_setup(armies[seat], seat) for seat in SEATS}
+        with self._measuring('duel'):
+            repository = self._resolve('duel', budget, setups)
+            outcome = (repository.read_progress() or {}).get('outcome') or {}
+        decided = bool(outcome.get('decided', True))
+        return {'winner': outcome.get('winner') if decided else None,
+                'decided': decided, 'turn': int(outcome.get('turn') or 0)}
+
+    def pairing(self, first, second, budget=Player.DEFAULT_BUDGET):
+        """Fight two armies twice, each once in either seat, and keep
+        nothing: which of them won the pairing - `FIRST`, `SECOND` or None -
+        whether the two fights agreed, as `pairing_won` has it, and of each
+        fight which army won it, on what turn, and the seat `first` had."""
+        fights = []
+        for seat in SEATS:
+            other = next(each for each in SEATS if each != seat)
+            fought = self.duel({seat: first, other: second}, budget)
+            fights.append({
+                'seat': seat, 'turn': fought['turn'],
+                'winner': {seat: FIRST, other: SECOND}.get(fought['winner'])})
+        winner, agreed = pairing_won(*(each['winner'] for each in fights))
+        return {'winner': winner, 'agreed': agreed, 'fights': fights}
+
+    def refusal(self, written, budget=Player.DEFAULT_BUDGET):
+        """Why an army could not be fielded, or None for one that can.
+
+        The army is fielded alone in the player's seat of a two-seat game and
+        its setup committed, by the calls a person's commands make, so that
+        what is refused is what the game refuses and the words are its own;
+        and its programs are held to their compute as `army_setup` says.
+        Nothing is fought and nothing kept.
+        """
+        try:
+            setup = army_setup(written, PLAYER_SEAT)
+            with self._measuring('duel'):
+                self._set_up('duel', budget)
+                self._commit('duel', PLAYER_SEAT, setup)
+        except GameError as refused:
+            return str(refused)
+        return None
 
     def fight(self, key):
         """Fight a step with its formation as it stands.
