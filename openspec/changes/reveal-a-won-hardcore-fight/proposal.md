@@ -13,27 +13,32 @@ armies, every turn, with the music.
 
 ## What Changes
 
-- **A won fight of a hardcore save may be watched whole.** The kept fight has a switch
-  between what the army knew and the whole board, as an ordinary save has. The whole
-  board shows every unit of both sides on every turn.
-- **A lost fight stays hidden.** It is studied as the army knew it, as now.
-- **A level is marked as won blind** where its first win came before its whole board was
-  ever shown, and keeps the mark.
+- **Once a level of a hardcore save is won, its fights may be watched whole.** Its kept
+  fights - the win that opened it and the latest - have a switch between what the army
+  knew and the whole board, as an ordinary save has. The whole board shows every unit of
+  both sides on every turn, and tells what both sides did.
+- **Until then they stay hidden.** A fight of a level not yet won is studied as the
+  army knew it, as now, and a client that asks for more is answered with that.
+- **A fight is always shown first as the army knew it.** The switch is offered when a
+  fight is studied, and not while it is first played, so nothing gives away how it ends.
 - **Before a fight nothing changes.** The opponent's half is drawn as unknown but for
   the flag, for a level already won as for any other.
 - **How the enemy thinks is never shown**, as in every save.
-- What is hidden is still not sent: the whole board of a fight is answered only for a
-  fight that was won.
+- What is hidden is still not sent: the whole board of a fight is in no answer until
+  its level is won.
 
 ### Choices made
 
-- **Only after a win.** The other way is to show every fight whole once it is over, and
-  hide only the briefing and the fight as it plays. That is simpler, and it turns a
-  loss into a look at the answer: fight once to see the enemy, then build against it.
-  This proposal keeps a loss blind. The other way is a small change to it if wanted.
-- **Later stars are earned with the board known.** Once a level's won fight has been
-  watched, a better score on it is no longer blind. The mark for a blind win is what
-  records that the level was beaten the hard way.
+- **Only once the level is won.** The other way is to show every fight whole once it
+  is over, and hide only the briefing and the fight as it plays. That is simpler, and
+  it turns a loss into a look at the answer: fight once to see the enemy, then build
+  against it. This proposal keeps a level blind until it is beaten. The other way is a
+  small change to it if wanted.
+- **The level, and not the fight.** Once a level is won, a later loss on it may be
+  watched whole too. The opponent has been seen by then, and hiding it again would
+  protect nothing.
+- **Later stars are earned with the board known.** A better score on a level whose win
+  has been watched is no longer blind. The first win always is.
 
 ### Not included
 
@@ -49,17 +54,17 @@ None.
 
 ### Modified Capabilities
 
-- `campaign-hardcore`: a kept fight that was won may be shown whole; a lost one stays as the army knew it; a level won before its board was shown is marked
-- `campaign-progress`: a kept fight of a hardcore save shows the whole board where it was won and that is asked for
-- `visibility`: the exception for a hardcore fight is for one not won
-- `web-interface`: the switch on a won fight, and the mark on a level
+- `campaign-hardcore`: the kept fights of a level that has been won may be shown whole; those of a level not yet won stay as the army knew them
+- `campaign-progress`: a kept fight says whether it may be read whole, and in a hardcore save is read whole only where its level is won and that is asked for
+- `visibility`: a hardcore fight stops being an exception to the whole board once its level is won
+- `web-interface`: the switch on the fights of a won level
 
 ## Impact
 
-- `service/campaign.py`: which view a kept turn answers with, and the mark kept with a
-  level's wins. `service/replay.py` is used as it is.
-- `level.js`, `turns.js`, `board.js`: the switch and the mark. The Android app has it
-  with no work of its own.
-- A save from before this change: its won fights may be watched whole, and a level won
-  in it is marked as won blind, since nothing was ever shown.
+- `service/campaign.py`: which view a kept turn answers with, and whether a kept fight
+  says it may be watched whole. `service/replay.py` is used as it is.
+- `http/campaign_routes.py`: a kept turn may be asked for whole.
+- `level.js`, `turns.js`: the switch. The Android app has it with no work of its own.
+- A save from before this change: the fights of its won levels may be watched whole.
+  Nothing is stored that was not.
 - Nothing in `domain/`: no rule, program or result.

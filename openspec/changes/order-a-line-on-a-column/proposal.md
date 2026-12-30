@@ -49,10 +49,11 @@ None.
 ## Impact
 
 - `domain/rule_program.py`: the order, its number in a message, and the C `do as I was
-  told` becomes for it. A program that gives no such order becomes the C it became
-  before.
+  told` becomes for it. Every program of a formation in which no card orders a column
+  becomes the C it became before.
 - `service/orders.py`: the order read back in words when a fight is studied.
-- `art/rules/order_column.svg`, new, and the card editor's choice of orders.
+- `art/rules/order_column.svg` and the sprite `order_column`, new. The card editor
+  offers the order by the table it already reads.
 - `GAME_RULES.md`, `RULE_LANGUAGE.md`.
 - `tests/test_command_cards.py`, `tests/test_campaign_command.py`.
 - No level's opponent, solution or targets change, and no save.
