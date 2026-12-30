@@ -38,9 +38,9 @@ and not by a feeling.
   round robin and placed among the champions, so a person's own army can be measured.
 - **The same seeds give the same reading.** The seed is the measuring's alone: nothing
   in a fight is left to chance, as now.
-- **The meter is proven on games whose depth is known.** Two made-up games are measured
-  by the tests: one where the higher number wins, which is all ladder, and rock, paper,
-  scissors, which is all counters. The meter has to tell them apart.
+- **The meter is proven on games whose depth is known.** Three made-up games are measured
+  by the tests: one where the higher number wins, which is all ladder; rock, paper,
+  scissors, which is all counters; and one with both. The meter has to read each as it is.
 - **A first reading is written up** as `matches/RESULTS-DEPTH.md`, under today's rules.
   It is what later changes are measured against.
 
