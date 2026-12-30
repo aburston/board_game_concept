@@ -1422,32 +1422,56 @@ def test_every_army_of_the_round_robin_is_written_as_a_file(taken, small):
             f'of run {entry.run}, from seed {entry.run}\n# ')
 
 
-def test_every_result_of_the_round_robin_is_written(taken):
-    with open(taken.folder / 'results.csv', encoding='utf-8',
-              newline='') as file:
+def results_of(folder):
+    """Every fight a reading's folder holds: the army in the first seat,
+    the army in the second, the winner or nothing, and the turn."""
+    with open(folder / 'results.csv', encoding='utf-8', newline='') as file:
         head, *rows = list(csv.reader(file))
     assert head == ['first seat', 'second seat', 'winner', 'turn']
-    names = [held['name'] for held in taken.told['records']]
-    # every army against every other, once from either seat
+    return rows
+
+
+def counted_again(folder, told):
+    """Hold what a folder's `reading.yaml` says to its `results.csv`: every
+    army fought every other once from either seat, and Decided, Fair and
+    each army's record are what those fights come to."""
+    rows = results_of(folder)
+    names = [held['name'] for held in told['records']]
     assert sorted((first, second) for first, second, _, _ in rows) == sorted(
         itertools.permutations(names, 2))
     fights = {(first, second): winner for first, second, winner, _ in rows}
     for first, second, winner, turn in rows:
         assert winner in ('', first, second) and int(turn) >= 1
-    assert sum(bool(winner) for winner in fights.values()) == taken.told[
+    assert len(rows) == told['decided']['fights'] == told['fights'][
+        'round robin']
+    assert sum(bool(winner) for winner in fights.values()) == told[
         'decided']['had a winner']
-    # and they are what the records and Fair are counted from
-    won = collections.Counter()
-    changed = 0
+    won, lost = collections.Counter(), collections.Counter()
+    changed_with_the_seat = 0
     for one, other in itertools.combinations(names, 2):
         there, back = fights[one, other], fights[other, one]
         winners = {there, back} - {''}
-        changed += there != back
+        changed_with_the_seat += there != back
         if len(winners) == 1:
-            won[winners.pop()] += 1
-    assert changed == taken.told['fair']['changed with the seat']
-    assert [won[held['name']] for held in taken.told['records']] == [
-        held['won'] for held in taken.told['records']]
+            winner = winners.pop()
+            won[winner] += 1
+            lost[other if winner == one else one] += 1
+    assert told['fair'] == {'changed with the seat': changed_with_the_seat,
+                            'pairings': len(names) * (len(names) - 1) // 2}
+    assert [(won[held['name']], lost[held['name']])
+            for held in told['records']] == [
+        (held['won'], held['lost']) for held in told['records']]
+    best = told['best']
+    assert (best['won'], best['lost']) == (won[best['name']],
+                                           lost[best['name']])
+    return rows
+
+
+def test_every_result_of_the_round_robin_is_written(taken):
+    """One row a fight: who sat where, who won and on which turn. They are
+    what Decided, Fair and every record are counted from."""
+    rows = counted_again(taken.folder, taken.told)
+    assert len(rows) == 7 * 6
 
 
 def test_an_army_in_c_is_placed_and_the_tiers_are_as_without_it(
@@ -1737,3 +1761,168 @@ def test_a_budget_given_to_the_command_is_what_every_army_has(
     assert len(armies) == 6
     for army in armies:
         assert spent(army, 100) and depth.cost(army) > 60
+
+
+def test_a_reading_names_the_game_as_it_was_before_its_first_fight(
+        monkeypatch, capsys):
+    """A reading takes most of an hour, and what it measured is the game as
+    it was when it began."""
+    asked = []
+    monkeypatch.setattr(depth, 'commit', lambda: (
+        asked.append('the commit') or ('f' * 40, False)))
+
+    def take(*_args, **_kwargs):
+        asked.append('the reading')
+        raise ValueError('no reading is taken here')
+    monkeypatch.setattr(depth, 'take', take)
+    assert depth.main(['--size', 'small']) == 2
+    assert asked == ['the commit', 'the reading']
+    assert 'no reading is taken here' in capsys.readouterr().err
+
+
+def test_a_reading_is_written_to_a_folder_named_for_what_it_is_of():
+    kept = ROOT / 'matches' / 'depth'
+    assert depth.folder_of('usual', [1, 2, 3, 4]) == kept / 'usual-1-2-3-4'
+    assert depth.folder_of('small', [8, 9], 100) == kept / 'small-8-9-at-100'
+    assert depth.folder_of('usual', [1, 2, 3, 4], depth.BUDGET, [
+        'lancers']) == kept / 'usual-1-2-3-4-with-lancers'
+    assert depth.folder_of('usual', [5, 6], 200, ['a', 'b', 'c']) == (
+        kept / 'usual-5-6-at-200-with-a-b-c')
+    assert depth.folder_of('usual', [5, 6], 320, list('abcd')) == (
+        kept / 'usual-5-6-with-4-entered')
+
+
+def test_a_reading_with_an_army_entered_is_not_written_over_the_one_without(
+        small, monkeypatch, capsys):
+    """Unless it is said where, a reading with an army entered has a folder
+    of its own: the one the write-up is of is left as it is."""
+    written = []
+    monkeypatch.setattr(depth, 'take', lambda *_args, **_kwargs: small)
+    monkeypatch.setattr(depth, 'write', lambda _reading, _terms, folder: (
+        written.append(folder) or folder))
+    assert depth.main(['--size', 'small']) == 0
+    assert depth.main(['--size', 'small', '--enter', str(LANCERS)]) == 0
+    assert depth.main(['--size', 'small', '--enter', str(LANCERS),
+                       '--out', 'elsewhere']) == 0
+    kept = ROOT / 'matches' / 'depth'
+    assert written == [kept / 'small-1-2', kept / 'small-1-2-with-lancers',
+                       'elsewhere']
+    assert 'Written to' in capsys.readouterr().out
+
+
+# --------------------------------------------- the readings that are kept
+
+WRITE_UP = ROOT / 'matches' / 'RESULTS-DEPTH.md'
+# the readings it is of, each kept beside it and named for its seeds
+KEPT = {seeds: ROOT / 'matches' / 'depth' / '-'.join(['usual', *map(str, seeds)])
+        for seeds in ((1, 2, 3, 4), (5, 6, 7, 8))}
+# what a write-up says at its head once the rules it was taken under have
+# changed
+SUPERSEDED = 'Taken under superseded rules.'
+
+
+def kept(seeds):
+    return yaml.safe_load(
+        (KEPT[seeds] / 'reading.yaml').read_text(encoding='utf-8'))
+
+
+def write_up():
+    return WRITE_UP.read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('seeds', KEPT)
+def test_the_write_up_says_at_its_head_what_it_was_taken_under(seeds):
+    """Down to its second heading: the commit, the board, the budget, the
+    seeds and the sizes, as the folders beside it have them."""
+    told = kept(seeds)
+    title, measured = write_up().split('\n## ')[:2]
+    assert title.startswith('# ')
+    assert measured.startswith('What was measured')
+    assert told['uncommitted'] is False
+    assert f"`{told['commit'][:7]}`" in measured
+    assert told['board'] == [8, 8] and '8 x 8' in measured
+    assert told['budget'] == 320 and '320 points' in measured
+    assert tuple(told['seeds']) == seeds
+    assert ', '.join(map(str, seeds)) in measured
+    assert told['size'] == {'name': 'usual', 'runs': 4, 'generations': 63,
+                            'new': 16}
+    assert '4 runs of 63 generations of 16 new armies' in measured
+    assert f"breeding {told['breeding']}" in measured
+    assert f"{told['fights']['all']:,}" in measured
+    assert f'matches/depth/{KEPT[seeds].name}' in measured
+
+
+@pytest.mark.parametrize('seeds', KEPT)
+def test_what_the_write_up_says_is_in_the_folder_kept_beside_it(seeds):
+    """The figures it gives are the folder's, the folder's are what its
+    results come to, and every army it names has its file there."""
+    text, told, folder = write_up(), kept(seeds), KEPT[seeds]
+    rows = counted_again(folder, told)
+    assert len(rows) == 100 * 99
+    fair, decided, ladder = told['fair'], told['decided'], told['tiers']
+    everyone = told['counters']['all champions']
+    last = told['counters']['the last band']
+    best = told['best']
+    for said in (
+            f"{fair['changed with the seat']:,} of {fair['pairings']:,}",
+            f"{decided['had a winner']:,} of {decided['fights']:,}",
+            f"{ladder['found']} of {ladder['most']}",
+            f"{everyone['circular']:,} of {everyone['threes']:,}",
+            f"{last['circular']:,} of {last['threes']:,}",
+            f"`{best['name']}`",
+            f"won {best['won']} and lost {best['lost']}"):
+        assert said in text, said
+    # the best all-rounder: its file, and each of its 198 fights
+    assert (folder / 'armies' / f"{best['name']}.yaml").exists()
+    assert sum(best['name'] in row[:2] for row in rows) == 198
+    # every army the write-up names, and every army of the mix
+    named = set(re.findall(r'`(r[1-4]g[0-9]{2})`', text))
+    assert named >= {held['name'] for held in told['mix']['shares']
+                     if held['share'] >= 0.02}
+    files = {path.stem for path in (folder / 'armies').glob('*.yaml')}
+    assert named <= files == {held['name'] for held in told['records']}
+    assert len(files) == 100
+
+
+@pytest.mark.parametrize('seeds', KEPT)
+def test_the_write_up_is_of_todays_rules_or_says_that_it_is_not(
+        seeds, tmp_path):
+    """A write-up taken under rules that have since changed says so at its
+    head. This one is held to that: every army it kept is asked of the game
+    and some of its fights are fought again, and while the armies are
+    accepted and the fights end as they did, it need say nothing."""
+    if SUPERSEDED in write_up().split('\n## ')[0]:
+        return
+    since = (f'the rules have changed since {WRITE_UP.name} was taken, and '
+             f'it must say so at its head with "{SUPERSEDED}"')
+    game = depth.Cards(tmp_path)
+    army = {path.stem: depth.load_army(path)
+            for path in (KEPT[seeds] / 'armies').glob('*.yaml')}
+    for name, held in sorted(army.items()):
+        assert game.refusal(held) is None, f'{name} is refused: {since}'
+        assert spent(held), f'{name} has points to spend: {since}'
+    for first, second, winner, turn in results_of(KEPT[seeds])[::707]:
+        won, on = game.fight(army[first], army[second])
+        assert (('' if won is None else (first, second)[won]), on) == (
+            winner, int(turn)), (
+            f'{first} against {second} no longer ends as it did: {since}')
+
+
+# ------------------------------------------ what the coverage says of it
+
+def test_every_test_the_coverage_names_for_the_meter_is_one_there_is():
+    """`SPEC_COVERAGE.md` names the tests that hold each requirement of
+    `depth-meter`. Each is a test of this file, and no requirement is left
+    without one."""
+    text = (ROOT / 'SPEC_COVERAGE.md').read_text(encoding='utf-8')
+    part = text.split('## How deep the game is, is measured')[1].split(
+        '\n## ')[0]
+    rows = [line for line in part.splitlines()
+            if line.startswith('| `depth-meter` — ')]
+    assert len(rows) == 14
+    with open(__file__, encoding='utf-8') as file:
+        here = set(re.findall(r'^def (test_[a-z0-9_]+)\(', file.read(), re.M))
+    for row in rows:
+        named = re.findall(r'`(test_[a-z0-9_]+)`', row)
+        assert named, row
+        assert set(named) <= here, sorted(set(named) - here)

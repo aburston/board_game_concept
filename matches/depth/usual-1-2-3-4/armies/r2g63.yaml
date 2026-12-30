@@ -1,0 +1,72 @@
+# r2g63: the champion of generation 63 of run 2, from seed 2
+# 8 Lance 1/8/10/7, 2 Turret 3/10/10/0, 2 Post 4/1/12/3, 1 Explorer 0/5/3/3, 1 Warden 2/2/7/1; the flag on turret2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 1
+  health: 8
+  energy: 10
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 3
+  health: 10
+  energy: 10
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 1
+  energy: 12
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Explorer
+  symbol: e
+  attack: 0
+  health: 5
+  energy: 3
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 2
+  health: 2
+  energy: 7
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Lance, lance1, 1, 3]
+- [Turret, turret1, 2, 3]
+- [Post, post1, 5, 2]
+- [Turret, turret2, 1, 2]
+- [Lance, lance2, 3, 2]
+- [Lance, lance3, 0, 3]
+- [Lance, lance4, 2, 1]
+- [Lance, lance6, 0, 0]
+- [Lance, lance7, 4, 2]
+- [Lance, lance8, 0, 2]
+- [Lance, lance9, 5, 0]
+- [Post, post2, 6, 0]
+- [Explorer, explorer2, 6, 3]
+- [Warden, warden1, 7, 1]
+flag: turret2

@@ -1,0 +1,53 @@
+# r4g57: the champion of generation 57 of run 4, from seed 8
+# 3 Lance 10/7/18/7, 6 Wall 0/7/0/0, 6 Hunter 5/3/14/3; the flag on wall2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 18
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 7
+  energy: 0
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 3
+  energy: 14
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 4, 3]
+- [Wall, wall1, 6, 1]
+- [Wall, wall2, 1, 0]
+- [Lance, lance2, 0, 0]
+- [Hunter, hunter2, 6, 0]
+- [Hunter, hunter3, 6, 3]
+- [Lance, lance3, 2, 1]
+- [Hunter, hunter4, 1, 2]
+- [Hunter, hunter5, 4, 1]
+- [Hunter, hunter6, 3, 1]
+- [Wall, wall4, 4, 2]
+- [Wall, wall3, 0, 2]
+- [Wall, wall5, 1, 1]
+- [Wall, wall6, 7, 2]
+- [Hunter, hunter1, 5, 1]
+flag: wall2

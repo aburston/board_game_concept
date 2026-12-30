@@ -41,6 +41,7 @@ source of truth for intended behaviour.
 | `program-language` | The language a program is written in: a subset of C against the header `unit.h`, what it accepts and refuses when a program is set, values as cells with C's meaning, globals that persist, functions that never recurse, structs, arrays and pointers in memory, the builtins as the functions of `unit.h`, the price of every source line and the cost table, the machine code on request, and a halt traced at the source line |
 | `program-preprocessor` | The C preprocessor a program passes through first: `#define` and `#undef`, object-like and function-like macros with `##`, the conditionals, `#error`, `#include` of the built-in headers only, bounded expansion, and that every refusal, listing and `__LINE__` speaks of the source line |
 | `android-app` | The game as an installable Android app: what is in the file and what is not, whose it is, where it keeps things, what it may reach, the notices it carries, and the one address it is published at |
+| `depth-meter` | How deep the game is, measured the same way every time: armies bred against each other at equal points, the fights between them, the five figures a reading gives, and what makes a reading one that can be trusted and set beside another |
 
 Validate them with:
 
@@ -364,6 +365,37 @@ which is what the lobby does. The harness creates its game through that same
 call rather than typing `set board 8 8`, so that it restates no default. That
 the two ways of starting a game differ in this is recorded under **Known
 divergences** as number 31.
+
+## How deep the game is, is measured
+
+The `add-depth-meter` change added `matches/depth.py`, which breeds armies of
+cards at equal points, fights them with the game's own rules and prints five
+figures, as the `depth-meter` capability. Every test named here is in
+`tests/test_depth_meter.py`, on both backends.
+
+| Requirement | Held by |
+|---|---|
+| `depth-meter` — A Reading Is Taken By One Command On The Game's Defaults | `test_a_reading_is_taken_by_one_command`, a small reading taken from the command line; `test_the_command_says_what_it_takes`, for what `--help` names and that nothing said is the usual size at the default budget; `test_a_budget_given_to_the_command_is_what_every_army_has`; `test_a_reading_leaves_the_game_as_it_was`, for every file under `src/` and for where the game keeps its games |
+| `depth-meter` — An Army Of A Reading Is One The Game Accepts | `test_every_fresh_army_is_one_the_game_accepts` and `test_every_changed_army_is_one_the_game_accepts`, a thousand of each asked of the game; `test_a_change_that_costs_too_much_is_not_fought_as_it_is`; `test_an_entrant_the_game_refuses_stops_the_reading`; and for the game's own words, `test_an_army_over_budget_is_refused_in_the_games_words`, `test_a_unit_outside_its_half_is_refused_in_the_games_words`, `test_an_army_with_no_flag_is_refused_in_the_games_words`, `test_a_statistic_out_of_range_is_refused_in_the_games_words`, `test_a_program_that_does_not_fit_its_compute_is_refused` and `test_a_refused_army_is_fought_by_nobody_and_nothing_is_kept` |
+| `depth-meter` — Breeding Reaches Every Kind Of Army The Cards Allow | `test_fresh_armies_are_of_every_kind_the_meter_names` and `test_fresh_armies_begin_from_the_stock_types`, over a thousand fresh armies; `test_every_card_of_the_vocabulary_has_been_held`, `test_every_kind_of_change_has_been_made` and `test_changes_reach_what_a_fresh_army_never_is`, over one army changed a thousand times |
+| `depth-meter` — A Fight Is The Game's | `test_a_fight_of_two_armies_answers_who_won_and_on_which_turn`; `test_a_levels_solution_ends_against_its_opponent_as_the_level_does`, for four levels whose opponent is written out as an army; `test_a_fight_that_stops_undecided_has_no_winner` and `test_a_fight_both_flags_fall_in_is_drawn_and_has_no_winner`; `test_a_result_of_a_reading_is_what_the_game_says_of_that_fight`; `test_an_army_written_out_as_a_doctrine_fields_what_the_reading_fought`; and the slow `test_bred_armies_played_through_the_roles_end_as_the_reading_says`, which has `matches/arena.py` play a pairing of bred armies from either seat |
+| `depth-meter` — Every Pairing Is Fought From Both Seats | `test_who_won_a_pairing_and_whether_its_fights_agreed`, the rule on results written by hand; `test_a_pairing_is_fought_once_from_each_seat`; `test_every_army_fights_every_other_from_both_seats`; `test_fair_and_decided_are_counted_from_the_round_robin`; `test_where_the_seat_decides_every_pairing_changes_with_it` |
+| `depth-meter` — Armies Are Bred In Runs That Never Meet | `test_a_new_army_fights_the_newest_champions_and_some_of_the_old`; `test_the_champion_wins_most_and_loses_least`; `test_a_run_begins_against_one_fresh_army_that_is_no_champion`; `test_a_run_bred_alone_and_beside_another_has_the_same_champions`; `test_a_reading_is_of_two_runs_or_more_each_from_its_own_seed` |
+| `depth-meter` — The Champions Fight A Round Robin | `test_a_band_is_twice_as_long_as_the_one_before`; `test_champions_of_every_band_of_every_run_fight_the_round_robin`; `test_a_usual_reading_is_four_runs_of_63_generations`, for the hundred armies of six bands |
+| `depth-meter` — Depth Is Counted In Tiers Against Runs Never Met | `test_a_game_that_climbs_has_a_tier_at_every_band`; `test_a_gentle_slope_makes_every_second_band_a_tier`; `test_exactly_twice_as_often_is_a_tier_and_less_is_not`; `test_a_comparison_of_fewer_than_twenty_is_too_small_to_say`; `test_a_bands_own_run_does_not_count` |
+| `depth-meter` — Counters Are Counted | `test_three_that_beat_each_other_in_a_circle_are_circular`; `test_a_three_with_a_pairing_nobody_won_is_not_counted_either_way`; `test_counters_are_given_for_all_champions_and_for_the_last_band` |
+| `depth-meter` — The Best All-Rounder And The Mix Are Given | `test_one_army_that_beats_all_is_the_best_and_the_whole_mix`; `test_the_best_record_is_most_won_less_lost_then_fewest_lost`; `test_three_in_a_circle_share_the_mix_about_a_third_each`; `test_no_army_does_better_than_evenly_against_the_mix`; `test_every_figure_is_printed_with_the_counts_it_comes_from` |
+| `depth-meter` — The Same Seeds Give The Same Reading | `test_a_reading_is_the_same_on_one_worker_and_on_four_and_twice`, on a made-up game; `test_the_same_seeds_give_the_same_reading_of_the_game`, on this one; `test_fights_are_read_back_in_the_order_they_were_handed_out`; `test_a_seed_draws_the_same_whatever_it_is_asked_for`, `test_the_same_seed_draws_the_same_fresh_armies` and `test_the_same_seed_makes_the_same_changes` |
+| `depth-meter` — A Reading Says What It Was Taken Under | `test_a_reading_says_what_it_was_taken_under`, for the folder a reading writes, and `test_a_reading_names_the_game_as_it_was_before_its_first_fight`; `test_the_write_up_says_at_its_head_what_it_was_taken_under` and `test_what_the_write_up_says_is_in_the_folder_kept_beside_it`, for `matches/RESULTS-DEPTH.md` and the two readings kept under `matches/depth/`; `test_the_write_up_is_of_todays_rules_or_says_that_it_is_not`, which asks the game of every army kept and fights some of the results again |
+| `depth-meter` — Armies Are Written As Files And May Be Entered | `test_every_army_of_the_round_robin_is_written_as_a_file`; `test_every_result_of_the_round_robin_is_written`; `test_an_army_is_read_back_from_its_file_as_it_was_written`; `test_a_champions_file_entered_in_another_reading_fights_as_it_did`; `test_an_army_in_c_is_placed_and_the_tiers_are_as_without_it`, with the Lancers the game ships as a doctrine; `test_an_army_that_was_entered_is_in_no_band_and_counts_toward_no_tier` |
+| `depth-meter` — The Meter Is Proven On Games Whose Depth Is Known | `test_all_ladder_reads_a_tier_at_every_band_and_no_counter`, `test_all_counters_reads_no_tier_and_every_three_circular` and `test_levels_and_styles_reads_tiers_and_counters_both`, each a usual reading of a game in `tests/made_up_games.py` |
+
+What the tests cannot hold is the reading itself: how deep the game is, is the
+question, and `matches/RESULTS-DEPTH.md` is the answer so far. A usual reading
+takes most of an hour and is taken by hand, once for each change to the rules;
+the tests run the small size and the made-up games. `README.md` gives the
+commands, and `test_the_commands_the_readme_gives_run_as_written` runs those
+that take seconds.
 
 ## Known divergences
 

@@ -27,11 +27,11 @@
 - [x] 4.1 Give the command its sizes, seeds, budget, entrants and a place to write, and print the reading with every count beside its figure; verify the small size from the command line, and that `--help` names each
 - [x] 4.2 Write the folder: what the reading was taken under, each champion as an army file, and every result; verify that a champion's file entered in another reading fights as it did and is in no band, and that an army in C is placed
 - [x] 4.3 Write an army out as a doctrine with its programs beside it; verify with one slow test that a pairing of bred armies played by `arena.py` has the winner and the turn the reading gave
-- [ ] 4.4 Describe the command, the five figures and how to read them in `README.md`, beside `matches/basics.py`; verify the commands written there run as written
+- [x] 4.4 Describe the command, the five figures and how to read them in `README.md`, beside `matches/basics.py`; verify the commands written there run as written
 
 ## 5. The first reading
 
-- [ ] 5.1 Take a usual reading of today's rules, and a second from other seeds, and keep the first with its armies and results under `matches/depth/`
-- [ ] 5.2 Write `matches/RESULTS-DEPTH.md`: what it was taken under, the figures of both readings and where they differ, the armies of the mix and what kind each is, and what it says of the questions still open; note in this change whether the sizes should change
-- [ ] 5.3 Add `depth-meter` to `SPEC_COVERAGE.md` with the test each requirement names, and verify that each exists
-- [ ] 5.4 Run the whole suite on both backends and verify that it passes
+- [x] 5.1 Take a usual reading of today's rules, and a second from other seeds, and keep the first with its armies and results under `matches/depth/`
+- [x] 5.2 Write `matches/RESULTS-DEPTH.md`: what it was taken under, the figures of both readings and where they differ, the armies of the mix and what kind each is, and what it says of the questions still open; note in this change whether the sizes should change
+- [x] 5.3 Add `depth-meter` to `SPEC_COVERAGE.md` with the test each requirement names, and verify that each exists
+- [x] 5.4 Run the whole suite on both backends and verify that it passes

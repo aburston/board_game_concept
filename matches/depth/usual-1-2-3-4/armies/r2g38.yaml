@@ -1,0 +1,40 @@
+# r2g38: the champion of generation 38 of run 2, from seed 2
+# 5 Hunter 8/8/18/2, 8 Warden 1/9/5/1; the flag on warden4
+types:
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 8
+  energy: 18
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 1
+  health: 9
+  energy: 5
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Hunter, hunter1, 6, 2]
+- [Warden, warden1, 6, 1]
+- [Warden, warden2, 0, 1]
+- [Hunter, hunter2, 1, 1]
+- [Hunter, hunter3, 1, 2]
+- [Warden, warden3, 4, 2]
+- [Warden, warden4, 7, 1]
+- [Hunter, hunter4, 2, 2]
+- [Hunter, hunter5, 7, 0]
+- [Warden, warden6, 5, 2]
+- [Warden, warden7, 5, 3]
+- [Warden, warden8, 2, 0]
+- [Warden, warden5, 5, 1]
+flag: warden4

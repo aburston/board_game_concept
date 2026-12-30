@@ -138,6 +138,11 @@ with its programs in C beside it, which `arena.py` plays as it plays any doctrin
 slow test does this for a pairing of bred armies and requires the same winner on the
 same turn.
 
+An army's programs are held to their compute before it is fielded: a turn that can cost
+more than the type's compute buys is refused, since the game would run it and stop it
+half way. A program in C that loops has no dearest turn to be held to. It is left to the
+game, which stops it at its cap, as it does for a person who fields one.
+
 ### A pairing is two fights
 
 Two armies meet once from each seat. The pairing is won by an army that wins both, or
@@ -171,16 +176,22 @@ games are others, and the tests measure them:
 
 ### Three sizes
 
-| Size | Runs | Generations | Tiers it can find | Fights, about | On four cores |
+| Size | Runs | Generations | Tiers it can find | Fights | On four cores |
 |---|---|---|---|---|---|
-| Small, for the tests | 2 | 3 | 1 | 170 | under half a minute |
-| Usual | 4 | 63 | 5 | 75,000 | most of an hour |
-| Long | 4 | 255 | 7 | 300,000 | three hours |
+| Small, for the tests | 2 | 3 | 1, and too few pairings to find it | 126 | seconds |
+| Usual | 4 | 63 | 5 | 69,932 | most of an hour |
+| Long | 4 | 255 | 7 | 278,396 | three hours |
 
 A generation is sixteen new armies, twelve changed and four fresh; the small size has
-six. The round robin takes up to six champions of each band of each run, spread evenly. Work is handed to
-the cores in a fixed order and read back in that order, so a reading does not depend on
-which finished first.
+six, four changed and two fresh. The first generation of a run has no champion to copy
+and is all fresh. The round robin takes up to six champions of each band of each run,
+spread evenly: a hundred armies at the usual size. Work is handed to the cores in a
+fixed order and read back in that order, so a reading does not depend on which finished
+first.
+
+The small size is there to run the whole command in seconds. Its two bands meet in four
+pairings between runs, which is fewer than twenty, so it can show the shape of a reading
+and never a tier.
 
 ### What a reading leaves behind
 
@@ -207,9 +218,25 @@ that what the write-up says can be checked. An army file is written as a level's
   in the reading. A different beginning is a different reading, and says so.
 - [A change to the breeding makes old readings incomparable] → The reading names the
   breeding by a number, and a write-up says which it was taken with.
+- [The smallest bands can show a tier that is not there] → A run has one champion in the
+  first band and two in the second, so those comparisons are of few armies. Rock, paper,
+  scissors read no tier from 381 of 400 sets of seeds; the other 19 read one, always at
+  the second or third band. A tier there is trusted when a second reading from other
+  seeds has it too, and the pairings won and lost are printed for every pair of bands.
+- [A run learns its own champions] → A later champion is the best of its generation
+  against champions of its own run, and may be a counter to them and no better against
+  anything else. That is what counting against other runs is for, and why a reading can
+  find fewer tiers than a run's own record would suggest.
 
 ## Open Questions
 
 - Whether sixteen new armies a generation is the best use of an hour, or fewer and more
-  generations. The first usual reading will show how the slope holds, and the sizes can
-  change without changing what a reading is.
+  generations. **Answered by the first two readings: the sizes stay.** Every run was
+  still climbing against its own past at generation 63, and the last band still won 56
+  and 58 in 100 of its pairings with the one before it in runs it had never met, so
+  sixteen a generation had not run dry. Both readings found two tiers and differ in
+  where the second is, so a third tier, if there is one, is a question for the long
+  size and not for a different shape of the usual one. What the readings did show is
+  that one is not enough to compare two sets of rules by: they differ from each other
+  by five fights in a hundred that had a winner and by six threes in a hundred of the
+  last band. A rule change is read from two sets of seeds before and two after.

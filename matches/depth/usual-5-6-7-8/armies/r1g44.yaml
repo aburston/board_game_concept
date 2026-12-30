@@ -1,0 +1,80 @@
+# r1g44: the champion of generation 44 of run 1, from seed 5
+# 3 Lance 9/10/16/7, 2 Warden 6/3/10/4, 2 Turret 2/8/2/0, 2 Post 3/6/14/2, 2 PostB 0/2/9/1, 2 WardenB 3/10/6/1; the flag on turret2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 9
+  health: 10
+  energy: 16
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: 11}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 6
+  health: 3
+  energy: 10
+  compute: 4
+  rules:
+  - when: {id: flag_within, value: 6}
+    do: {id: order, squad: WardenB, value: line, place: 8}
+  - when: {id: carry_flag}
+    do: {id: explore}
+- name: Turret
+  symbol: T
+  attack: 2
+  health: 8
+  energy: 2
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 3
+  health: 6
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: PostB
+  symbol: '2'
+  attack: 0
+  health: 2
+  energy: 9
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: WardenB
+  symbol: '3'
+  attack: 3
+  health: 10
+  energy: 6
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Lance, lance1, 4, 3]
+- [Post, post1, 7, 2]
+- [Turret, turret2, 7, 0]
+- [Warden, warden2, 5, 3]
+- [Lance, lance5, 2, 0]
+- [Turret, turret3, 5, 2]
+- [Lance, lance4, 6, 0]
+- [PostB, postb1, 3, 1]
+- [Warden, warden3, 7, 1]
+- [Post, post2, 4, 1]
+- [WardenB, wardenb1, 0, 1]
+- [PostB, postb2, 5, 1]
+- [WardenB, wardenb2, 6, 1]
+flag: turret2

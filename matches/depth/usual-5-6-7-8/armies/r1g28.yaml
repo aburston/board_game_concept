@@ -1,0 +1,53 @@
+# r1g28: the champion of generation 28 of run 1, from seed 5
+# 4 Hunter 8/10/21/3, 4 Vanguard 2/4/7/4, 3 Warden 7/1/12/3; the flag on warden3
+types:
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 10
+  energy: 21
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 2
+  health: 4
+  energy: 7
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 7
+  health: 1
+  energy: 12
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Hunter, hunter1, 2, 2]
+- [Vanguard, vanguard1, 5, 2]
+- [Warden, warden1, 0, 2]
+- [Hunter, hunter2, 7, 1]
+- [Hunter, hunter3, 1, 1]
+- [Warden, warden2, 3, 2]
+- [Vanguard, vanguard2, 4, 2]
+- [Vanguard, vanguard3, 7, 2]
+- [Vanguard, vanguard4, 2, 1]
+- [Hunter, hunter4, 4, 3]
+- [Warden, warden3, 5, 0]
+flag: warden3

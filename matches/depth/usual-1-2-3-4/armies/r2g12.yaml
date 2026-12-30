@@ -1,0 +1,51 @@
+# r2g12: the champion of generation 12 of run 2, from seed 2
+# 5 Lance 3/9/17/9, 3 Hunter 8/5/15/4, 1 Post 4/1/16/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 3
+  health: 9
+  energy: 17
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 5
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 1
+  energy: 16
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 2, 0]
+- [Hunter, hunter1, 7, 1]
+- [Post, post1, 5, 1]
+- [Hunter, hunter2, 7, 2]
+- [Lance, lance5, 2, 3]
+- [Lance, lance2, 4, 1]
+- [Lance, lance3, 6, 1]
+- [Hunter, hunter4, 4, 2]
+- [Lance, lance4, 3, 3]
+flag: post1

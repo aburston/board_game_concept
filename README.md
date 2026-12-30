@@ -1014,10 +1014,13 @@ by the rule alone. A change is judged on a second reading, from seeds it was
 not tuned with.
 
 A reading writes a folder - `matches/depth/<size>-<seeds>` unless `--out`
-names another - with `reading.yaml`, which holds the commit, the board, the
-budget, the seeds, the size and every figure; `armies/`, every army of the
-round robin as a file, written as a level's reference army is; and
-`results.csv`, every fight of the round robin. An army file can be entered
+names another, and with an army entered `-with-` and its name after that, so
+that it is not written over the reading without it - with `reading.yaml`,
+which holds the commit, the board, the budget, the seeds, the size and every
+figure; `armies/`, every army of the round robin as a file, written as a
+level's reference army is; and `results.csv`, every fight of the round
+robin. Only the readings a write-up is of are kept in the repository; any
+other folder under `matches/depth/` is ignored. An army file can be entered
 in another reading with `--enter`, and so can one of your own, in cards or
 with programs in C named as a doctrine names them. It fights the round robin
 and is listed with its record and its place among the champions, in no band
@@ -1029,8 +1032,8 @@ python matches/depth.py --doctrine /tmp/reading/armies/r1g3.yaml /tmp/reading/ar
 python matches/arena.py --game 901 --p1 /tmp/reading/doctrines/r1g3.yaml --p2 /tmp/reading/doctrines/r2g3.yaml
 ```
 
-The first reading of the game is written up in `matches/RESULTS-DEPTH.md`,
-with its folder beside it under `matches/depth/`. `tests/test_depth_meter.py`
+The first readings of the game are written up in `matches/RESULTS-DEPTH.md`,
+with their folders beside it under `matches/depth/`. `tests/test_depth_meter.py`
 holds the league and its figures to made-up games whose depth is known - one
 that is all ladder, one that is all counters and one that is both - before
 they are trusted with this one, and `pytest -m slow tests/test_depth_meter.py`

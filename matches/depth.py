@@ -1483,7 +1483,8 @@ def _arguments(argv):
         '--out', metavar='FOLDER',
         help='where to write what the reading was taken under, every army '
              'of the round robin as a file, and every result (default: '
-             'matches/depth/<size>-<seeds>)')
+             'matches/depth/<size>-<seeds>, and with the armies entered '
+             '-with-<their names>)')
     parser.add_argument(
         '--workers', type=int, default=os.cpu_count() or 1, metavar='MANY',
         help='how many processes fight (default: one for each core, '
@@ -1508,6 +1509,20 @@ def _told(line):
     print(line, file=sys.stderr, flush=True)
 
 
+def folder_of(size, seeds, budget=BUDGET, entered=()):
+    """Where a reading is written unless it is said: a folder of its own
+    under `matches/depth` for each size, seeds, budget and armies entered,
+    so that a reading with an army entered is not written over the one
+    without."""
+    named = [size, *map(str, seeds)]
+    if budget != BUDGET:
+        named += ['at', str(budget)]
+    if entered:
+        named += ['with', *(entered if len(entered) <= 3
+                            else (str(len(entered)), 'entered'))]
+    return ROOT / 'matches' / 'depth' / '-'.join(named)
+
+
 def main(argv=None):
     args = _arguments(argv)
     try:
@@ -1516,17 +1531,19 @@ def main(argv=None):
                 print(write_doctrine(load_army(path), Path(path).stem,
                                      args.out))
             return 0
-        reading = take(SIZES[args.size], args.seeds, args.budget,
-                       entrants(args.enter), args.workers, _told)
+        enter = entrants(args.enter)
+        # what is measured is the game as it is now, before an hour of
+        # fights and not after
+        terms = under(args.size, args.budget)
+        reading = take(SIZES[args.size], args.seeds, args.budget, enter,
+                       args.workers, _told)
     except (Refused, GameError, OSError, ValueError,
             yaml.YAMLError) as error:
         print(error, file=sys.stderr)
         return 2
-    terms = under(args.size, args.budget)
     print(report(reading, terms))
-    folder = write(reading, terms, args.out or ROOT / 'matches' / 'depth' / (
-        '-'.join([args.size, *map(str, args.seeds)])
-        + ('' if args.budget == BUDGET else f'-at-{args.budget}')))
+    folder = write(reading, terms, args.out or folder_of(
+        args.size, args.seeds, args.budget, [name for name, _army in enter]))
     print(f'Written to {folder}')
     return 0
 

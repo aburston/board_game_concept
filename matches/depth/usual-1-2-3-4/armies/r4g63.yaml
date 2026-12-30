@@ -1,0 +1,60 @@
+# r4g63: the champion of generation 63 of run 4, from seed 4
+# 5 Lance 5/8/11/8, 3 Post 6/2/8/5, 2 LanceB 8/10/16/8; the flag on lanceb1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 11
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: number_of_type, value: 13}
+    do: {id: force_right}
+  - when: {id: always}
+    do: {id: obey}
+- name: Post
+  symbol: P
+  attack: 6
+  health: 2
+  energy: 8
+  compute: 5
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: flag_threatened, value: 19}
+    do: {id: to_my_flag}
+  - when: {id: energy_below, value: step}
+    do: {id: back}
+  - when: {id: always}
+    do: {id: hold}
+- name: LanceB
+  symbol: '2'
+  attack: 8
+  health: 10
+  energy: 16
+  compute: 8
+  rules:
+  - when: {id: carry_flag}
+    do: {id: order, squad: Post, value: back}
+  - when: {id: heard, value: alarm}
+    do: {id: force_back}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: obey}
+units:
+- [LanceB, lanceb1, 5, 3]
+- [Lance, lance4, 1, 0]
+- [Lance, lance5, 0, 0]
+- [LanceB, lanceb2, 2, 0]
+- [Post, post2, 6, 1]
+- [Post, post3, 3, 1]
+- [Lance, lance6, 3, 0]
+- [Lance, lance1, 2, 3]
+- [Lance, lance2, 5, 2]
+- [Post, post1, 7, 0]
+flag: lanceb1
