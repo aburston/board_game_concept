@@ -398,8 +398,8 @@ So the two can be set side by side.
   knew.** With the doctrines entered beside them the Fugitive stood first
   and fourth. With the bench there as well, seven heavy hunters and three
   walls did better than every champion of both. Bred against the bench,
-  fifteen champions of a hundred and twenty-three do better than any army
-  written by hand.
+  fifteen of the hundred champions do better than any army written by hand
+  in one reading, and twenty-three in the other.
 - **They found two tiers, and these find one.** The rungs are not the same
   rungs. A tier is counted up from the first band, and the first band of
   these readings does about as well against the armies written by hand as
@@ -443,11 +443,11 @@ reading: `r1g38` of the first is eight lances of attack 10 and 9 and two
 posts, and it lost 6 pairings of 110. They are not the best of the other.
 There four lances of attack 10 and health 9 behind walls of one point hold a
 sixth of the mix: they beat the best army of the reading, hunters of attack 5
-behind walls of their own, and lose to the three other armies of hunters in
-the mix. What the two readings have in common is that units sent straight
-for the flag are the best thing these rules have, and that what beats them
-is another army doing the same thing more cheaply or behind more cover.
-Nothing beat either by defending.
+behind walls of their own, and the `fort`, and lose to the other three
+armies of the mix, which are hunters too. What the two readings have in
+common is that units sent straight for the flag are the best thing these
+rules have, and that what beats them is another army doing the same thing
+more cheaply or behind more cover. Nothing beat either by defending.
 
 **Does anything defend?** Not that breeding found, and not as shipped. A flag
 that is reached is taken where it stood: nine in ten of the flags that fell had
@@ -482,10 +482,9 @@ after, since one reading differs from another by as much as is written above.
 
 **The sizes** stay as they are. The last band won more than it lost against
 the one before it in both readings, 253-143 and 289-95, so the breeding had
-not run dry at 63 generations.
-Four runs leave the second band 24 pairings with the first, which is too few
-to judge the first step by: in the first reading 17 of them had a winner,
-and 20 are asked.
+not run dry at 63 generations. Four runs leave the second band 24 pairings
+with the first, which is too few to judge the first step by: in the first
+reading 17 of them had a winner, and 20 are asked.
 
 ## What a reading is not
 
