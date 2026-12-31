@@ -23,16 +23,16 @@ are drawn from that alone.
 **The bench and the armies held back.** Two lists of armies written by hand
 fight the round robin beside the champions. The bench is the files under
 `matches/bench/`, each one plain idea made of cards. Every new army of a
-run fights it, and the whole of it stands among the new armies of a run's
-first generation, so that a run begins from plain play. The armies held
-back are the doctrines the game ships that have units of their own, and no
-run meets one. An army of either is in no band and counts toward no tier,
-and one the game refuses at the budget of a reading takes no part.
+run fights it, so that a champion is an army that has been held to plain
+play, and no run begins from it: the new armies of a first generation are
+all fresh. The armies held back are the doctrines the game ships that have
+units of their own, and no run meets one. An army of either is in no band
+and counts toward no tier, and one the game refuses at the budget of a
+reading takes no part.
 
-How a run is bred against the bench is being judged. While it is there are
-four breedings, listed where `BREEDING` is set, and `--breeding` takes one:
-1 is breeding as it was before the bench, 2 is as above, and 3 and 4 begin
-a run from one army of the bench and from none.
+Four ways of breeding against the bench were judged on eight readings of
+the game, and this is the one kept. `matches/RESULTS-BENCH.md` is the
+judging.
 
 **The figures.** `Fair` is how many pairings changed their winner with the
 seat, and `Decided` how many fights had one. `Tiers` is the ladder: champions
@@ -93,18 +93,19 @@ from board_game_concept.storage.campaign_store import (  # noqa: E402
 # another breeding, and a reading taken with one is not to be set beside a
 # reading taken with another.
 #
-# While the breedings are judged there are four, and `--breeding` takes one:
-#   1  a new army fights champions of its own run, and a run begins from
-#      nothing but fresh armies
-#   2  it fights every army of the bench as well, and the whole bench stands
+# What each number was. The last three were judged against the first and
+# each other in `matches/RESULTS-BENCH.md`, at a commit that had all four,
+# and 4 is the one kept:
+#   1  a new army fought champions of its own run and nothing else. The
+#      first readings of the game were taken with it, before there was a
+#      bench
+#   2  it fought every army of the bench as well, and the whole bench stood
 #      among the new armies of a run's first generation
-#   3  it fights the bench as well, and one army of the bench stands there
-#   4  it fights the bench as well, and a run begins from nothing
-Bred = collections.namedtuple('Bred', 'bench begun')
-WHOLE, ONE, NOTHING = 'the whole bench', 'one army of the bench', 'nothing'
-BREEDINGS = {1: Bred(False, NOTHING), 2: Bred(True, WHOLE),
-             3: Bred(True, ONE), 4: Bred(True, NOTHING)}
-BREEDING = 2
+#   3  as 2, with one army of the bench standing there, chosen by the run's
+#      seed, where 2 had the whole of it
+#   4  it fights every army of the bench as well, and the new armies of a
+#      first generation are all fresh
+BREEDING = 4
 
 # how much is bred: so many runs, of so many generations, of so many new
 # armies each
@@ -270,46 +271,27 @@ def best_of(results):
         score(results[made]), score(results[made][-1:]), -made))
 
 
-def begun_from(bench, begun, seed):
-    """The armies of a bench that stand among the new armies of a run's
-    first generation: all of them in order, one, or none. The one is the
-    army numbered one less than the run's seed, counted round the bench, so
-    that it is the run's own seed that chooses it and nothing of the runs
-    bred beside it."""
-    if begun == WHOLE:
-        return list(bench)
-    if begun == ONE and bench:
-        return [bench[(int(seed) - 1) % len(bench)]]
-    return []
-
-
-def breed(game, seed, size, fights, told=None, *, bench=(), begun=NOTHING):
+def breed(game, seed, size, fights, told=None, *, bench=()):
     """One run: its champions, one for each generation, in order.
 
     The run begins with one fresh army, which the first generation fights
     and which is no champion. Each generation has new armies - changed
     copies of the newest champions, and fresh ones - fight every army of
     `bench` and then champions old and new, every pairing from both seats,
-    and the one that does best over all of them is the next champion.
-    Armies of the bench stand among the new armies of the first generation
-    as `begun` says. Nothing but `seed`, the bench and the game decides who
-    the champions are.
+    and the one that does best over all of them is the next champion. No
+    army of the bench is a new army: those of a first generation are all
+    fresh. Nothing but `seed`, the bench and the game decides who the
+    champions are.
     """
     draw = Draw(seed)
     first = game.fresh(draw)
     bench = list(bench)
-    beginning = copy.deepcopy(begun_from(bench, begun, seed))
-    if len(beginning) > size.new:
-        raise ValueError('the bench is more armies than a generation has '
-                         'new ones')
     champions = []
     for generation in range(1, size.generations + 1):
         parents = champions[-PARENTS:]
         new = [game.changed(draw.pick(parents), draw)
                for _ in range(size.new * CHANGED_IN_FOUR // 4 if parents
                               else 0)]
-        if generation == 1:
-            new += beginning
         new += [game.fresh(draw) for _ in range(size.new - len(new))]
         # the bench first, and the newest champion still last: it is the
         # one that decides between two new armies that are level
@@ -583,7 +565,7 @@ def figures(entries, results):
 
 
 def read(game, size, seeds, entered=(), workers=1, told=None, *,
-         bench=(), held_back=(), breeding=None):
+         bench=(), held_back=()):
     """Take a reading of a game: breed a run from each seed, fight the
     round robin, and work out the figures.
 
@@ -592,15 +574,10 @@ def read(game, size, seeds, entered=(), workers=1, told=None, *,
     winner, alone or followed by whatever else it says of the fight.
     `entered`, `bench` and `held_back` are armies to fight the round robin
     besides the champions, each a name and the army: those somebody asked
-    for, those of the bench, and those no run is to meet. `breeding` is the
-    number of the way the runs are bred, `BREEDING` where it is not said:
-    whether a new army fights the bench, and what a run begins from.
-    `told`, if given, is called with a line as the work goes on.
+    for, those of the bench, which every new army of every run fights, and
+    those no run is to meet. `told`, if given, is called with a line as the
+    work goes on.
     """
-    breeding = BREEDING if breeding is None else breeding
-    if breeding not in BREEDINGS:
-        raise ValueError(f'there is no breeding {breeding}')
-    how = BREEDINGS[breeding]
     seeds = [int(seed) for seed in seeds]
     if len(seeds) < 2 or len(set(seeds)) != len(seeds):
         raise ValueError('a reading is of two runs or more, each from a '
@@ -625,15 +602,14 @@ def read(game, size, seeds, entered=(), workers=1, told=None, *,
                 lambda generation, of, number=number: say(
                     f'run {number} of {len(seeds)}: generation '
                     f'{generation} of {of}'),
-                bench=[army for _name, army in bench] if how.bench else (),
-                begun=how.begun))
+                bench=[army for _name, army in bench]))
         bred = fights.fought
         entries = taken(runs) + [Entry(name, army, kind=kind)
                                  for name, army, kind in others]
         say(f'the round robin of {len(entries)} armies')
         results = round_robin(entries, fights)
         fought = fights.fought
-    return {'breeding': breeding, 'size': size, 'seeds': seeds,
+    return {'breeding': BREEDING, 'size': size, 'seeds': seeds,
             'runs': runs, 'bred': bred, 'fought': fought,
             'entries': entries, 'results': results,
             'figures': figures(entries, results)}
@@ -1348,7 +1324,7 @@ def _refusal(game, name, army):
 
 
 def take(size, seeds, budget=BUDGET, enter=(), workers=1, told=None, *,
-         bench=None, held_back=None, breeding=None):
+         bench=None, held_back=None):
     """Take a reading of the game: armies of cards at `budget` points a side
     on the default board, with the bench, the doctrines the game ships and
     `enter` fighting the round robin besides, each a name and an army.
@@ -1359,8 +1335,7 @@ def take(size, seeds, budget=BUDGET, enter=(), workers=1, told=None, *,
     refusal: somebody asked for it. An army of the bench or a doctrine that
     the game refuses at this budget takes no part, and the reading is taken
     without it. `bench` and `held_back`, where they are given, stand in for
-    the bench that is kept and the doctrines that are shipped, and
-    `breeding` is the number of the way the runs are bred."""
+    the bench that is kept and the doctrines that are shipped."""
     with tempfile.TemporaryDirectory(prefix='depth-') as folder:
         game = Cards(folder, budget)
         for name, army in enter:
@@ -1373,8 +1348,7 @@ def take(size, seeds, budget=BUDGET, enter=(), workers=1, told=None, *,
                                   the_doctrines() if held_back is None
                                   else held_back)]
         return read(game, size, seeds, enter, workers, told,
-                    bench=fitting[0], held_back=fitting[1],
-                    breeding=breeding)
+                    bench=fitting[0], held_back=fitting[1])
 
 
 def commit():
@@ -1722,15 +1696,6 @@ def _arguments(argv):
              'what a new two-player game gives a side). An army of the '
              'bench or a doctrine the game refuses at it takes no part')
     parser.add_argument(
-        '--breeding', type=int, choices=tuple(BREEDINGS), default=BREEDING,
-        help='how a run is bred, while the ways of it are judged: 1, a new '
-             'army fights champions of its own run and a run begins from '
-             'nothing; 2, it fights every army of the bench as well, and '
-             'the whole bench stands among the new armies of the first '
-             'generation; 3, the same with one army of the bench standing '
-             'there, chosen by the seed; 4, the same with none (default: '
-             '%(default)s)')
-    parser.add_argument(
         '--enter', nargs='+', default=[], metavar='ARMY',
         help='army files to fight the round robin besides the champions: '
              "each written as a level's reference army is, in cards or "
@@ -1742,8 +1707,7 @@ def _arguments(argv):
         help='where to write what the reading was taken under, every army '
              'of the round robin as a file, and every result (default: '
              'matches/depth/<size>-<seeds>, and with the armies entered '
-             '-with-<their names>; under another breeding than the '
-             'default, breeding-<number>- before it)')
+             '-with-<their names>)')
     parser.add_argument(
         '--workers', type=int, default=os.cpu_count() or 1, metavar='MANY',
         help='how many processes fight (default: one for each core, '
@@ -1768,14 +1732,12 @@ def _told(line):
     print(line, file=sys.stderr, flush=True)
 
 
-def folder_of(size, seeds, budget=BUDGET, entered=(), breeding=BREEDING):
+def folder_of(size, seeds, budget=BUDGET, entered=()):
     """Where a reading is written unless it is said: a folder of its own
-    under `matches/depth` for each size, seeds, budget, armies entered and
-    breeding, so that a reading with an army entered, or bred another way,
-    is not written over the one without."""
+    under `matches/depth` for each size, seeds, budget and armies entered,
+    so that a reading with an army entered is not written over the one
+    without."""
     named = [size, *map(str, seeds)]
-    if breeding != BREEDING:
-        named = ['breeding', str(breeding)] + named
     if budget != BUDGET:
         named += ['at', str(budget)]
     if entered:
@@ -1797,15 +1759,14 @@ def main(argv=None):
         # fights and not after
         terms = under(args.size, args.budget)
         reading = take(SIZES[args.size], args.seeds, args.budget, enter,
-                       args.workers, _told, breeding=args.breeding)
+                       args.workers, _told)
     except (Refused, GameError, OSError, ValueError,
             yaml.YAMLError) as error:
         print(error, file=sys.stderr)
         return 2
     print(report(reading, terms))
     folder = write(reading, terms, args.out or folder_of(
-        args.size, args.seeds, args.budget, [name for name, _army in enter],
-        args.breeding))
+        args.size, args.seeds, args.budget, [name for name, _army in enter]))
     print(f'Written to {folder}')
     return 0
 

@@ -1114,98 +1114,70 @@ def test_the_newest_champion_still_decides_between_two_that_are_level():
     assert depth.best_of([[WON, LOST], [NOBODY, NOBODY]]) == 1
 
 
-def test_there_are_four_breedings_while_they_are_judged():
-    assert depth.BREEDINGS == {
-        1: (False, 'nothing'), 2: (True, 'the whole bench'),
-        3: (True, 'one army of the bench'), 4: (True, 'nothing')}
-    assert depth.BREEDING == 2
-    with pytest.raises(ValueError, match='there is no breeding 5'):
-        depth.read(HigherNumberWins(), SMALL, [1, 2], breeding=5)
+def test_the_breeding_kept_is_the_fourth_and_there_is_no_other():
+    """Four ways of breeding were judged and one is kept. It is what every
+    reading is taken with, and there is no asking for another."""
+    assert depth.BREEDING == 4
+    game = HigherNumberWins()
+    assert depth.read(game, SMALL, [1, 2])['breeding'] == 4
+    with pytest.raises(TypeError):
+        depth.read(game, SMALL, [1, 2], breeding=2)
 
 
-@pytest.mark.parametrize('breeding, new, met', (
-    # as it was: all fresh, against the one fresh army a run begins with
-    (1, [[0] * 6, [0] * 6], [0]),
-    # the whole bench, in order, and fresh ones beside it
-    (2, [[-3, -2, -1, 0, 0, 0]] * 2, [-3, -2, -1, 0]),
-    # one army of the bench: the first for seed 1, the second for seed 2
-    (3, [[-3, 0, 0, 0, 0, 0], [-2, 0, 0, 0, 0, 0]], [-3, -2, -1, 0]),
-    # nothing of the bench, which is fought all the same
-    (4, [[0] * 6, [0] * 6], [-3, -2, -1, 0])))
-def test_the_new_armies_of_a_first_generation_under_each_breeding(
-        breeding, new, met):
+def test_the_new_armies_of_a_first_generation_are_all_fresh():
+    """A bench of three armies. Each new army of a run's first generation
+    is fresh, and fights every army of the bench and then the fresh army
+    the run began with. No army of the bench is among them."""
     game, bench = Recording(), [-3, -2, -1]
     reading = depth.read(
-        game, SMALL, [1, 2], breeding=breeding,
+        game, SMALL, [1, 2],
         bench=[(f'bench-{-army}', army) for army in bench])
-    assert reading['breeding'] == breeding
     fought = game.fought[:reading['bred']]
     half = len(fought) // 2
-    for run, begun in zip((fought[:half], fought[half:]), new):
-        first = generations_of(run, SMALL, met[:-1])[0]
-        assert [army for army, _met in first] == begun
-        assert [others for _army, others in first] == [met] * 6
-    # an army of the bench is not drawn: the fresh ones are
-    assert game.made.count('fresh') == 2 * (
-        1 + new[0].count(0) + 2 * (6 - 6 * 3 // 4))
-    # and every army of the bench fights the round robin whatever it is
+    for run in (fought[:half], fought[half:]):
+        first = generations_of(run, SMALL, bench)[0]
+        assert [army for army, _met in first] == [0] * 6
+        assert [others for _army, others in first] == [[-3, -2, -1, 0]] * 6
+    # the fresh army a run begins with, the six of its first generation,
+    # and the two in six that are fresh in each generation after
+    assert game.made.count('fresh') == 2 * (1 + 6 + 2 * (6 - 6 * 3 // 4))
+    # and every army of the bench fights the round robin all the same
     assert [entry.name for entry in reading['entries']][6:] == [
         'bench-3', 'bench-2', 'bench-1']
 
 
-def test_the_one_army_a_run_begins_from_goes_by_its_own_seed():
-    """The army numbered one less than the seed, counted round the bench:
-    not by the run's place in the reading, so that a run bred beside
-    another and without it begins from the same."""
-    names = [name for name, _army in depth.the_bench()]
-    assert [depth.begun_from(names, depth.ONE, seed)
-            for seed in range(1, 9)] == [
-        ['bench-fort'], ['bench-glass'], ['bench-lances'], ['bench-pikes'],
-        ['bench-turrets'], ['bench-fort'], ['bench-glass'],
-        ['bench-lances']]
-    assert depth.begun_from(names, depth.WHOLE, 7) == names
-    assert depth.begun_from(names, depth.NOTHING, 7) == []
-    assert depth.begun_from([], depth.ONE, 7) == []
-    game, bench = HigherNumberWins(), [('bench-a', 5), ('bench-b', 9)]
-    one = depth.read(game, SMALL, [1, 2], bench=bench, breeding=3)['runs']
-    assert [run[0] for run in one] == [5, 9]
-    other = depth.read(game, SMALL, [2, 1], bench=bench, breeding=3)['runs']
-    assert other == one[::-1]
+def test_a_bench_may_be_more_armies_than_a_generation_has_new_ones():
+    """No army of the bench stands among the new armies, so nothing limits
+    how many of them there are."""
+    game, size, bench = Recording(), depth.Size(2, 3, 2), [1, 2, 3]
+    with depth.Fights(game) as fights:
+        assert len(depth.breed(game, 1, size, fights, bench=bench)) == 3
+    for generation in generations_of(game.fought, size, bench):
+        assert [met[:3] for _army, met in generation] == [bench] * 2
 
 
-def test_a_bench_too_long_for_a_generation_stops_the_breeding():
-    with pytest.raises(ValueError, match='more armies than a generation'):
-        depth.read(HigherNumberWins(), depth.Size(2, 3, 2), [1, 2],
-                   bench=[('bench-a', 1), ('bench-b', 2), ('bench-c', 3)])
-
-
-@pytest.mark.parametrize('breeding', sorted(depth.BREEDINGS))
-def test_a_run_bred_against_the_bench_is_the_same_beside_another(breeding):
+def test_a_run_bred_against_the_bench_is_the_same_beside_another():
     game, size = LevelsAndStyles(), depth.Size(2, 15, 16)
     bench = [('bench-a', (1, 0)), ('bench-b', (3, 1)), ('bench-c', (5, 2))]
-    how = depth.BREEDINGS[breeding]
     with depth.Fights(game) as fights:
-        alone = depth.breed(
-            game, 5, size, fights, begun=how.begun,
-            bench=[army for _name, army in bench] if how.bench else ())
+        alone = depth.breed(game, 5, size, fights,
+                            bench=[army for _name, army in bench])
     for seeds, place in (([5, 6], 0), ([9, 5, 6], 1)):
-        assert depth.read(game, size, seeds, bench=bench, breeding=breeding)[
-            'runs'][place] == alone
+        assert depth.read(game, size, seeds, bench=bench)['runs'][
+            place] == alone
     # and the bench is part of what decides it
-    assert (alone == bred(game, 5, size)) is (breeding == 1)
+    assert alone != bred(game, 5, size)
 
 
-def test_with_no_bench_a_run_is_bred_as_it_was_whatever_the_breeding():
-    """Where no army of the bench takes part, the first armies of a run are
-    all fresh and its new armies fight champions of that run alone."""
+def test_with_no_bench_a_run_is_bred_against_its_own_champions_alone():
+    """Where no army of the bench takes part, the new armies of a run fight
+    champions of that run and nothing else."""
     size = depth.Size(2, 15, 16)
     for game in (HigherNumberWins(), LevelsAndStyles()):
-        alone = [bred(game, seed, size) for seed in (1, 2)]
-        for breeding in depth.BREEDINGS:
-            reading = depth.read(game, size, [1, 2], breeding=breeding)
-            assert reading['runs'] == alone
-            assert reading['bred'] == 2 * 16 * 2 * (1 + sum(
-                min(generation - 1, 8) for generation in range(2, 16)))
+        reading = depth.read(game, size, [1, 2])
+        assert reading['runs'] == [bred(game, seed, size) for seed in (1, 2)]
+        assert reading['bred'] == 2 * 16 * 2 * (1 + sum(
+            min(generation - 1, 8) for generation in range(2, 16)))
 
 
 @pytest.fixture(name='ladder_with_a_bench', scope='module')
@@ -1214,14 +1186,15 @@ def _ladder_with_a_bench():
                       bench=[('bench-one', 1)])
 
 
-def test_a_bench_on_the_ladder_is_the_first_champion_and_is_left_behind(
+def test_a_bench_on_the_ladder_begins_no_run_and_is_left_behind(
         ladder_with_a_bench, ladder):
     """Where the higher number wins, a bench of one army that is higher
-    than a fresh one. It is the first champion of every run, the last band
-    has won every pairing with it, and the ladder is read as it was."""
+    than a fresh one. No run begins from it: the first champion of every
+    run is a fresh army, which lost to it. The last band has won every
+    pairing with it, and the ladder is read as it was."""
     reading = ladder_with_a_bench
-    assert [run[0] for run in reading['runs']] == [1] * 4
-    assert [run[0] for run in ladder['runs']] == [0] * 4
+    assert [run[0] for run in reading['runs']] == [0] * 4
+    assert reading['runs'] == ladder['runs']
     for run in reading['runs']:
         assert run == sorted(run) and run[-1] > 50
     read = reading['figures']
@@ -1273,7 +1246,7 @@ def test_the_same_bench_gives_the_same_reading_and_another_gives_another():
     # back
     assert one['fought'] - one['bred'] == 17 * 16
     other = depth.read(game, size, [3, 4], bench=[
-        ('bench-a', (2, 0)), ('bench-b', (4, 2))], held_back=armies[
+        ('bench-a', (2, 0)), ('bench-b', (2, 1))], held_back=armies[
         'held_back'])
     assert other['runs'] != one['runs']
     held = depth.read(game, size, [3, 4], bench=armies['bench'],
@@ -1731,11 +1704,11 @@ def _benched():
     return depth.take(SMALL, [1, 2], workers=4)
 
 
-def test_a_small_reading_is_bred_against_the_bench_and_begun_from_it(
+def test_a_small_reading_fights_the_bench_and_begins_from_fresh_armies(
         benched, bench, small):
-    """The whole bench stands among the six new armies of each run's first
-    generation, and every new army of every generation fights it."""
-    assert benched['breeding'] == depth.BREEDING == 2
+    """Every new army of every generation fights the whole bench, and no
+    army of the bench is among the new armies of a run."""
+    assert benched['breeding'] == depth.BREEDING == 4
     # six new armies, twice each: against the five of the bench and one
     # more, then one, then two
     assert benched['bred'] == 2 * 6 * 2 * ((5 + 1) + (5 + 1) + (5 + 2))
@@ -1745,10 +1718,10 @@ def test_a_small_reading_is_bred_against_the_bench_and_begun_from_it(
         ] + BENCH_NAMES + HELD_NAMES
     assert [entry.army for entry in benched['entries'][6:11]] == [
         bench[name[len('bench-'):]] for name in BENCH_NAMES]
-    # the first champion of a run is the best of the bench and one fresh
-    # army: here it is of the bench, in both
+    # no run begins from the bench: no champion of either is an army of
+    # it. But it is part of what decides who the champions are
     for run in benched['runs']:
-        assert run[0] in bench.values()
+        assert not any(army in bench.values() for army in run)
     assert benched['runs'] != small['runs']
 
 
@@ -1790,7 +1763,7 @@ def test_a_reading_is_taken_by_one_command(taken):
     printed = taken.run.stdout
     assert ('How deep the game is: a reading at 320 points a side on the 8 '
             'by 8 board') in printed
-    assert ('breeding 2, the small size: 2 runs of 3 generations of 6 new '
+    assert ('breeding 4, the small size: 2 runs of 3 generations of 6 new '
             'armies, from seeds 1, 2') in printed
     assert printed.rstrip().endswith('Written to out')
     # how far it has got is told as it goes, and not in the reading
@@ -1843,7 +1816,7 @@ def test_the_command_says_what_it_takes(capsys):
     assert run.returncode == 0
     said = ' '.join(run.stdout.split())
     for named in ('--size', 'small', 'usual', 'long', '--seeds', '--budget',
-                  '--enter', '--out', '--workers', '--doctrine', '--breeding',
+                  '--enter', '--out', '--workers', '--doctrine',
                   '4 runs of 63 generations of 16 new armies',
                   '4 runs of 255 generations', 'six figures', 'Fair',
                   'Decided', 'Tiers', 'Counters', 'best all-rounder', 'mix',
@@ -1853,15 +1826,13 @@ def test_the_command_says_what_it_takes(capsys):
     args = depth._arguments([])             # pylint: disable=protected-access
     assert (args.size, args.seeds, args.budget, args.enter, args.out) == (
         'usual', [1, 2, 3, 4], Player.DEFAULT_BUDGET, [], None)
-    assert args.breeding == depth.BREEDING
-    assert [depth._arguments(               # pylint: disable=protected-access
-        ['--breeding', str(number)]).breeding for number in (1, 2, 3, 4)] == [
-            1, 2, 3, 4]
     assert depth.SIZES[args.size] == (4, 63, 16)
+    # how a run is bred is not something the command takes
+    assert '--breeding' not in said and not hasattr(args, 'breeding')
     assert depth._arguments(                # pylint: disable=protected-access
         ['--size', 'long', '--seeds', '7', '8']).seeds == [7, 8]
     for wrong in (['--seeds', '1'], ['--seeds', '1', '1'], ['--size', 'big'],
-                  ['--doctrine', 'mine.yaml'], ['--breeding', '5']):
+                  ['--doctrine', 'mine.yaml'], ['--breeding', '4']):
         with pytest.raises(SystemExit):
             depth._arguments(wrong)         # pylint: disable=protected-access
     capsys.readouterr()
@@ -1889,7 +1860,7 @@ def test_a_reading_says_what_it_was_taken_under(taken):
     assert told['seeds'] == [1, 2]
     assert told['size'] == {'name': 'small', 'runs': 2, 'generations': 3,
                             'new': 6}
-    assert told['breeding'] == depth.BREEDING == 2
+    assert told['breeding'] == depth.BREEDING == 4
     assert told['bench']['armies'] == BENCH_NAMES
     assert told['bench']['held back'] == HELD_NAMES
     assert told['fights']['all'] == 762
@@ -2492,11 +2463,6 @@ def test_a_reading_is_written_to_a_folder_named_for_what_it_is_of():
         kept / 'usual-5-6-at-200-with-a-b-c')
     assert depth.folder_of('usual', [5, 6], 320, list('abcd')) == (
         kept / 'usual-5-6-with-4-entered')
-    # and one bred another way than the default is not written over it
-    assert depth.folder_of('usual', [1, 2, 3, 4], breeding=depth.BREEDING) == (
-        kept / 'usual-1-2-3-4')
-    assert depth.folder_of('usual', [1, 2, 3, 4], breeding=1) == (
-        kept / 'breeding-1-usual-1-2-3-4')
 
 
 def test_a_reading_with_an_army_entered_is_not_written_over_the_one_without(
@@ -2529,10 +2495,8 @@ def _bench():
 
 def test_the_bench_is_plain_armies_of_cards_the_game_accepts(bench, tmp_path):
     """Five, each one idea a person tries first. Every one is made of cards
-    and is accepted at the budget a new two-player game gives a side, and
-    there are no more of them than the smallest generation has room for."""
+    and is accepted at the budget a new two-player game gives a side."""
     assert sorted(bench) == ['fort', 'glass', 'lances', 'pikes', 'turrets']
-    assert len(bench) <= min(size.new for size in depth.SIZES.values())
     game = depth.Cards(tmp_path)
     assert game.budget == BUDGET
     for name, army in bench.items():

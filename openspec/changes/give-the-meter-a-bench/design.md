@@ -153,7 +153,10 @@ today. Its score is counted over all of them.
 | A new army must first beat the bench to be a champion | No army of generation 1 would be one. The trials counted the bench in the score and bred armies that beat it |
 | The bench in place of the old champions | Old champions are what stops a run forgetting what it once beat |
 
-### A run begins from the whole bench, and two other beginnings are read
+### A run begins from nothing, and three beginnings were read
+
+This design was written with a run begun from the whole bench, which the trials
+commended. The judging kept a run begun from nothing, and the sections below say how.
 
 All three fight the bench in every generation. They differ in the new armies of
 generation 1.
@@ -162,16 +165,17 @@ generation 1.
 |---|---|
 | The whole bench | The bench armies, in order, then fresh ones |
 | One bench army | One bench army, then fresh ones |
-| Nothing | Fresh ones, as now |
+| Nothing | Fresh ones, as now. This is the one kept |
 
-The one bench army is chosen by the run's seed: the army numbered one less than the
-seed, counted round the bench. Seeds 1 to 4 begin from `fort`, `glass`, `lances` and
-`pikes`, and seeds 5 to 8 from `turrets`, `fort`, `glass` and `lances`. It is not chosen
-by the run's place in the reading, because a run is decided by its own seed: bred beside
-another run or without it, its champions are the same.
+The one bench army was chosen by the run's seed: the army numbered one less than the
+seed, counted round the bench. Seeds 1 to 4 began from `fort`, `glass`, `lances` and
+`pikes`, and seeds 5 to 8 from `turrets`, `fort`, `glass` and `lances`. It was not
+chosen by the run's place in the reading, because a run is decided by its own seed: bred
+beside another run or without it, its champions are the same.
 
-The whole bench must fit in a generation. The small size has six new armies, and a test
-holds the bench to no more.
+While the whole bench could begin a run it had to fit in a generation, and a test held
+it to the six new armies of the small size. A run begun from nothing puts no limit on
+the bench, and that test is gone with the beginning it was for.
 
 ### Each way of breeding has a number while it is judged
 
@@ -186,6 +190,11 @@ While it is judged, the command takes `--breeding` with one of the four, and 2 w
 nothing is said. A reading says its number, as it does now. Once one is kept, the option
 and the other three come out, `BREEDING` is the number kept, and the note beside it says
 what each number was.
+
+Breeding 4 is the one kept. The option and the other three are out of `matches/depth.py`,
+and `BREEDING` is 4. A small reading taken with `--breeding 4` before they came out and
+one taken after are the same in every army, every result and every figure, on seeds 1
+and 2 and on seeds 3 and 4.
 
 All four are in one commit, so every judged reading names the same commit and its own
 breeding, and each can be taken again if a machine stops half way.
@@ -216,6 +225,24 @@ there.
 The eight readings fight about 820,000 fights: seven or eight hours on four cores, taken
 one after another. Breeding 2 on seeds 1 to 4 is taken first, because the trial says
 what it must read.
+
+**What it came to.** The last band's pairings with the armies held back, won less lost:
+
+| Breeding | Begun from | Seeds 1 to 4 | Seeds 5 to 8 | Circular threes of the last band, both sets |
+|---|---|---|---|---|
+| 1 | Nothing, and the bench not fought | -30 | -16 | 372 of 2,836: 13.1 in 100 |
+| 2 | The whole bench | +58 | +40 | 432 of 3,484: 12.4 in 100 |
+| 3 | One bench army | +47 | -1 | 260 of 3,108: 8.4 in 100 |
+| 4 | Nothing | +19 | +88 | 355 of 2,429: 14.6 in 100 |
+
+- Breeding 2 does better than breeding 3. Breeding 2 is ahead of breeding 4 on seeds 1
+  to 4 and behind it on seeds 5 to 8, so neither does better than the other, and no
+  beginning does better than both others.
+- Breedings 2 and 4 are the two that no other does better than. Breeding 4 has more
+  circular threes in a hundred, and is kept.
+- Against breeding 1 it won 72 and lost 53 where breeding 1 won 53 and lost 83, and won
+  114 and lost 26 where breeding 1 won 55 and lost 71: more won and fewer lost on both
+  sets. Breeding fights the bench, and seeds 9 to 12 were not read.
 
 ### The Bench figure is of the last band, in pairings
 
@@ -289,8 +316,9 @@ today's differ, the write-up must say so at its head.
 No test of the league on a made-up game is changed, since none gives a bench. New ones
 give one:
 
-- Where the higher number wins, a bench of one army is the first champion of every run,
-  and every later champion beats it.
+- Where the higher number wins, a bench of one army that is higher than a fresh one
+  begins no run. The runs are those bred without it, and the last band has won every
+  pairing with it.
 - An army held back that is higher than any bred is fought by no run, beats the whole
   last band, and the reading says the champions are short.
 - With the bench and the armies held back taken out of a round robin, Tiers and Counters
@@ -304,10 +332,20 @@ give one:
   trial before the rest are spent.
 - **[Every run becomes one family]** → It did in the trial begun from the whole bench.
   That is why a run begun from one bench army is read, and why Counters in the last band
-  decide between two beginnings that do as well.
-- **[The first band of every run is the same army]** → `fort` won the first generation
-  of all four runs. Four champions and one bench army of a round robin are then one
-  army. Tiers still counts band 2 against it, and the write-up says so.
+  decide between two beginnings that do as well. They decided it, and a run begins from
+  nothing.
+- **[The first band of every run is the same army]** → Under breeding 2, `fort` won the
+  first generation of all eight runs. Under the breeding kept, the first band is four
+  fresh armies.
+- **[The breeding kept finds one tier in a reading]** → A run begun from the whole
+  bench found four and three. A rule judged on Tiers has less to be read from, and the
+  write-up of the kept readings gives every band against every earlier one, so that a
+  slope too gentle to make a tier can still be seen.
+- **[The beginning was chosen by a tie-break]** → The two beginnings are level against
+  the armies held back over both sets of seeds, 186-79 and 180-82, and the counters
+  that chose between them differ by less than one beginning's two readings do. The rule
+  was set down first and is followed. Both readings of breeding 2 are kept, and a later
+  change that reads more seeds can ask the question again.
 - **[Champions learn five armies and nothing else]** → The armies held back are there to
   show it. No run meets them, and the figure gives them beside the bench.
 - **[The armies held back have now been judged against]** → No run has met them, and
@@ -320,7 +358,8 @@ give one:
   `held-bulwark` never come. Each figure is given with its counts, and the same eleven
   are in every reading.
 - **[A usual reading is 112,562 fights where it was 69,932]** → The trial of 110,252
-  took about as long as a kept reading.
+  took about as long as a kept reading. The readings of the breeding kept took 91 and
+  55 minutes: more of their fights stand off, and those are long.
 - **[`--breeding` is left in]** → A task takes it out and checks that the command no
   longer names it.
 - **[Another change touches this spec]** → `let-units-see` adds a requirement and
@@ -337,12 +376,14 @@ give one:
   delta loses its change to how armies are bred, and the proposal says which row of its
   table was met. If another beginning is kept, the delta and the proposal are changed to
   say that one.
+- Another beginning was kept. The delta, the proposal and this design now say a run
+  begins from nothing, and the tests of the league hold that.
 
 ## Open Questions
 
 - Whether the bench is the right five. `turrets` won no pairing against the champions of
   one trial and one against those of the other. Changing the bench is a new breeding and
   a change of its own.
-- Whether a reading should be of five runs if a run begins from one bench army, so that
-  every bench army begins one. It only arises if breeding 3 is kept.
+- Whether two sets of seeds are enough to choose a beginning by. They gave opposite
+  answers, and the rule's tie-break chose. More sets would say whether it holds.
 - What stands for plain play at another budget. Here, nothing does.

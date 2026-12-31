@@ -86,9 +86,9 @@ of it SHALL say so at its head.
 A reading SHALL breed its armies in at least two runs, each from its own seed. In each
 generation of a run, new armies - changed copies of that run's recent champions, and
 fresh ones - SHALL fight champions of that run both old and new and every army of the
-bench, and the one that does best over all of them SHALL become its next champion. The
-armies of the bench SHALL stand among the new armies of every run's first generation.
-Nothing of one run SHALL reach another before the round robin.
+bench, and the one that does best over all of them SHALL become its next champion. No
+bench army SHALL be a new army: those of a first generation SHALL all be fresh. Nothing
+of one run SHALL reach another before the round robin.
 
 #### Scenario: Old and new
 
@@ -105,15 +105,15 @@ Nothing of one run SHALL reach another before the round robin.
 - **WHEN** a run's twentieth generation is bred
 - **THEN** each of its new armies fights every army of the bench, once from either seat
 
-#### Scenario: Begun from the bench
+#### Scenario: Begun from fresh armies
 
 - **WHEN** a run's first generation is bred
-- **THEN** its new armies are the armies of the bench, and fresh ones beside them
+- **THEN** its new armies are all fresh, each fights every army of the bench, and no army of the bench is among them
 
 #### Scenario: No bench
 
 - **WHEN** armies are bred where no army of the bench takes part
-- **THEN** the first armies of a run are all fresh, and its new armies fight champions of that run alone
+- **THEN** the new armies of a run fight champions of that run alone
 
 ### Requirement: The Champions Fight A Round Robin
 
@@ -204,7 +204,7 @@ league does with a bench and with armies held back SHALL be measured on the same
 #### Scenario: A bench on the ladder
 
 - **WHEN** the game in which the higher number wins is measured with a bench of one army that is higher than a fresh one
-- **THEN** that army is the first champion of every run, and the last band has won every pairing with it
+- **THEN** no run begins from it, the last band has won every pairing with it, and the tiers found are the most that could be
 
 #### Scenario: Held back and out of reach
 

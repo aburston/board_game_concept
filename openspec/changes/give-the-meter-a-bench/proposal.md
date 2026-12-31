@@ -29,15 +29,17 @@ A reading does not say any of this. Nothing in it stands for plain play.
 - **A reading gives a new figure, Bench**: the pairings its last band won and lost
   against the bench, and against the armies held back. Where it lost more than it won of
   either, the reading says at its head that its champions are short of plain play.
-- **Breeding fights the bench, and begins from it.** In every generation each new army
-  fights the bench armies as well as champions of its own run, and the one that does
-  best over all of them becomes the next champion. The bench stands among the first
-  armies of every run.
+- **Breeding fights the bench, and no run begins from it.** In every generation each new
+  army fights the bench armies as well as champions of its own run, and the one that
+  does best over all of them becomes the next champion. The new armies of a run's first
+  generation are all fresh.
 - **The doctrines the game ships fight the round robin too, and no run meets them.**
   They are the armies held back: each is listed, and the reading gives how its last band
   did against them beside how it did against the bench.
-- **That is breeding 2.** A reading taken with it is not set beside one taken with
-  breeding 1, so the two kept readings are taken again and written up again.
+- **That is breeding 4.** A reading taken with it is not set beside one taken with
+  breeding 1, so the two kept readings are taken again and written up again. This
+  change was proposed with a run begun from the whole bench, which is breeding 2. The
+  judging kept another beginning, and what it found is below.
 - **A reading says which bench it was taken with**, as it says its seeds. The bench
   decides a reading as they do.
 
@@ -64,6 +66,9 @@ last band does best against the doctrines, and of two that do as well, the one w
 Counters in its last band.
 
 ### What was tried
+
+These are the trials the change was proposed on, before anything was built. The judging
+that followed read each way on a second set of seeds as well, and is given after them.
 
 Two trials were read against the first kept reading, on its seeds and under today's
 rules. In both, every new army fought the five bench armies as well as its run's
@@ -112,6 +117,38 @@ reading takes 35 to 40.
   do no more than a wall and is not one, so its army stays in when its fighters are
   gone. Whether that is wanted is a question for the rules and not for the meter.
 
+### What the judging found
+
+Each way was read on seeds 1 to 4 and on seeds 5 to 8, at one commit, and the eight
+readings are set side by side in `matches/RESULTS-BENCH.md`. The last band against the
+six doctrines, of 144 pairings:
+
+| Breeding | A new army fights the bench | A run begins from | Seeds 1 to 4 | Seeds 5 to 8 | Counters in the last band, both sets, in 100 | Tiers, of 5 |
+|---|---|---|---|---|---|---|
+| 1 | No | Nothing | won 53, lost 83 | won 55, lost 71 | 13.1 | 2 and 2 |
+| 2 | Yes | The whole bench | won 93, lost 35 | won 87, lost 47 | 12.4 | 4 and 3 |
+| 3 | Yes | One bench army | won 88, lost 41 | won 66, lost 67 | 8.4 | 1 and 1 |
+| 4 | Yes | Nothing | won 72, lost 53 | won 114, lost 26 | 14.6 | 1 and 1 |
+
+- **Breeding fights the bench.** Each of the three ways that fight it won more of those
+  pairings and lost fewer than breeding 1, on both sets of seeds. That is the first row
+  of the table under "How it is judged", and no third set of seeds was read.
+- **A run begins from nothing: breeding 4.** On seeds 1 to 4 a run begun from the whole
+  bench did best, as the trials had said. On seeds 5 to 8 a run begun from nothing did
+  best by as much. Neither does better than the other on both sets, so the one kept is
+  the one with more Counters in its last band: 14.6 in 100 against 12.4.
+- **One bench army is no beginning.** A run begun from `lances` or `glass` lost to the
+  doctrines three times of four. Breeding 2 did better than breeding 3 on both sets.
+- **What is given up for it.** A run begun from nothing found one tier in each reading,
+  where one begun from the whole bench found four and three. Its fights had a winner 86
+  and 85 times in 100, where those had 96 and 93. Its two readings took 91 and 55
+  minutes, where those took 42 and 38.
+- **The margin is narrow.** Summed over both sets the two beginnings are level against
+  the doctrines: 186 pairings won and 79 lost, and 180 and 82. The counters that decide
+  between them differ by less than breeding 2's own two readings do, which had 8.6 and
+  16.3 in 100. The rule was set down before a reading was taken and is followed as
+  written. Both readings of breeding 2 stay under `matches/depth/judged/`.
+
 ### Choices made
 
 - **Plain armies, and not the best that can be written.** A bench is a floor: what
@@ -122,11 +159,12 @@ reading takes 35 to 40.
 - **Five.** Each bench army costs every new army two more fights a generation. Five
   between them lose to each other: every one loses both fights of a pairing to at least
   one other.
-- **A run begins from the bench, until the third way is read.** Of the two ways tried
-  it bred the better players by a wide margin, and it is what carried breeding past
-  plain play in 63 generations. Its cost under today's rules was one family where there
-  may be several, which is why a run begun from one bench army is read before a
-  beginning is kept.
+- **A run begins from nothing, by the rule set down for it.** The change was proposed
+  with a run begun from the whole bench: of the two ways tried on seeds 1 to 4 it bred
+  the better players by a wide margin. Its cost was one family where there may be
+  several, which is why other beginnings were read before one was kept, and why Counters
+  in the last band decide between two that do as well. On two sets of seeds they did
+  decide it.
 - **A rule is read with one bench, before and after.** An army that only the new rule
   allows is entered beside it, and joins the bench once the rule is adopted. Changing
   the bench is a new breeding, as changing anything else about breeding is.
@@ -155,7 +193,7 @@ None.
 ### Modified Capabilities
 
 - `depth-meter`: a bench of hand-written armies is kept and is part of what a reading is
-  taken under; runs begin from it and new armies fight it in breeding; it and the
+  taken under; new armies fight it in breeding, and no run begins from it; it and the
   doctrines the game ships fight the round robin and are listed; the reading gives how
   its last band stands against both
 
@@ -164,11 +202,12 @@ None.
 - `matches/bench/`: the bench, five files. `matches/depth.py`: who a new army fights,
   the round robin, the Bench figure, what a reading prints and writes, and the breeding
   number.
-- A usual reading fights about 112,500 fights where it fought 69,932. The trial, which
-  fought 110,252, took about as long as a kept reading does.
-- The judging is eight usual readings: seven or eight hours on four cores. Each is kept
-  under `matches/depth/judged/`, and they are set side by side in a new
-  `matches/RESULTS-BENCH.md`.
+- A usual reading fights 112,562 fights where it fought 69,932. The two kept took 91
+  and 55 minutes on four cores, with other work beside them at times, where a reading
+  took 35 to 40: their fights last half as long again.
+- The judging was eight usual readings, a little over seven hours on four cores. Those
+  of the breedings not kept stay under `matches/depth/judged/`, and all eight are set
+  side by side in a new `matches/RESULTS-BENCH.md`.
 - `matches/depth/usual-1-2-3-4` and `usual-5-6-7-8` are taken again, and
   `matches/RESULTS-DEPTH.md` is written again from them.
 - `tests/test_depth_meter.py`: the breeding number, the bench on the made-up games, and

@@ -979,23 +979,19 @@ would try. The **bench** is the five files under `matches/bench/`, each one
 plain idea made of cards: seven heavy hunters, ten glass lances, the
 campaign's own lances, sixteen pikes and thirteen turrets. Breeding is held
 to it: every new army of every generation fights each army of the bench
-once from either seat, ahead of the champions of its run, and the whole
-bench stands among the new armies of a run's first generation, so that a
-run begins from plain play and not from nothing. The armies **held back**
-are the doctrines the game ships that have units of their own. No run meets
-one, so what the champions do against them is what they were not bred for.
-An army of either list is in no band and counts toward no tier, and one the
-game refuses at the budget of a reading takes no part in it.
+once from either seat, ahead of the champions of its run. No run begins
+from it: the new armies of a first generation are all fresh, so that what a
+run finds is its own. The armies **held back** are the doctrines the game
+ships that have units of their own. No run meets one, so what the champions
+do against them is what they were not bred for. An army of either list is
+in no band and counts toward no tier, and one the game refuses at the
+budget of a reading takes no part in it.
 
-How a run is bred against the bench is being judged, and while it is the
-command takes `--breeding` with one of four ways. Under 1 a new army fights
-champions of its own run alone and a run begins from nothing but fresh
-armies, as it did before there was a bench. Under 2, which is the default
-and what is described above, the whole bench begins a run. Under 3 one army
-of the bench does, the one numbered one less than the run's seed, counted
-round the bench; under 4 none does. Under 2, 3 and 4 every new army fights
-the bench. A reading says its breeding at its head, and one taken with
-another than the default is written to a folder named for it.
+Four ways of breeding against the bench were judged on eight readings of
+the game, and this is the one kept. `matches/RESULTS-BENCH.md` sets the
+four side by side and says what was given up for it. A reading says at its
+head which breeding it was taken with, by number, and that is 4 today: one
+taken with another is not to be set beside it.
 
 ```
 python matches/depth.py                    # a usual reading: 4 runs of 63 generations,

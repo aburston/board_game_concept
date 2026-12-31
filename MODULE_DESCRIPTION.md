@@ -555,9 +555,11 @@ pytest
   worked by hand and then read on made-up games whose depth is known, in
   `tests/made_up_games.py`; a thousand fresh armies and a thousand changes
   of one, each accepted by the game; the bench of plain armies kept under
-  `matches/bench/`, a run bred against it and begun from it under each of
-  the four breedings that are being judged, and the bench and the doctrines
-  held back in the round robin with the Bench figure counted from them; a
+  `matches/bench/`, a run bred against it and begun from fresh armies
+  alone, and the bench and the doctrines held back in the round robin with
+  the Bench figure counted from them; the judging of the four ways of
+  breeding against the bench, `matches/RESULTS-BENCH.md`, held to the
+  folders of the eight readings it is of; a
   small reading of the game from the command line, the same from the same
   seeds and bench on any number of workers; and the folder it leaves.
   `pytest -m slow tests/test_depth_meter.py` plays a pairing of bred armies
