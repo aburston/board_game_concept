@@ -1,0 +1,49 @@
+# r2g25: the champion of generation 25 of run 2, from seed 2
+# 12 Hunter 2/10/7/4, 2 Post 0/9/5/1; the flag on hunter12
+types:
+- name: Hunter
+  symbol: h
+  attack: 2
+  health: 10
+  energy: 7
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 6}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: fought}
+    do:
+      id: order
+      squad: everyone
+      value: goto
+      place: [7, 7]
+- name: Post
+  symbol: P
+  attack: 0
+  health: 9
+  energy: 5
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Hunter, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 4, 3]
+- [Hunter, hunter3, 0, 3]
+- [Hunter, hunter4, 1, 1]
+- [Hunter, hunter6, 3, 0]
+- [Hunter, hunter7, 5, 0]
+- [Hunter, hunter8, 0, 2]
+- [Hunter, hunter10, 3, 3]
+- [Hunter, hunter11, 6, 3]
+- [Hunter, hunter12, 1, 0]
+- [Hunter, hunter13, 1, 2]
+- [Hunter, hunter14, 2, 2]
+- [Hunter, hunter2, 7, 1]
+- [Post, post1, 2, 1]
+- [Post, post2, 3, 1]
+flag: hunter12
