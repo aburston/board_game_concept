@@ -1,0 +1,54 @@
+# r3g44: the champion of generation 44 of run 3, from seed 7
+# 3 Lance 5/5/9/7, 3 Turret 5/10/8/4, 4 Hunter 8/9/15/8; the flag on turret2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 5
+  energy: 9
+  compute: 7
+  rules:
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 4}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 10
+  energy: 8
+  compute: 4
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: force_from_enemy}
+  - when: {id: carry_flag}
+    do: {id: force_to_my_flag}
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 9
+  energy: 15
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: heard, value: rally}
+    do: {id: order, squad: everyone, value: flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+  - when: {id: enemy_within, value: 17}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 7, 0]
+- [Turret, turret2, 4, 0]
+- [Lance, lance2, 3, 3]
+- [Hunter, hunter3, 3, 1]
+- [Lance, lance4, 6, 1]
+- [Hunter, hunter6, 7, 2]
+- [Hunter, hunter4, 5, 3]
+- [Turret, turret1, 2, 3]
+- [Turret, turret3, 4, 1]
+- [Lance, lance1, 4, 2]
+flag: turret2

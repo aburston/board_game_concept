@@ -1,0 +1,77 @@
+# r4g44: the champion of generation 44 of run 4, from seed 8
+# 3 Lance 10/7/18/7, 2 Vanguard 2/4/15/2, 2 Wall 0/9/0/0, 5 Hunter 5/3/13/3, 1 Post 0/3/4/3; the flag on wall2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 18
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 2
+  health: 4
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: 6}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 9
+  energy: 0
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 3
+  energy: 13
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 0
+  health: 3
+  energy: 4
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 4, 3]
+- [Vanguard, vanguard1, 3, 1]
+- [Wall, wall1, 7, 1]
+- [Hunter, hunter1, 0, 2]
+- [Post, post1, 0, 3]
+- [Wall, wall2, 1, 0]
+- [Lance, lance2, 0, 0]
+- [Hunter, hunter2, 6, 0]
+- [Hunter, hunter3, 6, 3]
+- [Lance, lance3, 2, 1]
+- [Hunter, hunter4, 2, 2]
+- [Vanguard, vanguard2, 3, 3]
+- [Hunter, hunter5, 4, 1]
+flag: wall2
