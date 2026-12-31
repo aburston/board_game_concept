@@ -16,10 +16,10 @@
 
 ## 3. Breeding against the bench
 
-- [ ] 3.1 Have `breed` take the bench and each new army fight it ahead of the champions of its run, the score counted over all and the newest champion still deciding between two that are level; verify on made-up games that a new army of generations 1, 2 and 20 fights every bench army once from either seat, and that with no bench every test of the league there is today passes unchanged
-- [ ] 3.2 Add the three beginnings and the four breedings of the design, `--breeding` on the command, and `BREEDING = 2`; verify by tests the new armies of generation 1 under each, that the one bench army goes by the run's seed, that a run bred beside another and without it has the same champions, and the scenario "A bench on the ladder"
-- [ ] 3.3 Change the tests that hold a small reading of the command to breeding 2 (456 fights to breed, 762 in all with one army entered), and add a test that the same seeds, sizes and bench give the same reading on one core and on four; verify `pytest tests/test_depth_meter.py` and `pytest -m slow tests/test_depth_meter.py` pass
-- [ ] 3.4 Say in `README.md`, the head of `matches/depth.py`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md` how a run is bred against the bench, and that `--breeding` is there while the breeding is judged; verify each figure given against the code, then commit, so that every reading that follows names one commit with nothing uncommitted
+- [x] 3.1 Have `breed` take the bench and each new army fight it ahead of the champions of its run, the score counted over all and the newest champion still deciding between two that are level; verify on made-up games that a new army of generations 1, 2 and 20 fights every bench army once from either seat, and that with no bench every test of the league there is today passes unchanged
+- [x] 3.2 Add the three beginnings and the four breedings of the design, `--breeding` on the command, and `BREEDING = 2`; verify by tests the new armies of generation 1 under each, that the one bench army goes by the run's seed, that a run bred beside another and without it has the same champions, and the scenario "A bench on the ladder"
+- [x] 3.3 Change the tests that hold a small reading of the command to breeding 2 (456 fights to breed, 762 in all with one army entered), and add a test that the same seeds, sizes and bench give the same reading on one core and on four; verify `pytest tests/test_depth_meter.py` and `pytest -m slow tests/test_depth_meter.py` pass
+- [x] 3.4 Say in `README.md`, the head of `matches/depth.py`, `MODULE_DESCRIPTION.md` and `SPEC_COVERAGE.md` how a run is bred against the bench, and that `--breeding` is there while the breeding is judged; verify each figure given against the code, then commit, so that every reading that follows names one commit with nothing uncommitted
 
 ## 4. The readings
 

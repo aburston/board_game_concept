@@ -964,10 +964,11 @@ is less than the last.
 whether a better army beats a worse one, and a better one still beats that,
 for as far as breeding can climb. Armies made of cards are bred at equal
 points in runs that never meet. In each generation of a run new armies -
-changed copies of its newest champions, and fresh ones - fight its champions
-old and new, and the best of them becomes the next champion. Then champions
-of every run fight a round robin, every pairing once from either seat, and
-the figures are counted from that alone. A fight is `Campaign.duel` in
+changed copies of its newest champions, and fresh ones - fight the bench and
+its champions old and new, and the one that does best over all of them
+becomes the next champion. Then champions of every run fight a round robin,
+every pairing once from either seat, and the figures are counted from that
+alone. A fight is `Campaign.duel` in
 `service/campaign.py`, which fields two armies written as a level's reference
 army is and resolves the game by the calls a campaign fight makes: the meter
 decides no result, and changes nothing of the game.
@@ -976,15 +977,29 @@ Two lists of armies written by hand fight the round robin beside the
 champions, so that what breeding found can be set against what a person
 would try. The **bench** is the five files under `matches/bench/`, each one
 plain idea made of cards: seven heavy hunters, ten glass lances, the
-campaign's own lances, sixteen pikes and thirteen turrets. The armies **held
-back** are the doctrines the game ships that have units of their own. No run
-meets an army of either list while it is bred. Each is in no band and counts
-toward no tier, and one the game refuses at the budget of a reading takes no
-part in it.
+campaign's own lances, sixteen pikes and thirteen turrets. Breeding is held
+to it: every new army of every generation fights each army of the bench
+once from either seat, ahead of the champions of its run, and the whole
+bench stands among the new armies of a run's first generation, so that a
+run begins from plain play and not from nothing. The armies **held back**
+are the doctrines the game ships that have units of their own. No run meets
+one, so what the champions do against them is what they were not bred for.
+An army of either list is in no band and counts toward no tier, and one the
+game refuses at the budget of a reading takes no part in it.
+
+How a run is bred against the bench is being judged, and while it is the
+command takes `--breeding` with one of four ways. Under 1 a new army fights
+champions of its own run alone and a run begins from nothing but fresh
+armies, as it did before there was a bench. Under 2, which is the default
+and what is described above, the whole bench begins a run. Under 3 one army
+of the bench does, the one numbered one less than the run's seed, counted
+round the bench; under 4 none does. Under 2, 3 and 4 every new army fights
+the bench. A reading says its breeding at its head, and one taken with
+another than the default is written to a folder named for it.
 
 ```
 python matches/depth.py                    # a usual reading: 4 runs of 63 generations,
-                                           # most of an hour on four cores
+                                           # about an hour on four cores
 python matches/depth.py --seeds 5 6 7 8    # the same again from other seeds
 python matches/depth.py --size small --out /tmp/reading    # seconds, to see the shape of one
 python matches/depth.py --size small --seeds 3 4 --out /tmp/entered --enter /tmp/reading/armies/r1g3.yaml
