@@ -51,8 +51,8 @@ two kept without it, and are taken again with the armies under `armies/` entered
 
 | The readings with the cap show | Then |
 |---|---|
-| All of: no fewer tiers than without it; the seat changes fewer than one pairing in a hundred; at least four fights in five have a winner; and of the last band's units a tenth or more are above ten health and a tenth or more are not | It is kept |
-| The first three, but fewer than a tenth of the last band's units are above ten, or fewer than a tenth are not | Twenty is the wrong number or a point the wrong price, and it is read again with another |
+| All of: no fewer tiers than without it; the seat changes fewer than one pairing in a hundred; at least four fights in five have a winner; and of the last band's units that strike, a tenth or more are above ten health and fewer than a third stand at twenty | It is kept |
+| The first three, but fewer than a tenth of those units are above ten, or a third or more stand at twenty | Twenty is the wrong number or a point the wrong price, and it is read again with another |
 | Fewer tiers on one set of seeds and not on the other | A third set is read under both rules, and it is kept if it has no fewer on two of the three |
 | Fewer tiers on both, or the seat or the fights with no winner fail | It is not adopted, and this proposal is closed with the readings kept |
 
@@ -74,7 +74,8 @@ kept. The armies written by hand for them are, under `armies/`.
 | Tiers | 2 | 2 | 2 | 1 |
 | Counters in the last band, in 100 | 16.3 | 9.9 | 16.9 | 17.5 |
 | Turns of a fight that was won: the middle one, and 19 in 20 over by | 10, 21 | 10, 20 | 14, 34 | 14, 37 |
-| Units of the last band above ten health, in 100 | 0 | 0 | 34 | 50 |
+| Of the last band's units that strike, in 100: above ten health | 0 | 0 | 44 | 68 |
+| The same: at the most health there is | 4 | 18 | 7 | 14 |
 | Health of the last band's flag carriers, on average | 6.4 | 8.0 | 14.6 | 13.6 |
 
 Each army below was fought against the hundred champions of a reading, from both seats.
@@ -97,9 +98,9 @@ It is given as pairings won and lost, with how many champions had a better recor
   bred with a bench they won 1 pairing of 100. What the cap adds is an answer that
   stands, where today's answers strike first.
 - **Breeding uses the room, and does not spend everything on it.** The armies of the last
-  band spent 34 and 38 points in 100 on health, where they had spent 25 and 24. A third
-  and a half of their units are above ten, spread from 11 to 20, and fewer than one in
-  ten stands at the cap.
+  band spent 34 and 38 points in 100 on health, where they had spent 25 and 24. Of their
+  units that strike, 44 and 68 in 100 are above ten, spread from 11 to 20, and 7 and 14
+  stand at twenty.
 - **Fights last four turns longer and are as fair.** The seat changed 8 and 30 pairings
   of 4,950, against 27 and 11.
 - **It is not shown to be a deeper game.** The readings found two tiers and one, where
@@ -130,8 +131,9 @@ It is given as pairings won and lost, with how many champions had a better recor
 - **Twenty: twice the heaviest blow.** Nothing can be made proof, since two blows of 10
   destroy any unit. Eleven outlasts one blow of 10 or two of 5, and sixteen outlasts
   three of 5. It is the one number that was read.
-- **A point a point.** Dearer health above ten was not needed in the trial. Weight
-  already rises with it, and breeding left fewer than one unit in ten at the cap.
+- **A point a point.** Dearer health above ten was not needed in the trials. Weight
+  already rises with it, and breeding left one unit that strikes in seven, or fewer, at
+  the cap.
 - **Attack is left alone.** The asymmetry comes from the pool growing. Every type there
   is stays legal, where a cap on attack would refuse every type of attack 6 to 10 in
   every save.
