@@ -1,0 +1,37 @@
+# r3g08: the champion of generation 8 of run 3, from seed 7
+# 10 Lance 10/4/13/3, 2 Wall 0/10/0/0; the flag on wall1
+types:
+- name: Lance
+  symbol: l
+  attack: 10
+  health: 4
+  energy: 13
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: 4}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Lance, lance2, 1, 3]
+- [Lance, lance3, 2, 3]
+- [Lance, lance4, 3, 3]
+- [Lance, lance5, 4, 3]
+- [Lance, lance6, 7, 1]
+- [Lance, lance7, 6, 3]
+- [Lance, lance8, 2, 1]
+- [Lance, lance9, 6, 2]
+- [Wall, wall2, 7, 2]
+- [Wall, wall1, 0, 0]
+- [Lance, lance10, 4, 2]
+- [Lance, lance1, 2, 2]
+flag: wall1

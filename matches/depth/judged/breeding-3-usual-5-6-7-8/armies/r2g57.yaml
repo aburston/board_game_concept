@@ -1,0 +1,70 @@
+# r2g57: the champion of generation 57 of run 2, from seed 6
+# 4 Hunter 10/10/18/2, 6 Wall 0/10/0/0, 5 WallB 0/6/0/0, 2 Turret 10/1/18/1, 1 WallC 0/7/0/0; the flag on wall2
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 18
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+- name: WallB
+  symbol: '3'
+  attack: 0
+  health: 6
+  energy: 0
+  compute: 0
+  rules: []
+- name: Turret
+  symbol: T
+  attack: 10
+  health: 1
+  energy: 18
+  compute: 1
+  rules:
+  - when: {id: nothing_unknown}
+    do:
+      id: order
+      squad: WallB
+      value: goto
+      place: [2, 2]
+- name: WallC
+  symbol: '2'
+  attack: 0
+  health: 7
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Wall, wall2, 1, 0]
+- [Hunter, hunter2, 3, 1]
+- [WallB, wallb4, 3, 0]
+- [Hunter, hunter6, 2, 3]
+- [Wall, wall5, 7, 3]
+- [Wall, wall6, 6, 2]
+- [Hunter, hunter3, 0, 3]
+- [WallB, wallb1, 7, 1]
+- [Wall, wall1, 4, 2]
+- [WallB, wallb5, 5, 3]
+- [Wall, wall7, 3, 3]
+- [WallB, wallb6, 1, 2]
+- [Wall, wall8, 5, 2]
+- [Hunter, hunter4, 1, 1]
+- [Turret, turret1, 0, 0]
+- [WallC, wallc1, 6, 1]
+- [Turret, turret2, 2, 1]
+- [WallB, wallb2, 0, 1]
+flag: wall2
