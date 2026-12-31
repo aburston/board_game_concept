@@ -2,7 +2,7 @@
 
 The depth meter, `matches/depth.py`, breeds armies by having the best of sixteen new
 ones fight the champions of its own run. The first readings of the game found that what
-this bred lost to armies a person writes in a minute: on seeds 5 to 8 the champions of
+this bred lost to the plainest armies a person writes: on seeds 5 to 8 the champions of
 the last band won 7 and lost 83 of their 120 pairings with five plain armies they had
 never met. A ladder counted over such champions is a ladder nobody plays on.
 
@@ -222,8 +222,7 @@ What the tables say:
 - **Bred as it was, the champions are short of plain play.** Under breeding 1 the
   `fort` is the best all-rounder of all 111 armies in both readings, and eight of the
   eleven armies written by hand stand in the first fourteen of both. Seven heavy
-  hunters and three walls, written in a minute, did better than everything 63
-  generations bred.
+  hunters and three walls did better than everything 63 generations bred.
 - **Fighting the bench is what changes it.** Under breedings 2, 3 and 4 the last band
   won more than it lost against the bench in all six readings, and against the armies
   held back in five of the six.
