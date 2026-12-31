@@ -1,0 +1,45 @@
+# r4g31: the champion of generation 31 of run 4, from seed 4
+# 12 Pike 4/6/8/2, 2 Hunter 9/10/15/2; the flag on hunter2
+types:
+- name: Pike
+  symbol: p
+  attack: 4
+  health: 6
+  energy: 8
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+- name: Hunter
+  symbol: h
+  attack: 9
+  health: 10
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Pike, pike2, 1, 3]
+- [Pike, pike3, 0, 1]
+- [Pike, pike4, 3, 3]
+- [Pike, pike5, 4, 3]
+- [Pike, pike6, 5, 3]
+- [Pike, pike9, 4, 0]
+- [Pike, pike14, 6, 1]
+- [Pike, pike15, 6, 2]
+- [Hunter, hunter2, 0, 0]
+- [Pike, pike12, 4, 1]
+- [Pike, pike11, 6, 0]
+- [Hunter, hunter1, 0, 2]
+- [Pike, pike7, 2, 2]
+- [Pike, pike1, 1, 0]
+flag: hunter2
