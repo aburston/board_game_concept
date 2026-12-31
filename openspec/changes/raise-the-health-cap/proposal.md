@@ -48,11 +48,15 @@ How it is judged.
 
 ### How it is judged
 
-The cap is kept only if readings of the depth meter bear it out, and they are taken once
-the meter has its bench (`give-the-meter-a-bench`). The readings first kept were bred
-without one. They ranked the Lances first, and found two tiers where a reading bred
-against the bench found four. Two readings are taken with the cap, on the seeds of the
-two kept without it, and are taken again with the armies under `armies/` entered.
+The cap is kept only if readings of the depth meter bear it out. The meter now has its
+bench (`give-the-meter-a-bench`), and the readings the cap is judged against are the two
+kept under `matches/depth/usual-1-2-3-4` and `matches/depth/usual-5-6-7-8` and written up
+in `matches/RESULTS-DEPTH.md`. They were bred with every new army fighting the bench and
+a run begun from fresh armies alone, which is the breeding the meter has. Each found one
+tier, 86 and 85 of their fights in 100 had a winner, the seat changed 25 and 12 pairings
+of 6,105, and their champions are past plain play. Two readings are taken with the cap,
+on the same seeds, and are taken again with the armies under `armies/` entered. A
+reading whose champions are short of plain play says nothing of the cap either way.
 
 | The readings with the cap show | Then |
 |---|---|
@@ -64,10 +68,12 @@ two kept without it, and are taken again with the armies under `armies/` entered
 Read without a bench, in the first trials below, the seat, the fights with a winner and
 the use made of the room all held, and tiers were fewer on one set of seeds.
 
-**Read once with a bench, on the first set of seeds, it fails.** Of its fights 66 in 100
-had a winner, where today's rules bred the same way had 96, and it found two tiers where
-they found four. If the readings this table asks for say the same, the cap is not
-adopted. Nothing of this change is built before they are taken.
+**Read once with a bench, on the first set of seeds, it fails.** That trial was bred with
+every run begun from the whole bench, which was one of four ways of breeding then being
+judged and is not the one kept. Of its fights 66 in 100 had a winner, where today's rules
+bred the same way had 96, and it found two tiers where they found four. The cap has not
+been read under the breeding kept. If the readings this table asks for say the same, the
+cap is not adopted. Nothing of this change is built before they are taken.
 
 ### What was tried
 

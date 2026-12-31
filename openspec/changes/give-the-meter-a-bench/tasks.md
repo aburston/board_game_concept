@@ -38,7 +38,7 @@ background, one at a time: eight of them, seven or eight hours in all.
 - [x] 5.2 If what is kept is not what this change says - another beginning, or no breeding against the bench - change the spec delta, the proposal and the design to say what is kept, and the tests of 3.1 and 3.2 with them; verify `openspec validate give-the-meter-a-bench` passes
 - [x] 5.3 Move the two readings of the breeding kept to `matches/depth/usual-1-2-3-4/` and `matches/depth/usual-5-6-7-8/` in place of those there, and change the tests of the kept readings: 111 armies and 12,210 fights, the bench and the armies held back named and kept as they were fought, each the same as today's file or the write-up saying at its head that it is not, and the head saying so where the champions are short; verify they pass
 - [x] 5.4 Write `matches/RESULTS-DEPTH.md` again from the two readings, with the bench at its head and what the first readings said that these do not; verify the tests of the write-up pass, and that every army it names has its file in the folder beside it
-- [ ] 5.5 Change what `README.md` and `SPEC_COVERAGE.md` say the readings found, and say in the proposal of `raise-the-health-cap` which readings it is now judged against; verify each figure against the `reading.yaml` of the reading it is from
+- [x] 5.5 Change what `README.md` and `SPEC_COVERAGE.md` say the readings found, and say in the proposal of `raise-the-health-cap` which readings it is now judged against; verify each figure against the `reading.yaml` of the reading it is from
 
 ## 6. The whole
 

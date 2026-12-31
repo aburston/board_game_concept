@@ -404,11 +404,16 @@ folders of those readings. Every test named here is in
 | `depth-meter` — A Reading Says How Its Last Band Stands Against Plain Play | `test_bench_is_the_pairings_the_last_band_won_and_lost` and `test_with_no_bench_and_nothing_held_back_there_is_nothing_to_count`, round robins written by hand; `test_a_reading_says_at_its_head_where_its_champions_are_short` and `test_a_reading_with_nothing_to_set_its_last_band_against_says_so`, for what is printed of them; `test_bench_is_printed_with_the_counts_it_comes_from`, a small reading of the game counted again from its fights |
 
 What the tests cannot hold is the reading itself: how deep the game is, is the
-question, and `matches/RESULTS-DEPTH.md` is the answer so far. A usual reading
-takes an hour or more and is taken by hand, once for each change to the rules;
-the tests run the small size and the made-up games. `README.md` gives the
-commands, and `test_the_commands_the_readme_gives_run_as_written` runs those
-that take seconds.
+question, and `matches/RESULTS-DEPTH.md` is the answer so far. Its two
+readings were bred against the bench. In both the champions of the last band
+are past plain play, having won 67 pairings and lost 36 against the bench in
+one and won 86 and lost 16 in the other, and each found one tier of five. The
+first readings, bred with no bench, found two tiers each among champions that
+lost to it. A usual reading takes an hour or more and is taken by hand, once
+for each change to the rules; the tests run the small size and the made-up
+games. `README.md` gives the commands, and
+`test_the_commands_the_readme_gives_run_as_written` runs those that take
+seconds.
 
 ## Known divergences
 

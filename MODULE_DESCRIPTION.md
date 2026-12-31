@@ -559,9 +559,11 @@ pytest
   alone, and the bench and the doctrines held back in the round robin with
   the Bench figure counted from them; the judging of the four ways of
   breeding against the bench, `matches/RESULTS-BENCH.md`, held to the
-  folders of the eight readings it is of; a
-  small reading of the game from the command line, the same from the same
-  seeds and bench on any number of workers; and the folder it leaves.
+  folders of the eight readings it is of; the write-up of the two readings
+  kept, `matches/RESULTS-DEPTH.md`, held to their folders, to today's
+  rules and to today's bench; a small reading of the game from the command
+  line, the same from the same seeds and bench on any number of workers;
+  and the folder it leaves.
   `pytest -m slow tests/test_depth_meter.py` plays a pairing of bred armies
   through the real roles.
 - `tests/test_rule_program.py`, `test_rule_language_guide.py` - the rule

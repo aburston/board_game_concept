@@ -995,7 +995,7 @@ taken with another is not to be set beside it.
 
 ```
 python matches/depth.py                    # a usual reading: 4 runs of 63 generations,
-                                           # about an hour on four cores
+                                           # an hour or more on four cores
 python matches/depth.py --seeds 5 6 7 8    # the same again from other seeds
 python matches/depth.py --size small --out /tmp/reading    # seconds, to see the shape of one
 python matches/depth.py --size small --seeds 3 4 --out /tmp/entered --enter /tmp/reading/armies/r1g3.yaml
@@ -1064,13 +1064,24 @@ python matches/depth.py --doctrine /tmp/reading/armies/r1g3.yaml /tmp/reading/ar
 python matches/arena.py --game 901 --p1 /tmp/reading/doctrines/r1g3.yaml --p2 /tmp/reading/doctrines/r2g3.yaml
 ```
 
-The first readings of the game are written up in `matches/RESULTS-DEPTH.md`,
-with their folders beside it under `matches/depth/`. `tests/test_depth_meter.py`
-holds the league and its figures to made-up games whose depth is known - one
-that is all ladder, one that is all counters and one that is both - before
-they are trusted with this one, and `pytest -m slow tests/test_depth_meter.py`
-plays a pairing of bred armies through the real roles and checks that it
-ends as the reading said.
+The two readings of the game that a change to its rules is measured against
+are written up in `matches/RESULTS-DEPTH.md`, with their folders beside it
+under `matches/depth/`. Bred against the bench, the champions of the last
+band are past plain play in both: from seeds 1 to 4 they won 67 pairings
+and lost 36 against the bench, and from seeds 5 to 8 they won 86 and lost
+16. Each found one tier of five. About one fight in seven had no winner.
+And the two found different armies at the top: lances sent by posts in one,
+hunters behind walls of one point in the other. They take the place of the
+first readings, which were bred with no bench and whose champions lost to
+it, and the write-up says what those said that these do not. The six
+readings of the three ways of breeding that were not kept are under
+`matches/depth/judged/`.
+
+`tests/test_depth_meter.py` holds the league and its figures to made-up games
+whose depth is known - one that is all ladder, one that is all counters and
+one that is both - before they are trusted with this one, and `pytest -m slow
+tests/test_depth_meter.py` plays a pairing of bred armies through the real
+roles and checks that it ends as the reading said.
 
 # Console scripts
 

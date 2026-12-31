@@ -171,7 +171,7 @@ commits.
 
 | Reading | Commit |
 |---|---|
-| No sight | The one before this change: the first reading of `add-depth-meter` |
+| No sight | The one before this change: the readings kept under `matches/depth/`, bred against the bench |
 | Sight as proposed | This change |
 | Sight with nothing given up | This change, with the sentry's dropped order taken out |
 | Two steps for every unit, free | This change, with every type read as seeing two steps for nothing |
