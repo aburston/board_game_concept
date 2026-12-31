@@ -1,0 +1,79 @@
+# r1g63: the champion of generation 63 of run 1, from seed 5
+# 3 Hunter 10/9/22/2, 1 Vanguard 8/5/18/3, 2 Warden 5/5/20/1, 6 Wall 0/9/0/0, 1 Lance 4/10/16/8; the flag on wall8
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 9
+  energy: 22
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 8
+  health: 5
+  energy: 18
+  compute: 3
+  rules:
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: force_right}
+  - when: {id: energy_below, value: 92}
+    do: {id: sleep, value: 1}
+  - when: {id: flag_within, value: 4}
+    do: {id: left}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 5
+  energy: 20
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 9
+  energy: 0
+  compute: 0
+  rules: []
+- name: Lance
+  symbol: '!'
+  attack: 4
+  health: 10
+  energy: 16
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: 45}
+    do: {id: sleep, value: 1}
+  - when: {id: fought}
+    do: {id: force_forward}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 0, 3]
+- [Vanguard, vanguard1, 6, 2]
+- [Hunter, hunter2, 0, 1]
+- [Warden, warden3, 6, 1]
+- [Hunter, hunter5, 7, 1]
+- [Wall, wall1, 6, 3]
+- [Warden, warden2, 2, 2]
+- [Wall, wall5, 7, 3]
+- [Wall, wall6, 7, 0]
+- [Wall, wall8, 6, 0]
+- [Lance, lance1, 5, 1]
+- [Wall, wall3, 5, 3]
+- [Wall, wall2, 5, 0]
+flag: wall8
