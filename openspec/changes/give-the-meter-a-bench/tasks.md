@@ -42,7 +42,7 @@ background, one at a time: eight of them, seven or eight hours in all.
 
 ## 6. The whole
 
-- [ ] 6.1 Run the whole suite on both backends and `openspec validate give-the-meter-a-bench`; verify both pass, and that `git diff --stat` from the commit before this change shows no file under `src/`
+- [x] 6.1 Run the whole suite on both backends and `openspec validate give-the-meter-a-bench`; verify both pass, and that `git diff --stat` from the commit before this change shows no file under `src/`
 
 ## Workflow follow-up
 
