@@ -2656,6 +2656,228 @@ def test_the_write_up_is_of_todays_rules_or_says_that_it_is_not(
             f'{first} against {second} no longer ends as it did: {since}')
 
 
+# ------------------------------ the readings the breedings were judged on
+
+JUDGING = ROOT / 'matches' / 'RESULTS-BENCH.md'
+JUDGED = ROOT / 'matches' / 'depth' / 'judged'
+
+
+def judged():
+    """What the judging says of each reading it is of: the cells of its row
+    in the table that sets them side by side."""
+    part = JUDGING.read_text(encoding='utf-8').split(
+        '\n## The readings side by side\n')[1].split('\n## ')[0]
+    return [[cell.strip() for cell in line.strip().strip('|').split('|')]
+            for line in part.splitlines() if re.match(r'\| [1-4] \| ', line)]
+
+
+def test_every_figure_the_judging_gives_of_a_reading_is_in_its_folder():
+    """Each row of its table is a reading kept under `matches/depth/`: the
+    figures it gives are that folder's, the folder's are what its results
+    come to, and every reading is of the one commit the write-up names."""
+    rows = judged()
+    folders = [row[-1].strip('`') for row in rows]
+    assert len(set(folders)) == len(folders)
+    # every reading kept for the judging is in the table
+    assert {f'judged/{path.name}' for path in JUDGED.iterdir()} <= set(
+        folders)
+    commits, read = set(), set()
+    for (breeding, seeds, held, bench, tiers, counters, decided, fair,
+         fights, _), name in zip(rows, folders):
+        folder = ROOT / 'matches' / 'depth' / name
+        told = yaml.safe_load(
+            (folder / 'reading.yaml').read_text(encoding='utf-8'))
+        assert len(counted_again(folder, told)) == 111 * 110
+        band = told['bench']['the last band']
+        last = told['counters']['the last band']
+        assert (breeding, seeds, held, bench, tiers, counters, decided, fair,
+                fights) == (
+            str(told['breeding']),
+            ', '.join(map(str, told['seeds'])),
+            '{won}-{lost} of {pairings}'.format(
+                **band['against the armies held back']),
+            '{won}-{lost} of {pairings}'.format(**band['against the bench']),
+            f"{told['tiers']['found']} of {told['tiers']['most']}",
+            f"{last['circular']:,} of {last['threes']:,}",
+            f"{told['decided']['had a winner']:,} of "
+            f"{told['decided']['fights']:,}",
+            f"{told['fair']['changed with the seat']:,} of "
+            f"{told['fair']['pairings']:,}",
+            f"{told['fights']['all']:,}"), name
+        assert told['size'] == {'name': 'usual', 'runs': 4,
+                                'generations': 63, 'new': 16}
+        assert (told['board'], told['budget']) == ([8, 8], 320)
+        assert told['bench']['armies'] == BENCH_NAMES
+        assert told['bench']['held back'] == HELD_NAMES
+        commits.add((told['commit'], told['uncommitted']))
+        read.add((told['breeding'], tuple(told['seeds'])))
+    # each of the four breedings on both sets of seeds
+    assert read >= {(breeding, seeds) for breeding in (1, 2, 3, 4)
+                    for seeds in ((1, 2, 3, 4), (5, 6, 7, 8))}
+    (commit, uncommitted), = commits
+    assert uncommitted is False
+    assert f'`{commit[:7]}`' in JUDGING.read_text(encoding='utf-8')
+
+
+def tables_of(section):
+    """The rows of the tables of one section of the judging, as cells,
+    less the rows that head them."""
+    part = JUDGING.read_text(encoding='utf-8').split(
+        f'\n## {section}\n')[1].split('\n## ')[0]
+    return [[cell.strip() for cell in line.strip().strip('|').split('|')]
+            for line in part.splitlines()
+            if line.startswith('| ') and not line.startswith('|---')]
+
+
+def readings_judged():
+    """Each reading the judging is of, by its breeding and its seeds: its
+    folder, and what its `reading.yaml` says."""
+    found = {}
+    for row in judged():
+        folder = ROOT / 'matches' / 'depth' / row[-1].strip('`')
+        told = yaml.safe_load(
+            (folder / 'reading.yaml').read_text(encoding='utf-8'))
+        found[told['breeding'], tuple(told['seeds'])] = (folder, told)
+    return found
+
+
+def held_back(told):
+    """The pairings a reading's last band won and lost with the armies held
+    back."""
+    band = told['bench']['the last band']['against the armies held back']
+    return band['won'], band['lost']
+
+
+SETS = ((1, 2, 3, 4), (5, 6, 7, 8))
+
+
+def test_the_rule_of_the_judging_is_counted_from_its_readings():
+    """Whether breeding fights the bench, and which beginning is kept, are
+    each what the rule of the design makes of the readings: the figures the
+    judging gives for them are the folders', and what it keeps is what
+    they come to."""
+    read = readings_judged()
+    text = JUDGING.read_text(encoding='utf-8')
+    # with the bench and without: more pairings won and fewer lost
+    rows = {row[0]: row[1:] for row in tables_of(
+        'Whether breeding fights the bench') if row[0][0].isdigit()}
+    for seeds in SETS:
+        assert rows[', '.join(map(str, seeds))] == [
+            'won {}, lost {}'.format(*held_back(read[breeding, seeds][1]))
+            for breeding in (1, 2, 3, 4)]
+        won, lost = held_back(read[1, seeds][1])
+        for breeding in (2, 3, 4):
+            mine, theirs = held_back(read[breeding, seeds][1])
+            assert mine > won and theirs < lost
+    assert '**Breeding fights the bench**' in text
+
+    # which beginning: won less lost on each set, and the circular threes
+    # of the last band over both
+    def margin(breeding, seeds):
+        won, lost = held_back(read[breeding, seeds][1])
+        return won - lost
+
+    def circular(breeding):
+        last = [read[breeding, seeds][1]['counters']['the last band']
+                for seeds in SETS]
+        return (sum(each['circular'] for each in last),
+                sum(each['threes'] for each in last))
+
+    def better(one, other):
+        return all(margin(one, seeds) > margin(other, seeds)
+                   for seeds in SETS)
+    rows = {int(row[1]): row[2:] for row in tables_of(
+        'Which beginning is kept') if row[1].isdigit()}
+    for breeding in (2, 3, 4):
+        part, whole = circular(breeding)
+        assert rows[breeding] == [
+            f'{margin(breeding, SETS[0]):+d}',
+            f'{margin(breeding, SETS[1]):+d}',
+            f'{part:,} of {whole:,}: {100 * part / whole:.1f} in 100']
+    beginnings = (2, 3, 4)
+    over_both = [one for one in beginnings if all(
+        better(one, other) for other in beginnings if other != one)]
+    bettered_by_none = [one for one in beginnings if not any(
+        better(other, one) for other in beginnings)]
+    kept = over_both[0] if over_both else max(
+        bettered_by_none,
+        key=lambda one: circular(one)[0] / circular(one)[1])
+    assert (over_both, bettered_by_none, kept) == ([], [2, 4], 4)
+    assert f'Breeding {kept} is kept' in text
+
+
+def test_what_the_judging_says_each_way_bred_is_in_its_folder():
+    """The three tables of what was bred: the first champion of each run,
+    what the last band fields and the best all-rounder; each run's last
+    band against the armies held back; and the last band against each
+    army in no band, with that army's place."""
+    read = readings_judged()
+    rows = tables_of('What each way bred')
+    label = {seeds: f'{seeds[0]} to {seeds[-1]}' for seeds in SETS}
+    counted = {}
+    for (breeding, seeds), (folder, told) in read.items():
+        army = {path.stem: depth.load_army(path)
+                for path in (folder / 'armies').glob('*.yaml')}
+        fights = {(first, second): winner
+                  for first, second, winner, _ in results_of(folder)}
+
+        def won(one, other):
+            winners = {fights[one, other], fights[other, one]} - {''}
+            return len(winners) == 1 and winners.pop() == one
+        last = [held['name'] for held in told['records']
+                if held['band'] == len(told['tiers']['bands'])]
+        assert len(last) == 24
+        firsts = []
+        for run in range(1, 5):
+            same = [name for name in BENCH_NAMES
+                    if army[name] == army[f'r{run}g01']]
+            firsts.append(f"`{same[0].split('-', 1)[1]}`" if same
+                          else 'fresh')
+        on_a_wall = walls = fighters = hunters = 0
+        for name in last:
+            types = {design['name']: design for design in army[name]['types']}
+            for kind, unit, *_ in army[name]['units']:
+                design = types[kind]
+                wall = design['energy'] == 0
+                walls += wall
+                on_a_wall += wall and unit == army[name]['flag']
+                if not wall and design['attack'] and design.get('compute'):
+                    fighters += 1
+                    hunters += kind.startswith('Hunter')
+        best = told['best']
+        counted['bred', breeding, label[seeds]] = [
+            ', '.join(firsts), str(on_a_wall), f'{walls / len(last):.1f}',
+            str(100 * hunters // fighters),
+            f"`{best['name']}`, {best['won']}-{best['lost']}"]
+        counted['runs', breeding, label[seeds]] = [
+            '{}-{}'.format(
+                sum(won(name, other) for name in mine for other in HELD_NAMES),
+                sum(won(other, name) for name in mine for other in HELD_NAMES))
+            for mine in ([name for name in last
+                          if name.startswith(f'r{run}g')]
+                         for run in range(1, 5))]
+        for each in told['bench']['each']:
+            counted[each['name'], f'{breeding}, seeds {seeds[0]}-{seeds[-1]}'] = (
+                f"{each['the last band won']}-{each['the last band lost']}, "
+                f"{depth._place(each['place'])}")
+    bred = {(int(row[0]), row[1]): row[2:] for row in rows
+            if row[0].isdigit() and len(row) == 7}
+    runs = {(int(row[0]), row[1]): row[2:] for row in rows
+            if row[0].isdigit() and len(row) == 6}
+    assert len(bred) == len(runs) == len(read) == 8
+    for (breeding, seeds), cells in bred.items():
+        assert cells == counted['bred', breeding, seeds], (breeding, seeds)
+    for (breeding, seeds), cells in runs.items():
+        assert cells == counted['runs', breeding, seeds], (breeding, seeds)
+    head = next(row for row in rows if row[0] == 'Army')
+    armies = [row for row in rows if row[0].startswith('`')]
+    assert [row[0].strip('`') for row in armies] == BENCH_NAMES + HELD_NAMES
+    assert len(head) == 9
+    for row in armies:
+        for column, cell in zip(head[1:], row[1:]):
+            assert cell == counted[row[0].strip('`'), column], (row[0], column)
+
+
 # ------------------------------------------ what the coverage says of it
 
 def test_every_test_the_coverage_names_for_the_meter_is_one_there_is():
