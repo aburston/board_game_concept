@@ -1,0 +1,37 @@
+# r1g11: the champion of generation 11 of run 1, from seed 5
+# 6 Hunter 10/10/21/2, 6 Wall 0/10/0/0; the flag on wall1
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 21
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Wall, wall1, 0, 0]
+- [Wall, wall2, 1, 0]
+- [Wall, wall3, 0, 1]
+- [Hunter, hunter1, 7, 3]
+- [Hunter, hunter3, 5, 3]
+- [Hunter, hunter4, 4, 3]
+- [Hunter, hunter5, 0, 2]
+- [Hunter, hunter2, 2, 3]
+- [Wall, wall5, 3, 3]
+- [Wall, wall6, 4, 2]
+- [Wall, wall4, 3, 2]
+- [Hunter, hunter6, 1, 1]
+flag: wall1

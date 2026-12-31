@@ -1,0 +1,31 @@
+# r2g15: the champion of generation 15 of run 2, from seed 6
+# 7 Hunter 10/8/21/6; the flag on hunter5
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 8
+  energy: 21
+  compute: 6
+  rules:
+  - when: {id: carry_flag}
+    do: {id: to_enemy_flag}
+  - when: {id: carry_flag}
+    do: {id: to_my_flag}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: health_below, value: 1}
+    do: {id: force_back}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter3, 5, 3]
+- [Hunter, hunter4, 4, 3]
+- [Hunter, hunter5, 2, 2]
+- [Hunter, hunter7, 1, 3]
+- [Hunter, hunter8, 0, 3]
+- [Hunter, hunter1, 2, 3]
+- [Hunter, hunter2, 6, 0]
+flag: hunter5
