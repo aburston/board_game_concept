@@ -1,50 +1,56 @@
 # r3g22: the champion of generation 22 of run 3, from seed 3
-# 5 Lance 10/7/16/9, 1 Post 4/8/13/3, 2 Vanguard 9/4/20/2; the flag on post1
+# 4 Lance 9/10/20/8, 3 Wall 0/6/0/0, 5 Warden 3/8/6/2, 1 Post 1/1/12/1; the flag on warden5
 types:
 - name: Lance
   symbol: '!'
-  attack: 10
-  health: 7
-  energy: 16
-  compute: 9
+  attack: 9
+  health: 10
+  energy: 20
+  compute: 8
   rules:
-  - when: {id: flag_within, value: 7}
-    do: {id: order, squad: Lance, value: flag}
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
   - when: {id: always}
     do: {id: obey}
   - when: {id: always}
     do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 6
+  energy: 0
+  compute: 0
+  rules: []
+- name: Warden
+  symbol: w
+  attack: 3
+  health: 8
+  energy: 6
+  compute: 2
+  rules: []
 - name: Post
   symbol: P
-  attack: 4
-  health: 8
-  energy: 13
-  compute: 3
+  attack: 1
+  health: 1
+  energy: 12
+  compute: 1
   rules:
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
-- name: Vanguard
-  symbol: v
-  attack: 9
-  health: 4
-  energy: 20
-  compute: 2
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: friend_ahead}
-    do: {id: sleep, value: 4}
   - when: {id: always}
-    do: {id: sleep, value: 1}
+    do: {id: hold}
 units:
-- [Lance, lance1, 0, 2]
-- [Post, post1, 6, 0]
-- [Lance, lance2, 6, 2]
-- [Lance, lance3, 4, 1]
-- [Lance, lance4, 1, 2]
-- [Lance, lance5, 6, 3]
-- [Vanguard, vanguard1, 4, 0]
-- [Vanguard, vanguard2, 4, 3]
-flag: post1
+- [Lance, lance1, 0, 3]
+- [Wall, wall1, 4, 2]
+- [Warden, warden1, 7, 2]
+- [Post, post1, 3, 1]
+- [Wall, wall2, 5, 1]
+- [Warden, warden2, 6, 0]
+- [Lance, lance2, 3, 3]
+- [Warden, warden3, 0, 0]
+- [Lance, lance3, 2, 3]
+- [Lance, lance4, 1, 1]
+- [Warden, warden4, 5, 3]
+- [Warden, warden5, 1, 0]
+- [Wall, wall3, 1, 2]
+flag: warden5

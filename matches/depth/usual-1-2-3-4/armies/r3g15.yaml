@@ -1,52 +1,56 @@
 # r3g15: the champion of generation 15 of run 3, from seed 3
-# 5 Lance 10/7/18/9, 1 Post 4/8/13/1, 2 Vanguard 9/4/20/2; the flag on post1
+# 5 Lance 10/3/13/9, 6 Hunter 3/3/7/4, 1 Post 1/8/15/3; the flag on post1
 types:
 - name: Lance
   symbol: '!'
   attack: 10
-  health: 7
-  energy: 18
+  health: 3
+  energy: 13
   compute: 9
   rules:
-  - when: {id: flag_within, value: 7}
-    do: {id: order, squad: Lance, value: flag}
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
   - when: {id: always}
     do: {id: obey}
   - when: {id: always}
     do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 3
+  energy: 7
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: number_of_type, value: 15}
+    do: {id: order, squad: Hunter, value: flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
 - name: Post
   symbol: P
-  attack: 4
+  attack: 1
   health: 8
-  energy: 13
-  compute: 1
+  energy: 15
+  compute: 3
   rules:
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
   - when: {id: always}
     do: {id: hold}
-- name: Vanguard
-  symbol: v
-  attack: 9
-  health: 4
-  energy: 20
-  compute: 2
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: friend_ahead}
-    do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: sleep, value: 1}
 units:
-- [Lance, lance1, 0, 2]
-- [Post, post1, 6, 0]
-- [Lance, lance2, 3, 3]
-- [Lance, lance3, 4, 1]
-- [Lance, lance4, 1, 2]
-- [Lance, lance5, 7, 1]
-- [Vanguard, vanguard1, 4, 0]
-- [Vanguard, vanguard2, 2, 0]
+- [Post, post1, 4, 1]
+- [Lance, lance2, 5, 0]
+- [Hunter, hunter2, 6, 2]
+- [Lance, lance3, 5, 2]
+- [Hunter, hunter3, 4, 0]
+- [Lance, lance5, 4, 2]
+- [Hunter, hunter4, 3, 0]
+- [Hunter, hunter5, 6, 0]
+- [Lance, lance6, 0, 0]
+- [Lance, lance7, 3, 3]
+- [Hunter, hunter1, 0, 2]
+- [Hunter, hunter6, 5, 3]
 flag: post1

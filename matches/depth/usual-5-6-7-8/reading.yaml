@@ -1,18 +1,18 @@
-commit: 96f9ab13cabf9fecb5009adee56937d06629a5e2
+commit: 21f0f92a5a4b5c06e48062e7b651309f960da5b4
 uncommitted: false
 board: [8, 8]
 budget: 320
-breeding: 1
+breeding: 4
 size: {name: usual, runs: 4, generations: 63, new: 16}
 seeds: [5, 6, 7, 8]
-fights: {breeding: 60032, round robin: 9900, all: 69932}
-armies: 100
-fair: {changed with the seat: 11, pairings: 4950}
-decided: {had a winner: 8755, fights: 9900}
+fights: {breeding: 100352, round robin: 12210, all: 112562}
+armies: 111
+fair: {changed with the seat: 12, pairings: 6105}
+decided: {had a winner: 10319, fights: 12210}
 tiers:
-  found: 2
+  found: 1
   most: 5
-  ladder: [1, 3, 6]
+  ladder: [1, 6]
   bands:
   - band: 1
     generations: [1, 1]
@@ -33,155 +33,192 @@ tiers:
     generations: [32, 63]
     armies: 24
   against the tier below:
-  - {band: 2, against: 1, won: 10, lost: 9, neither: 5, verdict: too few to say}
-  - {band: 3, against: 1, won: 24, lost: 12, neither: 12, verdict: a tier}
-  - {band: 4, against: 3, won: 147, lost: 116, neither: 25, verdict: null}
-  - {band: 5, against: 3, won: 153, lost: 96, neither: 39, verdict: null}
-  - {band: 6, against: 3, won: 179, lost: 74, neither: 35, verdict: a tier}
+  - {band: 2, against: 1, won: 13, lost: 9, neither: 2, verdict: null}
+  - {band: 3, against: 1, won: 22, lost: 22, neither: 4, verdict: null}
+  - {band: 4, against: 1, won: 40, lost: 24, neither: 8, verdict: null}
+  - {band: 5, against: 1, won: 38, lost: 22, neither: 12, verdict: null}
+  - {band: 6, against: 1, won: 50, lost: 12, neither: 10, verdict: a tier}
   every band against every earlier:
-  - {band: 2, against: 1, won: 10, lost: 9, neither: 5}
-  - {band: 3, against: 1, won: 24, lost: 12, neither: 12}
-  - {band: 3, against: 2, won: 59, lost: 25, neither: 12}
-  - {band: 4, against: 1, won: 34, lost: 29, neither: 9}
-  - {band: 4, against: 2, won: 90, lost: 43, neither: 11}
-  - {band: 4, against: 3, won: 147, lost: 116, neither: 25}
-  - {band: 5, against: 1, won: 33, lost: 30, neither: 9}
-  - {band: 5, against: 2, won: 89, lost: 41, neither: 14}
-  - {band: 5, against: 3, won: 153, lost: 96, neither: 39}
-  - {band: 5, against: 4, won: 203, lost: 171, neither: 58}
-  - {band: 6, against: 1, won: 50, lost: 19, neither: 3}
-  - {band: 6, against: 2, won: 101, lost: 34, neither: 9}
-  - {band: 6, against: 3, won: 179, lost: 74, neither: 35}
-  - {band: 6, against: 4, won: 272, lost: 118, neither: 42}
-  - {band: 6, against: 5, won: 221, lost: 161, neither: 50}
+  - {band: 2, against: 1, won: 13, lost: 9, neither: 2}
+  - {band: 3, against: 1, won: 22, lost: 22, neither: 4}
+  - {band: 3, against: 2, won: 38, lost: 35, neither: 23}
+  - {band: 4, against: 1, won: 40, lost: 24, neither: 8}
+  - {band: 4, against: 2, won: 78, lost: 46, neither: 20}
+  - {band: 4, against: 3, won: 151, lost: 96, neither: 41}
+  - {band: 5, against: 1, won: 38, lost: 22, neither: 12}
+  - {band: 5, against: 2, won: 75, lost: 40, neither: 29}
+  - {band: 5, against: 3, won: 155, lost: 73, neither: 60}
+  - {band: 5, against: 4, won: 210, lost: 156, neither: 66}
+  - {band: 6, against: 1, won: 50, lost: 12, neither: 10}
+  - {band: 6, against: 2, won: 98, lost: 27, neither: 19}
+  - {band: 6, against: 3, won: 192, lost: 51, neither: 45}
+  - {band: 6, against: 4, won: 281, lost: 92, neither: 59}
+  - {band: 6, against: 5, won: 289, lost: 95, neither: 48}
 counters:
-  all champions: {circular: 14119, threes: 112520}
-  the last band: {circular: 139, threes: 1407}
-best: {name: r3g44, won: 88, lost: 3, of: 99}
+  all champions: {circular: 10803, threes: 99247}
+  the last band: {circular: 178, threes: 1282}
+best: {name: r3g63, won: 102, lost: 6, of: 110}
 mix:
-  holding two parts in a hundred: 9
-  largest: 0.22525
-  gain: 0.01065
+  holding two parts in a hundred: 6
+  largest: 0.22965
+  gain: 0.0072
   shares:
-  - {name: r4g31, share: 0.22525}
-  - {name: r3g51, share: 0.18275}
-  - {name: r3g25, share: 0.1341}
-  - {name: r4g51, share: 0.12555}
-  - {name: r3g63, share: 0.1235}
-  - {name: r2g44, share: 0.0641}
-  - {name: r1g11, share: 0.0355}
-  - {name: r2g07, share: 0.03325}
-  - {name: r3g57, share: 0.0318}
-  - {name: r4g63, share: 0.01545}
-  - {name: r4g38, share: 0.00855}
-  - {name: r3g44, share: 0.008}
-  - {name: r3g04, share: 0.0053}
-  - {name: r4g19, share: 0.0047}
-  - {name: r2g19, share: 0.00185}
-  - {name: r2g16, share: 0.00015}
-  - {name: r1g19, share: 5.0e-05}
-  - {name: r4g02, share: 5.0e-05}
-  - {name: r4g04, share: 5.0e-05}
-  - {name: r4g32, share: 5.0e-05}
+  - {name: r4g63, share: 0.22965}
+  - {name: r3g63, share: 0.20625}
+  - {name: bench-fort, share: 0.20085}
+  - {name: r3g51, share: 0.16475}
+  - {name: r2g57, share: 0.1626}
+  - {name: r1g57, share: 0.0206}
+  - {name: r4g51, share: 0.0101}
+  - {name: r2g38, share: 0.00295}
+  - {name: r4g44, share: 0.00115}
+  - {name: r2g44, share: 0.00045}
+  - {name: held-runners, share: 0.00025}
+  - {name: r3g09, share: 0.0002}
+  - {name: r3g38, share: 0.0001}
+  - {name: r2g12, share: 5.0e-05}
+  - {name: r3g28, share: 5.0e-05}
 entered: []
+bench:
+  armies: [bench-fort, bench-glass, bench-lances, bench-pikes, bench-turrets]
+  held back: [held-bulwark, held-executioner, held-fugitive, held-heavies, held-lancers, held-runners]
+  the last band:
+    armies: 24
+    against the bench: {won: 86, lost: 16, pairings: 120}
+    against the armies held back: {won: 114, lost: 26, pairings: 144}
+  short of plain play: false
+  each:
+  - {name: bench-fort, as: bench, the last band won: 18, the last band lost: 5, won: 69, lost: 37, of: 110,
+    place: 27}
+  - {name: bench-glass, as: bench, the last band won: 14, the last band lost: 6, won: 56, lost: 35, of: 110,
+    place: 34}
+  - {name: bench-lances, as: bench, the last band won: 20, the last band lost: 3, won: 34, lost: 69, of: 110,
+    place: 86}
+  - {name: bench-pikes, as: bench, the last band won: 21, the last band lost: 2, won: 27, lost: 73, of: 110,
+    place: 91}
+  - {name: bench-turrets, as: bench, the last band won: 13, the last band lost: 0, won: 4, lost: 48, of: 110,
+    place: 90}
+  - {name: held-bulwark, as: held back, the last band won: 23, the last band lost: 0, won: 3, lost: 92,
+    of: 110, place: 110}
+  - {name: held-executioner, as: held back, the last band won: 17, the last band lost: 6, won: 65, lost: 30,
+    of: 110, place: 24}
+  - {name: held-fugitive, as: held back, the last band won: 15, the last band lost: 8, won: 64, lost: 32,
+    of: 110, place: 26}
+  - {name: held-heavies, as: held back, the last band won: 19, the last band lost: 5, won: 53, lost: 51,
+    of: 110, place: 64}
+  - {name: held-lancers, as: held back, the last band won: 22, the last band lost: 1, won: 45, lost: 53,
+    of: 110, place: 74}
+  - {name: held-runners, as: held back, the last band won: 18, the last band lost: 6, won: 19, lost: 80,
+    of: 110, place: 98}
 records:
-- {name: r1g01, run: 1, generation: 1, band: 1, won: 43, lost: 47}
-- {name: r1g02, run: 1, generation: 2, band: 2, won: 43, lost: 47}
-- {name: r1g03, run: 1, generation: 3, band: 2, won: 52, lost: 39}
-- {name: r1g04, run: 1, generation: 4, band: 3, won: 52, lost: 39}
-- {name: r1g05, run: 1, generation: 5, band: 3, won: 50, lost: 30}
-- {name: r1g06, run: 1, generation: 6, band: 3, won: 50, lost: 30}
-- {name: r1g07, run: 1, generation: 7, band: 3, won: 50, lost: 30}
-- {name: r1g08, run: 1, generation: 8, band: 4, won: 49, lost: 29}
-- {name: r1g09, run: 1, generation: 9, band: 4, won: 50, lost: 30}
-- {name: r1g11, run: 1, generation: 11, band: 4, won: 68, lost: 15}
-- {name: r1g12, run: 1, generation: 12, band: 4, won: 49, lost: 39}
-- {name: r1g14, run: 1, generation: 14, band: 4, won: 46, lost: 29}
-- {name: r1g15, run: 1, generation: 15, band: 4, won: 48, lost: 38}
-- {name: r1g16, run: 1, generation: 16, band: 5, won: 57, lost: 30}
-- {name: r1g19, run: 1, generation: 19, band: 5, won: 59, lost: 24}
-- {name: r1g22, run: 1, generation: 22, band: 5, won: 59, lost: 24}
-- {name: r1g25, run: 1, generation: 25, band: 5, won: 56, lost: 31}
-- {name: r1g28, run: 1, generation: 28, band: 5, won: 37, lost: 55}
-- {name: r1g31, run: 1, generation: 31, band: 5, won: 43, lost: 33}
-- {name: r1g32, run: 1, generation: 32, band: 6, won: 55, lost: 37}
-- {name: r1g38, run: 1, generation: 38, band: 6, won: 71, lost: 20}
-- {name: r1g44, run: 1, generation: 44, band: 6, won: 66, lost: 19}
-- {name: r1g51, run: 1, generation: 51, band: 6, won: 57, lost: 27}
-- {name: r1g57, run: 1, generation: 57, band: 6, won: 67, lost: 18}
-- {name: r1g63, run: 1, generation: 63, band: 6, won: 24, lost: 68}
-- {name: r2g01, run: 2, generation: 1, band: 1, won: 7, lost: 86}
-- {name: r2g02, run: 2, generation: 2, band: 2, won: 9, lost: 81}
-- {name: r2g03, run: 2, generation: 3, band: 2, won: 16, lost: 76}
-- {name: r2g04, run: 2, generation: 4, band: 3, won: 11, lost: 85}
-- {name: r2g05, run: 2, generation: 5, band: 3, won: 9, lost: 83}
-- {name: r2g06, run: 2, generation: 6, band: 3, won: 20, lost: 73}
-- {name: r2g07, run: 2, generation: 7, band: 3, won: 29, lost: 62}
-- {name: r2g08, run: 2, generation: 8, band: 4, won: 11, lost: 81}
-- {name: r2g09, run: 2, generation: 9, band: 4, won: 11, lost: 81}
-- {name: r2g11, run: 2, generation: 11, band: 4, won: 31, lost: 63}
-- {name: r2g12, run: 2, generation: 12, band: 4, won: 27, lost: 65}
-- {name: r2g14, run: 2, generation: 14, band: 4, won: 23, lost: 65}
-- {name: r2g15, run: 2, generation: 15, band: 4, won: 25, lost: 61}
-- {name: r2g16, run: 2, generation: 16, band: 5, won: 39, lost: 53}
-- {name: r2g19, run: 2, generation: 19, band: 5, won: 45, lost: 42}
-- {name: r2g22, run: 2, generation: 22, band: 5, won: 42, lost: 46}
-- {name: r2g25, run: 2, generation: 25, band: 5, won: 17, lost: 74}
-- {name: r2g28, run: 2, generation: 28, band: 5, won: 26, lost: 61}
-- {name: r2g31, run: 2, generation: 31, band: 5, won: 21, lost: 70}
-- {name: r2g32, run: 2, generation: 32, band: 6, won: 31, lost: 57}
-- {name: r2g38, run: 2, generation: 38, band: 6, won: 48, lost: 38}
-- {name: r2g44, run: 2, generation: 44, band: 6, won: 49, lost: 33}
-- {name: r2g51, run: 2, generation: 51, band: 6, won: 46, lost: 34}
-- {name: r2g57, run: 2, generation: 57, band: 6, won: 48, lost: 46}
-- {name: r2g63, run: 2, generation: 63, band: 6, won: 67, lost: 21}
-- {name: r3g01, run: 3, generation: 1, band: 1, won: 16, lost: 74}
-- {name: r3g02, run: 3, generation: 2, band: 2, won: 17, lost: 73}
-- {name: r3g03, run: 3, generation: 3, band: 2, won: 24, lost: 71}
-- {name: r3g04, run: 3, generation: 4, band: 3, won: 35, lost: 32}
-- {name: r3g05, run: 3, generation: 5, band: 3, won: 30, lost: 46}
-- {name: r3g06, run: 3, generation: 6, band: 3, won: 42, lost: 41}
-- {name: r3g07, run: 3, generation: 7, band: 3, won: 56, lost: 38}
-- {name: r3g08, run: 3, generation: 8, band: 4, won: 49, lost: 22}
-- {name: r3g09, run: 3, generation: 9, band: 4, won: 49, lost: 22}
-- {name: r3g11, run: 3, generation: 11, band: 4, won: 47, lost: 41}
-- {name: r3g12, run: 3, generation: 12, band: 4, won: 54, lost: 43}
-- {name: r3g14, run: 3, generation: 14, band: 4, won: 46, lost: 32}
-- {name: r3g15, run: 3, generation: 15, band: 4, won: 38, lost: 45}
-- {name: r3g16, run: 3, generation: 16, band: 5, won: 66, lost: 21}
-- {name: r3g19, run: 3, generation: 19, band: 5, won: 58, lost: 24}
-- {name: r3g22, run: 3, generation: 22, band: 5, won: 60, lost: 26}
-- {name: r3g25, run: 3, generation: 25, band: 5, won: 65, lost: 30}
-- {name: r3g28, run: 3, generation: 28, band: 5, won: 57, lost: 36}
-- {name: r3g31, run: 3, generation: 31, band: 5, won: 46, lost: 35}
-- {name: r3g32, run: 3, generation: 32, band: 6, won: 46, lost: 35}
-- {name: r3g38, run: 3, generation: 38, band: 6, won: 60, lost: 26}
-- {name: r3g44, run: 3, generation: 44, band: 6, won: 88, lost: 3}
-- {name: r3g51, run: 3, generation: 51, band: 6, won: 79, lost: 13}
-- {name: r3g57, run: 3, generation: 57, band: 6, won: 85, lost: 11}
-- {name: r3g63, run: 3, generation: 63, band: 6, won: 86, lost: 5}
-- {name: r4g01, run: 4, generation: 1, band: 1, won: 44, lost: 33}
-- {name: r4g02, run: 4, generation: 2, band: 2, won: 33, lost: 58}
-- {name: r4g03, run: 4, generation: 3, band: 2, won: 5, lost: 75}
-- {name: r4g04, run: 4, generation: 4, band: 3, won: 44, lost: 46}
-- {name: r4g05, run: 4, generation: 5, band: 3, won: 45, lost: 47}
-- {name: r4g06, run: 4, generation: 6, band: 3, won: 12, lost: 73}
-- {name: r4g07, run: 4, generation: 7, band: 3, won: 19, lost: 70}
-- {name: r4g08, run: 4, generation: 8, band: 4, won: 45, lost: 47}
-- {name: r4g09, run: 4, generation: 9, band: 4, won: 44, lost: 47}
-- {name: r4g11, run: 4, generation: 11, band: 4, won: 35, lost: 56}
-- {name: r4g12, run: 4, generation: 12, band: 4, won: 35, lost: 56}
-- {name: r4g14, run: 4, generation: 14, band: 4, won: 34, lost: 59}
-- {name: r4g15, run: 4, generation: 15, band: 4, won: 39, lost: 53}
-- {name: r4g16, run: 4, generation: 16, band: 5, won: 39, lost: 50}
-- {name: r4g19, run: 4, generation: 19, band: 5, won: 42, lost: 48}
-- {name: r4g22, run: 4, generation: 22, band: 5, won: 39, lost: 52}
-- {name: r4g25, run: 4, generation: 25, band: 5, won: 53, lost: 41}
-- {name: r4g28, run: 4, generation: 28, band: 5, won: 55, lost: 37}
-- {name: r4g31, run: 4, generation: 31, band: 5, won: 60, lost: 25}
-- {name: r4g32, run: 4, generation: 32, band: 6, won: 23, lost: 63}
-- {name: r4g38, run: 4, generation: 38, band: 6, won: 72, lost: 21}
-- {name: r4g44, run: 4, generation: 44, band: 6, won: 72, lost: 21}
-- {name: r4g51, run: 4, generation: 51, band: 6, won: 77, lost: 13}
-- {name: r4g57, run: 4, generation: 57, band: 6, won: 47, lost: 42}
-- {name: r4g63, run: 4, generation: 63, band: 6, won: 56, lost: 34}
+- {name: r1g01, run: 1, generation: 1, band: 1, won: 29, lost: 78}
+- {name: r1g02, run: 1, generation: 2, band: 2, won: 40, lost: 68}
+- {name: r1g03, run: 1, generation: 3, band: 2, won: 29, lost: 76}
+- {name: r1g04, run: 1, generation: 4, band: 3, won: 29, lost: 76}
+- {name: r1g05, run: 1, generation: 5, band: 3, won: 34, lost: 72}
+- {name: r1g06, run: 1, generation: 6, band: 3, won: 34, lost: 62}
+- {name: r1g07, run: 1, generation: 7, band: 3, won: 50, lost: 47}
+- {name: r1g08, run: 1, generation: 8, band: 4, won: 39, lost: 54}
+- {name: r1g09, run: 1, generation: 9, band: 4, won: 50, lost: 47}
+- {name: r1g11, run: 1, generation: 11, band: 4, won: 62, lost: 26}
+- {name: r1g12, run: 1, generation: 12, band: 4, won: 59, lost: 30}
+- {name: r1g14, run: 1, generation: 14, band: 4, won: 47, lost: 34}
+- {name: r1g15, run: 1, generation: 15, band: 4, won: 47, lost: 34}
+- {name: r1g16, run: 1, generation: 16, band: 5, won: 48, lost: 38}
+- {name: r1g19, run: 1, generation: 19, band: 5, won: 30, lost: 72}
+- {name: r1g22, run: 1, generation: 22, band: 5, won: 54, lost: 33}
+- {name: r1g25, run: 1, generation: 25, band: 5, won: 37, lost: 43}
+- {name: r1g28, run: 1, generation: 28, band: 5, won: 55, lost: 41}
+- {name: r1g31, run: 1, generation: 31, band: 5, won: 45, lost: 53}
+- {name: r1g32, run: 1, generation: 32, band: 6, won: 56, lost: 40}
+- {name: r1g38, run: 1, generation: 38, band: 6, won: 51, lost: 43}
+- {name: r1g44, run: 1, generation: 44, band: 6, won: 59, lost: 40}
+- {name: r1g51, run: 1, generation: 51, band: 6, won: 65, lost: 34}
+- {name: r1g57, run: 1, generation: 57, band: 6, won: 60, lost: 20}
+- {name: r1g63, run: 1, generation: 63, band: 6, won: 66, lost: 22}
+- {name: r2g01, run: 2, generation: 1, band: 1, won: 42, lost: 64}
+- {name: r2g02, run: 2, generation: 2, band: 2, won: 32, lost: 62}
+- {name: r2g03, run: 2, generation: 3, band: 2, won: 34, lost: 64}
+- {name: r2g04, run: 2, generation: 4, band: 3, won: 34, lost: 64}
+- {name: r2g05, run: 2, generation: 5, band: 3, won: 34, lost: 64}
+- {name: r2g06, run: 2, generation: 6, band: 3, won: 34, lost: 64}
+- {name: r2g07, run: 2, generation: 7, band: 3, won: 49, lost: 45}
+- {name: r2g08, run: 2, generation: 8, band: 4, won: 47, lost: 52}
+- {name: r2g09, run: 2, generation: 9, band: 4, won: 49, lost: 46}
+- {name: r2g11, run: 2, generation: 11, band: 4, won: 57, lost: 43}
+- {name: r2g12, run: 2, generation: 12, band: 4, won: 67, lost: 40}
+- {name: r2g14, run: 2, generation: 14, band: 4, won: 72, lost: 33}
+- {name: r2g15, run: 2, generation: 15, band: 4, won: 54, lost: 36}
+- {name: r2g16, run: 2, generation: 16, band: 5, won: 67, lost: 40}
+- {name: r2g19, run: 2, generation: 19, band: 5, won: 22, lost: 69}
+- {name: r2g22, run: 2, generation: 22, band: 5, won: 43, lost: 55}
+- {name: r2g25, run: 2, generation: 25, band: 5, won: 69, lost: 31}
+- {name: r2g28, run: 2, generation: 28, band: 5, won: 41, lost: 45}
+- {name: r2g31, run: 2, generation: 31, band: 5, won: 63, lost: 27}
+- {name: r2g32, run: 2, generation: 32, band: 6, won: 45, lost: 46}
+- {name: r2g38, run: 2, generation: 38, band: 6, won: 78, lost: 22}
+- {name: r2g44, run: 2, generation: 44, band: 6, won: 71, lost: 23}
+- {name: r2g51, run: 2, generation: 51, band: 6, won: 67, lost: 34}
+- {name: r2g57, run: 2, generation: 57, band: 6, won: 78, lost: 21}
+- {name: r2g63, run: 2, generation: 63, band: 6, won: 78, lost: 21}
+- {name: r3g01, run: 3, generation: 1, band: 1, won: 3, lost: 81}
+- {name: r3g02, run: 3, generation: 2, band: 2, won: 5, lost: 73}
+- {name: r3g03, run: 3, generation: 3, band: 2, won: 4, lost: 73}
+- {name: r3g04, run: 3, generation: 4, band: 3, won: 5, lost: 73}
+- {name: r3g05, run: 3, generation: 5, band: 3, won: 6, lost: 71}
+- {name: r3g06, run: 3, generation: 6, band: 3, won: 5, lost: 70}
+- {name: r3g07, run: 3, generation: 7, band: 3, won: 10, lost: 98}
+- {name: r3g08, run: 3, generation: 8, band: 4, won: 9, lost: 95}
+- {name: r3g09, run: 3, generation: 9, band: 4, won: 11, lost: 78}
+- {name: r3g11, run: 3, generation: 11, band: 4, won: 12, lost: 93}
+- {name: r3g12, run: 3, generation: 12, band: 4, won: 9, lost: 99}
+- {name: r3g14, run: 3, generation: 14, band: 4, won: 18, lost: 91}
+- {name: r3g15, run: 3, generation: 15, band: 4, won: 18, lost: 79}
+- {name: r3g16, run: 3, generation: 16, band: 5, won: 31, lost: 69}
+- {name: r3g19, run: 3, generation: 19, band: 5, won: 48, lost: 57}
+- {name: r3g22, run: 3, generation: 22, band: 5, won: 26, lost: 77}
+- {name: r3g25, run: 3, generation: 25, band: 5, won: 80, lost: 28}
+- {name: r3g28, run: 3, generation: 28, band: 5, won: 79, lost: 21}
+- {name: r3g31, run: 3, generation: 31, band: 5, won: 54, lost: 48}
+- {name: r3g32, run: 3, generation: 32, band: 6, won: 52, lost: 45}
+- {name: r3g38, run: 3, generation: 38, band: 6, won: 95, lost: 13}
+- {name: r3g44, run: 3, generation: 44, band: 6, won: 92, lost: 14}
+- {name: r3g51, run: 3, generation: 51, band: 6, won: 86, lost: 14}
+- {name: r3g57, run: 3, generation: 57, band: 6, won: 95, lost: 13}
+- {name: r3g63, run: 3, generation: 63, band: 6, won: 102, lost: 6}
+- {name: r4g01, run: 4, generation: 1, band: 1, won: 39, lost: 46}
+- {name: r4g02, run: 4, generation: 2, band: 2, won: 46, lost: 32}
+- {name: r4g03, run: 4, generation: 3, band: 2, won: 37, lost: 44}
+- {name: r4g04, run: 4, generation: 4, band: 3, won: 44, lost: 31}
+- {name: r4g05, run: 4, generation: 5, band: 3, won: 31, lost: 36}
+- {name: r4g06, run: 4, generation: 6, band: 3, won: 37, lost: 44}
+- {name: r4g07, run: 4, generation: 7, band: 3, won: 47, lost: 29}
+- {name: r4g08, run: 4, generation: 8, band: 4, won: 41, lost: 28}
+- {name: r4g09, run: 4, generation: 9, band: 4, won: 47, lost: 29}
+- {name: r4g11, run: 4, generation: 11, band: 4, won: 44, lost: 32}
+- {name: r4g12, run: 4, generation: 12, band: 4, won: 53, lost: 38}
+- {name: r4g14, run: 4, generation: 14, band: 4, won: 51, lost: 41}
+- {name: r4g15, run: 4, generation: 15, band: 4, won: 43, lost: 38}
+- {name: r4g16, run: 4, generation: 16, band: 5, won: 43, lost: 38}
+- {name: r4g19, run: 4, generation: 19, band: 5, won: 48, lost: 36}
+- {name: r4g22, run: 4, generation: 22, band: 5, won: 34, lost: 32}
+- {name: r4g25, run: 4, generation: 25, band: 5, won: 48, lost: 24}
+- {name: r4g28, run: 4, generation: 28, band: 5, won: 46, lost: 34}
+- {name: r4g31, run: 4, generation: 31, band: 5, won: 41, lost: 27}
+- {name: r4g32, run: 4, generation: 32, band: 6, won: 64, lost: 28}
+- {name: r4g38, run: 4, generation: 38, band: 6, won: 68, lost: 22}
+- {name: r4g44, run: 4, generation: 44, band: 6, won: 68, lost: 21}
+- {name: r4g51, run: 4, generation: 51, band: 6, won: 77, lost: 22}
+- {name: r4g57, run: 4, generation: 57, band: 6, won: 69, lost: 22}
+- {name: r4g63, run: 4, generation: 63, band: 6, won: 93, lost: 8}
+- {name: bench-fort, run: null, generation: null, band: null, won: 69, lost: 37}
+- {name: bench-glass, run: null, generation: null, band: null, won: 56, lost: 35}
+- {name: bench-lances, run: null, generation: null, band: null, won: 34, lost: 69}
+- {name: bench-pikes, run: null, generation: null, band: null, won: 27, lost: 73}
+- {name: bench-turrets, run: null, generation: null, band: null, won: 4, lost: 48}
+- {name: held-bulwark, run: null, generation: null, band: null, won: 3, lost: 92}
+- {name: held-executioner, run: null, generation: null, band: null, won: 65, lost: 30}
+- {name: held-fugitive, run: null, generation: null, band: null, won: 64, lost: 32}
+- {name: held-heavies, run: null, generation: null, band: null, won: 53, lost: 51}
+- {name: held-lancers, run: null, generation: null, band: null, won: 45, lost: 53}
+- {name: held-runners, run: null, generation: null, band: null, won: 19, lost: 80}

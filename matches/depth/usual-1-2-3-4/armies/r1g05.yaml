@@ -1,58 +1,58 @@
 # r1g05: the champion of generation 5 of run 1, from seed 1
-# 2 Hunter 5/9/19/4, 12 Warden 1/9/5/3, 4 Explorer 0/1/1/5; the flag on warden1
+# 6 Lance 5/5/12/9, 7 Vanguard 3/3/6/3, 1 Post 1/8/12/2; the flag on post1
 types:
-- name: Hunter
-  symbol: h
+- name: Lance
+  symbol: '!'
   attack: 5
-  health: 9
-  energy: 19
-  compute: 4
+  health: 5
+  energy: 12
+  compute: 9
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: to_enemy_flag}
+    do: {id: obey}
   - when: {id: always}
-    do: {id: sleep, value: 1}
-- name: Warden
-  symbol: w
-  attack: 1
-  health: 9
-  energy: 5
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 3
+  health: 3
+  energy: 6
   compute: 3
   rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: sleep_long}
-- name: Explorer
-  symbol: e
-  attack: 0
-  health: 1
-  energy: 1
-  compute: 5
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 1
+  health: 8
+  energy: 12
+  compute: 2
   rules:
-  - when: {id: energy_below, value: step}
-    do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: explore}
+    do: {id: order, squad: Lance, value: flag}
   - when: {id: always}
-    do: {id: sleep, value: 1}
+    do: {id: hold}
 units:
-- [Hunter, hunter1, 1, 0]
-- [Warden, warden1, 1, 1]
-- [Explorer, explorer1, 5, 2]
-- [Warden, warden2, 5, 1]
-- [Warden, warden3, 7, 3]
-- [Warden, warden4, 7, 0]
-- [Hunter, hunter2, 5, 3]
-- [Warden, warden5, 3, 1]
-- [Warden, warden6, 2, 2]
-- [Warden, warden7, 2, 0]
-- [Warden, warden8, 7, 1]
-- [Warden, warden9, 6, 2]
-- [Explorer, explorer2, 0, 3]
-- [Explorer, explorer3, 7, 2]
-- [Warden, warden10, 6, 3]
-- [Warden, warden11, 2, 3]
-- [Warden, warden12, 0, 1]
-- [Explorer, explorer4, 1, 3]
-flag: warden1
+- [Lance, lance1, 1, 2]
+- [Vanguard, vanguard1, 3, 2]
+- [Post, post1, 1, 1]
+- [Vanguard, vanguard2, 6, 2]
+- [Lance, lance2, 2, 3]
+- [Vanguard, vanguard3, 7, 0]
+- [Lance, lance3, 4, 1]
+- [Vanguard, vanguard4, 5, 2]
+- [Lance, lance4, 3, 1]
+- [Vanguard, vanguard5, 7, 3]
+- [Vanguard, vanguard6, 1, 3]
+- [Vanguard, vanguard7, 4, 0]
+- [Lance, lance5, 2, 2]
+- [Lance, lance6, 7, 2]
+flag: post1

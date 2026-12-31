@@ -1,60 +1,56 @@
 # r3g12: the champion of generation 12 of run 3, from seed 7
-# 5 Lance 5/5/9/7, 3 Turret 1/10/8/0, 3 Hunter 10/7/15/3, 2 Post 0/1/11/1; the flag on turret2
+# 4 Lance 2/2/15/7, 5 Vanguard 9/9/18/3, 1 Post 0/9/9/2; the flag on lance3
 types:
 - name: Lance
   symbol: '!'
-  attack: 5
-  health: 5
-  energy: 9
+  attack: 2
+  health: 2
+  energy: 15
   compute: 7
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
   - when: {id: always}
     do: {id: obey}
-- name: Turret
-  symbol: T
-  attack: 1
-  health: 10
-  energy: 8
-  compute: 0
-  rules: []
-- name: Hunter
-  symbol: h
-  attack: 10
-  health: 7
-  energy: 15
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 9
+  health: 9
+  energy: 18
   compute: 3
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: to_enemy_flag}
+    do: {id: forward}
   - when: {id: always}
     do: {id: sleep, value: 1}
 - name: Post
   symbol: P
   attack: 0
-  health: 1
-  energy: 11
-  compute: 1
+  health: 9
+  energy: 9
+  compute: 2
   rules:
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
+  - when: {id: energy_below, value: 13}
+    do: {id: left}
   - when: {id: always}
     do: {id: hold}
 units:
-- [Lance, lance1, 1, 2]
-- [Turret, turret1, 4, 2]
-- [Hunter, hunter1, 7, 0]
-- [Post, post1, 1, 1]
-- [Turret, turret2, 4, 0]
-- [Turret, turret3, 2, 3]
-- [Hunter, hunter2, 0, 3]
-- [Lance, lance2, 5, 0]
-- [Hunter, hunter3, 3, 1]
-- [Lance, lance3, 2, 2]
-- [Lance, lance4, 4, 3]
-- [Lance, lance5, 0, 0]
-- [Post, post2, 0, 1]
-flag: turret2
+- [Lance, lance1, 2, 1]
+- [Vanguard, vanguard1, 4, 0]
+- [Post, post1, 2, 2]
+- [Vanguard, vanguard2, 0, 2]
+- [Lance, lance2, 6, 0]
+- [Lance, lance3, 7, 0]
+- [Lance, lance4, 1, 1]
+- [Vanguard, vanguard3, 3, 2]
+- [Vanguard, vanguard4, 0, 0]
+- [Vanguard, vanguard5, 4, 2]
+flag: lance3

@@ -1,5 +1,5 @@
 # r4g08: the champion of generation 8 of run 4, from seed 8
-# 5 Lance 8/3/12/7, 3 Hunter 4/3/10/2, 2 Turret 9/9/10/0, 1 Post 0/7/4/3, 2 HunterB 3/1/14/2; the flag on turret2
+# 5 Lance 8/3/12/7, 3 Hunter 4/3/10/2, 2 Turret 9/10/10/0, 2 Post 0/7/4/3, 1 HunterB 3/1/14/2; the flag on turret2
 types:
 - name: Lance
   symbol: '!'
@@ -9,7 +9,7 @@ types:
   compute: 7
   rules:
   - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
+    do: {id: sleep, value: 3}
   - when: {id: always}
     do: {id: obey}
   - when: {id: always}
@@ -30,7 +30,7 @@ types:
 - name: Turret
   symbol: T
   attack: 9
-  health: 9
+  health: 10
   energy: 10
   compute: 0
   rules: []
@@ -59,11 +59,11 @@ types:
   - when: {id: always}
     do: {id: sleep, value: 1}
 units:
-- [Lance, lance1, 5, 0]
-- [Hunter, hunter1, 4, 1]
+- [Lance, lance1, 0, 0]
+- [Hunter, hunter1, 6, 2]
 - [Turret, turret1, 5, 1]
 - [Post, post1, 1, 3]
-- [Turret, turret2, 1, 2]
+- [Turret, turret2, 5, 0]
 - [Lance, lance2, 0, 1]
 - [Lance, lance4, 4, 2]
 - [Lance, lance5, 3, 0]
@@ -71,5 +71,5 @@ units:
 - [Hunter, hunter2, 6, 1]
 - [Hunter, hunter3, 3, 2]
 - [HunterB, hunterb2, 2, 3]
-- [HunterB, hunterb3, 3, 1]
+- [Post, post2, 1, 1]
 flag: turret2

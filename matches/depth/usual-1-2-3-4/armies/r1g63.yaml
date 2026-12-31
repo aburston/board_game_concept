@@ -1,90 +1,71 @@
 # r1g63: the champion of generation 63 of run 1, from seed 1
-# 2 Lance 3/7/11/5, 5 Hunter 10/6/17/4, 4 Wall 0/5/0/0, 18 WallB 0/2/0/0, 1 Turret 5/4/11/1, 1 WallC 0/6/0/0; the flag on wall10
+# 4 Lance 10/3/12/7, 2 Post 3/10/7/12, 3 LanceB 9/2/20/8, 1 Wall 0/10/0/0; the flag on post1
 types:
 - name: Lance
   symbol: '!'
-  attack: 3
-  health: 7
-  energy: 11
-  compute: 5
+  attack: 10
+  health: 3
+  energy: 12
+  compute: 7
   rules:
+  - when: {id: always}
+    do: {id: obey}
   - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 7}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 10
+  energy: 7
+  compute: 12
+  rules:
+  - when: {id: heard, value: advance}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: order, squad: everyone, value: flag}
+  - when: {id: health_below, value: 5}
+    do: {id: hold}
   - when: {id: always}
     do: {id: hold}
   - when: {id: always}
-    do: {id: obey}
-- name: Hunter
-  symbol: h
-  attack: 10
-  health: 6
-  energy: 17
-  compute: 4
+    do: {id: back}
+  - when: {id: energy_below, value: 20}
+    do: {id: force_to_enemy_flag}
+  - when: {id: formed_up, squad: LanceB}
+    do: {id: force_to_my_flag}
+  - when: {id: carry_flag}
+    do: {id: to_enemy_flag}
+- name: LanceB
+  symbol: '2'
+  attack: 9
+  health: 2
+  energy: 20
+  compute: 8
   rules:
   - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
+    do: {id: sleep, value: 2}
   - when: {id: always}
-    do: {id: to_enemy_flag}
+    do: {id: obey}
+  - when: {id: friend_ahead}
+    do: {id: left}
+  - when: {id: always}
+    do: {id: hold}
 - name: Wall
   symbol: W
   attack: 0
-  health: 5
-  energy: 0
-  compute: 0
-  rules: []
-- name: WallB
-  symbol: '2'
-  attack: 0
-  health: 2
-  energy: 0
-  compute: 0
-  rules: []
-- name: Turret
-  symbol: T
-  attack: 5
-  health: 4
-  energy: 11
-  compute: 1
-  rules:
-  - when: {id: health_below, value: 9}
-    do: {id: back}
-- name: WallC
-  symbol: '3'
-  attack: 0
-  health: 6
+  health: 10
   energy: 0
   compute: 0
   rules: []
 units:
-- [Lance, lance1, 3, 0]
-- [Hunter, hunter1, 6, 1]
-- [Lance, lance3, 7, 1]
-- [Hunter, hunter5, 5, 3]
-- [Hunter, hunter3, 7, 3]
-- [Wall, wall8, 0, 1]
-- [WallB, wallb2, 0, 3]
-- [Hunter, hunter4, 5, 2]
-- [Wall, wall10, 5, 0]
-- [WallB, wallb5, 2, 0]
-- [WallB, wallb1, 4, 1]
-- [Turret, turret2, 6, 2]
-- [WallB, wallb7, 4, 0]
-- [Wall, wall6, 3, 3]
-- [WallB, wallb8, 4, 3]
-- [Hunter, hunter2, 2, 2]
-- [WallB, wallb6, 3, 2]
-- [WallB, wallb3, 0, 2]
-- [WallB, wallb9, 1, 3]
-- [WallB, wallb10, 1, 1]
-- [WallB, wallb11, 5, 1]
-- [WallB, wallb12, 1, 2]
-- [WallB, wallb13, 7, 0]
-- [WallB, wallb14, 6, 0]
-- [WallB, wallb15, 3, 1]
-- [WallB, wallb16, 4, 2]
-- [WallB, wallb17, 2, 3]
-- [WallB, wallb4, 2, 1]
-- [Wall, wall1, 7, 2]
-- [WallB, wallb18, 1, 0]
-- [WallC, wallc1, 6, 3]
-flag: wall10
+- [Post, post1, 0, 0]
+- [LanceB, lanceb1, 6, 2]
+- [Lance, lance7, 2, 2]
+- [Lance, lance8, 1, 0]
+- [Lance, lance9, 2, 0]
+- [LanceB, lanceb3, 0, 2]
+- [LanceB, lanceb2, 0, 3]
+- [Post, post2, 1, 2]
+- [Lance, lance1, 0, 1]
+- [Wall, wall2, 3, 3]
+flag: post1

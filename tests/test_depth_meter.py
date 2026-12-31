@@ -2529,8 +2529,14 @@ WRITE_UP = ROOT / 'matches' / 'RESULTS-DEPTH.md'
 KEPT = {seeds: ROOT / 'matches' / 'depth' / '-'.join(['usual', *map(str, seeds)])
         for seeds in ((1, 2, 3, 4), (5, 6, 7, 8))}
 # what a write-up says at its head once the rules it was taken under have
-# changed
+# changed, once the bench it was taken with has, and once the armies held
+# back have
 SUPERSEDED = 'Taken under superseded rules.'
+ANOTHER_BENCH = 'Taken with another bench.'
+OTHERS_HELD_BACK = 'Taken with other armies held back.'
+# and what it says there where the last band of a reading it is of lost
+# more pairings than it won with the bench or with the armies held back
+SHORT = 'short of plain play'
 
 
 def kept(seeds):
@@ -2545,7 +2551,7 @@ def write_up():
 @pytest.mark.parametrize('seeds', KEPT)
 def test_the_write_up_says_at_its_head_what_it_was_taken_under(seeds):
     """Down to its second heading: the commit, the board, the budget, the
-    seeds and the sizes, as the folders beside it have them."""
+    seeds, the sizes and the bench, as the folders beside it have them."""
     told = kept(seeds)
     title, measured = write_up().split('\n## ')[:2]
     assert title.startswith('# ')
@@ -2559,9 +2565,26 @@ def test_the_write_up_says_at_its_head_what_it_was_taken_under(seeds):
     assert told['size'] == {'name': 'usual', 'runs': 4, 'generations': 63,
                             'new': 16}
     assert '4 runs of 63 generations of 16 new armies' in measured
-    assert f"breeding {told['breeding']}" in measured
+    # the row of the table that says how the armies were bred
+    assert f"| breeding | breeding {told['breeding']}:" in measured
     assert f"{told['fights']['all']:,}" in measured
     assert f'matches/depth/{KEPT[seeds].name}' in measured
+    # the bench and the armies held back that took part, each by name
+    assert told['bench']['armies'] == BENCH_NAMES
+    assert told['bench']['held back'] == HELD_NAMES
+    for name in BENCH_NAMES + HELD_NAMES:
+        assert f'`{name}`' in measured, name
+
+
+def test_the_write_up_says_at_its_head_where_the_champions_are_short():
+    """Where the last band of a reading it is of lost more pairings than it
+    won with the bench or with the armies held back, the write-up says
+    before its first heading that the champions are short of plain play;
+    and where neither did, it does not."""
+    head = write_up().split('\n## ')[0]
+    short = [seeds for seeds in KEPT
+             if kept(seeds)['bench']['short of plain play']]
+    assert (SHORT in head) is bool(short), short
 
 
 @pytest.mark.parametrize('seeds', KEPT)
@@ -2570,8 +2593,14 @@ def test_what_the_write_up_says_is_in_the_folder_kept_beside_it(seeds):
     results come to, and every army it names has its file there."""
     text, told, folder = write_up(), kept(seeds), KEPT[seeds]
     rows = counted_again(folder, told)
-    assert len(rows) == 100 * 99
+    # a hundred champions, the five of the bench and the six held back
+    assert len(rows) == 111 * 110 == told['fights']['round robin']
     fair, decided, ladder = told['fair'], told['decided'], told['tiers']
+    band = told['bench']['the last band']
+    bench, held = (band['against the bench'],
+                   band['against the armies held back'])
+    assert (band['armies'], bench['pairings'], held['pairings']) == (
+        24, 120, 144)
     everyone = told['counters']['all champions']
     last = told['counters']['the last band']
     best = told['best']
@@ -2582,18 +2611,25 @@ def test_what_the_write_up_says_is_in_the_folder_kept_beside_it(seeds):
             f"{everyone['circular']:,} of {everyone['threes']:,}",
             f"{last['circular']:,} of {last['threes']:,}",
             f"`{best['name']}`",
-            f"won {best['won']} and lost {best['lost']}"):
+            f"won {best['won']} and lost {best['lost']}",
+            f"won {bench['won']} and lost {bench['lost']} of 120",
+            f"won {held['won']} and lost {held['lost']} of 144"):
         assert said in text, said
-    # the best all-rounder: its file, and each of its 198 fights
+    # the best all-rounder: its file, and each of its 220 fights
     assert (folder / 'armies' / f"{best['name']}.yaml").exists()
-    assert sum(best['name'] in row[:2] for row in rows) == 198
+    assert sum(best['name'] in row[:2] for row in rows) == 220
     # every army the write-up names, and every army of the mix
-    named = set(re.findall(r'`(r[1-4]g[0-9]{2})`', text))
-    assert named >= {held['name'] for held in told['mix']['shares']
-                     if held['share'] >= 0.02}
+    named = set(re.findall(
+        r'`(r[1-4]g[0-9]{2}|(?:bench|held)-[a-z_]+)`', text))
+    assert named >= {each['name'] for each in told['mix']['shares']
+                     if each['share'] >= 0.02}
     files = {path.stem for path in (folder / 'armies').glob('*.yaml')}
-    assert named <= files == {held['name'] for held in told['records']}
-    assert len(files) == 100
+    assert named <= files == {each['name'] for each in told['records']}
+    assert len(files) == 111
+    # each army of the bench and each held back, as the reading lists it
+    for each in told['bench']['each']:
+        assert (f"| `{each['name']}` | {each['the last band won']}-"
+                f"{each['the last band lost']} |") in text, each['name']
 
 
 @pytest.mark.parametrize('seeds', KEPT)
@@ -2612,12 +2648,65 @@ def test_the_write_up_is_of_todays_rules_or_says_that_it_is_not(
             for path in (KEPT[seeds] / 'armies').glob('*.yaml')}
     for name, held in sorted(army.items()):
         assert game.refusal(held) is None, f'{name} is refused: {since}'
-        assert spent(held), f'{name} has points to spend: {since}'
+        # an army that was bred has spent what it could; one written by
+        # hand need not have
+        if re.fullmatch(depth.CHAMPIONS, name):
+            assert spent(held), f'{name} has points to spend: {since}'
     for first, second, winner, turn in results_of(KEPT[seeds])[::707]:
         won, on = game.fight(army[first], army[second])
         assert (('' if won is None else (first, second)[won]), on) == (
             winner, int(turn)), (
             f'{first} against {second} no longer ends as it did: {since}')
+
+
+def changed_since(folder, names, today):
+    """The armies a kept reading fought under these names that are not what
+    goes by them today: another army, one that is gone, or one that has
+    come since."""
+    return sorted(
+        {name for name in names
+         if name not in today or depth.load_army(
+             folder / 'armies' / f'{name}.yaml') != today[name]}
+        | (set(today) - set(names)))
+
+
+def test_an_army_of_a_bench_that_has_changed_since_is_found(tmp_path):
+    depth.write_army(RAIDERS, tmp_path / 'armies' / 'bench-raiders.yaml', '')
+    depth.write_army(GARRISON, tmp_path / 'armies' / 'bench-garrison.yaml',
+                     '')
+    names = ['bench-garrison', 'bench-raiders']
+    today = {'bench-raiders': RAIDERS, 'bench-garrison': GARRISON}
+    assert changed_since(tmp_path, names, today) == []
+    # the file no longer holds the army that was fought
+    first = RAIDERS['types'][0]
+    other = with_type(RAIDERS, first['name'], health=first['health'] + 1)
+    assert other != RAIDERS
+    assert changed_since(tmp_path, names, dict(
+        today, **{'bench-raiders': other})) == ['bench-raiders']
+    # an army that is gone from the bench, and one that has come to it
+    assert changed_since(tmp_path, names, {
+        'bench-raiders': RAIDERS}) == ['bench-garrison']
+    assert changed_since(tmp_path, names, dict(
+        today, **{'bench-new': RAIDERS})) == ['bench-new']
+
+
+@pytest.mark.parametrize('seeds', KEPT)
+def test_the_write_up_is_of_todays_bench_or_says_that_it_is_not(seeds):
+    """Each army of the bench and each army held back is kept as it was
+    fought. While each is the army that goes by its name today, and no
+    other has come or gone, the write-up need say nothing; once one is not,
+    it says at its head that it was taken with another bench, or with other
+    armies held back."""
+    head = write_up().split('\n## ')[0]
+    told, folder = kept(seeds), KEPT[seeds]
+    for said, names, today in (
+            (ANOTHER_BENCH, told['bench']['armies'], depth.the_bench()),
+            (OTHERS_HELD_BACK, told['bench']['held back'],
+             depth.the_doctrines())):
+        since = changed_since(folder, names, dict(today))
+        assert (said in head) is bool(since), (
+            f'{since} changed since {WRITE_UP.name} was taken, and it must '
+            f'say so at its head with "{said}"')
 
 
 # ------------------------------ the readings the breedings were judged on
@@ -2771,10 +2860,11 @@ def test_the_rule_of_the_judging_is_counted_from_its_readings():
 
 
 def test_what_the_judging_says_each_way_bred_is_in_its_folder():
-    """The three tables of what was bred: the first champion of each run,
+    """The four tables of what was bred: the first champion of each run,
     what the last band fields and the best all-rounder; each run's last
-    band against the armies held back; and the last band against each
-    army in no band, with that army's place."""
+    band against the armies held back; the last band against each army in
+    no band, with that army's place; and each band against the armies held
+    back."""
     read = readings_judged()
     rows = tables_of('What each way bred')
     label = {seeds: f'{seeds[0]} to {seeds[-1]}' for seeds in SETS}
@@ -2824,15 +2914,30 @@ def test_what_the_judging_says_each_way_bred_is_in_its_folder():
             counted[each['name'], f'{breeding}, seeds {seeds[0]}-{seeds[-1]}'] = (
                 f"{each['the last band won']}-{each['the last band lost']}, "
                 f"{depth._place(each['place'])}")
+        cells = []
+        for number in range(1, len(told['tiers']['bands']) + 1):
+            band = [held['name'] for held in told['records']
+                    if held['band'] == number]
+            mine = sum(won(name, other)
+                       for name in band for other in HELD_NAMES)
+            theirs = sum(won(other, name)
+                         for name in band for other in HELD_NAMES)
+            cells.append(
+                f'{mine}-{theirs}, {round(100 * mine / (mine + theirs))}')
+        counted['bands', breeding, label[seeds]] = cells
     bred = {(int(row[0]), row[1]): row[2:] for row in rows
             if row[0].isdigit() and len(row) == 7}
     runs = {(int(row[0]), row[1]): row[2:] for row in rows
             if row[0].isdigit() and len(row) == 6}
-    assert len(bred) == len(runs) == len(read) == 8
+    bands = {(int(row[0]), row[1]): row[2:] for row in rows
+             if row[0].isdigit() and len(row) == 8}
+    assert len(bred) == len(runs) == len(bands) == len(read) == 8
     for (breeding, seeds), cells in bred.items():
         assert cells == counted['bred', breeding, seeds], (breeding, seeds)
     for (breeding, seeds), cells in runs.items():
         assert cells == counted['runs', breeding, seeds], (breeding, seeds)
+    for (breeding, seeds), cells in bands.items():
+        assert cells == counted['bands', breeding, seeds], (breeding, seeds)
     head = next(row for row in rows if row[0] == 'Army')
     armies = [row for row in rows if row[0].startswith('`')]
     assert [row[0].strip('`') for row in armies] == BENCH_NAMES + HELD_NAMES

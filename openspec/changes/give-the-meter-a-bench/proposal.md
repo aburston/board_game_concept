@@ -148,6 +148,12 @@ six doctrines, of 144 pairings:
   between them differ by less than breeding 2's own two readings do, which had 8.6 and
   16.3 in 100. The rule was set down before a reading was taken and is followed as
   written. Both readings of breeding 2 stay under `matches/depth/judged/`.
+- **What the rule did not count points the same way.** A run begun from the whole bench
+  begins as the `fort`, which beats five of the six doctrines by itself: its first
+  champions won 83 in 100 of their pairings with them. Its last band won 73 and 65. So
+  sixty-three generations bred from the `fort` did worse against armies no run had met
+  than the `fort` does. Begun from nothing, the first champions won 24 and 43 in 100
+  and the last band 58 and 81.
 
 ### Choices made
 

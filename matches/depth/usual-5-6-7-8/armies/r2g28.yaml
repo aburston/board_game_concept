@@ -1,43 +1,49 @@
 # r2g28: the champion of generation 28 of run 2, from seed 6
-# 9 Vanguard 4/7/17/3, 1 Hunter 3/5/16/2; the flag on vanguard9
+# 3 Lance 10/8/20/11, 4 Post 4/9/17/1, 2 Turret 5/7/9/0; the flag on post1
 types:
-- name: Vanguard
-  symbol: v
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 8
+  energy: 20
+  compute: 11
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: flag_within, value: 3}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
   attack: 4
-  health: 7
+  health: 9
   energy: 17
-  compute: 3
+  compute: 1
   rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: friend_ahead}
-    do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: forward}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: enemy_within, value: 17}
+    do: {id: sleep_long}
   - when: {id: always}
-    do: {id: sleep, value: 1}
-- name: Hunter
-  symbol: h
-  attack: 3
-  health: 5
-  energy: 16
-  compute: 2
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: to_enemy_flag}
-  - when: {id: always}
-    do: {id: sleep, value: 1}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 7
+  energy: 9
+  compute: 0
+  rules: []
 units:
-- [Vanguard, vanguard1, 1, 0]
-- [Vanguard, vanguard2, 3, 1]
-- [Vanguard, vanguard3, 7, 1]
-- [Vanguard, vanguard5, 0, 0]
-- [Vanguard, vanguard6, 6, 3]
-- [Vanguard, vanguard7, 0, 2]
-- [Vanguard, vanguard8, 0, 1]
-- [Vanguard, vanguard9, 7, 0]
-- [Vanguard, vanguard10, 2, 0]
-- [Hunter, hunter1, 6, 1]
-flag: vanguard9
+- [Lance, lance1, 3, 3]
+- [Post, post1, 2, 0]
+- [Post, post3, 4, 3]
+- [Lance, lance6, 2, 1]
+- [Post, post2, 1, 2]
+- [Lance, lance3, 2, 3]
+- [Post, post4, 7, 3]
+- [Turret, turret1, 0, 2]
+- [Turret, turret2, 0, 3]
+flag: post1

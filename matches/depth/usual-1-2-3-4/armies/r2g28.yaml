@@ -1,65 +1,43 @@
 # r2g28: the champion of generation 28 of run 2, from seed 2
-# 5 Lance 6/7/14/7, 9 Wall 0/4/1/0, 3 Hunter 8/2/14/4, 1 Post 2/2/12/3; the flag on hunter1
+# 13 Hunter 2/10/7/2, 1 Post 4/10/14/1; the flag on hunter12
 types:
-- name: Lance
-  symbol: '!'
-  attack: 6
-  health: 7
-  energy: 14
-  compute: 7
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: obey}
-  - when: {id: always}
-    do: {id: hold}
-- name: Wall
-  symbol: W
-  attack: 0
-  health: 4
-  energy: 1
-  compute: 0
-  rules: []
 - name: Hunter
   symbol: h
-  attack: 8
-  health: 2
-  energy: 14
-  compute: 4
+  attack: 2
+  health: 10
+  energy: 7
+  compute: 2
   rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 7}
   - when: {id: always}
     do: {id: to_enemy_flag}
   - when: {id: always}
     do: {id: sleep, value: 1}
 - name: Post
   symbol: P
-  attack: 2
-  health: 2
-  energy: 12
-  compute: 3
+  attack: 4
+  health: 10
+  energy: 14
+  compute: 1
   rules:
   - when: {id: always}
-    do: {id: order, squad: Lance, value: flag}
+    do: {id: order, squad: everyone, value: flag}
   - when: {id: always}
     do: {id: hold}
 units:
-- [Wall, wall1, 5, 1]
-- [Hunter, hunter1, 3, 0]
-- [Lance, lance2, 6, 1]
-- [Lance, lance3, 1, 2]
-- [Lance, lance4, 1, 3]
-- [Hunter, hunter2, 6, 0]
-- [Lance, lance5, 4, 2]
-- [Lance, lance6, 4, 3]
-- [Wall, wall2, 3, 1]
-- [Wall, wall3, 0, 0]
-- [Wall, wall4, 4, 1]
-- [Post, post2, 2, 1]
-- [Wall, wall6, 3, 2]
-- [Hunter, hunter3, 5, 2]
-- [Wall, wall7, 5, 3]
-- [Wall, wall8, 0, 1]
-- [Wall, wall5, 7, 3]
-- [Wall, wall9, 7, 1]
-flag: hunter1
+- [Hunter, hunter1, 4, 3]
+- [Hunter, hunter4, 1, 1]
+- [Hunter, hunter6, 3, 0]
+- [Hunter, hunter7, 5, 0]
+- [Hunter, hunter8, 0, 2]
+- [Hunter, hunter9, 7, 3]
+- [Hunter, hunter10, 0, 1]
+- [Hunter, hunter11, 2, 0]
+- [Hunter, hunter12, 1, 0]
+- [Hunter, hunter13, 1, 2]
+- [Hunter, hunter2, 1, 3]
+- [Hunter, hunter15, 6, 0]
+- [Hunter, hunter14, 2, 2]
+- [Post, post1, 2, 3]
+flag: hunter12

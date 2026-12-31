@@ -1,53 +1,55 @@
 # r2g51: the champion of generation 51 of run 2, from seed 2
-# 10 Hunter 6/1/13/3, 5 Wall 0/10/0/0, 2 Post 1/10/6/1; the flag on wall3
+# 10 Hunter 2/10/7/2, 2 Post 4/10/14/13, 1 Turret 9/2/15/0; the flag on post2
 types:
 - name: Hunter
   symbol: h
-  attack: 6
-  health: 1
-  energy: 13
-  compute: 3
+  attack: 2
+  health: 10
+  energy: 7
+  compute: 2
   rules:
   - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 4}
+    do: {id: sleep, value: 10}
   - when: {id: always}
     do: {id: to_enemy_flag}
   - when: {id: always}
-    do: {id: sleep, value: 2}
-- name: Wall
-  symbol: W
-  attack: 0
-  health: 10
-  energy: 0
-  compute: 0
-  rules: []
+    do: {id: sleep, value: 1}
 - name: Post
   symbol: P
-  attack: 1
+  attack: 4
   health: 10
-  energy: 6
-  compute: 1
+  energy: 14
+  compute: 13
   rules:
+  - when: {id: turn, value: 77}
+    do: {id: order, squad: everyone, value: back}
   - when: {id: always}
-    do: {id: order, squad: Hunter, value: meet}
+    do: {id: order, squad: everyone, value: flag}
+  - when: {id: fewer_left, squad: Hunter, value: 8}
+    do: {id: order, squad: everyone, value: flag}
   - when: {id: always}
     do: {id: hold}
+  - when: {id: flag_threatened, value: 11}
+    do: {id: order, squad: Post, value: guard}
+- name: Turret
+  symbol: T
+  attack: 9
+  health: 2
+  energy: 15
+  compute: 0
+  rules: []
 units:
-- [Hunter, hunter1, 1, 1]
-- [Post, post2, 1, 2]
-- [Wall, wall3, 1, 0]
-- [Hunter, hunter2, 4, 2]
-- [Hunter, hunter3, 3, 0]
-- [Hunter, hunter4, 3, 2]
-- [Hunter, hunter5, 2, 2]
-- [Hunter, hunter6, 3, 3]
-- [Hunter, hunter7, 2, 3]
+- [Hunter, hunter4, 1, 1]
+- [Hunter, hunter6, 3, 0]
+- [Hunter, hunter7, 5, 0]
 - [Hunter, hunter8, 0, 2]
-- [Hunter, hunter9, 0, 3]
-- [Hunter, hunter10, 3, 1]
-- [Wall, wall5, 1, 3]
-- [Wall, wall4, 4, 3]
-- [Wall, wall9, 7, 1]
-- [Post, post1, 5, 3]
-- [Wall, wall1, 2, 0]
-flag: wall3
+- [Hunter, hunter9, 7, 3]
+- [Hunter, hunter10, 0, 1]
+- [Post, post3, 3, 3]
+- [Post, post2, 1, 0]
+- [Hunter, hunter13, 1, 2]
+- [Hunter, hunter2, 1, 3]
+- [Hunter, hunter15, 7, 0]
+- [Hunter, hunter14, 2, 2]
+- [Turret, turret1, 4, 0]
+flag: post2

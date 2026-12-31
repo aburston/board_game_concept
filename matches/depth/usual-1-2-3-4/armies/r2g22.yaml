@@ -1,54 +1,46 @@
 # r2g22: the champion of generation 22 of run 2, from seed 2
-# 6 Lance 10/10/19/7, 10 Wall 0/1/0/0, 2 Post 2/5/9/1; the flag on post1
+# 12 Hunter 2/10/7/4, 1 Post 0/9/5/9; the flag on hunter12
 types:
-- name: Lance
-  symbol: '!'
-  attack: 10
+- name: Hunter
+  symbol: h
+  attack: 2
   health: 10
-  energy: 19
-  compute: 7
+  energy: 7
+  compute: 4
   rules:
   - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 6}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
     do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: obey}
-  - when: {id: always}
-    do: {id: hold}
-- name: Wall
-  symbol: W
-  attack: 0
-  health: 1
-  energy: 0
-  compute: 0
-  rules: []
+  - when: {id: fought}
+    do: {id: order, squad: everyone, value: line, place: 2}
 - name: Post
   symbol: P
-  attack: 2
-  health: 5
-  energy: 9
-  compute: 1
+  attack: 0
+  health: 9
+  energy: 5
+  compute: 9
   rules:
   - when: {id: always}
-    do: {id: order, squad: Lance, value: flag}
+    do: {id: order, squad: Hunter, value: flag}
   - when: {id: always}
     do: {id: hold}
+  - when: {id: fewer_left, squad: Hunter, value: 12}
+    do: {id: force_right}
 units:
-- [Lance, lance1, 4, 1]
-- [Post, post1, 3, 0]
-- [Lance, lance2, 2, 2]
-- [Lance, lance3, 7, 1]
-- [Lance, lance4, 5, 3]
-- [Lance, lance5, 3, 2]
-- [Lance, lance6, 3, 1]
-- [Wall, wall2, 6, 2]
-- [Wall, wall3, 4, 2]
-- [Wall, wall4, 0, 2]
-- [Wall, wall5, 5, 1]
-- [Wall, wall6, 0, 3]
-- [Wall, wall7, 5, 2]
-- [Wall, wall8, 7, 0]
-- [Wall, wall9, 7, 2]
-- [Post, post2, 6, 1]
-- [Wall, wall1, 1, 1]
-- [Wall, wall10, 1, 0]
-flag: post1
+- [Hunter, hunter1, 4, 3]
+- [Hunter, hunter3, 0, 3]
+- [Hunter, hunter4, 1, 1]
+- [Hunter, hunter6, 3, 0]
+- [Hunter, hunter7, 5, 0]
+- [Hunter, hunter8, 0, 2]
+- [Hunter, hunter9, 7, 3]
+- [Hunter, hunter10, 3, 3]
+- [Hunter, hunter12, 1, 0]
+- [Hunter, hunter13, 1, 2]
+- [Hunter, hunter14, 2, 2]
+- [Hunter, hunter2, 7, 1]
+- [Post, post1, 2, 1]
+flag: hunter12

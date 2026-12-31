@@ -1,55 +1,41 @@
 # r4g28: the champion of generation 28 of run 4, from seed 4
-# 6 Lance 5/8/11/7, 3 Post 4/2/7/2, 2 LanceB 8/9/14/8; the flag on lanceb2
+# 8 Lance 10/5/14/7, 2 Post 3/4/6/2; the flag on post1
 types:
 - name: Lance
   symbol: '!'
-  attack: 5
-  health: 8
-  energy: 11
+  attack: 10
+  health: 5
+  energy: 14
   compute: 7
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
   - when: {id: always}
     do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
 - name: Post
   symbol: P
-  attack: 4
-  health: 2
-  energy: 7
+  attack: 3
+  health: 4
+  energy: 6
   compute: 2
   rules:
+  - when: {id: nothing_unknown}
+    do: {id: to_my_flag}
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
   - when: {id: always}
     do: {id: hold}
-- name: LanceB
-  symbol: '2'
-  attack: 8
-  health: 9
-  energy: 14
-  compute: 8
-  rules:
-  - when: {id: carry_flag}
-    do: {id: order, squad: everyone, value: hold}
-  - when: {id: heard, value: alarm}
-    do: {id: force_back}
-  - when: {id: always}
-    do: {id: hold}
-  - when: {id: energy_below, value: step}
-    do: {id: forward}
-  - when: {id: always}
-    do: {id: obey}
 units:
-- [Lance, lance1, 2, 1]
-- [Post, post1, 2, 3]
-- [Lance, lance2, 0, 2]
-- [LanceB, lanceb1, 5, 3]
-- [Lance, lance4, 1, 0]
-- [Lance, lance5, 0, 0]
-- [Lance, lance7, 5, 0]
-- [LanceB, lanceb2, 2, 0]
-- [Post, post2, 6, 1]
-- [Lance, lance3, 5, 2]
-- [Post, post3, 3, 1]
-flag: lanceb2
+- [Lance, lance1, 3, 1]
+- [Post, post1, 1, 0]
+- [Lance, lance2, 3, 2]
+- [Lance, lance3, 4, 3]
+- [Lance, lance4, 2, 3]
+- [Lance, lance5, 6, 1]
+- [Lance, lance6, 0, 1]
+- [Lance, lance7, 1, 2]
+- [Lance, lance8, 3, 3]
+- [Post, post2, 1, 1]
+flag: post1

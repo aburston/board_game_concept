@@ -1,60 +1,60 @@
 # r4g63: the champion of generation 63 of run 4, from seed 4
-# 5 Lance 5/8/11/8, 3 Post 6/2/8/5, 2 LanceB 8/10/16/8; the flag on lanceb1
+# 5 Lance 10/5/14/9, 4 Post 3/3/6/2, 3 Hunter 7/2/11/2; the flag on post1
 types:
 - name: Lance
   symbol: '!'
-  attack: 5
-  health: 8
-  energy: 11
-  compute: 8
+  attack: 10
+  health: 5
+  energy: 14
+  compute: 9
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
-  - when: {id: number_of_type, value: 13}
-    do: {id: force_right}
+  - when: {id: friend_ahead}
+    do: {id: report}
   - when: {id: always}
     do: {id: obey}
+  - when: {id: no_enemy_flag}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: heard, value: advance}
+    do: {id: to_enemy_flag}
 - name: Post
   symbol: P
-  attack: 6
-  health: 2
-  energy: 8
-  compute: 5
+  attack: 3
+  health: 3
+  energy: 6
+  compute: 2
   rules:
+  - when: {id: nothing_unknown}
+    do: {id: to_my_flag}
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
-  - when: {id: flag_threatened, value: 19}
-    do: {id: to_my_flag}
-  - when: {id: energy_below, value: step}
-    do: {id: back}
-  - when: {id: always}
-    do: {id: hold}
-- name: LanceB
-  symbol: '2'
-  attack: 8
-  health: 10
-  energy: 16
-  compute: 8
+- name: Hunter
+  symbol: h
+  attack: 7
+  health: 2
+  energy: 11
+  compute: 2
   rules:
-  - when: {id: carry_flag}
-    do: {id: order, squad: Post, value: back}
-  - when: {id: heard, value: alarm}
-    do: {id: force_back}
-  - when: {id: always}
-    do: {id: hold}
   - when: {id: energy_below, value: step_and_strike}
-    do: {id: forward}
+    do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: obey}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
 units:
-- [LanceB, lanceb1, 5, 3]
-- [Lance, lance4, 1, 0]
-- [Lance, lance5, 0, 0]
-- [LanceB, lanceb2, 2, 0]
-- [Post, post2, 6, 1]
-- [Post, post3, 3, 1]
-- [Lance, lance6, 3, 0]
-- [Lance, lance1, 2, 3]
-- [Lance, lance2, 5, 2]
-- [Post, post1, 7, 0]
-flag: lanceb1
+- [Post, post1, 1, 0]
+- [Lance, lance2, 2, 0]
+- [Hunter, hunter3, 4, 3]
+- [Lance, lance4, 2, 3]
+- [Lance, lance6, 0, 1]
+- [Lance, lance7, 0, 3]
+- [Post, post2, 1, 1]
+- [Hunter, hunter1, 2, 2]
+- [Post, post3, 1, 2]
+- [Lance, lance3, 5, 1]
+- [Hunter, hunter4, 3, 0]
+- [Post, post4, 7, 1]
+flag: post1

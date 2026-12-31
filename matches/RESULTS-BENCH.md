@@ -18,7 +18,9 @@ not as plain. Begun from the whole bench a reading did best on one set of seeds,
 begun from nothing on the other. By the rule set down before a reading was taken, the
 one kept is then the one whose last band has more counters, and that is a run begun
 from nothing: breeding 4. What it gives up is the ladder. It found one tier in each
-reading, where a run begun from the whole bench found four and three.
+reading, where a run begun from the whole bench found four and three. What it keeps is
+breeding that gets somewhere: begun from the whole bench, the champions of the last
+band do worse against armies no run has met than the army their run began as.
 
 ## What was judged
 
@@ -89,11 +91,11 @@ fights that had a winner, and Fair the pairings that changed with the seat.
 | 1 | 1, 2, 3, 4 | 53-83 of 144 | 38-64 of 120 | 2 of 5 | 233 of 1,429 | 11,238 of 12,210 | 31 of 6,105 | 72,242 | `judged/breeding-1-usual-1-2-3-4` |
 | 2 | 1, 2, 3, 4 | 93-35 of 144 | 116-1 of 120 | 4 of 5 | 153 of 1,769 | 11,681 of 12,210 | 47 of 6,105 | 112,562 | `judged/breeding-2-usual-1-2-3-4` |
 | 3 | 1, 2, 3, 4 | 88-41 of 144 | 79-20 of 120 | 1 of 5 | 225 of 1,498 | 11,207 of 12,210 | 138 of 6,105 | 112,562 | `judged/breeding-3-usual-1-2-3-4` |
-| 4 | 1, 2, 3, 4 | 72-53 of 144 | 67-36 of 120 | 1 of 5 | 177 of 1,147 | 10,526 of 12,210 | 25 of 6,105 | 112,562 | `judged/breeding-4-usual-1-2-3-4` |
+| 4 | 1, 2, 3, 4 | 72-53 of 144 | 67-36 of 120 | 1 of 5 | 177 of 1,147 | 10,526 of 12,210 | 25 of 6,105 | 112,562 | `usual-1-2-3-4` |
 | 1 | 5, 6, 7, 8 | 55-71 of 144 | 7-83 of 120 | 2 of 5 | 139 of 1,407 | 10,648 of 12,210 | 12 of 6,105 | 72,242 | `judged/breeding-1-usual-5-6-7-8` |
 | 2 | 5, 6, 7, 8 | 87-47 of 144 | 112-6 of 120 | 3 of 5 | 279 of 1,715 | 11,398 of 12,210 | 3 of 6,105 | 112,562 | `judged/breeding-2-usual-5-6-7-8` |
 | 3 | 5, 6, 7, 8 | 66-67 of 144 | 91-22 of 120 | 1 of 5 | 35 of 1,610 | 10,643 of 12,210 | 27 of 6,105 | 112,562 | `judged/breeding-3-usual-5-6-7-8` |
-| 4 | 5, 6, 7, 8 | 114-26 of 144 | 86-16 of 120 | 1 of 5 | 178 of 1,282 | 10,319 of 12,210 | 12 of 6,105 | 112,562 | `judged/breeding-4-usual-5-6-7-8` |
+| 4 | 5, 6, 7, 8 | 114-26 of 144 | 86-16 of 120 | 1 of 5 | 178 of 1,282 | 10,319 of 12,210 | 12 of 6,105 | 112,562 | `usual-5-6-7-8` |
 
 Three of the eight say at their head that their champions are short of plain play:
 both readings of breeding 1, and breeding 3 on seeds 5 to 8, by one pairing.
@@ -198,6 +200,23 @@ it:
 | `held-lancers` | 9-13, 14th | 16-3, 94th | 17-6, 74th | 12-8, 66th | 9-13, 12th | 19-5, 92nd | 11-13, 64th | 22-1, 74th |
 | `held-runners` | 8-15, 44th | 15-6, 95th | 20-4, 101st | 14-8, 64th | 16-7, 66th | 11-10, 98th | 11-13, 74th | 18-6, 98th |
 
+And each band against the armies held back, which is how far breeding carried a run
+against armies it had not met. A band is the champions of generation 1, of 2 to 3, of 4
+to 7 and so on, each twice as long as the one before: 4, 8, 16, 24, 24 and 24 armies. A
+cell is the pairings a band won and lost with the six, and after them how many in a
+hundred of those with a winner it won:
+
+| Breeding | Seeds | Band 1 | Band 2 | Band 3 | Band 4 | Band 5 | Band 6 |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 to 4 | 1-19, 5 | 3-39, 7 | 14-69, 17 | 31-96, 24 | 43-91, 32 | 53-83, 39 |
+| 2 | 1 to 4 | 20-4, 83 | 38-10, 79 | 69-21, 77 | 98-36, 73 | 104-33, 76 | 93-35, 73 |
+| 3 | 1 to 4 | 15-9, 62 | 23-22, 51 | 64-24, 73 | 68-56, 55 | 71-56, 56 | 88-41, 68 |
+| 4 | 1 to 4 | 4-13, 24 | 14-24, 37 | 27-54, 33 | 54-74, 42 | 74-59, 56 | 72-53, 58 |
+| 1 | 5 to 8 | 6-14, 30 | 8-34, 19 | 16-70, 19 | 23-102, 18 | 36-90, 29 | 55-71, 44 |
+| 2 | 5 to 8 | 20-4, 83 | 36-9, 80 | 69-25, 73 | 80-63, 56 | 92-49, 65 | 87-47, 65 |
+| 3 | 5 to 8 | 12-7, 63 | 21-15, 58 | 39-30, 57 | 86-48, 64 | 71-55, 56 | 66-67, 50 |
+| 4 | 5 to 8 | 9-12, 43 | 17-25, 40 | 34-48, 41 | 58-67, 46 | 75-51, 60 | 114-26, 81 |
+
 What the tables say:
 
 - **Bred as it was, the champions are short of plain play.** Under breeding 1 the
@@ -218,6 +237,13 @@ What the tables say:
   ladder is the longest, four tiers and three, and the first of those is built in: its
   first band is the `fort` four times over, and every army after it was chosen for
   beating the bench the `fort` is in.
+- **Begun from the whole bench, breeding loses ground against what it has not met.**
+  The `fort` wins five of its six pairings with the armies held back, and it is the
+  first band of every run: 20-4, which is 83 in a hundred. Sixty-three generations
+  later the last band wins 73 in a hundred and 65. What was bred from the `fort` is
+  better against the bench it fought and against the champions bred before it, and
+  worse against the armies nothing had fought. So most of what the judging counts for
+  breeding 2 is the army it began from, which was written by hand.
 - **Begun from one army of the bench, a run is what that army makes of it.** The runs
   begun from `lances` and `glass` lost to the armies held back three times of four, and
   the runs begun from `fort`, `pikes` and `turrets` won three times of four. So the
@@ -232,6 +258,10 @@ What the tables say:
   the armies held back, 114-26 between them, which is the most any reading won. On
   seeds 1 to 4 two of the four are lances that obey posts, as the campaign's are, a
   third is hunters with posts, and between them the four won 72-53.
+- **And begun from nothing, breeding climbs.** Against the armies held back the bands
+  of breeding 4 go from 24 in a hundred to 58, and from 43 to 81. The first readings
+  climbed too, from 5 to 39 and from 30 to 44, and ended a little below where the
+  fourth band of breeding 4 stands.
 - **It is past plain play, and not far past.** Under breeding 4 the last band lost 36
   and 16 of its 120 pairings with the bench it had fought all along. The `fort` stands
   33rd and 27th of 111, and holds a fifth of the second reading's mix.
@@ -249,16 +279,24 @@ What the tables say:
 - **Breeding 4.** `--breeding` was there to choose between the four while they were
   judged, and is taken out with the other three. `python matches/depth.py` is breeding
   4, and says so.
-- **Its two readings are the kept readings.** They are what `matches/RESULTS-DEPTH.md`
-  is written from, and what a change to the rules is measured against.
+- **Its two readings are the kept readings.** They stand at `matches/depth/usual-1-2-3-4`
+  and `matches/depth/usual-5-6-7-8`, in place of the first readings of the game. They
+  are what `matches/RESULTS-DEPTH.md` is written from, and what a change to the rules
+  is measured against.
 - **The other six readings**, under `matches/depth/judged/`, as what this judging was
   counted on.
 
 ## What the judging does not say
 
-- **It does not say that breeding 4 breeds better players than breeding 2.** Each won
+- **It does not say that breeding 4's last band is the better of the two.** Each won
   one set of seeds from the other. Summed over both, against the armies held back,
   breeding 2 won 180 pairings and lost 82, and breeding 4 won 186 and lost 79.
+- **It counted where a last band stood, and not how far breeding had carried it.** The
+  rule was set down before it was known that a run begun from the whole bench begins
+  as the `fort`, which beats five of the six armies held back by itself. By the table
+  of bands above, breeding 2 ends below where it began on both sets of seeds, and
+  breeding 4 ends far above. That is not what the rule asked, and it points the same
+  way as the rule did.
 - **The counters that decided it are close.** 14.6 in 100 against 12.4, where the two
   readings of breeding 2 alone have 8.6 and 16.3. What stands behind them is plainer
   than the figure: eight runs that all began as one army, against eight that each
@@ -274,8 +312,8 @@ What the tables say:
   to show a ladder getting shorter. If the longer ladder is wanted more than the
   variety, breeding 2 is the one to take: its two readings are kept, and it is breeding
   4 with the bench standing among the new armies of a run's first generation.
-- **It is one bench.** Five armies, one of which beats the other four. Another bench
-  would breed other champions.
+- **It is one bench.** Five armies, one of which beats three of the other four.
+  Another bench would breed other champions.
 - **The armies held back have now been judged against.** No run has met them still, but
   a breeding was chosen by how its champions did against them. The next choice between
   two breedings wants armies that neither was chosen by.
@@ -291,4 +329,4 @@ python matches/depth.py --breeding 3 --seeds 5 6 7 8 --out /tmp/again
 and so for each. The folder written is the folder kept, file for file, for as long as
 the commit is that one. Since that commit there is one breeding, and
 `python matches/depth.py` and `python matches/depth.py --seeds 5 6 7 8` give its two
-readings.
+readings again, for as long as the rules and the bench are what they were.

@@ -1,62 +1,62 @@
 # r2g32: the champion of generation 32 of run 2, from seed 6
-# 6 Lance 3/7/15/8, 3 Warden 4/5/14/2, 1 Hunter 4/8/9/3, 1 Post 0/6/14/3; the flag on warden2
+# 3 Lance 10/8/20/11, 4 Post 4/9/17/1, 1 Turret 5/7/10/0, 1 Explorer 3/5/7/3; the flag on post1
 types:
 - name: Lance
   symbol: '!'
-  attack: 3
-  health: 7
-  energy: 15
-  compute: 8
+  attack: 10
+  health: 8
+  energy: 20
+  compute: 11
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
+  - when: {id: flag_within, value: 3}
+    do: {id: obey}
   - when: {id: always}
     do: {id: obey}
   - when: {id: always}
     do: {id: hold}
-- name: Warden
-  symbol: w
-  attack: 4
-  health: 5
-  energy: 14
-  compute: 2
-  rules:
-  - when: {id: always}
-    do: {id: sleep_long}
-- name: Hunter
-  symbol: h
-  attack: 4
-  health: 8
-  energy: 9
-  compute: 3
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: to_enemy_flag}
-  - when: {id: always}
-    do: {id: sleep, value: 1}
 - name: Post
   symbol: P
-  attack: 0
-  health: 6
-  energy: 14
-  compute: 3
+  attack: 4
+  health: 9
+  energy: 17
+  compute: 1
   rules:
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
+  - when: {id: enemy_within, value: 17}
+    do: {id: sleep_long}
   - when: {id: always}
     do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 7
+  energy: 10
+  compute: 0
+  rules: []
+- name: Explorer
+  symbol: e
+  attack: 3
+  health: 5
+  energy: 7
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
 units:
-- [Lance, lance1, 3, 2]
-- [Warden, warden1, 6, 3]
-- [Hunter, hunter1, 1, 0]
-- [Post, post1, 5, 2]
-- [Lance, lance2, 2, 3]
-- [Warden, warden2, 3, 0]
-- [Lance, lance3, 2, 1]
-- [Lance, lance4, 0, 2]
-- [Lance, lance5, 7, 1]
-- [Warden, warden3, 5, 3]
-- [Lance, lance6, 6, 2]
-flag: warden2
+- [Lance, lance1, 3, 3]
+- [Post, post1, 2, 0]
+- [Post, post3, 4, 3]
+- [Lance, lance6, 2, 1]
+- [Post, post2, 1, 2]
+- [Lance, lance3, 2, 3]
+- [Post, post4, 7, 3]
+- [Turret, turret1, 0, 2]
+- [Explorer, explorer1, 5, 1]
+flag: post1

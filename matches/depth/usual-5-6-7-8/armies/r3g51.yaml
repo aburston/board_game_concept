@@ -1,40 +1,48 @@
 # r3g51: the champion of generation 51 of run 3, from seed 7
-# 7 Lance 10/4/13/9, 2 Post 4/9/9/3; the flag on post1
+# 14 Wall 0/1/0/0, 9 Hunter 5/8/17/4; the flag on wall2
 types:
-- name: Lance
-  symbol: '!'
-  attack: 10
-  health: 4
-  energy: 13
-  compute: 9
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 1
+  energy: 0
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 17
+  compute: 4
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
   - when: {id: always}
-    do: {id: obey}
+    do: {id: to_enemy_flag}
   - when: {id: always}
-    do: {id: hold}
-- name: Post
-  symbol: P
-  attack: 4
-  health: 9
-  energy: 9
-  compute: 3
-  rules:
-  - when: {id: always}
-    do: {id: order, squad: Lance, value: flag}
-  - when: {id: always}
-    do: {id: hold}
-  - when: {id: friend_ahead}
-    do: {id: forward}
+    do: {id: sleep, value: 1}
 units:
-- [Lance, lance1, 5, 1]
-- [Post, post1, 7, 0]
-- [Lance, lance2, 1, 3]
-- [Lance, lance3, 2, 3]
-- [Lance, lance4, 0, 3]
-- [Post, post2, 6, 3]
-- [Lance, lance6, 3, 1]
-- [Lance, lance7, 7, 2]
-- [Lance, lance8, 7, 1]
-flag: post1
+- [Hunter, hunter1, 5, 1]
+- [Hunter, hunter3, 1, 1]
+- [Hunter, hunter5, 2, 0]
+- [Wall, wall2, 4, 0]
+- [Wall, wall4, 2, 2]
+- [Hunter, hunter10, 4, 3]
+- [Wall, wall7, 0, 1]
+- [Hunter, hunter6, 2, 3]
+- [Wall, wall8, 1, 0]
+- [Wall, wall10, 4, 1]
+- [Wall, wall11, 3, 1]
+- [Wall, wall12, 7, 1]
+- [Wall, wall14, 6, 0]
+- [Wall, wall15, 3, 2]
+- [Wall, wall16, 3, 3]
+- [Hunter, hunter2, 1, 3]
+- [Hunter, hunter8, 7, 0]
+- [Hunter, hunter4, 5, 2]
+- [Wall, wall5, 4, 2]
+- [Wall, wall1, 6, 2]
+- [Wall, wall9, 0, 3]
+- [Wall, wall3, 2, 1]
+- [Hunter, hunter7, 7, 2]
+flag: wall2

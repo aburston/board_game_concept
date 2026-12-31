@@ -1,19 +1,21 @@
 # r3g02: the champion of generation 2 of run 3, from seed 7
-# 1 Turret 5/8/6/0, 12 Hunter 1/7/12/4; the flag on turret1
+# 6 Warden 7/9/11/2, 4 Hunter 1/9/9/2, 1 Turret 6/10/8/0, 1 Explorer 4/8/16/3; the flag on warden7
 types:
-- name: Turret
-  symbol: T
-  attack: 5
-  health: 8
-  energy: 6
-  compute: 0
-  rules: []
+- name: Warden
+  symbol: w
+  attack: 7
+  health: 9
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
 - name: Hunter
   symbol: h
   attack: 1
-  health: 7
-  energy: 12
-  compute: 4
+  health: 9
+  energy: 9
+  compute: 2
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
@@ -21,18 +23,37 @@ types:
     do: {id: to_enemy_flag}
   - when: {id: always}
     do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 6
+  health: 10
+  energy: 8
+  compute: 0
+  rules: []
+- name: Explorer
+  symbol: e
+  attack: 4
+  health: 8
+  energy: 16
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
 units:
-- [Turret, turret1, 7, 1]
-- [Hunter, hunter1, 2, 2]
-- [Hunter, hunter2, 3, 2]
-- [Hunter, hunter3, 5, 1]
-- [Hunter, hunter4, 6, 3]
-- [Hunter, hunter5, 5, 2]
-- [Hunter, hunter6, 7, 2]
-- [Hunter, hunter7, 7, 3]
-- [Hunter, hunter8, 6, 0]
-- [Hunter, hunter9, 4, 2]
-- [Hunter, hunter10, 3, 1]
-- [Hunter, hunter11, 2, 0]
-- [Hunter, hunter12, 5, 0]
-flag: turret1
+- [Warden, warden1, 3, 3]
+- [Hunter, hunter1, 2, 1]
+- [Turret, turret1, 3, 0]
+- [Warden, warden4, 0, 3]
+- [Warden, warden5, 1, 2]
+- [Warden, warden6, 4, 1]
+- [Warden, warden7, 0, 1]
+- [Warden, warden8, 7, 2]
+- [Hunter, hunter2, 6, 0]
+- [Hunter, hunter3, 6, 3]
+- [Explorer, explorer1, 1, 3]
+- [Hunter, hunter4, 6, 2]
+flag: warden7

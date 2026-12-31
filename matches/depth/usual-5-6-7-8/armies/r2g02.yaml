@@ -1,12 +1,12 @@
 # r2g02: the champion of generation 2 of run 2, from seed 6
-# 3 Lance 6/1/18/9, 6 Hunter 2/7/8/3, 5 Vanguard 5/2/8/2, 1 Post 3/1/4/2; the flag on post1
+# 6 Lance 10/8/20/7, 1 Wall 0/10/0/0, 1 Post 4/10/17/1; the flag on post1
 types:
 - name: Lance
   symbol: '!'
-  attack: 6
-  health: 1
-  energy: 18
-  compute: 9
+  attack: 10
+  health: 8
+  energy: 20
+  compute: 7
   rules:
   - when: {id: energy_below, value: step_and_strike}
     do: {id: sleep, value: 1}
@@ -14,57 +14,31 @@ types:
     do: {id: obey}
   - when: {id: always}
     do: {id: hold}
-- name: Hunter
-  symbol: h
-  attack: 2
-  health: 7
-  energy: 8
-  compute: 3
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: to_enemy_flag}
-  - when: {id: always}
-    do: {id: sleep, value: 1}
-- name: Vanguard
-  symbol: v
-  attack: 5
-  health: 2
-  energy: 8
-  compute: 2
-  rules:
-  - when: {id: energy_below, value: step_and_strike}
-    do: {id: sleep, value: 1}
-  - when: {id: always}
-    do: {id: forward}
-  - when: {id: always}
-    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
 - name: Post
   symbol: P
-  attack: 3
-  health: 1
-  energy: 4
-  compute: 2
+  attack: 4
+  health: 10
+  energy: 17
+  compute: 1
   rules:
   - when: {id: always}
     do: {id: order, squad: Lance, value: flag}
   - when: {id: always}
     do: {id: hold}
 units:
-- [Lance, lance1, 0, 2]
-- [Hunter, hunter1, 6, 0]
-- [Vanguard, vanguard1, 3, 3]
-- [Post, post1, 2, 1]
-- [Hunter, hunter2, 3, 0]
-- [Vanguard, vanguard2, 1, 0]
-- [Hunter, hunter3, 0, 3]
-- [Hunter, hunter4, 7, 3]
-- [Lance, lance2, 6, 3]
-- [Vanguard, vanguard4, 5, 1]
-- [Vanguard, vanguard5, 7, 2]
-- [Hunter, hunter5, 6, 1]
-- [Vanguard, vanguard6, 3, 1]
-- [Lance, lance3, 6, 2]
-- [Hunter, hunter6, 2, 3]
+- [Lance, lance1, 0, 3]
+- [Wall, wall1, 0, 0]
+- [Post, post1, 2, 0]
+- [Lance, lance2, 7, 1]
+- [Lance, lance3, 7, 3]
+- [Lance, lance4, 4, 2]
+- [Lance, lance5, 0, 1]
+- [Lance, lance6, 2, 1]
 flag: post1

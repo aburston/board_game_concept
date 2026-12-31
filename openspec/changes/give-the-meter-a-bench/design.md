@@ -243,6 +243,12 @@ what it must read.
 - Against breeding 1 it won 72 and lost 53 where breeding 1 won 53 and lost 83, and won
   114 and lost 26 where breeding 1 won 55 and lost 71: more won and fewer lost on both
   sets. Breeding fights the bench, and seeds 9 to 12 were not read.
+- The rule asked where a last band stands, and a run begun from the whole bench stands
+  high before it is bred at all: its first champions are the `fort`, which beats five of
+  the six armies held back. Band by band, in pairings won of a hundred with a winner,
+  breeding 2 went from 83 to 73 and from 83 to 65, and breeding 4 from 24 to 58 and from
+  43 to 81. The rule did not count that. It is in `matches/RESULTS-BENCH.md`, and it is
+  on the side of the breeding the rule kept.
 
 ### The Bench figure is of the last band, in pairings
 
