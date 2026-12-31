@@ -2,24 +2,23 @@
 
 ## Why
 
-Nothing a player can build stands up to a strong blow. Attack reaches 10 and health stops
-at 10, so every unit there is falls to one blow of 10 or to two of 5, and a unit made to
-last is not allowed. The best soldier is then a cheap one, and the best army is as many
-of it as the budget buys.
+Attack reaches 10 and health stops at 10, so every unit there is falls to one blow of 10
+or to two of 5. A unit can be made to strike harder than anything can stand, and none can
+be made to stand. The only answer to a heavy blow is a heavier one, struck first.
 
-That is measured. The campaign's own army, nine Lances and a Post with the cards
-Command 1 gives them, was fought against the hundred champions of each kept reading (see
-`depth-meter`). Against the first hundred it won 86 pairings and lost 11, and no champion
-did better. Against the second it won 79 and lost 13, and three did.
+The cap binds where play is strongest. When breeding was made to fight plain armies (see
+`give-the-meter-a-bench`), 21 of the 24 armies of its last band came to field soldiers of
+attack 10 and health 10: the most there is of both.
 
-It is the cap that forbids the answer. Two armies of nine soldiers were written that
+And one point past it changes who wins. Two armies of nine soldiers were written that
 differ by one point: attack 6 and energy 14 in both, health 10 in one and 11 in the
-other. The first loses both its fights to the Lances. The second wins both. A soldier of
-11 is still standing after two blows of 5, or one of 10, and today no unit may be.
+other. The first loses both its fights to the campaign's nine Lances and their Post. The
+second wins both. A soldier of 11 is still standing after two blows of 5, or one of 10,
+and today no unit may be.
 
-A bigger pool of health, with attack left where it is, gives the game that unit and adds
-no statistic to it. This takes the place of armour, which was proposed as a fifth
-statistic for the same end and is withdrawn.
+A bigger pool of health, with attack left where it is, gives the game a second answer
+and adds no statistic to it. This takes the place of armour, which was proposed as a
+fifth statistic for the same end and is withdrawn.
 
 ## What Changes
 
@@ -44,23 +43,22 @@ statistic for the same end and is withdrawn.
 
 ### How it is judged
 
-The cap is kept only if readings of the depth meter bear it out. Two are taken from the
-committed game on the seeds of the two kept readings and set beside those two, and are
-taken again with the armies under `armies/` entered, for each army's record and place.
+The cap is kept only if readings of the depth meter bear it out, and they are taken once
+the meter has its bench (`give-the-meter-a-bench`). The readings first kept were bred
+without one. They ranked the Lances first, and found two tiers where a reading bred
+against the bench found four. Two readings are taken with the cap, on the seeds of the
+two kept without it, and are taken again with the armies under `armies/` entered.
 
 | The readings with the cap show | Then |
 |---|---|
-| All of: the seat changes fewer than one pairing in a hundred; at least four fights in five have a winner; ten champions or more do better than the Lances and Post; and of the last band's units a tenth or more are above ten health and a tenth or more are not | It is kept |
+| All of: no fewer tiers than without it; the seat changes fewer than one pairing in a hundred; at least four fights in five have a winner; and of the last band's units a tenth or more are above ten health and a tenth or more are not | It is kept |
 | The first three, but fewer than a tenth of the last band's units are above ten, or fewer than a tenth are not | Twenty is the wrong number or a point the wrong price, and it is read again with another |
-| Any of the first three fails | It is not adopted, and this proposal is closed with the readings kept |
+| Fewer tiers on one set of seeds and not on the other | A third set is read under both rules, and it is kept if it has no fewer on two of the three |
+| Fewer tiers on both, or the seat or the fights with no winner fail | It is not adopted, and this proposal is closed with the readings kept |
 
-Tiers are read as well, and can only refuse it. Fewer tiers than today on both sets of
-seeds, and it is not adopted. Fewer on one, and a third set of seeds is read under both
-rules: it is kept if it has no fewer on two of the three. If `give-the-meter-a-bench` is
-built first, all of this is read with its breeding, against the readings it keeps.
-
-By the trial below the first row holds on both sets of seeds, and there are fewer tiers
-on one. So the third set of seeds is still to be read.
+The trials below were bred without a bench. By them the seat, the fights with a winner
+and the use made of the room all hold, and tiers are fewer on one set of seeds. The cap
+has not yet been read with a bench.
 
 ### What was tried
 
@@ -92,8 +90,12 @@ It is given as pairings won and lost, with how many champions had a better recor
 
 `glass` under today's rules was fought with its flag on a wall of 10.
 
-- **The Lances stop being the best there is.** With the cap at 20 a quarter and a half
-  of the bred champions do better than they do, where none and three did.
+- **The Lances fall, and were never as strong as they looked.** Among these champions
+  none and three did better than they did, and with the cap at 20 a quarter and a half
+  do. But today's rules already hold armies that beat them. Ten soldiers of attack 10,
+  and seven hunters of 9/10/20, each win both fights against them, and against champions
+  bred with a bench they won 1 pairing of 100. What the cap adds is an answer that
+  stands, where today's answers strike first.
 - **Breeding uses the room, and does not spend everything on it.** The armies of the last
   band spent 34 and 38 points in 100 on health, where they had spent 25 and 24. A third
   and a half of their units are above ten, spread from 11 to 20, and fewer than one in
@@ -101,8 +103,7 @@ It is given as pairings won and lost, with how many champions had a better recor
 - **Fights last four turns longer and are as fair.** The seat changed 8 and 30 pairings
   of 4,950, against 27 and 11.
 - **It is not shown to be a deeper game.** The readings found two tiers and one, where
-  today's found two and two, and two fights in a hundred fewer had a winner. That is why
-  tiers can refuse this and cannot commend it.
+  today's found two and two, and two fights in a hundred fewer had a winner.
 - **A line that stands still cannot win, but it can now hold.** `tanks` won 2 and 5
   pairings of 100 and lost 32 and 26: most of its fights had no winner. Yet it won both
   fights against every hand-written army that walks, and the Lances had no winner
@@ -188,4 +189,4 @@ None.
   `test_campaign_http.py`.
 - No save, level, doctrine or stored game changes, and no field is added anywhere.
 - Replaces `add-armour`, which is removed. `harden-the-top-levels` follows this.
-  `give-the-meter-a-bench` may be built before or after it.
+- Depends on `give-the-meter-a-bench`, whose readings it is judged against.
