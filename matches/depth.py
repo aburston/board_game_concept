@@ -19,14 +19,25 @@ seat. The one that wins most and loses least becomes the next champion.
 When every run is bred, champions of every run fight a round robin, and the
 figures of a reading are drawn from that alone.
 
+**The bench and the armies held back.** Two lists of armies written by hand
+fight the round robin beside the champions. The bench is the files under
+`matches/bench/`, each one plain idea made of cards. The armies held back
+are the doctrines the game ships that have units of their own. No run meets
+an army of either while it is bred, each is in no band and counts toward no
+tier, and one the game refuses at the budget of a reading takes no part.
+
 **The figures.** `Fair` is how many pairings changed their winner with the
 seat, and `Decided` how many fights had one. `Tiers` is the ladder: champions
 are sorted into bands by how long their run had been bred - generation 1, 2
 to 3, 4 to 7, each twice as long - and a tier is a band that beats the tier
 below twice as often as it loses, against runs it never met. `Counters` is
 the width: of the threes in which every pairing has a winner, how many beat
-each other in a circle. The best all-rounder is the champion with the best
-record, and the mix the shares of armies that no army beats.
+each other in a circle. The best all-rounder is the army with the best
+record, and the mix the shares of armies that no army beats. `Bench` is how
+the champions of the last band stand against plain play: the pairings they
+won and lost with the bench, and with the armies held back. Where they lost
+more than they won against either, the reading says at its head that its
+champions are short of plain play.
 
 **What a reading is, and is not.** A fight is the game's: it is resolved by
 `Campaign.duel`, with the calls a campaign fight is resolved with, and
@@ -61,6 +72,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'src'))
+from board_game_concept import campaign as content  # noqa: E402
 from board_game_concept.domain import Player, placement, rule_program  # noqa: E402
 from board_game_concept.service import campaign  # noqa: E402
 from board_game_concept.service.errors import GameError  # noqa: E402
@@ -270,10 +282,25 @@ def breed(game, seed, size, fights, told=None):
 # ------------------------------------------------------------ round robin
 
 # one army of the round robin. A champion has the run it was bred in, from
-# 1, its generation and its band, from 0; an army that was entered has none
-# of the three
-Entry = collections.namedtuple('Entry', 'name army run generation band',
-                               defaults=(None, None, None))
+# 1, its generation and its band, from 0. Any other army has none of the
+# three, and says what it is there as: of the bench, held back or, where it
+# says nothing, entered
+Entry = collections.namedtuple('Entry', 'name army run generation band kind',
+                               defaults=(None, None, None, None))
+CHAMPION, BENCH, HELD_BACK, ENTERED = (
+    'champion', 'bench', 'held back', 'entered')
+
+
+def there_as(entry):
+    """What an army of the round robin is there as: a champion, an army of
+    the bench, an army held back or an army entered."""
+    if entry.run is not None:
+        return CHAMPION
+    return entry.kind or ENTERED
+
+
+# the name a champion goes by, which no other army of a round robin may
+CHAMPIONS = r'r\d+g\d+'
 
 
 def bands(generations):
@@ -433,14 +460,41 @@ def mix(members, beat, start):
     return shares, max(gains.values()) / ROUNDS
 
 
+def plain_play(entries, beat, last, listed):
+    """The Bench figure: how the champions of the last band stand against
+    the armies of the bench, and against the armies held back.
+
+    For each such army, the pairings the last band won and lost with it
+    beside its own record and place, as `listed` gives them; the two sums,
+    each as won, lost and of how many pairings; how many champions the last
+    band is; and whether they are short of plain play, which they are where
+    either sum has more lost than won.
+    """
+    each, sums = [], {}
+    for kind in (BENCH, HELD_BACK):
+        members = [one for one, entry in enumerate(entries)
+                   if there_as(entry) == kind]
+        won = lost = 0
+        for one in members:
+            theirs = (sum(beat[champion][one] == 1 for champion in last),
+                      sum(beat[champion][one] == -1 for champion in last))
+            each.append(dict(listed(one), kind=kind, last=theirs))
+            won, lost = won + theirs[0], lost + theirs[1]
+        sums[kind] = (won, lost, len(members) * len(last))
+    return {'each': each, 'against': sums, 'last': len(last),
+            'short': any(lost > won for won, lost, _of in sums.values())}
+
+
 # -------------------------------------------------------------- a reading
 
 def figures(entries, results):
     """The figures of a round robin, each with the counts it comes from.
 
     Fair, Decided, the best all-rounder and the mix are of every army that
-    fought it. Tiers and Counters are of the champions: an army that was
-    entered is in no band, and is listed with its record and its place.
+    fought it. Tiers and Counters are of the champions: an army of the
+    bench, one held back and one that was entered are in no band, and each
+    is listed with its record and its place. Bench is how the champions of
+    the last band stand against the first two.
     """
     everyone = list(range(len(entries)))
     champions = [place for place in everyone
@@ -454,6 +508,12 @@ def figures(entries, results):
     record = records(everyone, beat)
     order = sorted(everyone, key=lambda one: (
         record[one][1] - record[one][0], record[one][1], one))
+
+    def listed(one):
+        return {'name': entries[one].name, 'won': record[one][0],
+                'lost': record[one][1], 'of': len(entries) - 1,
+                'place': order.index(one) + 1}
+
     return {
         'armies': len(entries),
         'fair': fair(results),
@@ -471,22 +531,24 @@ def figures(entries, results):
                 'largest': max(shares.values()),
                 'gain': gain},
         'records': {entries[one].name: record[one] for one in everyone},
-        'entered': [{'name': entries[one].name, 'won': record[one][0],
-                     'lost': record[one][1], 'of': len(entries) - 1,
-                     'place': order.index(one) + 1}
-                    for one in everyone if entries[one].run is None],
+        'entered': [listed(one) for one in everyone
+                    if there_as(entries[one]) == ENTERED],
+        'bench': plain_play(entries, beat, last, listed),
     }
 
 
-def read(game, size, seeds, entered=(), workers=1, told=None):
+def read(game, size, seeds, entered=(), workers=1, told=None, *,
+         bench=(), held_back=()):
     """Take a reading of a game: breed a run from each seed, fight the
     round robin, and work out the figures.
 
     `game` is anything with `fresh(draw)`, `changed(army, draw)` and
     `fight(first, second)`, which answers `FIRST`, `SECOND` or None for the
     winner, alone or followed by whatever else it says of the fight.
-    `entered` is armies to fight the round robin besides, each a name and
-    the army. `told`, if given, is called with a line as the work goes on.
+    `entered`, `bench` and `held_back` are armies to fight the round robin
+    besides the champions, each a name and the army: those somebody asked
+    for, those of the bench, and those no run is to meet. `told`, if given,
+    is called with a line as the work goes on.
     """
     seeds = [int(seed) for seed in seeds]
     if len(seeds) < 2 or len(set(seeds)) != len(seeds):
@@ -495,6 +557,14 @@ def read(game, size, seeds, entered=(), workers=1, told=None):
     names = [name for name, _army in entered]
     if len(set(names)) != len(names):
         raise ValueError('two armies are entered under one name')
+    others = [(name, army, kind) for kind, armies in (
+        (BENCH, bench), (HELD_BACK, held_back), (None, entered))
+        for name, army in armies]
+    names = [name for name, _army, _kind in others]
+    if len(set(names)) != len(names) or any(
+            re.fullmatch(CHAMPIONS, name) for name in names):
+        raise ValueError('two armies of the round robin would go by one '
+                         'name')
     say = told or (lambda line: None)
     with Fights(game, workers) as fights:
         runs = []
@@ -505,7 +575,8 @@ def read(game, size, seeds, entered=(), workers=1, told=None):
                     f'run {number} of {len(seeds)}: generation '
                     f'{generation} of {of}')))
         bred = fights.fought
-        entries = taken(runs) + [Entry(name, army) for name, army in entered]
+        entries = taken(runs) + [Entry(name, army, kind=kind)
+                                 for name, army, kind in others]
         say(f'the round robin of {len(entries)} armies')
         results = round_robin(entries, fights)
         fought = fights.fought
@@ -1179,49 +1250,89 @@ class Refused(Exception):
     """An army that was entered is one the game refuses."""
 
 
+# where the bench is kept: armies written by hand, each one plain idea
+BENCH_FOLDER = ROOT / 'matches' / 'bench'
+
+
 def entrants(paths):
     """The armies entered from these files, each with the name it goes by:
-    its file's, or `entered-` and its file's where that is what a champion
-    is called."""
+    its file's, or `entered-` and its file's where that is what a champion,
+    an army of the bench or an army held back is called."""
     armies = []
     for path in paths:
         name = Path(path).stem
-        if re.fullmatch(r'r\d+g\d+', name):
+        if re.fullmatch(rf'{CHAMPIONS}|(bench|held)-.*', name):
             name = f'entered-{name}'
         armies.append((name, load_army(path)))
     return armies
 
 
-def take(size, seeds, budget=BUDGET, enter=(), workers=1, told=None):
+def the_bench(folder=BENCH_FOLDER):
+    """The armies of the bench, in the order of their files' names, each
+    with the name it goes by: `bench-` and its file's."""
+    return [(f'bench-{path.stem}', load_army(path))
+            for path in sorted(Path(folder).glob('*.yaml'))]
+
+
+def the_doctrines():
+    """The doctrines the game ships that are written as armies of their
+    own, each with the name it goes by: `held-` and its file's. They are
+    held back: no run meets one. A doctrine with no units of its own fields
+    the stock army, and is not among them."""
+    return [(f'held-{name}', load_army(content.doctrine_path(name)))
+            for name in content.doctrine_names()
+            if content.read_doctrine(name).get('units')]
+
+
+def _refusal(game, name, army):
+    """Why the game would not have this army, or None, and `Refused` where
+    it is not written as an army is."""
+    try:
+        return game.refusal(army)
+    except (KeyError, TypeError, ValueError) as error:
+        raise Refused(f'{name}: it is not written as an army is '
+                      f'({error})') from error
+
+
+def take(size, seeds, budget=BUDGET, enter=(), workers=1, told=None, *,
+         bench=None, held_back=None):
     """Take a reading of the game: armies of cards at `budget` points a side
-    on the default board, and `enter` fighting the round robin besides,
-    each a name and an army. The fights are fought in games made and
-    deleted in a folder of their own, which is gone when the reading is
-    taken. An army entered that the game refuses stops the reading before
-    it begins, with the game's own refusal."""
+    on the default board, with the bench, the doctrines the game ships and
+    `enter` fighting the round robin besides, each a name and an army.
+
+    The fights are fought in games made and deleted in a folder of their
+    own, which is gone when the reading is taken. An army entered that the
+    game refuses stops the reading before it begins, with the game's own
+    refusal: somebody asked for it. An army of the bench or a doctrine that
+    the game refuses at this budget takes no part, and the reading is taken
+    without it. `bench` and `held_back`, where they are given, stand in for
+    the bench that is kept and the doctrines that are shipped."""
     with tempfile.TemporaryDirectory(prefix='depth-') as folder:
         game = Cards(folder, budget)
         for name, army in enter:
-            try:
-                refusal = game.refusal(army)
-            except (KeyError, TypeError, ValueError) as error:
-                raise Refused(f'{name}: it is not written as an army is '
-                              f'({error})') from error
+            refusal = _refusal(game, name, army)
             if refusal is not None:
                 raise Refused(f'{name}: {refusal}')
-        return read(game, size, seeds, enter, workers, told)
+        fitting = [[(name, army) for name, army in armies
+                    if _refusal(game, name, army) is None]
+                   for armies in (the_bench() if bench is None else bench,
+                                  the_doctrines() if held_back is None
+                                  else held_back)]
+        return read(game, size, seeds, enter, workers, told,
+                    bench=fitting[0], held_back=fitting[1])
 
 
 def commit():
     """The commit of the game that is measured, and whether what is measured
-    is not what was committed: a file of the game or this one has changed.
-    None where there is no telling."""
+    is not what was committed: a file of the game, of the bench or this one
+    has changed. None where there is no telling."""
     def git(*asked):
         return subprocess.run(['git', '-C', str(ROOT), *asked], check=True,
                               capture_output=True, text=True).stdout.strip()
     try:
         return git('rev-parse', 'HEAD'), bool(git(
-            'status', '--porcelain', '--', 'src', 'matches/depth.py'))
+            'status', '--porcelain', '--', 'src', 'matches/depth.py',
+            'matches/bench'))
     except (OSError, subprocess.CalledProcessError):
         return None, False
 
@@ -1261,6 +1372,33 @@ def _steps(ladder):
         if band in ladder['tiers']:
             below = band
     return steps
+
+
+def _bench(plain):
+    """The Bench figure as plain data: the armies of the bench and those
+    held back that took part, by name; how the last band stands against
+    each list; whether its champions are short of plain play; and each
+    army with what the last band won and lost of its pairings with it,
+    its own record and its place."""
+    def stood(kind):
+        won, lost, pairings = plain['against'][kind]
+        return {'won': won, 'lost': lost, 'pairings': pairings}
+
+    return {
+        'armies': [held['name'] for held in plain['each']
+                   if held['kind'] == BENCH],
+        'held back': [held['name'] for held in plain['each']
+                      if held['kind'] == HELD_BACK],
+        'the last band': {'armies': plain['last'],
+                          'against the bench': stood(BENCH),
+                          'against the armies held back': stood(HELD_BACK)},
+        'short of plain play': plain['short'],
+        'each': [{'name': held['name'], 'as': held['kind'],
+                  'the last band won': held['last'][0],
+                  'the last band lost': held['last'][1],
+                  'won': held['won'], 'lost': held['lost'],
+                  'of': held['of'], 'place': held['place']}
+                 for held in plain['each']]}
 
 
 def summary(reading, terms):
@@ -1305,6 +1443,7 @@ def summary(reading, terms):
                 'shares': [{'name': name, 'share': round(share, 5)}
                            for name, share in read_['mix']['shares']]},
         'entered': read_['entered'],
+        'bench': _bench(read_['bench']),
         'records': [
             {'name': entry.name, 'run': entry.run,
              'generation': entry.generation,
@@ -1325,12 +1464,25 @@ def _place(number):
     return f'{number}{last}'
 
 
+def _stood(sums, what):
+    """How the last band stood against the bench, or the armies held back,
+    in words."""
+    if not sums['pairings']:
+        return f'met none of {what}'
+    return (f"won {sums['won']:,} and lost {sums['lost']:,} of its "
+            f"{sums['pairings']:,} pairings with {what}")
+
+
 def report(reading, terms):
-    """A reading as it is printed: what it was taken under, and the five
+    """A reading as it is printed: what it was taken under, and the six
     figures, each with the counts it comes from."""
     told = summary(reading, terms)
     army = {entry.name: entry.army for entry in reading['entries']}
     size, fights, ladder = told['size'], told['fights'], told['tiers']
+    plain = told['bench']
+    against = [(what, plain['the last band'][f'against {what}'])
+               for what in ('the bench', 'the armies held back')]
+    none = 'none that the game accepts at this budget'
     at = ('a commit that is not known' if told['commit'] is None
           else f"commit {told['commit'][:12]}")
     lines = [
@@ -1343,9 +1495,19 @@ def report(reading, terms):
         f"{size['runs']} runs of {size['generations']} generations of "
         f"{size['new']} new armies, from seeds "
         f"{', '.join(map(str, told['seeds']))}",
+        f"  the bench: {', '.join(plain['armies']) or none}",
+        f"  held back: {', '.join(plain['held back']) or none}",
         f"  {fights['all']:,} fights: {fights['breeding']:,} to breed the "
         f"armies, and {fights['round robin']:,} in the round robin of "
         f"{told['armies']}",
+    ]
+    if plain['short of plain play']:
+        lines.append(
+            '  its champions are short of plain play: the last band lost '
+            'more pairings than it won with ' + ' and with '.join(
+                what for what, sums in against
+                if sums['lost'] > sums['won']))
+    lines += [
         '',
         f"Fair      {told['fair']['changed with the seat']:,} of "
         f"{told['fair']['pairings']:,} pairings changed with the seat",
@@ -1409,6 +1571,26 @@ def report(reading, terms):
     lines.append(
         f"          the mix is played out and not solved: the army that "
         f"does best against it gains {told['mix']['gain']:.3f} of a pairing")
+    if not plain['each']:
+        lines.append('Bench     no army of the bench and none held back took '
+                     'part: there is nothing to set the last band against')
+    else:
+        lines += [
+            f"Bench     the last band {_stood(against[0][1], against[0][0])},",
+            f"          and {_stood(against[1][1], against[1][0])}"
+            + (': its champions are short of plain play'
+               if plain['short of plain play'] else ''),
+            f"          each army, what the last band won and lost of its "
+            f"{plain['the last band']['armies']} pairings with it, and its "
+            f"own record and place:"]
+        width = max(len(held['name']) for held in plain['each'])
+        for held in plain['each']:
+            lines.append(
+                f"            {held['name']:<{width}}  won "
+                f"{held['the last band won']:>2} and lost "
+                f"{held['the last band lost']:>2}; itself won {held['won']} "
+                f"and lost {held['lost']} of its {held['of']} pairings, "
+                f"{_place(held['place'])} of {told['armies']}")
     for held in told['entered']:
         lines.append(
             f"Entered   {held['name']} won {held['won']} and lost "
@@ -1432,10 +1614,15 @@ def write(reading, terms, folder):
     seeds = reading['seeds']
     for entry in reading['entries']:
         write_army(entry.army, folder / 'armies' / f'{entry.name}.yaml', (
-            f'{entry.name}: an army that was entered' if entry.run is None
-            else f'{entry.name}: the champion of generation '
-                 f'{entry.generation} of run {entry.run}, from seed '
-                 f'{seeds[entry.run - 1]}') + f'\n{described(entry.army)}')
+            f'{entry.name}: the champion of generation '
+            f'{entry.generation} of run {entry.run}, from seed '
+            f'{seeds[entry.run - 1]}' if entry.run is not None
+            else f'{entry.name}: ' + {
+                BENCH: 'an army of the bench',
+                HELD_BACK: 'an army that was held back, a doctrine the '
+                           'game ships',
+                ENTERED: 'an army that was entered'}[there_as(entry)])
+            + f'\n{described(entry.army)}')
     with open(folder / 'results.csv', 'w', encoding='utf-8',
               newline='') as file:
         rows = csv.writer(file, lineterminator='\n')
@@ -1455,8 +1642,13 @@ def _arguments(argv):
     parser = argparse.ArgumentParser(
         description='Take a reading of how deep the game is: breed armies '
                     'of cards at equal points, fight them, and print the '
-                    'five figures - Fair, Decided, Tiers, Counters, and '
-                    'the best all-rounder with the mix no army beats.',
+                    'six figures - Fair, Decided, Tiers, Counters, the '
+                    'best all-rounder with the mix no army beats, and '
+                    'Bench, which is how the champions of the last band '
+                    'stand against plain play. The armies of the bench, '
+                    'kept under matches/bench, and the doctrines the game '
+                    'ships, which are held back from the breeding, fight '
+                    'the round robin beside the champions.',
         epilog='The same seeds and size give the same reading, on any '
                'number of workers. A reading changes nothing of the game.')
     parser.add_argument(
@@ -1472,13 +1664,15 @@ def _arguments(argv):
     parser.add_argument(
         '--budget', type=int, default=BUDGET, metavar='POINTS',
         help='the points each army has to spend (default: %(default)s, '
-             'what a new two-player game gives a side)')
+             'what a new two-player game gives a side). An army of the '
+             'bench or a doctrine the game refuses at it takes no part')
     parser.add_argument(
         '--enter', nargs='+', default=[], metavar='ARMY',
         help='army files to fight the round robin besides the champions: '
              "each written as a level's reference army is, in cards or "
              'with programs in C named as a doctrine names them. An army '
-             'entered is in no band and counts toward no tier')
+             'entered is in no band and counts toward no tier. One the '
+             'game refuses stops the reading')
     parser.add_argument(
         '--out', metavar='FOLDER',
         help='where to write what the reading was taken under, every army '

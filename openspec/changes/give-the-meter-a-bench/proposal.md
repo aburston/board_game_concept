@@ -22,7 +22,7 @@ A reading does not say any of this. Nothing in it stands for plain play.
 
 - **A bench is kept**: a short list of armies written by hand, as files under
   `matches/bench/`. Each is plain, made of cards, within the budget, and one the game
-  accepts. The five above are drafted under `bench/` here.
+  accepts. The five above are those files.
 - **Every reading fights the bench in its round robin.** A bench army is listed with its
   record and its place among the champions. Like an army entered, it is in no band and
   counts toward no tier.

@@ -832,6 +832,202 @@ def test_counters_are_given_for_all_champions_and_for_the_last_band():
     assert read['counters']['all'] == (1, 20)
 
 
+# ---------------------------------- the bench and the armies held back
+
+class Recording(HigherNumberWins):
+    """The game where the higher number wins, keeping every army it made
+    and every fight it was asked for, in order."""
+
+    def __init__(self):
+        self.made, self.fought = [], []
+
+    def fresh(self, draw):
+        self.made.append('fresh')
+        return super().fresh(draw)
+
+    def changed(self, army, draw):
+        self.made.append('changed')
+        return super().changed(army, draw)
+
+    def fight(self, first, second):
+        self.fought.append((first, second))
+        return super().fight(first, second)
+
+
+def test_the_bench_and_the_armies_held_back_fight_the_round_robin_in_no_band():
+    """Two armies of a bench, one held back and one entered, beside the six
+    champions of a small reading. Each fights every other from both seats,
+    says what it is there as, and is listed with its record and place."""
+    reading = depth.read(
+        HigherNumberWins(), SMALL, [1, 2], [('mine', 3)],
+        bench=[('bench-low', 1), ('bench-high', 2)],
+        held_back=[('held-top', 1000)])
+    entries = reading['entries']
+    assert [entry.name for entry in entries] == [
+        'r1g1', 'r1g2', 'r1g3', 'r2g1', 'r2g2', 'r2g3', 'bench-low',
+        'bench-high', 'held-top', 'mine']
+    assert [depth.there_as(entry) for entry in entries] == (
+        ['champion'] * 6 + ['bench', 'bench', 'held back', 'entered'])
+    assert [entry.army for entry in entries[6:]] == [1, 2, 1000, 3]
+    for entry in entries[6:]:
+        assert (entry.run, entry.generation, entry.band) == (None, None, None)
+    assert reading['fought'] - reading['bred'] == 10 * 9
+    assert sorted(reading['results']) == list(
+        itertools.combinations(range(10), 2))
+    read = reading['figures']
+    assert read['armies'] == 10
+    listed = {held['name']: held for held in read['bench']['each']}
+    assert list(listed) == ['bench-low', 'bench-high', 'held-top']
+    assert [held['kind'] for held in listed.values()] == [
+        'bench', 'bench', 'held back']
+    # the army held back is higher than all nine others
+    top = listed['held-top']
+    assert (top['won'], top['lost'], top['of'], top['place']) == (9, 0, 9, 1)
+    assert read['best'] == {'name': 'held-top', 'won': 9, 'lost': 0, 'of': 9}
+    assert [held['name'] for held in read['entered']] == ['mine']
+    assert set(read['records']) == {entry.name for entry in entries}
+
+
+def test_tiers_and_counters_are_what_they_are_without_the_bench():
+    """The same champions, counted with the bench and an army held back in
+    their round robin and again without: Tiers and Counters are the same,
+    and Fair and Decided are of every army there is."""
+    game, size = LevelsAndStyles(), depth.Size(2, 31, 16)
+    reading = depth.read(game, size, [1, 2], bench=[('bench-rock', (3, 0))],
+                         held_back=[('held-paper', (40, 1))])
+    champions = [place for place, entry in enumerate(reading['entries'])
+                 if entry.run is not None]
+    assert champions == list(range(len(reading['entries']) - 2))
+    alone = depth.figures(
+        [reading['entries'][place] for place in champions],
+        {pair: fights for pair, fights in reading['results'].items()
+         if pair[1] < len(champions)})
+    read = reading['figures']
+    assert read['tiers'] == alone['tiers']
+    assert read['counters'] == alone['counters']
+    assert alone['counters']['all'][1] > 0 and alone['tiers']['most'] == 4
+    assert read['fair'][1] == alone['fair'][1] + 2 * len(champions) + 1
+    assert read['decided'][1] == 2 * read['fair'][1]
+    assert alone['bench']['each'] == [] and not alone['bench']['short']
+
+
+def a_last_band(champions=24, bench=5, held=6):
+    """A round robin by hand: a champion of the first band in each of two
+    runs, so many of the last band, and after them so many armies of a
+    bench and so many held back."""
+    entries = [depth.Entry(f'r{run}g1', None, run, 1, 0) for run in (1, 2)]
+    entries += [depth.Entry(f'r{1 + place % 2}g{2 + place}', None,
+                            1 + place % 2, 2 + place, 1)
+                for place in range(champions)]
+    entries += [depth.Entry(f'bench-{place}', None, kind=depth.BENCH)
+                for place in range(bench)]
+    entries += [depth.Entry(f'held-{place}', None, kind=depth.HELD_BACK)
+                for place in range(held)]
+    return entries
+
+
+def fought_as(entries, bench, held, first=NOBODY):
+    """Results in which the last band's pairings with the bench, counted in
+    order, are so many won, then so many lost, and the rest nobody's; the
+    same with the armies held back; the first band's with either end as
+    `first` says; and no other pairing has a winner."""
+    plan = {depth.BENCH: bench, depth.HELD_BACK: held}
+    counted = collections.Counter()
+    results = {}
+    for one, other in itertools.combinations(range(len(entries)), 2):
+        mine, theirs = entries[one], entries[other]
+        results[one, other] = NOBODY
+        if theirs.kind in plan and mine.band == 0:
+            results[one, other] = first
+        elif theirs.kind in plan and mine.band == 1:
+            won, lost = plan[theirs.kind]
+            counted[theirs.kind] += 1
+            results[one, other] = (WON if counted[theirs.kind] <= won
+                                   else LOST if counted[theirs.kind]
+                                   <= won + lost else NOBODY)
+    return results
+
+
+@pytest.mark.parametrize('bench, held, short', (
+    # past the bench, and past the armies held back
+    ((116, 1), (93, 35), False),
+    # short of the bench
+    ((38, 64), (93, 35), True),
+    # short of the armies held back, and of them alone
+    ((116, 1), (35, 93), True),
+    # as many lost as won is not more lost than won
+    ((60, 60), (72, 72), False)))
+def test_bench_is_the_pairings_the_last_band_won_and_lost(bench, held, short):
+    """Twenty-four champions of the last band, five armies of a bench and
+    six held back, as a usual reading has them. The figure is the two sums,
+    and the champions are short of plain play where either has more lost
+    than won. Nothing the first band did is in it."""
+    entries = a_last_band()
+    for first in (NOBODY, LOST, WON):
+        read = depth.figures(entries, fought_as(entries, bench, held, first))[
+            'bench']
+        assert read['against'] == {depth.BENCH: (*bench, 120),
+                                   depth.HELD_BACK: (*held, 144)}
+        assert read['last'] == 24 and read['short'] is short
+        assert [army['name'] for army in read['each']] == (
+            [f'bench-{place}' for place in range(5)]
+            + [f'held-{place}' for place in range(6)])
+        for kind, (won, lost) in ((depth.BENCH, bench),
+                                  (depth.HELD_BACK, held)):
+            mine = [army for army in read['each'] if army['kind'] == kind]
+            assert sum(army['last'][0] for army in mine) == won
+            assert sum(army['last'][1] for army in mine) == lost
+        for army in read['each']:
+            assert army['of'] == len(entries) - 1
+            assert 1 <= army['place'] <= len(entries)
+            assert sum(army['last']) <= 24
+
+
+def test_with_no_bench_and_nothing_held_back_there_is_nothing_to_count():
+    entries = a_last_band(bench=0, held=0)
+    read = depth.figures(entries, fought_as(entries, (0, 0), (0, 0)))['bench']
+    assert read == {'each': [], 'last': 24, 'short': False, 'against': {
+        depth.BENCH: (0, 0, 0), depth.HELD_BACK: (0, 0, 0)}}
+    # and an army that was entered is in neither sum
+    entries.append(depth.Entry('mine', None))
+    results = fought_as(entries, (0, 0), (0, 0))
+    results.update({pair: LOST for pair in results if pair[1] == 26})
+    read = depth.figures(entries, results)
+    assert read['bench']['each'] == [] and not read['bench']['short']
+    assert read['entered'][0]['won'] == 26
+
+
+def test_an_army_held_back_is_met_by_no_run_and_may_be_out_of_reach():
+    """Where the higher number wins, an army held back that is higher than
+    any that is bred. No fight of the breeding has it in it, the last band
+    has lost every pairing with it, and the champions are short of plain
+    play. One that every champion beats says nothing of the kind."""
+    game, size = Recording(), depth.Size(2, 7, 6)
+    reading = depth.read(game, size, [1, 2], held_back=[('held-top', 1000)])
+    bred, armies = reading['bred'], len(reading['entries'])
+    assert bred > 0 and all(1000 not in pair for pair in game.fought[:bred])
+    assert sum(1000 in pair for pair in game.fought[bred:]) == 2 * (armies - 1)
+    read = reading['figures']['bench']
+    assert read['last'] == 8
+    assert read['against'] == {depth.BENCH: (0, 0, 0),
+                               depth.HELD_BACK: (0, 8, 8)}
+    assert read['short'] is True
+    below = depth.read(HigherNumberWins(), size, [1, 2],
+                       held_back=[('held-low', -1)])['figures']['bench']
+    assert below['against'][depth.HELD_BACK] == (8, 0, 8)
+    assert below['short'] is False
+
+
+def test_no_two_armies_of_a_round_robin_go_by_one_name():
+    game = HigherNumberWins()
+    for others in (dict(entered=[('same', 1)], bench=[('same', 2)]),
+                   dict(bench=[('same', 1)], held_back=[('same', 2)]),
+                   dict(bench=[('same', 1), ('same', 2)]),
+                   dict(held_back=[('r1g1', 2)])):
+        with pytest.raises(ValueError, match='would go by one name'):
+            depth.read(game, SMALL, [1, 2], **others)
+
+
 # ------------------------------------------- the same from the same seeds
 
 def test_a_reading_is_the_same_on_one_worker_and_on_four_and_twice():
@@ -1258,9 +1454,16 @@ def test_the_same_seeds_give_the_same_reading_of_the_game(small, tmp_path):
 
 ROOT = depth.ROOT
 COMMAND = [sys.executable, str(ROOT / 'matches' / 'depth.py')]
-# a doctrine the game ships: eleven Lances and a Keep, with programs in C
-LANCERS = (ROOT / 'src' / 'board_game_concept' / 'campaign' / 'doctrines'
-           / 'lancers.yaml')
+# the doctrines the game ships, and one of them: eleven Lances and a Keep,
+# with programs in C
+DOCTRINES = ROOT / 'src' / 'board_game_concept' / 'campaign' / 'doctrines'
+LANCERS = DOCTRINES / 'lancers.yaml'
+# what the armies of the bench and the doctrines held back go by in a
+# reading
+BENCH_NAMES = ['bench-fort', 'bench-glass', 'bench-lances', 'bench-pikes',
+               'bench-turrets']
+HELD_NAMES = ['held-bulwark', 'held-executioner', 'held-fugitive',
+              'held-heavies', 'held-lancers', 'held-runners']
 
 
 def game_files():
@@ -1314,14 +1517,16 @@ def test_a_reading_is_taken_by_one_command(taken):
 
 def test_every_figure_is_printed_with_the_counts_it_comes_from(taken):
     printed, told = taken.run.stdout, taken.told
-    assert ('138 fights: 96 to breed the armies, and 42 in the round robin '
-            'of 7') in printed
-    assert told['fights'] == {'breeding': 96, 'round robin': 42, 'all': 138}
+    # six champions, five armies of the bench, six doctrines held back and
+    # the army that was entered
+    assert ('402 fights: 96 to breed the armies, and 306 in the round robin '
+            'of 18') in printed
+    assert told['fights'] == {'breeding': 96, 'round robin': 306, 'all': 402}
     fair, decided = told['fair'], told['decided']
-    assert fair['pairings'] == 21 and decided['fights'] == 42
-    assert (f"Fair      {fair['changed with the seat']} of 21 pairings "
+    assert fair['pairings'] == 153 and decided['fights'] == 306
+    assert (f"Fair      {fair['changed with the seat']} of 153 pairings "
             f"changed with the seat") in printed
-    assert (f"Decided   {decided['had a winner']} of 42 fights had a "
+    assert (f"Decided   {decided['had a winner']} of 306 fights had a "
             f"winner") in printed
     assert 'Tiers     0 of 1: a tier is a band that wins 2 for every 1' \
         in printed
@@ -1338,7 +1543,7 @@ def test_every_figure_is_printed_with_the_counts_it_comes_from(taken):
             ) in printed
     best = told['best']
     assert (f"Best      {best['name']} won {best['won']} and lost "
-            f"{best['lost']} of its 6 pairings") in printed
+            f"{best['lost']} of its 17 pairings") in printed
     mix = told['mix']
     assert f"largest share is {100 * mix['largest']:.1f} in 100" in printed
     assert printed.count('\n            ') >= 2 + mix[
@@ -1357,8 +1562,9 @@ def test_the_command_says_what_it_takes(capsys):
     for named in ('--size', 'small', 'usual', 'long', '--seeds', '--budget',
                   '--enter', '--out', '--workers', '--doctrine',
                   '4 runs of 63 generations of 16 new armies',
-                  '4 runs of 255 generations', 'Fair', 'Decided', 'Tiers',
-                  'Counters', 'best all-rounder', 'mix'):
+                  '4 runs of 255 generations', 'six figures', 'Fair',
+                  'Decided', 'Tiers', 'Counters', 'best all-rounder', 'mix',
+                  'Bench', 'matches/bench', 'held back'):
         assert named in said, named
     # with nothing said it is a usual reading on the game's own defaults
     args = depth._arguments([])             # pylint: disable=protected-access
@@ -1397,7 +1603,9 @@ def test_a_reading_says_what_it_was_taken_under(taken):
     assert told['size'] == {'name': 'small', 'runs': 2, 'generations': 3,
                             'new': 6}
     assert told['breeding'] == depth.BREEDING == 1
-    assert told['fights']['all'] == 138
+    assert told['bench']['armies'] == BENCH_NAMES
+    assert told['bench']['held back'] == HELD_NAMES
+    assert told['fights']['all'] == 402
     # and nothing of when or where: the same reading writes the same file
     assert 'time' not in told and 'date' not in told
 
@@ -1406,7 +1614,8 @@ def test_every_army_of_the_round_robin_is_written_as_a_file(taken, small):
     """Each champion is a file in the form a level's reference army is
     written in, and is the army the same seeds breed anywhere."""
     names = [held['name'] for held in taken.told['records']]
-    assert names == [entry.name for entry in small['entries']] + ['lancers']
+    assert names == ([entry.name for entry in small['entries']]
+                     + BENCH_NAMES + HELD_NAMES + ['lancers'])
     assert sorted(path.stem for path in (taken.folder / 'armies').glob(
         '*.yaml')) == sorted(names)
     reference = service.command_levels()[0].reference
@@ -1471,7 +1680,7 @@ def test_every_result_of_the_round_robin_is_written(taken):
     """One row a fight: who sat where, who won and on which turn. They are
     what Decided, Fair and every record are counted from."""
     rows = counted_again(taken.folder, taken.told)
-    assert len(rows) == 7 * 6
+    assert len(rows) == 18 * 17
 
 
 def test_an_army_in_c_is_placed_and_the_tiers_are_as_without_it(
@@ -1481,11 +1690,12 @@ def test_an_army_in_c_is_placed_and_the_tiers_are_as_without_it(
     again, and no band; and the champions and tiers are those of the
     reading taken without them."""
     entered, = taken.told['entered']
-    assert entered['name'] == 'lancers' and entered['of'] == 6
-    assert 1 <= entered['place'] <= 7
-    assert entered['won'] + entered['lost'] <= 6
+    assert entered['name'] == 'lancers' and entered['of'] == 17
+    assert 1 <= entered['place'] <= 18
+    assert entered['won'] + entered['lost'] <= 17
     assert (f"Entered   lancers won {entered['won']} and lost "
-            f"{entered['lost']} of its 6 pairings, and is ") in taken.run.stdout
+            f"{entered['lost']} of its 17 pairings, and is "
+            ) in taken.run.stdout
     assert '11 Lance 8/2/10/4, 1 Keep 1/10/5/8; the flag on keep1' in \
         taken.run.stdout
     assert taken.told['records'][-1] == {
@@ -1498,9 +1708,163 @@ def test_an_army_in_c_is_placed_and_the_tiers_are_as_without_it(
     # written as it was entered, with its programs beside it
     path = taken.folder / 'armies' / 'lancers.yaml'
     assert depth.load_army(path) == depth.load_army(LANCERS)
-    assert sorted(file.name for file in (path.parent / 'programs').iterdir(
-        )) == ['lancers-Keep.c', 'lancers-Lance.c']
+    assert sorted(file.name for file in (path.parent / 'programs').glob(
+        'lancers-*')) == ['lancers-Keep.c', 'lancers-Lance.c']
     assert 'program: programs/lancers-Lance.c' in path.read_text()
+
+
+def test_the_bench_and_the_doctrines_the_game_ships_take_part(taken):
+    """Every file of the bench and every doctrine that has units of its own
+    is in the round robin under a name that says what it is there as, and
+    is written with the champions as it was fought."""
+    assert [f'bench-{path.stem}' for path in BENCH] == BENCH_NAMES
+    assert sorted(
+        f'held-{path.stem}' for path in DOCTRINES.glob('*.yaml')
+        if yaml.safe_load(path.read_text(encoding='utf-8')).get('units')
+    ) == HELD_NAMES
+    assert len(list(DOCTRINES.glob('*.yaml'))) > len(HELD_NAMES)
+    armies = taken.folder / 'armies'
+    for name, kept in zip(BENCH_NAMES, BENCH):
+        assert depth.load_army(armies / f'{name}.yaml') == depth.load_army(
+            kept)
+        assert (armies / f'{name}.yaml').read_text().startswith(
+            f'# {name}: an army of the bench\n# ')
+    for name in HELD_NAMES:
+        assert depth.load_army(armies / f'{name}.yaml') == depth.load_army(
+            DOCTRINES / f"{name[len('held-'):]}.yaml")
+        assert (armies / f'{name}.yaml').read_text().startswith(
+            f'# {name}: an army that was held back, a doctrine the game '
+            f'ships\n# ')
+    held = {entry['name']: entry for entry in taken.told['records']}
+    for name in BENCH_NAMES + HELD_NAMES:
+        assert (held[name]['run'], held[name]['generation'],
+                held[name]['band']) == (None, None, None)
+
+
+def test_bench_is_printed_with_the_counts_it_comes_from(taken):
+    """The head names the bench and the armies held back. The figure is the
+    last band's pairings with each, counted here again from the fights, and
+    the head says so where its champions are short of plain play."""
+    printed, told = taken.run.stdout, taken.told['bench']
+    assert f"\n  the bench: {', '.join(BENCH_NAMES)}\n" in printed
+    assert f"\n  held back: {', '.join(HELD_NAMES)}\n" in printed
+    band = told['the last band']
+    with_bench = band['against the bench']
+    with_held = band['against the armies held back']
+    assert band['armies'] == 4
+    assert with_bench['pairings'] == 20 and with_held['pairings'] == 24
+    assert (f"Bench     the last band won {with_bench['won']} and lost "
+            f"{with_bench['lost']} of its 20 pairings with the bench,\n"
+            f"          and won {with_held['won']} and lost "
+            f"{with_held['lost']} of its 24 pairings with the armies held "
+            f"back") in printed
+    short = [what for what, sums in (('the bench', with_bench),
+                                     ('the armies held back', with_held))
+             if sums['lost'] > sums['won']]
+    assert told['short of plain play'] is bool(short)
+    head = printed.split('\n\n')[0]
+    assert ('its champions are short of plain play' in head) is bool(short)
+    if short:
+        assert ('  its champions are short of plain play: the last band '
+                'lost more pairings than it won with '
+                + ' and with '.join(short) + '\n') in printed
+    # each army of either, from the fights the folder holds
+    fights = {(first, second): winner
+              for first, second, winner, _ in results_of(taken.folder)}
+    last = [held['name'] for held in taken.told['records']
+            if held['band'] == 2]
+    assert len(last) == 4
+    assert [held['name'] for held in told['each']] == BENCH_NAMES + HELD_NAMES
+    for held in told['each']:
+        won = lost = 0
+        for champion in last:
+            winners = {fights[champion, held['name']],
+                       fights[held['name'], champion]} - {''}
+            won += winners == {champion}
+            lost += winners == {held['name']}
+        assert (held['the last band won'], held['the last band lost']) == (
+            won, lost)
+        assert held['as'] == ('bench' if held['name'] in BENCH_NAMES
+                              else 'held back')
+        assert held['of'] == 17 and 1 <= held['place'] <= 18
+        assert (f"{held['name']:<16}  won {won:>2} and lost {lost:>2}; itself "
+                f"won {held['won']} and lost {held['lost']} of its 17 "
+                f"pairings, ") in printed
+    for what, sums in (('bench', with_bench), ('held back', with_held)):
+        mine = [held for held in told['each'] if held['as'] == what]
+        assert sum(held['the last band won'] for held in mine) == sums['won']
+        assert sum(held['the last band lost'] for held in mine) == sums[
+            'lost']
+
+
+def by_hand_reading(bench, held, armies=(5, 6)):
+    """A reading whose round robin is written by hand: twenty-four
+    champions in its last band, and what they won and lost with a bench and
+    with armies held back."""
+    entries = [entry._replace(army=RAIDERS)
+               for entry in a_last_band(24, *armies)]
+    results = fought_as(entries, bench, held)
+    return {'breeding': depth.BREEDING, 'size': depth.Size(2, 3, 13),
+            'seeds': [1, 2], 'runs': [], 'bred': 0,
+            'fought': 2 * len(results), 'entries': entries,
+            'results': results, 'figures': depth.figures(entries, results)}
+
+
+@pytest.mark.parametrize('bench, held, short', (
+    # past the bench
+    ((116, 1), (93, 35), ()),
+    # short of the bench
+    ((38, 64), (93, 35), ('the bench',)),
+    # short of one alone: past the bench, and not past the armies held back
+    ((116, 1), (35, 93), ('the armies held back',)),
+    ((38, 64), (53, 83), ('the bench', 'the armies held back'))))
+def test_a_reading_says_at_its_head_where_its_champions_are_short(
+        bench, held, short):
+    printed = depth.report(by_hand_reading(bench, held),
+                           depth.under('made up'))
+    head, figures = printed.split('\n\n')
+    assert ('  the bench: bench-0, bench-1, bench-2, bench-3, bench-4\n'
+            '  held back: held-0, held-1, held-2, held-3, held-4, held-5\n'
+            ) in head
+    assert (f'Bench     the last band won {bench[0]} and lost {bench[1]} of '
+            f'its 120 pairings with the bench,\n'
+            f'          and won {held[0]} and lost {held[1]} of its 144 '
+            f'pairings with the armies held back') in figures
+    assert figures.index('\nMix ') < figures.index('\nBench ')
+    line = ('  its champions are short of plain play: the last band lost '
+            'more pairings than it won with ' + ' and with '.join(short))
+    if short:
+        assert head.splitlines()[-1] == line
+        assert ('with the armies held back: its champions are short of '
+                'plain play\n') in figures
+    else:
+        assert 'short of plain play' not in printed
+    # every army of either is given with what the last band did with it,
+    # its own record and its place
+    for name in ('bench-0', 'bench-4', 'held-0', 'held-5'):
+        assert re.search(
+            rf'\n            {name} +won +\d+ and lost +\d+; itself won \d+ '
+            rf'and lost \d+ of its 36 pairings, \d+(st|nd|rd|th) of 37\n',
+            figures)
+
+
+def test_a_reading_with_nothing_to_set_its_last_band_against_says_so():
+    printed = depth.report(by_hand_reading((0, 0), (0, 0), armies=(0, 0)),
+                           depth.under('made up'))
+    head, figures = printed.split('\n\n')
+    for what in ('the bench', 'held back'):
+        assert (f'  {what}: none that the game accepts at this budget\n'
+                ) in head
+    assert ('\nBench     no army of the bench and none held back took part: '
+            'there is nothing to set the last band against\n') in figures
+    assert 'short of plain play' not in printed
+    # and with a bench alone, the armies held back are said to be none
+    printed = depth.report(by_hand_reading((60, 2), (0, 0), armies=(5, 0)),
+                           depth.under('made up'))
+    assert ('Bench     the last band won 60 and lost 2 of its 120 pairings '
+            'with the bench,\n          and met none of the armies held back'
+            '\n') in printed
+    assert 'short of plain play' not in printed
 
 
 def test_a_champions_file_entered_in_another_reading_fights_as_it_did(
@@ -1511,7 +1875,8 @@ def test_a_champions_file_entered_in_another_reading_fights_as_it_did(
     path = taken.folder / 'armies' / 'r2g3.yaml'
     enter = depth.entrants([path])
     assert [name for name, _army in enter] == ['entered-r2g3']
-    other = depth.take(SMALL, [1, 3], enter=enter, workers=4)
+    other = depth.take(SMALL, [1, 3], enter=enter, workers=4, bench=(),
+                       held_back=())
     assert other['runs'][0] == small['runs'][0]
     assert [entry.name for entry in other['entries']] == [
         'r1g1', 'r1g2', 'r1g3', 'r2g1', 'r2g2', 'r2g3', 'entered-r2g3']
@@ -1568,6 +1933,36 @@ def test_an_entrant_the_game_refuses_stops_the_reading(tmp_path, capsys):
                        a_file(tmp_path / 'other', 'twice', RAIDERS)]) == 2
     assert 'two armies are entered under one name' in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_an_army_entered_under_another_kinds_name_goes_by_entered(tmp_path):
+    for name in ('r2g3', 'bench-fort', 'held-fugitive'):
+        assert [named for named, _army in depth.entrants(
+            [a_file(tmp_path, name, RAIDERS)])] == [f'entered-{name}']
+    # the name of a file of the bench, or of a doctrine, is nobody's
+    for name in ('fort', 'fugitive', 'benchmark'):
+        assert [named for named, _army in depth.entrants(
+            [a_file(tmp_path, name, RAIDERS)])] == [name]
+
+
+def test_a_bench_army_the_game_refuses_at_the_budget_takes_no_part():
+    """At 60 points the raiders are over the budget, on a bench or held
+    back, and the garrison is not. The reading is taken without them. One
+    that is not written as an army is stops it."""
+    reading = depth.take(
+        SMALL, [1, 2], 60, workers=4,
+        bench=[('bench-raiders', RAIDERS), ('bench-garrison', GARRISON)],
+        held_back=[('held-raiders', RAIDERS)])
+    assert [entry.name for entry in reading['entries']] == [
+        'r1g1', 'r1g2', 'r1g3', 'r2g1', 'r2g2', 'r2g3', 'bench-garrison']
+    assert depth.there_as(reading['entries'][-1]) == 'bench'
+    assert reading['fought'] - reading['bred'] == 7 * 6
+    read = reading['figures']['bench']
+    assert [held['name'] for held in read['each']] == ['bench-garrison']
+    assert read['against'][depth.HELD_BACK] == (0, 0, 0)
+    with pytest.raises(depth.Refused, match='bench-odd: it is not written'):
+        depth.take(SMALL, [1, 2], bench=[('bench-odd', {
+            'types': [POST], 'units': 5, 'flag': 'post1'})], held_back=())
 
 
 def test_an_army_is_read_back_from_its_file_as_it_was_written(tmp_path):
@@ -1701,7 +2096,10 @@ def test_the_commands_the_readme_gives_are_ones_the_command_takes():
     assert (usual.size, usual.seeds) == ('usual', [1, 2, 3, 4])
     assert (others.size, others.seeds) == ('usual', [5, 6, 7, 8])
     assert small.size == entering.size == 'small'
-    assert entering.enter == [str(LANCERS.relative_to(ROOT))]
+    # a champion of the small reading before it, entered in one from other
+    # seeds: an army that is not already in that round robin
+    assert small.seeds == [1, 2] and entering.seeds == [3, 4]
+    assert entering.enter == [f'{small.out}/armies/r1g3.yaml']
     assert len(doctrines.doctrine) == 2
     # a game number no series of the repository has played
     arena_words = commands[5]
@@ -1716,12 +2114,15 @@ def test_the_commands_the_readme_gives_run_as_written(readme):
         assert run.returncode == 0, (words, run.stderr)
     (_, small), (_, entering), (_, doctrines) = runs
     assert 'the small size: 2 runs of 3 generations' in small.stdout
-    assert 'Entered   lancers won ' in entering.stdout
+    assert 'Entered   entered-r1g3 won ' in entering.stdout
+    assert 'in the round robin of 18\n' in entering.stdout
     assert doctrines.stdout.split() == [
         f'{tmp}/reading/doctrines/r1g3.yaml',
         f'{tmp}/reading/doctrines/r2g3.yaml']
     assert (tmp / 'reading' / 'armies' / 'r1g3.yaml').exists()
-    assert (tmp / 'entered' / 'armies' / 'lancers.yaml').exists()
+    assert depth.load_army(
+        tmp / 'entered' / 'armies' / 'entered-r1g3.yaml') == depth.load_army(
+        tmp / 'reading' / 'armies' / 'r1g3.yaml')
     assert (tmp / 'reading' / 'doctrines' / 'programs').is_dir()
 
 
@@ -1756,6 +2157,18 @@ def test_a_budget_given_to_the_command_is_what_every_army_has(
     assert 'from seeds 8, 9' in printed
     told = yaml.safe_load((out / 'reading.yaml').read_text())
     assert told['budget'] == 100 and told['seeds'] == [8, 9]
+    # no army of the bench and no doctrine is within a hundred points, so
+    # none takes part, and the reading says so
+    assert told['bench']['armies'] == told['bench']['held back'] == []
+    assert told['bench']['each'] == []
+    assert told['bench']['short of plain play'] is False
+    for what in ('the bench', 'held back'):
+        assert (f'\n  {what}: none that the game accepts at this budget\n'
+                ) in printed
+    assert ('Bench     no army of the bench and none held back took part: '
+            'there is nothing to set the last band against') in printed
+    assert 'short of plain play' not in printed
+    assert told['armies'] == 6 and told['fights']['round robin'] == 30
     armies = [depth.load_army(path) for path in sorted(
         (out / 'armies').glob('*.yaml'))]
     assert len(armies) == 6
@@ -1808,6 +2221,47 @@ def test_a_reading_with_an_army_entered_is_not_written_over_the_one_without(
     assert written == [kept / 'small-1-2', kept / 'small-1-2-with-lancers',
                        'elsewhere']
     assert 'Written to' in capsys.readouterr().out
+
+
+# --------------------------------------------------- the bench that is kept
+
+BENCH = sorted((ROOT / 'matches' / 'bench').glob('*.yaml'))
+
+
+@pytest.fixture(name='bench', scope='module')
+def _bench():
+    return {path.stem: depth.load_army(path) for path in BENCH}
+
+
+def test_the_bench_is_plain_armies_of_cards_the_game_accepts(bench, tmp_path):
+    """Five, each one idea a person tries first. Every one is made of cards
+    and is accepted at the budget a new two-player game gives a side, and
+    there are no more of them than the smallest generation has room for."""
+    assert sorted(bench) == ['fort', 'glass', 'lances', 'pikes', 'turrets']
+    assert len(bench) <= min(size.new for size in depth.SIZES.values())
+    game = depth.Cards(tmp_path)
+    assert game.budget == BUDGET
+    for name, army in bench.items():
+        assert game.refusal(army) is None, name
+        assert depth.cost(army) <= BUDGET and fits(army), name
+        for held in army['types']:
+            assert 'program' not in held, (name, held['name'])
+            assert isinstance(held['rules'], list), (name, held['name'])
+
+
+def test_every_army_of_the_bench_loses_to_another_of_it(bench, tmp_path):
+    """No army of the bench is the best of it: each loses both fights of a
+    pairing to at least one other."""
+    game = depth.Cards(tmp_path)
+    loses_to = collections.defaultdict(set)
+    for one, other in itertools.combinations(sorted(bench), 2):
+        winner, agreed = depth.paired(
+            game.fight(bench[one], bench[other]),
+            game.fight(bench[other], bench[one]))
+        if agreed and winner is not None:
+            won, lost = (one, other) if winner == depth.FIRST else (other, one)
+            loses_to[lost].add(won)
+    assert sorted(loses_to) == sorted(bench), dict(loses_to)
 
 
 # --------------------------------------------- the readings that are kept
@@ -1919,7 +2373,7 @@ def test_every_test_the_coverage_names_for_the_meter_is_one_there_is():
         '\n## ')[0]
     rows = [line for line in part.splitlines()
             if line.startswith('| `depth-meter` — ')]
-    assert len(rows) == 14
+    assert len(rows) == 18
     with open(__file__, encoding='utf-8') as file:
         here = set(re.findall(r'^def (test_[a-z0-9_]+)\(', file.read(), re.M))
     for row in rows:

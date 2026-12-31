@@ -972,15 +972,25 @@ the figures are counted from that alone. A fight is `Campaign.duel` in
 army is and resolves the game by the calls a campaign fight makes: the meter
 decides no result, and changes nothing of the game.
 
+Two lists of armies written by hand fight the round robin beside the
+champions, so that what breeding found can be set against what a person
+would try. The **bench** is the five files under `matches/bench/`, each one
+plain idea made of cards: seven heavy hunters, ten glass lances, the
+campaign's own lances, sixteen pikes and thirteen turrets. The armies **held
+back** are the doctrines the game ships that have units of their own. No run
+meets an army of either list while it is bred. Each is in no band and counts
+toward no tier, and one the game refuses at the budget of a reading takes no
+part in it.
+
 ```
 python matches/depth.py                    # a usual reading: 4 runs of 63 generations,
                                            # most of an hour on four cores
 python matches/depth.py --seeds 5 6 7 8    # the same again from other seeds
 python matches/depth.py --size small --out /tmp/reading    # seconds, to see the shape of one
-python matches/depth.py --size small --out /tmp/entered --enter src/board_game_concept/campaign/doctrines/lancers.yaml
+python matches/depth.py --size small --seeds 3 4 --out /tmp/entered --enter /tmp/reading/armies/r1g3.yaml
 ```
 
-A reading prints five figures, each with the counts it comes from:
+A reading prints six figures, each with the counts it comes from:
 
   * **Fair** - how many pairings changed their winner with the seat. Near
     none is a game where it does not matter who sits where.
@@ -1004,6 +1014,13 @@ A reading prints five figures, each with the counts it comes from:
     army wins against more often than it loses. One army holding the whole
     mix is a cookie cutter; many armies with small shares is a game with no
     one answer.
+  * **Bench** - how the champions of the last band stand against plain
+    play: the pairings they won and lost with the armies of the bench, and
+    with the armies held back, in all and army by army, each army with its
+    own record and place. Where the last band lost more pairings than it
+    won against either list, the reading says at its head that its
+    champions are short of plain play: the ladder it found is one a
+    person's first idea stands above.
 
 Breeding is a weak player, so a reading is the least depth the game has and
 never the most. What it is for is setting two sets of rules side by side.
@@ -1018,14 +1035,18 @@ names another, and with an army entered `-with-` and its name after that, so
 that it is not written over the reading without it - with `reading.yaml`,
 which holds the commit, the board, the budget, the seeds, the size and every
 figure; `armies/`, every army of the round robin as a file, written as a
-level's reference army is; and `results.csv`, every fight of the round
-robin. Only the readings a write-up is of are kept in the repository; any
-other folder under `matches/depth/` is ignored. An army file can be entered
-in another reading with `--enter`, and so can one of your own, in cards or
-with programs in C named as a doctrine names them. It fights the round robin
-and is listed with its record and its place among the champions, in no band
-and counting toward no tier. To watch two armies of a reading fight through
-the real roles, write them out as doctrines and hand them to the arena:
+level's reference army is, the bench and the armies held back among them as
+they were fought; and `results.csv`, every fight of the round robin. Only
+the readings a write-up is of are kept in the repository; any other folder
+under `matches/depth/` is ignored. An army file can be entered in another
+reading with `--enter`, as the champion `r1g3` of the small reading is
+above, and so can one of your own, in cards or with programs in C named as a
+doctrine names them. It fights the round robin and is listed with its record
+and its place among the champions, in no band and counting toward no tier.
+It goes by its file's name, or by `entered-` and that name where a champion,
+an army of the bench or an army held back is called the same. To watch two
+armies of a reading fight through the real roles, write them out as
+doctrines and hand them to the arena:
 
 ```
 python matches/depth.py --doctrine /tmp/reading/armies/r1g3.yaml /tmp/reading/armies/r2g3.yaml --out /tmp/reading/doctrines
