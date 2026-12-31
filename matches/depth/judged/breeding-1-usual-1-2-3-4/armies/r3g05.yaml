@@ -1,0 +1,49 @@
+# r3g05: the champion of generation 5 of run 3, from seed 3
+# 6 Vanguard 10/1/13/4, 4 Warden 8/3/11/1, 3 Turret 2/10/7/0; the flag on warden4
+types:
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 1
+  energy: 13
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 8
+  health: 3
+  energy: 11
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Turret
+  symbol: T
+  attack: 2
+  health: 10
+  energy: 7
+  compute: 0
+  rules: []
+units:
+- [Vanguard, vanguard1, 7, 0]
+- [Warden, warden1, 0, 3]
+- [Turret, turret1, 4, 3]
+- [Turret, turret2, 5, 1]
+- [Turret, turret3, 6, 0]
+- [Vanguard, vanguard2, 5, 2]
+- [Warden, warden2, 1, 1]
+- [Warden, warden3, 4, 0]
+- [Vanguard, vanguard3, 2, 0]
+- [Vanguard, vanguard4, 5, 3]
+- [Warden, warden4, 5, 0]
+- [Vanguard, vanguard5, 4, 2]
+- [Vanguard, vanguard6, 3, 3]
+flag: warden4

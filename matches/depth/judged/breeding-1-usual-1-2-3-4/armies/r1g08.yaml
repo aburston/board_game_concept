@@ -1,0 +1,58 @@
+# r1g08: the champion of generation 8 of run 1, from seed 1
+# 2 Hunter 5/9/19/4, 12 Warden 1/9/5/3, 4 Explorer 0/1/1/5; the flag on warden1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 9
+  energy: 19
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+- name: Warden
+  symbol: w
+  attack: 1
+  health: 9
+  energy: 5
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Explorer
+  symbol: e
+  attack: 0
+  health: 1
+  energy: 1
+  compute: 5
+  rules:
+  - when: {id: energy_below, value: 10}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Warden, warden1, 1, 1]
+- [Explorer, explorer1, 5, 2]
+- [Warden, warden2, 5, 1]
+- [Warden, warden4, 7, 0]
+- [Hunter, hunter2, 5, 3]
+- [Warden, warden5, 3, 1]
+- [Warden, warden6, 2, 2]
+- [Warden, warden7, 2, 0]
+- [Warden, warden8, 7, 1]
+- [Warden, warden9, 6, 2]
+- [Explorer, explorer2, 0, 3]
+- [Explorer, explorer3, 2, 1]
+- [Warden, warden10, 6, 3]
+- [Warden, warden11, 2, 3]
+- [Warden, warden12, 1, 2]
+- [Explorer, explorer4, 7, 3]
+- [Hunter, hunter3, 4, 0]
+- [Warden, warden3, 6, 0]
+flag: warden1

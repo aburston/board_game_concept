@@ -1,0 +1,41 @@
+# r3g28: the champion of generation 28 of run 3, from seed 3
+# 5 Lance 10/7/16/9, 3 Vanguard 9/4/20/2; the flag on vanguard1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 16
+  compute: 9
+  rules:
+  - when: {id: flag_within, value: 7}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: heard, value: rally}
+    do: {id: order, squad: Vanguard, value: meet}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 9
+  health: 4
+  energy: 20
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 4, 2]
+- [Lance, lance2, 6, 2]
+- [Lance, lance3, 4, 1]
+- [Lance, lance4, 1, 2]
+- [Lance, lance5, 6, 3]
+- [Vanguard, vanguard1, 0, 0]
+- [Vanguard, vanguard2, 4, 3]
+- [Vanguard, vanguard3, 3, 2]
+flag: vanguard1
