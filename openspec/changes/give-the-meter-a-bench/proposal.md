@@ -54,7 +54,7 @@ reading bred with the bench and of one bred without, on the same seeds.
 | The last band bred with the bench | Then |
 |---|---|
 | Wins more of its pairings with the doctrines and loses fewer, on both sets of seeds | Breeding fights the bench |
-| Does so on one set and not the other | A third set of seeds is read |
+| Does so on one set and not the other | A third set of seeds is read, and it is kept if it does so there |
 | Does no better | The bench is fought in the round robin only, breeding stays breeding 1, and the kept readings are taken again only to add the bench to their round robin |
 
 Three ways of beginning a run are read the same way before one is kept: from the whole
@@ -166,9 +166,13 @@ None.
   number.
 - A usual reading fights about 112,500 fights where it fought 69,932. The trial, which
   fought 110,252, took about as long as a kept reading does.
+- The judging is eight usual readings: seven or eight hours on four cores. Each is kept
+  under `matches/depth/judged/`, and they are set side by side in a new
+  `matches/RESULTS-BENCH.md`.
 - `matches/depth/usual-1-2-3-4` and `usual-5-6-7-8` are taken again, and
   `matches/RESULTS-DEPTH.md` is written again from them.
 - `tests/test_depth_meter.py`: the breeding number, the bench on the made-up games, and
-  the kept readings.
+  the kept readings. `README.md`, `SPEC_COVERAGE.md` and `MODULE_DESCRIPTION.md` where
+  they describe the meter and what its readings found.
 - Nothing under `src/` changes, and no reading of the game changes a file of it.
 - `raise-the-health-cap` depends on this: it is judged against the readings this keeps.
