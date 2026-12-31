@@ -12,8 +12,8 @@ one of the hundred champions in both.
 
 So Tiers counts rungs that end below what a person fields in an afternoon, and a rule
 can be commended or refused on a ladder nobody would climb. The first rule read by the
-meter, `raise-the-health-cap`, could be trusted on fairness and on how fights end, and
-not on its tiers. The same readings ranked the campaign's Lances first, when armies that
+meter, `raise-the-health-cap`, held three of its four bars on such a ladder and fails
+on a better one. The same readings ranked the campaign's Lances first, when armies that
 beat them 99 times in 100 can be bred.
 
 A reading does not say any of this. Nothing in it stands for plain play.
@@ -58,33 +58,35 @@ reading bred with the bench and of one bred without, on the same seeds.
 | Does no better | The bench is fought in the round robin only, breeding stays breeding 1, and the kept readings are taken again only to add the bench to their round robin |
 
 Three ways of beginning a run are read the same way before one is kept: from the whole
-bench, as in the trial below; from one bench army, a different one for each run; and
-from nothing, as now. The one kept is the one whose last band does best against the
-doctrines, and of two that do as well, the one with more Counters in its last band.
+bench; from one bench army, a different one for each run; and from nothing, as now. The
+first and the last were tried, below, on one set of seeds. The one kept is the one whose
+last band does best against the doctrines, and of two that do as well, the one with more
+Counters in its last band.
 
 ### What was tried
 
-One trial was read against the first kept reading, on its seeds and under today's rules.
-Every new army fought the five bench armies as well as its run's champions, and the
-bench stood among the first armies of every run. It fought 110,252 fights where the kept
-reading fought 69,932, and took 40 minutes on four cores with other work beside it; a
-kept reading takes 35 to 40.
+Two trials were read against the first kept reading, on its seeds and under today's
+rules. In both, every new army fought the five bench armies as well as its run's
+champions. In the first the bench also stood among the first armies of every run. In
+the second no run began from it. Each fought 110,252 fights where the kept reading
+fought 69,932. The first took 40 minutes on four cores with other work beside it; a kept
+reading takes 35 to 40.
 
-| | Kept, breeding 1 | Bred against the bench |
-|---|---|---|
-| Tiers, of 5 | 2 | 4 |
-| Decided: fights with a winner, of 9,900 | 9,220 | 9,492 |
-| Fair: pairings the seat changed, of 4,950 | 27 | 41 |
-| Counters in the last band, in 100 | 16.3 | 8.6 |
-| The last band against the bench, of 120 pairings | won 38, lost 64 | won 116, lost 1 |
-| The last band against the six doctrines, of 144 | won 53, lost 83 | won 93, lost 35 |
-| Armies of the last band with the flag on a wall, of 24 | 8 | 21 |
-| Walls in an army of the last band, on average | 5.4 | 10.6 |
+| | Kept, breeding 1 | Fought the bench, and begun from it | Fought the bench only |
+|---|---|---|---|
+| The last band against the six doctrines, of 144 pairings | won 53, lost 83 | won 93, lost 35 | won 72, lost 53 |
+| The last band against the bench, of 120 pairings | won 38, lost 64 | won 116, lost 1 | won 67, lost 36 |
+| Tiers, of 5 | 2 | 4 | 1 |
+| Decided: fights with a winner, of 9,900 | 9,220 | 9,492 | 8,559 |
+| Fair: pairings the seat changed, of 4,950 | 27 | 41 | 18 |
+| Counters in the last band, in 100 | 16.3 | 8.6 | 15.4 |
+| Armies of the last band with the flag on a wall, of 24 | 8 | 21 | 0 |
+| Walls in an army of the last band, on average | 5.4 | 10.6 | 1.9 |
 
-- **It breeds far better players.** Against armies no run had met, its last band turned
-  53 pairings won and 83 lost into 93 won and 35 lost. The Heavies, which had won 78
-  pairings of 100 against the kept champions, won 3.
-- **The ladder is twice as long, and starts higher.** Every band up to the fifth won two
+- **Begun from the bench, it breeds far better players.** Against armies no run had met,
+  its last band turned 53 pairings won and 83 lost into 93 won and 35 lost. The Heavies,
+  which had won 78 pairings of 100 against the kept champions, won 3.
+- **Its ladder is twice as long, and starts higher.** Every band up to the fifth won two
   for one against the band before it in runs it had never met, where two bands had. And
   its first band is `fort`, which did better than every champion of the kept reading.
 - **What it bred defends.** Its armies wall their flag in and keep ten walls where five
@@ -93,7 +95,17 @@ kept reading takes 35 to 40.
   its last band. Nothing else held back or on the bench won more there than it lost.
 - **Every run became one family.** `fort` won the first generation of all four runs,
   and 21 of the 24 armies of the last band field hunters of attack 10 and health 10
-  behind walls. Counters fell by half. So how a run should begin is not settled.
+  behind walls. Counters fell by half. That is not the beginning alone: under the
+  health cap, read the same way, the last band had 14.4 counters in 100 and 3 of its 24
+  armies walled the flag.
+- **Fighting the bench without beginning from it helps less.** Its last band did better
+  against the doctrines than the kept one and worse than the first trial's, and still
+  lost 36 of its 120 pairings with the bench it had fought all along. It found one
+  tier. Sixteen of its last 24 armies have lances that obey a post, as the campaign's
+  do, and none walls its flag.
+- **It changed a verdict.** `raise-the-health-cap`, read without a bench, held three of
+  its four bars. Bred against the bench and begun from it, a third of its fights had no
+  winner, and it fails.
 - **It found a gap in a rule.** The first army to beat `fort` in one run was `fort` with
   a point of energy on its walls. A player left with nothing but walls is out, and a
   wall is a type with no energy. A unit with no attack and no compute but one energy can
@@ -110,10 +122,11 @@ kept reading takes 35 to 40.
 - **Five.** Each bench army costs every new army two more fights a generation. Five
   between them lose to each other: every one loses both fights of a pairing to at least
   one other.
-- **A run begins from the bench, until the other ways are read.** It is the one way
-  tried, and it is what carried breeding past plain play in 63 generations. Its cost is
-  one family where there may be several, which is why two other beginnings are read
-  before one is kept.
+- **A run begins from the bench, until the third way is read.** Of the two ways tried
+  it bred the better players by a wide margin, and it is what carried breeding past
+  plain play in 63 generations. Its cost under today's rules was one family where there
+  may be several, which is why a run begun from one bench army is read before a
+  beginning is kept.
 - **A rule is read with one bench, before and after.** An army that only the new rule
   allows is entered beside it, and joins the bench once the rule is adopted. Changing
   the bench is a new breeding, as changing anything else about breeding is.
@@ -142,16 +155,17 @@ None.
 ### Modified Capabilities
 
 - `depth-meter`: a bench of hand-written armies is kept and is part of what a reading is
-  taken under; new armies fight it in breeding; it fights the round robin and is listed;
-  the reading gives how its last band stands against it
+  taken under; runs begin from it and new armies fight it in breeding; it and the
+  doctrines the game ships fight the round robin and are listed; the reading gives how
+  its last band stands against both
 
 ## Impact
 
 - `matches/bench/`: the bench, five files. `matches/depth.py`: who a new army fights,
   the round robin, the Bench figure, what a reading prints and writes, and the breeding
   number.
-- A usual reading fights about 112,500 fights where it fought 69,932, and by the trial
-  takes about as long.
+- A usual reading fights about 112,500 fights where it fought 69,932. The trial, which
+  fought 110,252, took about as long as a kept reading does.
 - `matches/depth/usual-1-2-3-4` and `usual-5-6-7-8` are taken again, and
   `matches/RESULTS-DEPTH.md` is written again from them.
 - `tests/test_depth_meter.py`: the breeding number, the bench on the made-up games, and

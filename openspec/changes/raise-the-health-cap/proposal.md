@@ -20,6 +20,11 @@ A bigger pool of health, with attack left where it is, gives the game a second a
 and adds no statistic to it. This takes the place of armour, which was proposed as a
 fifth statistic for the same end and is withdrawn.
 
+It has a cost that the first trials hinted at and a trial bred against the bench
+measured: an army that stands still becomes hard to beat, and a third of fights end with
+no winner. As proposed it fails its own judging on the one reading taken that way. See
+How it is judged.
+
 ## What Changes
 
 - **Health runs from 1 to 20.** Attack stays at 0 to 10. No single blow destroys a unit
@@ -56,16 +61,24 @@ two kept without it, and are taken again with the armies under `armies/` entered
 | Fewer tiers on one set of seeds and not on the other | A third set is read under both rules, and it is kept if it has no fewer on two of the three |
 | Fewer tiers on both, or the seat or the fights with no winner fail | It is not adopted, and this proposal is closed with the readings kept |
 
-The trials below were bred without a bench. By them the seat, the fights with a winner
-and the use made of the room all hold, and tiers are fewer on one set of seeds. The cap
-has not yet been read with a bench.
+Read without a bench, in the first trials below, the seat, the fights with a winner and
+the use made of the room all held, and tiers were fewer on one set of seeds.
+
+**Read once with a bench, on the first set of seeds, it fails.** Of its fights 66 in 100
+had a winner, where today's rules bred the same way had 96, and it found two tiers where
+they found four. If the readings this table asks for say the same, the cap is not
+adopted. Nothing of this change is built before they are taken.
 
 ### What was tried
 
 Two copies of the game were made with one rule changed in each: health up to 20 in one,
-attack no higher than 5 in the other. Each was read at the usual size with breeding 1.
-These are trials, taken from a game that was not committed, and their folders are not
-kept. The armies written by hand for them are, under `armies/`.
+attack no higher than 5 in the other. These are trials, taken from a game that was not
+committed, and their folders are not kept. The armies written by hand for them are,
+under `armies/`.
+
+#### Bred without a bench
+
+Each copy was read at the usual size with breeding 1.
 
 | | Today, seeds 1-4 | Today, seeds 5-8 | Health to 20, seeds 1-4 | Health to 20, seeds 5-8 |
 |---|---|---|---|---|
@@ -126,6 +139,48 @@ It is given as pairings won and lost, with how many champions had a better recor
   But Freeplay 14, the one level it never won with Lances, fell 17, 19 and 19 times in
   20, and Freeplay 9, which it won 12 times, held it to 3, 6 and 2.
 
+#### Bred against the bench
+
+The copy with health up to 20 was then bred as `give-the-meter-a-bench` proposes, on
+seeds 1 to 4, and is set beside today's rules bred the same way.
+
+| | Today | Health to 20 |
+|---|---|---|
+| Decided: fights with a winner, of 9,900 | 9,492 | 6,522 |
+| Tiers, of 5 | 4 | 2 |
+| Fair: pairings the seat changed, of 4,950 | 41 | 23 |
+| Counters in the last band, in 100 | 8.6 | 14.4 |
+| Champions that never take a flag left undefended, of 100 | 0 | 19 |
+| Fights with no winner between two champions that do take one, in 100 | 4 | 19 |
+| Turns of a fight that was won: the middle one, and 19 in 20 over by | 16, 29 | 20, 41 |
+| Of the last band's units that strike, in 100: above ten health | 0 | 70 |
+| The same: at the most health there is | 50 | 7 |
+| The last band against the six doctrines, of 144 pairings | won 93, lost 35 | won 108, lost 21 |
+
+- **A third of the fights had no winner.** Of 120 of them fought again, 112 ended
+  because nothing had moved or been struck for fifty turns.
+- **An army that never moves was bred at once, and is hard to beat.** Nineteen of the
+  hundred champions never take a flag left undefended. One of them, nine units of
+  7/12/14 whose program never steps, won 21 of its 99 pairings, lost 6, and had no
+  winner in either fight of the other 72. Of the twelve best champions one beat it.
+- **One point of health is the difference.** The same nine were entered with less
+  health. With 11 they did as well. With 10 they lost 21 pairings, and under today's
+  rules, against today's champions bred with the bench, they lost 48.
+- **The rule behind it is the exchange.** A unit that steps onto another fights one
+  exchange and falls back if both still stand. A square held by a unit that no blow
+  destroys at once takes two steps or more to win, each paid for again, and the unit
+  that stands pays only for its blows. With health no higher than the heaviest blow
+  there is always a blow that takes a square at once, and every champion in today's
+  column comes for the flag.
+- **The armies that do attack finish fewer fights too**: 19 in 100 with no winner, where
+  today has 4.
+- **What it bred is strong, and more varied.** Its last band beat the doctrines more
+  often than today's did, has more counters, and did not end as one family: 3 of its 24
+  armies have the flag on a wall, where 21 of today's do.
+- **The hand-written armies fall behind.** `sturdy`, which no champion had bettered, won
+  55 pairings and lost 36, and 20 champions did better. `fort` won 20 and lost 72. The
+  Lances won 4 and lost 83.
+
 ### Choices made
 
 - **Twenty: twice the heaviest blow.** Nothing can be made proof, since two blows of 10
@@ -149,8 +204,9 @@ It is given as pairings won and lost, with how many champions had a better recor
 |---|---|
 | Armour: a fifth statistic, 0 to 4, taken off every blow | A wall of 20 takes as many blows of 5 or of 10 to break as a wall of 10 with armour 2 would have: four, and two. Armour needs a price, a row on every screen, and a place in what is disclosed and in what a program reads; this moves one bound. What armour alone does, bite hardest on the cheapest blow, can be proposed again if small blows turn out to rule |
 | Attack no higher than 5 | Read, above. It makes the seat matter and refuses stored types |
-| A cap of 15, or of 30 | Not read. The judging says when another number is tried |
-| More than ten health only for what does not move | The unit that answers the Lances walks, and a line that stands does not win at 20 |
+| A cap of 15, or of 30 | Not read. The nine that stalled the trial with a bench have 12 health and did as well with 11, so a lower cap above ten is not expected to mend it |
+| More than ten health only for what does not move | The unit that answers the Lances walks, and what stalled the trial with a bench is a line that does not move |
+| The cap together with a rule that ends a quiet fight against whoever held back | Not read. It is a second rule, with its own judging, and may be what a longer pool of health needs |
 | Health above ten at two points a point | Not read. It is what is tried next if every unit goes to the cap |
 
 ### Not included
