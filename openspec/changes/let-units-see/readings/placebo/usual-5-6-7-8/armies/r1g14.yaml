@@ -1,0 +1,68 @@
+# r1g14: the champion of generation 14 of run 1, from seed 5
+# 3 Lance 5/10/19/9, 3 Explorer 3/1/14/4, 3 Hunter 10/4/15/2, 1 Sentry 1/4/2/4 sees 2; the flag on sentry1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 10
+  energy: 19
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Explorer
+  symbol: e
+  attack: 3
+  health: 1
+  energy: 14
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 4
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Sentry
+  symbol: S
+  attack: 1
+  health: 4
+  energy: 2
+  compute: 4
+  sight: 2
+  rules:
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 7, 0]
+- [Explorer, explorer1, 2, 0]
+- [Hunter, hunter1, 4, 1]
+- [Sentry, sentry1, 3, 3]
+- [Lance, lance2, 7, 1]
+- [Hunter, hunter2, 6, 0]
+- [Explorer, explorer2, 1, 2]
+- [Explorer, explorer3, 1, 0]
+- [Hunter, hunter3, 5, 3]
+- [Lance, lance3, 2, 3]
+flag: sentry1

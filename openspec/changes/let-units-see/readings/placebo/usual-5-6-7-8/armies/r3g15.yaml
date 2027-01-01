@@ -1,0 +1,86 @@
+# r3g15: the champion of generation 15 of run 3, from seed 7
+# 3 Lance 9/1/17/7, 2 Hunter 10/6/22/5, 2 Turret 7/7/12/1, 2 Post 4/2/7/10, 1 HunterB 6/5/17/3; the flag on turret1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 9
+  health: 1
+  energy: 17
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 6
+  energy: 22
+  compute: 5
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: no_orders}
+    do: {id: tell, value: alarm}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: enemy_within, value: 6}
+    do: {id: from_enemy}
+- name: Turret
+  symbol: T
+  attack: 7
+  health: 7
+  energy: 12
+  compute: 1
+  rules:
+  - when: {id: flag_threatened, value: 14}
+    do: {id: tell, value: rally}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 2
+  energy: 7
+  compute: 10
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: fewer_left, squad: Turret, value: 6}
+    do:
+      id: order
+      squad: Hunter
+      value: goto
+      place: [2, 1]
+  - when: {id: always}
+    do: {id: hold}
+- name: HunterB
+  symbol: '2'
+  attack: 6
+  health: 5
+  energy: 17
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter1, 0, 2]
+- [Turret, turret1, 7, 0]
+- [Post, post1, 2, 0]
+- [Turret, turret2, 6, 2]
+- [Hunter, hunter2, 6, 0]
+- [Lance, lance3, 7, 2]
+- [Lance, lance4, 5, 3]
+- [Lance, lance5, 1, 1]
+- [Post, post2, 4, 2]
+- [HunterB, hunterb1, 6, 1]
+flag: turret1
