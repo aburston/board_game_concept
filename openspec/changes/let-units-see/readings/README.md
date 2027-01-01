@@ -88,6 +88,8 @@ the round robin under `armies`, and every fight of it in `results.csv`. Where on
 | `blindfolded/worth-usual-1-2-3-4.txt`, `blindfolded/worth-usual-5-6-7-8.txt` | Every champion that sees, fought again blindfolded against every other army of its round robin: its record seeing, its record blindfolded, and how many of its fights ended otherwise |
 | `blindfolded/worth-usual-1-2-3-4-with-6-entered.txt`, `blindfolded/worth-usual-5-6-7-8-with-6-entered.txt` | The same for the three armies written by hand that see, and for the last band, in the round robin of 117 |
 | `free/todays-armies-1-2-3-4` | The round robin of today's kept reading from seeds 1 to 4, `matches/depth/usual-1-2-3-4`, fought again by the same armies with every unit seeing two steps for nothing. Only the `reading.yaml` is kept |
+| `guards/armies` | Nine armies written after the readings, to ask whether a program can use a sighting where cards cannot: a keep, five lances, walls, and three guards whose program in C goes to stand where the enemy nearest them will step, or stands where it began. They differ in how far the keep sees and in how many walls the points left buy |
+| `guards/usual-1-2-3-4-with-6-entered.txt`, `guards/usual-5-6-7-8-with-6-entered.txt` | Each of the nine against the 117 armies of a round robin in both seats, and those that see again blindfolded |
 
 ## What made them
 
@@ -99,6 +101,7 @@ the round robin under `armies`, and every fight of it in `results.csv`. Where on
 | `tools/robin.py` | Fights the round robin of a kept reading again in another checkout, and writes what the meter says of it: the same armies under another rule |
 | `tools/worth.py` | Fights each army of a reading that sees against every other army of it again, blindfolded, and sets its two records side by side |
 | `tools/cross.py` | Fights the last band of one reading against the last band of another |
+| `tools/extra.py` | Fights armies that were in no reading against every army of one, and those that see again blindfolded |
 
 None of them is part of the game, and none is run by its tests. Each says at its top how
 it is run.

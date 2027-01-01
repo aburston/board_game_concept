@@ -9,19 +9,25 @@ sees, strikes and thinks is a sentry, and is never moved. The readings are set
 beside the two of today's rules that `matches/RESULTS-DEPTH.md` keeps, from
 the same seeds.
 
-What they say, in short. Sight as proposed is not adopted. Nothing in the
-readings says it makes the game deeper, and what was measured directly says
-it does not: seeing changed nothing for most of the armies that bought it,
-and made the ones that used it worse. The figures of the meter could not have
-said either way. On one set of seeds the game with sight reads a tier deeper
-than today's, and on the other it reads the same with champions that lose to
-plain play; and when each round robin was fought again by the same armies
-with nobody seeing, its ladder was the same. Armies written by hand to use
-sight did no better than themselves blindfolded, and worse than twins that
-spent the points on more units. The reason is in the rules as they stand.
-Every flag is shown to everybody from the first turn, so an attacker has
-nothing to look for. And a sighting says where an enemy stood a turn ago, so
-a defender sent at it arrives where the enemy was.
+What they say, in short. By the table of the proposal, sight as proposed is
+not adopted. Nothing in the readings says it makes the game deeper, and what
+was measured directly says it does not: seeing changed no fight for over
+half of the armies that bought it, and cost the rest more pairings than it
+won them. The figures of the meter could not have said either way. On one
+set of seeds the game with sight reads a tier deeper than today's, and on
+the other it reads the same with champions that lose to plain play; and
+when each round robin was fought again by the same armies with nobody
+seeing, its ladder was the same. Three armies written by hand to use sight
+did no better than themselves blindfolded, and none did better than a twin
+that sees nothing.
+
+The reason is in the rules as they stand. Every flag is shown to everybody
+from the first turn, so an attacker has nothing to look for. A sighting says
+where an enemy stood a turn ago, so a defender sent at it by a card arrives
+where the enemy was. And a program that does better than a card, and goes to
+stand where a seen enemy will step, was written and tried: it is better for
+seeing, and no better than the same guard standing still and seeing nothing.
+On this board the squares beside a flag can be held by standing on them.
 
 ## What was measured
 
@@ -253,8 +259,10 @@ ways. From seeds 1 to 4 the two watch posts cost them two soldiers and a
 wall, and they stand 50 pairings behind their twin with or without what the
 posts see. From seeds 5 to 8 the posts cost them little and the seeing cost
 them 29: soldiers that turn on what is seen do not get to the flag. For the
-outriders it is the seeing both times, 25 and 32 pairings: a pack that goes
-at what its scouts find does not go at the flag.
+outriders it is the seeing both times, 25 and 32 pairings. A pack that goes
+at what its scouts find is slower to the flag: in 40 of its fights from
+seeds 5 to 8, its hunters stood further from the enemy flag over turns 3 to
+10 in 19 when they could see, and nearer in 12.
 
 ## Why seeing is worth so little here
 
@@ -290,6 +298,57 @@ move, so the unit that could act on a sighting is never the one that has it.
 The breeding found the swap easy to live with: it made watch posts of walls
 and sentries of headquarters and turrets, which stand still anyway. It found
 nothing to do with what they saw.
+
+## A guard that stands where a seen enemy will step
+
+The reasons above say what cards cannot do with a sighting. A program can
+do more: one written in C reads everything its army knows, and a unit that
+walks at a flag takes the longer leg first, so where it will step next can
+be worked out from where it stands. So one more army was written, after the
+readings, to give sight the use the cards cannot. It has a keep that sees,
+five lances sent at the flag, walls, and three guards by the keep whose
+program works out where the enemy nearest them will step on its way to the
+flag, and goes to stand there.
+
+Beside it are two others with the same units on the same squares. In one
+the keep sees nothing and the points are in walls. In the other the guards
+have no program to speak of: they stand where they began. Each fought the
+117 armies of each round robin in both seats, and those that see fought
+them again blindfolded. The armies, the two programs and the records are
+under `openspec/changes/let-units-see/readings/guards`.
+
+| The guards | The keep sees | Walls | Seeds 1-4: won and lost | Blindfolded | Seeds 5-8: won and lost | Blindfolded |
+|---|---|---|---|---|---|---|
+| go where the enemy will step | three steps | 2 | 48-46 | 42-57 | 75-27 | 70-31 |
+| go where the enemy will step | two steps | 3 | 55-35 | 47-41 | 81-21 | 75-25 |
+| go where the enemy will step | one step | 4 | 56-35 | 53-39 | 75-27 | 72-29 |
+| go where the enemy will step | nothing | 4 | 53-39 | | 72-29 | |
+| stand where they began | nothing | 4 | 55-33 | | 74-25 | |
+| stand where they began | nothing | 3 | 57-34 | | 79-21 | |
+| stand where they began | nothing | 2 | 52-37 | | 75-24 | |
+
+Seeing pays this guard every time, by 5 to 17 pairings of 117 over itself
+blindfolded. At one step and at two it also beats the twin that sees nothing
+and has the points in walls, on both sets of seeds. So a program can use a
+sighting where a card cannot.
+
+And standing still does as well. With the same walls, the guards that never
+move and see nothing came out within three pairings, won less lost, of the
+guards that see and move in five of the six comparisons, and thirteen ahead
+in the sixth. What seeing bought the moving guard is what moving had cost
+it. One fight shows it, against the bench's lances. The guard that stood
+still was walked into by the last lance on turn 8, and the lance fell there.
+The guard that moved without seeing had gone after lances its army had
+fought, and was five squares from its keep when the flag fell behind it on
+turn 10. The guard that moved and saw was still on its square when the
+lance came, and the fight ended as it did for the guard that never left.
+
+It is one army and one program, written by the hand that wrote this, and a
+better program may do more. What it shows is why the cards are not the whole
+of the reason. The keep has three squares beside it, a wall holds one for
+10 points, and whatever comes at the flag comes through one of them. There
+is nothing for a guard to be told that standing there does not already
+answer.
 
 ## How far two readings of one rule differ
 

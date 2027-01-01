@@ -1,0 +1,19 @@
+== against the 117 armies of as-proposed/usual-1-2-3-4-with-6-entered
+   standing-walls-4   1 Keep 1/5/5/2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 4 Wall 0/10/0/0; the flag on keep1
+      won  55 lost  33 of 117
+   standing-walls-3   1 Keep 1/5/5/2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 3 Wall 0/10/0/0; the flag on keep1
+      won  57 lost  34 of 117
+   standing-walls-2   1 Keep 1/5/5/2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 2 Wall 0/10/0/0; the flag on keep1
+      won  52 lost  37 of 117
+   moving-blind-walls-4 1 Keep 1/5/5/2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 4 Wall 0/10/0/0; the flag on keep1
+      won  53 lost  39 of 117
+   moving-blind-walls-3 1 Keep 1/5/5/2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 3 Wall 0/10/0/0; the flag on keep1
+      won  47 lost  41 of 117
+   moving-blind-walls-2 1 Keep 1/5/5/2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 2 Wall 0/10/0/0; the flag on keep1
+      won  42 lost  57 of 117
+   moving-sees-1-walls-4 1 Keep 1/5/5/2 sees 1, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 4 Wall 0/10/0/0; the flag on keep1
+      won  56 lost  35 of 117; blindfolded won  53 lost  39; seeing is worth +7; 12 of 234 fights ended otherwise, 8 with another winner
+   moving-sees-2-walls-3 1 Keep 1/5/5/2 sees 2, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 3 Wall 0/10/0/0; the flag on keep1
+      won  55 lost  35 of 117; blindfolded won  47 lost  41; seeing is worth +14; 62 of 234 fights ended otherwise, 26 with another winner
+   moving-sees-3-walls-2 1 Keep 1/5/5/2 sees 3, 5 Lance 5/8/14/7, 3 Guard 5/8/14/3, 2 Wall 0/10/0/0; the flag on keep1
+      won  48 lost  46 of 117; blindfolded won  42 lost  57; seeing is worth +17; 78 of 234 fights ended otherwise, 42 with another winner
