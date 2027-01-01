@@ -110,10 +110,11 @@ class Doctrine:
 
     `data` is the doctrine file's content: `name` and `doctrine` for the
     log; `rebuild` to take the stock army back first; `types`, each a
-    mapping of name, symbol, attack, health, energy, compute and an optional
-    program file; `units`, each `[type, name, column, depth]` with depth
-    counted from the seat's own edge; `flag`, the carrier; and `programs`,
-    a mapping of type name to program file for types the seat keeps.
+    mapping of name, symbol, attack, health, energy, compute, its sight
+    where it sees and an optional program file; `units`, each `[type,
+    name, column, depth]` with depth counted from the seat's own edge;
+    `flag`, the carrier; and `programs`, a mapping of type name to program
+    file for types the seat keeps.
     Program files are named relative to `base`, the doctrine file's
     directory, and are given to the client as absolute paths - it is the
     client that reads them.
@@ -143,7 +144,9 @@ class Doctrine:
             commands.append(
                 f"add type {design['name']} {design['symbol']} "
                 f"{design['attack']} {design['health']} {design['energy']} "
-                f"{design.get('compute', 0)}")
+                f"{design.get('compute', 0)}"
+                # a type that sees says how far, after its compute
+                + (f" {design['sight']}" if design.get('sight') else ''))
             if design.get('program'):
                 commands.append(f"set program {design['name']} "
                                 f"{self.program_path(design['program'])}")

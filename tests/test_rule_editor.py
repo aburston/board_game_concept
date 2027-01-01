@@ -114,6 +114,9 @@ WARNED = [
     [[_order('Lance'), _order('everyone')],
      [{'rule': 0, 'kind': 'ignored', 'above': None},
       {'rule': 1, 'kind': 'ignored', 'above': None}]],
+    # a step, on a type that is never moved
+    [[rule('always', 'forward'), rule('always', 'hold')],
+     [{'rule': 0, 'kind': 'unmoved', 'above': None}]],
     # one this page does not know is not drawn
     [[rule('always', 'hold')], [{'rule': 0, 'kind': 'new', 'above': None}]],
 ]
@@ -301,4 +304,7 @@ def test_a_card_that_cannot_work_says_why_and_what_would_mend_it(asked):
          'Give the Lance "always, do as I was told".',
          'ignored: no squad does as it was told, so nobody carries this out. '
          'Give a squad "always, do as I was told".'],
+        ['never: a unit that sees, strikes and thinks is never moved, so '
+         'this step is never taken. Take this card away, or give the type '
+         'no sight.', None],
         [None]]

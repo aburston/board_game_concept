@@ -138,15 +138,29 @@ class TestAdd:
             name='Cross', symbol='X', attack=1, health=2, energy=10,
             compute=4)
 
+    def test_a_type_with_sight(self):
+        assert parse('add type Scout s 0 4 6 2 2') == commands.AddType(
+            name='Scout', symbol='s', attack=0, health=4, energy=6,
+            compute=2, sight=2)
+
+    def test_a_type_with_no_sight_named_has_none(self):
+        assert parse('add type Scout s 0 4 6 2').sight == 0
+        assert parse('add type Wall W 0 10 0').sight == 0
+
     @pytest.mark.parametrize('line', ['add type', 'add type Cross X 1 2',
-                                      'add type Cross X 1 2 10 11 12'])
+                                      'add type Cross X 1 2 10 11 2 3'])
     def test_a_type_with_the_wrong_arguments(self, line):
         assert refused(line) == (
-            'must provide 5 args for type, and optionally its compute')
+            'must provide 5 args for type, and optionally its compute and '
+            'then its sight')
 
     def test_a_type_whose_statistics_are_not_numbers(self):
         assert refused('add type Cross X a 2 10') == (
             'attack, health, energy and compute must be numbers')
+
+    def test_a_type_whose_sight_is_not_a_number(self):
+        assert refused('add type Scout s 0 4 6 2 far') == (
+            'sight must be a number')
 
     def test_a_unit(self):
         assert parse('add unit Cross x1 0 3') == commands.AddUnit(

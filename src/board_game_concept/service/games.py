@@ -177,10 +177,11 @@ def define_type(data, command):
     if not data.getNewGame():
         raise GameError(_setup_is_closed(data, 'types'))
     program = command.program or None
+    sight = command.sight or 0
     try:
         obj = UnitType(command.name, command.symbol, command.attack,
                        command.health, command.energy, command.compute,
-                       program, sprite=command.sprite or None)
+                       program, sprite=command.sprite or None, sight=sight)
     except ProgramError as e:
         raise GameError(f"error adding unit type: the program is refused at "
                         f"{e}") from e
@@ -198,6 +199,9 @@ def define_type(data, command):
         # what the program compiled to, kept with the source so that the
         # units run, and show, what was set whatever the compiler does later
         'machine': obj.machine,
+        # written only where the type sees, so that a type with no sight is
+        # recorded as it was before there was any
+        **({'sight': sight} if sight else {}),
         'obj': obj,
     }
 
@@ -228,7 +232,8 @@ def set_program(data, command):
         obj = UnitType(record['name'], record['symbol'],
                        int(record['attack']), int(record['health']),
                        int(record['energy']), compute, command.program,
-                       sprite=record.get('sprite'))
+                       sprite=record.get('sprite'),
+                       sight=int(record.get('sight') or 0))
     except ProgramError as e:
         raise GameError(f"the program is refused at {e}") from e
     except Exception as e:

@@ -108,10 +108,11 @@ def print_types(entries):
         [{**entry, 'program': ('yes' if entry.get('program') else 'no')}
          for entry in entries or []],
         headers=('PLAYER', 'NAME', 'SYMBOL', 'ATTACK', 'HEALTH', 'ENERGY',
-                 'COMPUTE', 'PROGRAM', 'COST'),
+                 'COMPUTE', 'SIGHT', 'PROGRAM', 'COST'),
         keys=('player', 'name', 'symbol', 'attack', 'health', 'energy',
-              'compute', 'program', 'cost'),
-        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'COMPUTE', 'COST'),
+              'compute', 'sight', 'program', 'cost'),
+        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'COMPUTE', 'SIGHT',
+                 'COST'),
         nothing='no unit types yet')
 
 
@@ -182,10 +183,11 @@ def print_designs(entries):
     _print_table(
         entries,
         headers=('PLAYER', 'NAME', 'SYMBOL', 'ATTACK', 'HEALTH', 'ENERGY',
-                 'COST', 'MET'),
+                 'SIGHT', 'COST', 'MET'),
         keys=('player', 'name', 'symbol', 'attack', 'health', 'energy',
-              'cost', 'first_seen'),
-        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'COST', 'MET'),
+              'sight', 'cost', 'first_seen'),
+        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'SIGHT', 'COST',
+                 'MET'),
         nothing='no enemy designs met yet')
 
 

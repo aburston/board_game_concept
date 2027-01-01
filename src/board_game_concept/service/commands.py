@@ -143,9 +143,10 @@ class AddType(Node):
     kind = 'add_type'
     # compute and the program are defaulted rather than required, so a draft
     # or a request written without them still reads as the command it was: a
-    # type with no compute has no controller and carries no program
+    # type with no compute has no controller and carries no program. Sight
+    # is defaulted the same way, and a type given none sees nothing
     fields = ('name', 'symbol', 'attack', 'health', 'energy', 'compute',
-              'program', 'sprite')
+              'program', 'sprite', 'sight')
 
     def __init__(self, **values):
         if values.get('compute') is None:
@@ -153,6 +154,8 @@ class AddType(Node):
         values.setdefault('program', None)
         # a type that names no sprite is given one when it is defined
         values.setdefault('sprite', None)
+        if values.get('sight') is None:
+            values['sight'] = 0
         super().__init__(**values)
 
 
@@ -259,9 +262,18 @@ def command_type(kind):
 
 
 def as_record(command):
-    """One command as plain data: its kind, and the fields it was given."""
+    """One command as plain data: its kind, and the fields it was given.
+
+    A type's sight is written only where it has some. A type with none is
+    then recorded as it was before there was sight, and a version from
+    before reads it, where it refuses a command with a field it does not
+    know and the whole draft with it.
+    """
     record = {'kind': command.kind}
     for name in command.fields:
+        if name == 'sight' and command.kind == AddType.kind and not getattr(
+                command, name):
+            continue
         record[name] = getattr(command, name)
     return record
 

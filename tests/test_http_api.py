@@ -391,6 +391,48 @@ def test_a_type_carries_its_cost_over_the_wire(tmp_path):
     assert types[0]['cost'] == 16
 
 
+def test_a_type_with_sight_is_made_listed_and_priced_over_the_wire(tmp_path):
+    _set_up_in_setup(tmp_path)
+    web = _client(tmp_path)
+    made = web.post('/games/two/players/1/commands', json={
+        'kind': 'add_type', 'name': 'Seer', 'symbol': 's', 'attack': 0,
+        'health': 4, 'energy': 6, 'compute': 2, 'sight': 2})
+    assert made.status_code == 204
+    # and a request that names no sight makes a type with none
+    assert web.post('/games/two/players/1/commands', json={
+        'kind': 'add_type', 'name': 'Blind', 'symbol': 'b', 'attack': 0,
+        'health': 4, 'energy': 6, 'compute': 2}).status_code == 204
+    types = {entry['name']: entry for entry in web.get(
+        '/games/two/players/1/views/types').get_json()['types']}
+    assert (types['Seer']['sight'], types['Seer']['cost']) == (2, 24)
+    assert (types['Blind']['sight'], types['Blind']['cost']) == (0, 12)
+    # a unit of it is charged what the type costs
+    before = _own_points(web)
+    assert web.post('/games/two/players/1/commands', json={
+        'kind': 'add_unit', 'type_name': 'Seer', 'name': 's1', 'x': 0,
+        'y': 0}).status_code == 204
+    assert _own_points(web) == before + 24
+
+
+def _own_points(web):
+    players = web.get(
+        '/games/two/players/1/views/players').get_json()['players']
+    return [entry for entry in players if entry['player'] == 1][0]['spent']
+
+
+def test_a_sight_no_type_may_have_is_refused_over_the_wire(tmp_path):
+    _set_up_in_setup(tmp_path)
+    web = _client(tmp_path)
+    refused = web.post('/games/two/players/1/commands', json={
+        'kind': 'add_type', 'name': 'Seer', 'symbol': 's', 'attack': 0,
+        'health': 4, 'energy': 6, 'compute': 2, 'sight': 4})
+    assert refused.status_code == 400
+    assert 'sight must be a value from 0 to 3' in refused.get_data(
+        as_text=True)
+    assert 'Seer' not in [entry['name'] for entry in web.get(
+        '/games/two/players/1/views/types').get_json()['types']]
+
+
 def test_this_surface_is_guarded(tmp_path):
     """The suite above authorises itself; this proves it had to.
 

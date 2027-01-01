@@ -7,6 +7,7 @@ asserted here is asserted about both formats at once.
 from board_game_concept.domain import army
 from board_game_concept import Board, Player, UnitType
 from board_game_concept.cli import views
+from board_game_concept.http import views as http_views
 from board_game_concept.service import games
 
 from game_harness import GameHarness
@@ -30,9 +31,36 @@ def test_types_view_lists_every_type_with_its_statistics(tmp_path):
     by_name = {entry['name']: entry for entry in entries}
     assert by_name['tank'] == {
         'player': 1, 'name': 'tank', 'symbol': 'T',
-        'attack': 3, 'health': 5, 'energy': 10, 'compute': 0,
+        'attack': 3, 'health': 5, 'energy': 10, 'compute': 0, 'sight': 0,
         'program': False, 'cost': 18, 'sprite': 'fighter'}
     assert by_name['scout']['player'] == 2
+
+
+def test_types_view_lists_a_sight_and_counts_it_in_the_cost(tmp_path):
+    harness = GameHarness(tmp_path, 'sees')
+    harness.create(6, 6, [1, 2], default_army=False)
+    harness.deploy(1, [('Scout', 's', 0, 4, 6, 2, None, 2),
+                       ('Post', 'p', 0, 1, 0, 0, None, 1),
+                       ('Wall', 'W', 0, 10, 0)], [('Wall', 'w1', 0, 0)])
+    by_name = {entry['name']: entry for entry in views.types_view(
+        harness.session(1).getPlayers())}
+    assert (by_name['Scout']['sight'], by_name['Scout']['cost']) == (2, 24)
+    assert (by_name['Post']['sight'], by_name['Post']['cost']) == (1, 5)
+    assert (by_name['Wall']['sight'], by_name['Wall']['cost']) == (0, 10)
+
+
+def test_a_design_that_was_met_is_listed_with_its_sight(tmp_path):
+    met = [{'owner': 2, 'name': 'Post', 'symbol': 'p', 'attack': 0,
+            'health': 1, 'energy': 0, 'sight': 2, 'first_seen': 3,
+            'last_seen': 4},
+           {'owner': 2, 'name': 'Wall', 'symbol': 'W', 'attack': 0,
+            'health': 10, 'energy': 0, 'first_seen': 3, 'last_seen': 3}]
+    post, wall = http_views.types_seen_view(met)
+    # its sight is disclosed with its attack, health and energy, and the
+    # cost counts it; nothing is said of how it thinks
+    assert (post['sight'], post['cost']) == (2, 13)
+    assert (wall['sight'], wall['cost']) == (0, 10)
+    assert 'compute' not in post and 'program' not in post
 
 
 def test_units_view_carries_the_units_own_statistics(tmp_path):

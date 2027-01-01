@@ -113,9 +113,11 @@ USAGES = (
     Usage('add_type', ('add', 'type', Slot('name', NAME),
                        Slot('symbol', SYMBOL), Slot('attack', NUMBER),
                        Slot('health', NUMBER), Slot('energy', NUMBER),
-                       Optional(Slot('compute', NUMBER))),
+                       Optional(Slot('compute', NUMBER)),
+                       Optional(Slot('sight', NUMBER))),
           'define a unit type; compute (0-20) is what its controller has, '
-          'and is 0 when left out'),
+          'and is 0 when left out; sight (0-3) is how many steps its units '
+          'see, given after the compute, and is 0 when left out'),
     Usage('add_unit', ('add', 'unit', Slot('type', TYPE), Slot('name', NAME),
                        Slot('x', NUMBER), Slot('y', NUMBER)),
           'deploy a unit of a type you have defined'),

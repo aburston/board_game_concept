@@ -69,6 +69,7 @@ def test_a_friend_standing_on_a_square_clears_an_enemy_once_met_there():
             self.x, self.y = x, y
             self.destroyed, self.on_board = False, True
             self.seen_by = []
+            self.type_sight = 0
     army.observe([Stand(1, 3, 3)], 1, 5)
     assert army.at(3, 3)[:2] == (MAP_EMPTY, 5)
 

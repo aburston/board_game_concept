@@ -17,6 +17,7 @@ The words are also chosen here rather than in the renderer: a state of 1 is
 
 from ..domain import Empty, UnitType, budget, placement
 from ..domain.sprites import drawn_as, numbers_among_types, sprite_for
+from ..domain.unit import sight_price
 from ..service.errors import GameError
 
 # what the stored numbers mean, said the way a player says them
@@ -92,6 +93,8 @@ def types_view(players):
             health = _as_int(unit_type['health'])
             energy = _as_int(unit_type['energy'])
             compute = _as_int(unit_type.get('compute')) or 0
+            # a type defined with no sight has none
+            sight = _as_int(unit_type.get('sight')) or 0
             entries.append({
                 'player': number,
                 'name': unit_type['name'],
@@ -102,12 +105,15 @@ def types_view(players):
                 'health': health,
                 'energy': energy,
                 'compute': compute,
+                # how many steps its units see, which is nothing for most
+                'sight': sight,
                 # whether the type carries a program; the program itself is
                 # read with `show program`
                 'program': bool(unit_type.get('program')),
                 # what deploying one unit of this type spends, so a player can
                 # read the price beside the design rather than adding it up
-                'cost': attack + health + energy + compute,
+                'cost': (attack + health + energy + compute
+                         + sight_price(sight)),
             })
     return entries
 
@@ -146,6 +152,9 @@ def types_seen_view(entries, met=True):
         attack = _as_int(entry['attack'])
         health = _as_int(entry['health'])
         energy = _as_int(entry['energy'])
+        # disclosed with the attack, the health and the energy: a design
+        # met before there was sight, or one with none, sees nothing
+        sight = _as_int(entry.get('sight')) or 0
         made.append({
             'player': entry['owner'] if met else entry['player'],
             'name': entry['name'],
@@ -157,7 +166,8 @@ def types_seen_view(entries, met=True):
             'attack': attack,
             'health': health,
             'energy': energy,
-            'cost': attack + health + energy,
+            'sight': sight,
+            'cost': attack + health + energy + sight_price(sight),
             'first_seen': entry.get('first_seen'),
             'last_seen': entry.get('last_seen'),
         })

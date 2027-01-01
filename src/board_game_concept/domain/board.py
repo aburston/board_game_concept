@@ -350,11 +350,12 @@ class Board:
         self._deploy(events)
         pairs, free = self._move(events)
         self._fight(events, pairs, free, struck)
-        # what every army learned this turn, from where its units stand and
-        # what they fought; read by the controllers next turn and never this
+        # what every army learned this turn, from where its units stand,
+        # what they fought and what they see; read by the controllers next
+        # turn and never this
         for number in self._playerNumbers():
             self.maps.setdefault(number, ArmyMap()).observe(
-                self.units, number, turn)
+                self.units, number, turn, self.size_x, self.size_y)
         self._wake(events)
         self._rest(events)
         self._reportFallenFlags(events)
@@ -427,7 +428,16 @@ class Board:
                 unit.meter)
             unit.energy -= result.charged
             unit.meter = result.meter
+            unmoved = None
             if result.order == 'hold':
+                unit.hold()
+            elif result.order is not None and unit.sentry:
+                # a unit that sees, strikes and thinks is never moved: that
+                # is what it gave up for its sight. The order is dropped
+                # here, where orders are taken, and the unit is left as one
+                # that was given none - it has paid for its thinking and
+                # pays no fare. Its trace says what was dropped
+                unmoved = result.order
                 unit.hold()
             elif result.order is not None:
                 unit.move(result.order)
@@ -442,7 +452,8 @@ class Board:
                 for recipient in recipients:
                     pending.append((turn, unit.name, sequence, recipient,
                                     tuple(words)))
-            self._trace(events, unit, result=result, dropped=dropped)
+            self._trace(events, unit, result=result, dropped=dropped,
+                        unmoved=unmoved)
         # delivered in a settled order: the turn sent, the sender's name, and
         # the order the sender said them
         for turn_sent, sender, sequence, recipient, words in sorted(
@@ -496,8 +507,13 @@ class Board:
         seen = next(e for e in enemies if (e.x, e.y) == square)
         return (seen.x, seen.y, seen.type_attack, seen.type_health)
 
-    def _trace(self, events, unit, result=None, dropped=(), slept=False):
-        """Record what a controller did, for its owner and the observer."""
+    def _trace(self, events, unit, result=None, dropped=(), slept=False,
+               unmoved=None):
+        """Record what a controller did, for its owner and the observer.
+
+        `unmoved` is the move a sentry ordered, which was dropped: the trace
+        then says that no order was taken, and which one was not.
+        """
         trace = {
             'unit': unit.name,
             'player': unit.player.number,
@@ -505,7 +521,8 @@ class Board:
             'woken': False,
             'ticks': 0 if result is None else result.ticks,
             'energy': 0 if result is None else result.charged,
-            'order': None if result is None else result.order,
+            'order': (None if result is None or unmoved is not None
+                      else result.order),
             'said': [] if result is None else [list(m) for m in result.said],
             'dropped': list(dropped),
             'sleep': None if result is None else result.sleep,
@@ -515,6 +532,9 @@ class Board:
             # not of running: a list, so that it is stored as plain numbers
             'ran': [] if result is None else sorted(result.ran),
         }
+        if unmoved is not None:
+            # said only of a sentry, so that every other trace is what it was
+            trace['unmoved'] = unmoved
         self.traces.append(trace)
         unit.trace = trace
 

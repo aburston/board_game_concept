@@ -21,7 +21,8 @@ USAGE_LINES = [
     'add player <number> [<budget>]',
     'remove player <number>',
     'remove unit <unit>',
-    'add type <name> <symbol> <attack> <health> <energy> [<compute>]',
+    'add type <name> <symbol> <attack> <health> <energy> [<compute>] '
+    '[<sight>]',
     'add unit <type> <name> <x> <y>',
     'load board <file>',
     'load player <file>',
@@ -132,6 +133,9 @@ def test_there_is_no_order_in_the_grammar():
 def test_a_type_is_defined_with_or_without_compute():
     assert parse('add type Runner r 2 4 10').compute == 0
     assert parse('add type Runner r 2 4 10 5').compute == 5
+    # and a sight after the compute, which is none when it is left out
+    assert parse('add type Runner r 2 4 10 5').sight == 0
+    assert parse('add type Scout s 0 4 6 2 3').sight == 3
 
 
 def test_a_turn_of_the_record_is_asked_for_by_number():

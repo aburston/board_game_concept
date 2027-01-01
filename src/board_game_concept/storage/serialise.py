@@ -137,6 +137,11 @@ def _unit_record(unit, private=True):
         # up under
         'flag': unit.flag,
     }
+    if unit.type_sight:
+        # the sight its type was designed with, which contact discloses with
+        # the attack, health and energy beside it. Written only where there
+        # is some, so that a unit with none is recorded as it always was
+        record['type_sight'] = unit.type_sight
     if private:
         record.update(controller_record(unit))
     return record

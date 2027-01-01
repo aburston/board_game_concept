@@ -500,6 +500,10 @@ def _unit_line(unit):
         f"type_attack: {unit.get('type_attack')}, "
         f"type_health: {unit.get('type_health')}, "
         f"type_energy: {unit.get('type_energy')}, "
+        # left out where the type has none, so that a unit with no sight is
+        # written as it was before there was any
+        + (f"type_sight: {unit['type_sight']}, " if unit.get('type_sight')
+           else '') +
         f"x: {unit.get('x')}, y: {unit.get('y')}, "
         f"state: {unit.get('state')}, direction: {unit.get('direction')}, "
         f"destroyed: {unit.get('destroyed')}, on_board: {unit.get('on_board')}"
