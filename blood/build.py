@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 # package. Git ignores it
 BUILD = HERE.parent / 'build' / 'blood'
 
-# the same version as `package.blood`. The sums are those in Blood's own
+# the same version as `workspace.blood`. The sums are those in Blood's own
 # release notes, releases/v0.0.30.md
 VERSION = '0.0.30'
 RELEASES = 'https://github.com/anomalyco/blood/releases/download'

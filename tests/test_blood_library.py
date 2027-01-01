@@ -41,7 +41,7 @@ def test_a_change_to_the_python_is_a_change_to_the_tables(monkeypatch):
 
 
 def test_one_version_of_blood_is_named():
-    package = (ROOT / 'blood' / 'package.blood').read_text(encoding='utf-8')
+    package = (ROOT / 'blood' / 'workspace.blood').read_text(encoding='utf-8')
     assert re.search(r'toolchain: "(.+)"', package).group(1) == build.VERSION
 
 

@@ -1,0 +1,36 @@
+namespace bgc.rules
+
+priv fn ran(text: str, mut mind: Mind) -> Ran fails { bgc.Refusal } {
+    let sight = Sight {
+        turn: 7, size: At { x: 8, y: 6 }, friends: [At { x: 2, y: 2 }], my_flag: .None,
+        enemy_flags: [At { x: 4, y: 0 }, At { x: 0, y: 0 }], known: ArmyMap.new(), edge: 5,
+    }
+    let body = Body { at: At { x: 2, y: 2 }, health: 5, energy: 9, flag: true, number: 1, met: .None, compute: 1 }
+    run(Program.read(text, [])?, sight, body, mut mind)
+}
+
+test "a move is an order and sleep ends the run" {
+    let mind = Mind.new()
+    let did = ran("2 move 300 sleep hold", mut mind)?
+    assert did.order == .Go { way: 2 }
+    assert did.sleep == .Some(100)
+    assert did.ticks == 4 && mind.meter == 4
+}
+
+test "of two flags as near the one with the lower x is told" {
+    let mind = Mind.new()
+    let _ = ran("variable a variable b enemy-flag b ! a !", mut mind)?
+    assert mind.memory.get_cloned(0) == .Some(0) && mind.memory.get_cloned(1) == .Some(0)
+}
+
+test "a loop is stopped at what a turn may spend and has no order" {
+    let did = ran("hold begin again", mut Mind.new())?
+    assert did.order == .Nothing && did.ticks == 100 && did.charged == 1
+    assert did.halted is .Some(_)
+}
+
+test "a stack that overflows halts the unit" {
+    let did = ran("begin 1 again", mut Mind.new())?
+    assert did.halted is .Some(_)
+    assert did.ticks == 64
+}

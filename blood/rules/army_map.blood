@@ -1,0 +1,39 @@
+/// The board as an army knows it.
+///
+/// One map is shared by all of an army's units. It keeps the squares they have stood on or seen
+/// and the enemies they have met, each with the turn that was. Where the army itself stands is not
+/// in it: that is read off the board.
+namespace bgc.rules
+
+/// The widest a board may be, either way.
+pub const MAX_SIDE: i64 = 16
+
+/// An enemy met: the turn, and what its type was designed with.
+@derive(Copy)
+pub struct Met { pub turn: i64, pub attack: i64, pub health: i64 }
+
+pub struct ArmyMap { priv squares: Vec<Option<i64>>, priv enemies: Vec<Option<Met>> }
+
+pub fn ArmyMap.new() -> ArmyMap {
+    let all = (MAX_SIDE * MAX_SIDE).to_u64()
+    ArmyMap { squares: Vec.filled(all, .None), enemies: Vec.filled(all, .None) }
+}
+
+/// A square's place in the lists, which are in order of x and then y, as the map is written down.
+priv fn place(at: At) -> u64 { (at.x * MAX_SIDE + at.y).to_u64() }
+
+/// The last turn the army stood on a square or saw it.
+pub fn ArmyMap.seen(m: ArmyMap, at: At) -> Option<i64> { m.squares[place(at)] }
+
+pub fn ArmyMap.met(m: ArmyMap, at: At) -> Option<Met> { m.enemies[place(at)] }
+
+/// The army sees this square, and whoever was there is gone.
+pub fn ArmyMap.look(mut m: ArmyMap, at: At, turn: i64) {
+    m.squares[place(at)] = .Some(turn)
+    m.enemies[place(at)] = .None
+}
+
+pub fn ArmyMap.meet(mut m: ArmyMap, at: At, met: Met) { m.enemies[place(at)] = .Some(met) }
+
+/// Puts a square back as it was written down.
+pub fn ArmyMap.restore(mut m: ArmyMap, at: At, turn: i64) { m.squares[place(at)] = .Some(turn) }

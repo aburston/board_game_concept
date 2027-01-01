@@ -1,0 +1,85 @@
+namespace checks
+
+priv fn field(c: std.json.Cursor, name: str) -> Option<str> fails { std.json.Bad } { c.opt_str(name)? }
+
+/// A board with the types and units of a recorded setup.
+priv fn board_of(setup: str) -> bgc.rules.Board fails { std.json.Bad, bgc.Refusal } {
+    let c = std.json.Cursor.new(setup)
+    let b = bgc.rules.Board.new(c.i64_or("x", 0)?, c.i64_or("y", 0)?)?
+    let types = c.field("types")?
+    while types.next_elem()? is .Some(t) {
+        b.designs.push(bgc.rules.Design.new(bgc.rules.Wanted {
+            name: t.str_or("name", "")?, symbol: t.str_or("symbol", "")?, sprite: field(t, "sprite")?,
+            attack: t.i64_or("attack", 0)?, health: t.i64_or("health", 0)?, energy: t.i64_or("energy", 0)?,
+            compute: t.i64_or("compute", 0)?, source: field(t, "program")?,
+        })?)
+    }
+    let units = c.field("units")?
+    while units.next_elem()? is .Some(u) {
+        let at = bgc.rules.At { x: u.i64_or("x", 0)?, y: u.i64_or("y", 0)? }
+        let id = b.deploy(u.i64_or("player", 0)?, u.u64_or("type", 0)?, u.str_or("name", "")?, at)?
+        b.units[id].flag = u.bool_or("flag", false)?
+    }
+    b
+}
+
+priv fn turn_of(mut b: bgc.rules.Board, turn: i64) -> str {
+    let events = b.play(turn)
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key("events")
+    j.open("[")
+    for entry in b.entries(events) { entry.write(mut j) }
+    j.close("]")
+    j.key("units")
+    b.write_units(mut j, .None)
+    j.key("seen")
+    b.write_units(mut j, .Some(1))
+    j.key("maps")
+    b.write_maps(mut j)
+    j.key("traces")
+    b.write_traces(mut j)
+    j.key("contacts")
+    b.write_contacts(mut j)
+    j.close("}")
+    (move j).text()
+}
+
+/// Fails at the first place two texts differ, showing what is there.
+priv fn same(what: str, made: str, wanted: str) {
+    if made == wanted { return }
+    let at: u64 = 0
+    while at < made.len() && at < wanted.len() && made.byte(at) == wanted.byte(at) { at += 1 }
+    let from = if at > 120 { at - 120 } else { 0 }
+    dbg("$what differs at $at")
+    dbg(part(made, from))
+    dbg(part(wanted, from))
+    assert false
+}
+
+priv fn part(text: str, from: u64) -> str {
+    let b: [u8] = text
+    let out = std.bytes.Bytes.new()
+    out.push_bytes(b[from..std.num.min(from + 300, b.len)])
+    out.into_str_lossy()
+}
+
+priv fn replay(file: str) needs { std.sys.Fs } fails { std.sys.IoError, std.json.Bad, bgc.Refusal } {
+    let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
+    let board = bgc.rules.Board.new(2, 2)?
+    let fight: u64 = 0
+    let turn: i64 = 0
+    for line in text.lines() {
+        if line.starts_with("{\"x\":") {
+            board = board_of(line)?
+            fight += 1
+            turn = 0
+        } else {
+            turn += 1
+            same("fight $fight turn $turn", turn_of(mut board, turn), line)
+        }
+    }
+    assert fight > 0
+}
+
+test "recorded fights are fought again alike" { provide { std.sys.Host } { replay("fights.jsonl")? } }

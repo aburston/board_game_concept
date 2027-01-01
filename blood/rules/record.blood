@@ -1,0 +1,477 @@
+/// A game written down: its units, maps and events as JSON, and the events in words.
+namespace bgc.rules
+
+/// The end of a JSON object or list being written, and whether something is in it yet.
+pub struct Json { pub out: std.bytes.Bytes, priv comma: bool = false }
+
+pub fn Json.new() -> Json { Json { out: std.bytes.Bytes.new() } }
+
+pub fn Json.text(move j: Json) -> str { j.out.into_str_lossy() }
+
+priv fn Json.part(mut j: Json) {
+    if j.comma { j.out.push_str(",") }
+    j.comma = true
+}
+
+pub fn Json.open(mut j: Json, with: str) {
+    j.part()
+    j.out.push_str(with)
+    j.comma = false
+}
+
+pub fn Json.close(mut j: Json, with: str) {
+    j.out.push_str(with)
+    j.comma = true
+}
+
+pub fn Json.key(mut j: Json, name: str) {
+    j.part()
+    std.json.push_str(mut j.out, name)
+    j.out.push_str(":")
+    j.comma = false
+}
+
+pub fn Json.num(mut j: Json, value: i64) {
+    j.part()
+    j.out.push_str("$value")
+}
+
+pub fn Json.str(mut j: Json, value: str) {
+    j.part()
+    std.json.push_str(mut j.out, value)
+}
+
+pub fn Json.bool(mut j: Json, value: bool) {
+    j.part()
+    j.out.push_str(if value { "true" } else { "false" })
+}
+
+pub fn Json.null(mut j: Json) {
+    j.part()
+    j.out.push_str("null")
+}
+
+/// Something already written as JSON.
+pub fn Json.raw(mut j: Json, value: str) {
+    j.part()
+    j.out.push_str(value)
+}
+
+pub fn Json.key_num(mut j: Json, name: str, value: i64) {
+    j.key(name)
+    j.num(value)
+}
+
+pub fn Json.key_str(mut j: Json, name: str, value: str) {
+    j.key(name)
+    j.str(value)
+}
+
+pub fn Json.key_bool(mut j: Json, name: str, value: bool) {
+    j.key(name)
+    j.bool(value)
+}
+
+/// The players whose units these are, each once and in order.
+priv fn Board.owners(b: Board, units: [u64]) -> Vec<i64> {
+    let all: Vec<i64> = []
+    for unit in units { all.push(b.units[unit].player) }
+    all.sort()
+    all.dedup()
+    all
+}
+
+/// Numbers with a comma between them.
+priv fn listed(numbers: [i64]) -> str {
+    let all: Vec<str> = []
+    for each in numbers { all.push("$each") }
+    std.text.join(all, ",")
+}
+
+/// An event as a feed has it: what it says, and who may be told.
+pub struct Entry {
+    pub kind: str
+    pub detail: str
+    pub text: str
+    /// Where it happened, if that is known.
+    pub at: Option<At>
+    /// The players whose units it names.
+    pub players: Vec<i64>
+    /// Whether it names a unit, and not only a square.
+    pub named: bool
+}
+
+/// Whether a kind of event says that a blow was struck.
+pub fn is_fighting(kind: str) -> bool {
+    match kind {
+        "contested" | "collided" | "attacked" | "destroyed" | "undecided" | "engaged" | "flag_fallen" => true,
+        _ => false,
+    }
+}
+
+pub fn Entry.write(e: Entry, mut j: Json) {
+    j.open("{")
+    j.key_str("kind", e.kind)
+    j.key("detail")
+    j.raw(e.detail)
+    j.key_str("text", e.text)
+    j.key_bool("fighting", is_fighting(e.kind))
+    j.close("}")
+}
+
+/// A turn's events as the feed. A blow and a loss are put on the square of the fight they were in,
+/// which is the last one spoken of.
+pub fn Board.entries(b: Board, events: [Event]) -> Vec<Entry> {
+    let all: Vec<Entry> = []
+    let last: Option<At> = .None
+    for event in events {
+        let made = b.entry(event, last)
+        if event is .Contested { .. } | .Collided { .. } | .Deployed { .. } | .Moved { .. } | .Joined { .. } | .Engaged { .. }
+            | .Refused { .. } | .Retreated { .. } | .Held { .. } | .Undecided { .. } | .Emptied { .. } {
+            last = made.at
+        }
+        all.push(move made)
+    }
+    all
+}
+
+priv fn Board.entry(b: Board, event: Event, last: Option<At>) -> Entry {
+    match event {
+        .Deployed { unit, at } => b.placed("deployed", unit, at, "is placed at"),
+        .Moved { unit, at } => b.placed("moved", unit, at, "moves to"),
+        .Joined { unit, at } => b.placed("joined", unit, at, "joins the contest at"),
+        .Retreated { unit, at } => b.placed("retreated", unit, at, "falls back to"),
+        .Held { unit, at } => b.placed("held", unit, at, "holds"),
+        .Refused { unit, at, reason } => {
+            let d = b.opened(unit, .Some(at))
+            d.key_str("reason", reason)
+            b.entered("refused", move d, [unit], .Some(at), "${b.units[unit].name} stays at ${shown(at)}: $reason")
+        },
+        .Engaged { unit, target, at } => {
+            let d = b.opened(unit, .Some(at))
+            d.key_str("target", b.units[target].name)
+            b.entered("engaged", move d, [unit, target], .Some(at), "${b.units[unit].name} engages ${b.units[target].name} at ${shown(at)}")
+        },
+        .Contested { at, units } => {
+            let d = Json.new()
+            d.open("{")
+            d.key_num("x", at.x)
+            d.key_num("y", at.y)
+            d.key_num("units", units.to_i64())
+            d.close("}")
+            Entry { kind: "contested", detail: (move d).text(), text: "${shown(at)} is contested by $units units", at: .Some(at), players: [], named: false }
+        },
+        .Emptied { at } => {
+            let d = Json.new()
+            d.open("{")
+            d.key_num("x", at.x)
+            d.key_num("y", at.y)
+            d.close("}")
+            Entry { kind: "emptied", detail: (move d).text(), text: "${shown(at)} is left empty", at: .Some(at), players: [], named: false }
+        },
+        .Attacked { unit, target, damage } => {
+            let d = b.opened(unit, .None)
+            d.key_str("target", b.units[target].name)
+            d.key_num("damage", damage)
+            d.key_str("players", listed(b.owners([unit, target])))
+            if last is .Some(at) {
+                d.key_num("x", at.x)
+                d.key_num("y", at.y)
+            }
+            d.close("}")
+            Entry {
+                kind: "attacked", detail: (move d).text(), at: last, players: b.owners([unit, target]), named: true,
+                text: "${b.units[unit].name} attacks ${b.units[target].name} for $damage",
+            }
+        },
+        .Destroyed { unit } => {
+            let d = b.opened(unit, .None)
+            d.key_str("players", listed([b.units[unit].player]))
+            if last is .Some(at) {
+                d.key_num("x", at.x)
+                d.key_num("y", at.y)
+            }
+            d.close("}")
+            Entry { kind: "destroyed", detail: (move d).text(), at: last, players: [b.units[unit].player], named: true, text: "${b.units[unit].name} is destroyed" }
+        },
+        .Undecided { at, units } => {
+            let d = Json.new()
+            d.open("{")
+            d.key_num("x", at.x)
+            d.key_num("y", at.y)
+            let names: Vec<str> = []
+            let whose: Vec<str> = []
+            for unit in units {
+                names.push(b.units[unit].name.clone())
+                whose.push("${b.units[unit].player}:${b.units[unit].name}")
+            }
+            names.sort()
+            whose.sort()
+            let all = std.text.join(names, ",")
+            d.key_str("units", all)
+            d.key_str("survivors", std.text.join(whose, ","))
+            b.entered("undecided", move d, units, .Some(at), "the contest at ${shown(at)} is undecided between $all")
+        },
+        .Collided { unit, target, from, to } => {
+            let d = Json.new()
+            d.open("{")
+            d.key_str("unit", b.units[unit].name)
+            d.key_str("target", b.units[target].name)
+            d.key_num("x", from.x)
+            d.key_num("y", from.y)
+            d.key_num("to_x", to.x)
+            d.key_num("to_y", to.y)
+            b.entered("collided", move d, [unit, target], .Some(from), "${b.units[unit].name} and ${b.units[target].name} collide between ${shown(from)} and ${shown(to)}")
+        },
+        .Removed { unit } => b.entered("removed", b.opened(unit, .None), [unit], .None, "${b.units[unit].name} leaves the board"),
+        .Woken { unit } => b.entered("woken", b.opened(unit, .None), [unit], .None, "${b.units[unit].name} is woken by the blow"),
+        .Rested { unit, energy } => {
+            let d = b.opened(unit, .None)
+            d.key_num("energy", energy)
+            b.entered("rested", move d, [unit], .None, "${b.units[unit].name} rests and recovers to $energy energy")
+        },
+        .FlagFallen { unit } => {
+            let d = b.opened(unit, .None)
+            let player = b.units[unit].player
+            d.key_num("player", player)
+            b.entered("flag_fallen", move d, [unit], .None, "${b.units[unit].name} carried player $player's flag, and it has fallen")
+        },
+        .Thought { trace } => b.thought(b.traces[trace]),
+    }
+}
+
+priv fn shown(at: At) -> str { "(${at.x}, ${at.y})" }
+
+/// A detail begun with a unit and, if there is one, a square.
+priv fn Board.opened(b: Board, unit: u64, at: Option<At>) -> Json {
+    let d = Json.new()
+    d.open("{")
+    d.key_str("unit", b.units[unit].name)
+    if at is .Some(square) {
+        d.key_num("x", square.x)
+        d.key_num("y", square.y)
+    }
+    d
+}
+
+/// Ends a detail with whose units it names.
+priv fn Board.entered(b: Board, move kind: str, move d: Json, units: [u64], at: Option<At>, move text: str) -> Entry {
+    let players = b.owners(units)
+    d.key_str("players", listed(players))
+    d.close("}")
+    Entry { kind, detail: (move d).text(), text, at, players, named: true }
+}
+
+priv fn Board.placed(b: Board, move kind: str, unit: u64, at: At, how: str) -> Entry {
+    b.entered(move kind, b.opened(unit, .Some(at)), [unit], .Some(at), "${b.units[unit].name} $how ${shown(at)}")
+}
+
+priv fn Board.thought(b: Board, t: Trace) -> Entry {
+    let player = b.units[t.unit].player
+    let d = Json.new()
+    d.open("{")
+    d.key_str("players", "$player")
+    d.key_str("unit", b.units[t.unit].name)
+    trace_body(mut d, t)
+    d.close("}")
+    let name = b.units[t.unit].name
+    let text = "$name sleeps${if t.woken { ", and is woken" } else { "" }}"
+    if !t.slept {
+        let decided = match t.order {
+            .Go { way } => "moves ${way_name(way)}",
+            _ => "holds",
+        }
+        text = "$name thinks for ${t.ticks} ticks, pays ${t.energy}, $decided"
+        if !t.said.is_empty() { text.push(", says ${t.said.len()}") }
+        if t.halted is .Some((line, _)) { text.push(", halts at line $line") }
+    }
+    Entry { kind: "thought", detail: (move d).text(), text, at: .None, players: [player], named: true }
+}
+
+pub fn way_name(way: i64) -> str { match way { 1 => "north", 2 => "east", 3 => "south", _ => "west" } }
+
+/// What is said of a run both in the feed and in the record.
+priv fn trace_body(mut d: Json, t: Trace) {
+    d.key_bool("slept", t.slept)
+    d.key_bool("woken", t.woken)
+    d.key_num("ticks", t.ticks)
+    d.key_num("energy", t.energy)
+    d.key("order")
+    match t.order {
+        .Nothing => d.null(),
+        .Hold => d.str("hold"),
+        .Go { way } => d.num(way),
+    }
+    messages(mut d, "said", t.said)
+    messages(mut d, "dropped", t.dropped)
+    d.key("sleep")
+    if t.sleep is .Some(turns) { d.num(turns) } else { d.null() }
+    d.key("halted")
+    if t.halted is .Some((line, _)) { d.num(line.to_i64()) } else { d.null() }
+    d.key("halted_word")
+    if t.halted is .Some((_, word)) { d.str(word) } else { d.null() }
+}
+
+priv fn messages(mut d: Json, name: str, all: [Message]) {
+    d.key(name)
+    d.open("[")
+    for each in all {
+        d.open("[")
+        d.str(each.to)
+        for word in each.words { d.num(word) }
+        d.close("]")
+    }
+    d.close("]")
+}
+
+/// What every program did on the last turn, and the lines it went through.
+pub fn Board.write_traces(b: Board, mut j: Json) {
+    j.open("[")
+    for t in b.traces {
+        j.open("{")
+        j.key_str("unit", b.units[t.unit].name)
+        j.key_num("player", b.units[t.unit].player)
+        trace_body(mut j, t)
+        j.key("ran")
+        j.open("[")
+        for line in t.lines { j.num(line.to_i64()) }
+        j.close("]")
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// A unit's record. Its compute, and what its program keeps, are for its own player to read.
+pub fn Board.write_unit(b: Board, mut j: Json, id: u64, own: bool) {
+    let u = b.units[id]
+    j.open("{")
+    j.key_num("id", id.to_i64())
+    j.key_num("player", u.player)
+    j.key_str("type", b.design(id).name)
+    j.key_str("name", u.name)
+    j.key_str("symbol", b.design(id).symbol)
+    j.key_str("sprite", b.design(id).sprite)
+    j.key_num("attack", b.design(id).attack)
+    j.key_num("health", u.health)
+    j.key_num("energy", u.energy)
+    j.key_num("type_attack", b.design(id).attack)
+    j.key_num("type_health", b.design(id).health)
+    j.key_num("type_energy", b.design(id).energy)
+    j.key_num("x", u.at.x)
+    j.key_num("y", u.at.y)
+    j.key_num("state", u.state.number())
+    j.key_num("direction", u.way)
+    j.key_bool("destroyed", u.destroyed)
+    j.key_bool("on_board", u.on_board)
+    j.key_bool("flag", u.flag)
+    if own {
+        j.key_num("type_compute", b.design(id).compute)
+        j.key_num("meter", u.mind.meter)
+        j.key_num("asleep", u.mind.asleep)
+        j.key("memory")
+        j.open("[")
+        for (cell, value) in u.mind.memory.entries_cloned() {
+            j.open("[")
+            j.num(cell)
+            j.num(value)
+            j.close("]")
+        }
+        j.close("]")
+        j.key("inbox")
+        j.open("[")
+        for words in u.mind.inbox {
+            j.open("[")
+            for word in words { j.num(word) }
+            j.close("]")
+        }
+        j.close("]")
+    }
+    j.close("}")
+}
+
+/// The units a player may be told of, or all of them: a player's own, and those its units met.
+pub fn Board.write_units(b: Board, mut j: Json, player: Option<i64>) {
+    j.open("[")
+    for i in 0..b.units.len() {
+        let own = true
+        if player is .Some(seat) {
+            own = b.units[i].player == seat
+            let met = own
+            for other in b.units[i].fought { if b.units[other].player == seat { met = true } }
+            for other in b.units[i].sighted { if b.units[other].player == seat { met = true } }
+            if !met { continue }
+        }
+        b.write_unit(mut j, i, own)
+    }
+    j.close("]")
+}
+
+/// What an army knows, in the order of x and then y.
+pub fn ArmyMap.write(m: ArmyMap, mut j: Json) {
+    j.open("{")
+    for enemies in [false, true] {
+        j.key(if enemies { "enemies" } else { "visited" })
+        j.open("[")
+        for x in 0..MAX_SIDE {
+            for y in 0..MAX_SIDE {
+                let at = At { x, y }
+                if enemies {
+                    let .Some(met) = m.met(at) else { continue }
+                    j.open("[")
+                    for each in [x, y, met.turn, met.attack, met.health] { j.num(each) }
+                } else {
+                    let .Some(turn) = m.seen(at) else { continue }
+                    j.open("[")
+                    for each in [x, y, turn] { j.num(each) }
+                }
+                j.close("]")
+            }
+        }
+        j.close("]")
+    }
+    j.close("}")
+}
+
+pub fn Board.write_maps(b: Board, mut j: Json) {
+    j.open("{")
+    b.maps.for_each { player, known =>
+        j.key("$player")
+        known.write(mut j)
+    }
+    j.close("}")
+}
+
+/// For each player, the enemies left standing that its units met this turn: whose, and the name.
+pub fn Board.write_contacts(b: Board, mut j: Json) {
+    j.open("{")
+    // in the order the players are first met by a unit
+    let order: Vec<i64> = []
+    let met: Vec<Vec<u64>> = []
+    for i in 0..b.units.len() {
+        if !b.units[i].stands() { continue }
+        let others = b.units[i].fought.clone()
+        others.append_move(b.units[i].sighted.clone())
+        for player in b.owners(others) {
+            if player == b.units[i].player { continue }
+            let at: u64 = 0
+            while at < order.len() && order[at] != player { at += 1 }
+            if at == order.len() {
+                order.push(player)
+                met.push([])
+            }
+            met[at].push(i)
+        }
+    }
+    for at in 0..order.len() {
+        j.key("${order[at]}")
+        j.open("[")
+        for i in met[at] {
+            j.open("[")
+            j.num(b.units[i].player)
+            j.str(b.units[i].name)
+            j.close("]")
+        }
+        j.close("]")
+    }
+    j.close("}")
+}

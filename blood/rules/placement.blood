@@ -1,0 +1,38 @@
+/// Where a player may deploy.
+///
+/// In a game of exactly two, the lower number has the top half of the board and the higher number
+/// the bottom. Where the rows are odd, the middle one is neutral. In any other game a player may
+/// deploy anywhere.
+namespace bgc.rules
+
+/// The row that is neither player's, where the rows are odd.
+pub fn neutral_row(rows: i64) -> Option<i64> { if rows % 2 == 1 { .Some(rows / 2) } else { .None } }
+
+/// The players the board is halved between, the lower first.
+priv fn halved(players: [i64]) -> Option<(i64, i64)> {
+    let all = players.to_vec()
+    all.sort()
+    all.dedup()
+    if all.len() == 2 { .Some((all[0], all[1])) } else { .None }
+}
+
+/// The first row a player may deploy in and the last. `first > last` if there is none.
+pub fn rows_for(player: i64, players: [i64], rows: i64) -> (i64, i64) {
+    let .Some((top, bottom)) = halved(players) else { return (0, rows - 1) }
+    if player == top { return (0, rows / 2 - 1) }
+    if player == bottom { return (rows - rows / 2, rows - 1) }
+    (0, rows - 1)
+}
+
+pub fn is_halved(players: [i64]) -> bool { halved(players) is .Some(_) }
+
+/// Why a player may not deploy on a square of the board, if they may not.
+pub fn placement_refusal(player: i64, players: [i64], at: At, size: At) -> Option<str> {
+    if at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y { return .None }
+    let (first, last) = rows_for(player, players, size.y)
+    if at.y >= first && at.y <= last { return .None }
+    if neutral_row(size.y) == .Some(at.y) {
+        return .Some("row ${at.y} is the neutral row and belongs to neither player, so nothing can be deployed in it")
+    }
+    .Some("player $player deploys in rows $first to $last, so row ${at.y} is the other player's half")
+}

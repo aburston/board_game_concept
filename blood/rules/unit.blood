@@ -1,0 +1,131 @@
+/// A type a player designs, and the units made from it.
+namespace bgc.rules
+
+/// What the end of a turn gives back to every unit standing, whatever it did.
+pub const REST_GAIN: i64 = 2
+
+/// A type: what it was designed with and the program its units run.
+pub struct Design {
+    pub name: str
+    pub symbol: str
+    pub sprite: str
+    pub attack: i64
+    pub health: i64
+    pub energy: i64
+    pub compute: i64
+    /// The C its player wrote, and what it compiled to when the type was set. A recorded game
+    /// runs what was recorded, whatever the compiler does later.
+    pub source: Option<str>
+    pub machine: Option<Machine>
+    pub program: Option<Program>
+}
+
+pub struct Machine { pub text: str, pub lines: Vec<u64> }
+
+/// What a player says a type is to be.
+pub struct Wanted {
+    pub name: str
+    pub symbol: str
+    pub sprite: Option<str> = .None
+    pub attack: i64
+    pub health: i64
+    pub energy: i64
+    pub compute: i64 = 0
+    pub source: Option<str> = .None
+    pub machine: Option<Machine> = .None
+}
+
+priv fn no(move message: str) -> bgc.Refusal { bgc.Refusal { line: 0, message } }
+
+/// Makes a type of what is wanted, or says why the rules have no such type.
+pub fn Design.new(move w: Wanted) -> Design fails { bgc.Refusal } {
+    if w.name.is_empty() { fail no("name must be one or more character") }
+    let count: u64 = 0
+    for _ in w.symbol.chars() { count += 1 }
+    if count != 1 { fail no("symbol must be only one character") }
+    if w.symbol.trim().is_empty() { fail no("symbol must not be whitespace") }
+    let sprite = match w.sprite {
+        .None => sprite_for(w.name, w.attack, w.energy),
+        .Some(named) => {
+            if !is_sprite(named) { fail no("there is no sprite called $named: choose one of ${std.text.join(SPRITES.to_vec(), ", ")}") }
+            named
+        },
+    }
+    if w.attack < 0 || w.attack > 10 { fail no("attack must be a value from 0 to 10") }
+    if w.health < 1 || w.health > 10 { fail no("health must be a value from 1 to 10") }
+    if w.energy < 0 || w.energy > 100 { fail no("energy must be a value from 0 to 100") }
+    if w.attack > 0 && w.energy == 0 {
+        fail no("a type with no energy can have no attack: an attack it could never pay for is a wall charged for a weapon")
+    }
+    if w.compute < 0 || w.compute > 20 { fail no("compute must be a value from 0 to 20") }
+    if w.energy == 0 && w.compute > 0 { fail no("a type with no energy has no controller: compute must be 0") }
+    let machine = move w.machine
+    let source = move w.source
+    let program: Option<Program> = .None
+    if source is .Some(text) && text.trim().is_empty() {
+        source = .None
+        machine = .None
+    }
+    if source is .Some(text) {
+        if machine is .None {
+            let made = bgc.compile(text)?
+            machine = .Some(Machine { text: made.machine, lines: made.line_map })
+        }
+        if machine is .Some(m) {
+            let read = Program.read(m.text, m.lines)?
+            if !read.code.is_empty() { program = .Some(read) }
+        }
+        if program is .None { machine = .None }
+    }
+    if program is .Some(_) && w.compute == 0 {
+        fail no("a type with no compute has no controller and carries no program")
+    }
+    let fare = (w.health + 3) / 4
+    if w.energy > 0 && w.compute > 0 && w.energy < fare {
+        fail no("a type that can move must have at least its movement cost in energy: health ${w.health} costs $fare to move, so it needs energy $fare or more, not ${w.energy}")
+    }
+    Design { name: w.name, symbol: w.symbol, sprite, attack: w.attack, health: w.health, energy: w.energy, compute: w.compute, source, machine, program }
+}
+
+/// What a unit of this type spends of a player's budget.
+pub fn Design.cost(d: Design) -> i64 { d.attack + d.health + d.energy + d.compute }
+
+/// What one move costs in energy: a quarter of the health it was designed with, rounded up.
+pub fn Design.move_cost(d: Design) -> i64 { (d.health + 3) / 4 }
+
+/// What a unit is about to do. The numbers are how a game is stored.
+@derive(Copy, Eq)
+pub enum State { Waiting, Moving, Still }
+
+pub fn State.number(s: State) -> i64 { match s { .Waiting => 0, .Moving => 1, .Still => 2 } }
+
+pub fn State.of(number: i64) -> State { match number { 0 => .Waiting, 1 => .Moving, _ => .Still } }
+
+/// A unit. Other units and types are named by their places in the board's lists.
+pub struct Unit {
+    pub name: str
+    pub player: i64
+    pub design: u64
+    pub at: At
+    pub health: i64
+    pub energy: i64
+    pub state: State = .Waiting
+    /// The way it is to go: 1 north, 2 east, 3 south, 4 west, or 0.
+    pub way: i64 = 0
+    pub destroyed: bool = false
+    pub on_board: bool = true
+    /// Whether it carries its player's flag.
+    pub flag: bool = false
+    /// The units it fought this turn, and the enemies that ended the turn in its sight.
+    pub fought: Vec<u64>
+    pub sighted: Vec<u64>
+    /// The square it left this turn, to be sent back to from a fight nobody won.
+    pub from: Option<At>
+    pub mind: Mind
+    /// Whether it was in a fight this turn, which ends a sleep.
+    pub woken: bool = false
+    /// What its program did, among the board's traces.
+    pub trace: Option<u64>
+}
+
+pub fn Unit.stands(u: Unit) -> bool { u.on_board && !u.destroyed }

@@ -1,0 +1,659 @@
+/// The board and how a turn on it is played.
+///
+/// Every program runs against the board as the turn began. Then units waiting are placed, every
+/// move is planned against that same board and made at once, every square more than one unit ended
+/// in is fought over, and whoever stands rests. Nothing is decided by the order the units are held
+/// in: where there is a choice, it goes by the players' numbers and the units' names.
+namespace bgc.rules
+
+/// How far a unit sees, counting diagonals as one.
+pub const SIGHT_RANGE: i64 = 1
+pub const MIN_SIDE: i64 = 2
+
+/// What a unit's program did on a turn.
+pub struct Trace {
+    pub unit: u64
+    pub slept: bool = false
+    pub woken: bool = false
+    pub ticks: i64 = 0
+    pub energy: i64 = 0
+    /// Whether it ran, and so whether `order` was its to give.
+    pub order: Order = .Nothing
+    pub said: Vec<Message>
+    /// What it said to nobody who could hear.
+    pub dropped: Vec<Message>
+    pub sleep: Option<i64> = .None
+    pub halted: Option<(u64, str)> = .None
+    pub lines: Vec<u64>
+}
+
+pub struct Message { pub to: str, pub words: [i64; 3] }
+
+pub struct Board {
+    pub size: At
+    pub units: Vec<Unit>
+    pub designs: Vec<Design>
+    /// What each army knows, by its player's number.
+    pub maps: std.BTreeMap<i64, ArmyMap>
+    /// The number of the last turn played.
+    pub turn: i64 = 0
+    pub traces: Vec<Trace>
+    /// The units on each square, in the order they came to it.
+    priv squares: Vec<Vec<u64>>
+    /// The players whose flag had fallen when the turn began. Their units are terrain.
+    priv out: Vec<i64>
+}
+
+pub fn Board.new(x: i64, y: i64) -> Board fails { bgc.Refusal } {
+    for (name, size) in [("size_x", x), ("size_y", y)] {
+        if size < MIN_SIDE || size > MAX_SIDE { fail no("$name must be a value from $MIN_SIDE to $MAX_SIDE") }
+    }
+    Board {
+        size: At { x, y }, units: [], designs: [], maps: std.BTreeMap.new(), traces: [],
+        squares: Vec.filled((MAX_SIDE * MAX_SIDE).to_u64(), []), out: [],
+    }
+}
+
+pub fn Board.holds(b: Board, at: At) -> bool { at.x >= 0 && at.y >= 0 && at.x < b.size.x && at.y < b.size.y }
+
+/// The units on a square.
+pub fn Board.on(b: Board, at: At) -> [u64] from { b } { b.squares[place(at)].view_of() }
+
+pub fn Board.design(b: Board, unit: u64) -> view Design from { b } { b.designs[b.units[unit].design] }
+
+pub fn Board.find(b: Board, player: i64, name: str) -> Option<u64> {
+    for i in 0..b.units.len() {
+        if b.units[i].player == player && b.units[i].name == name { return .Some(i) }
+    }
+    .None
+}
+
+/// The numbers of the players with a unit, in order.
+pub fn Board.players(b: Board) -> Vec<i64> {
+    let all: Vec<i64> = []
+    for unit in b.units { all.push(unit.player) }
+    all.sort()
+    all.dedup()
+    all
+}
+
+/// Whether nothing is on a square and nothing waits to be placed there.
+pub fn Board.is_free(b: Board, at: At) -> bool {
+    if !b.on(at).is_empty() { return false }
+    for unit in b.units {
+        if unit.state == .Waiting && unit.stands() && unit.at == at { return false }
+    }
+    true
+}
+
+/// Puts a new unit down, to be placed when the next turn is played.
+pub fn Board.deploy(mut b: Board, player: i64, design: u64, move name: str, at: At) -> u64 fails { bgc.Refusal } {
+    if !b.holds(at) { fail no("coordinates (${at.x}, ${at.y}) are out of bounds for this board") }
+    if !b.is_free(at) { fail no("can't deploy $name at (${at.x}, ${at.y}), that square is occupied") }
+    if b.find(player, name) is .Some(_) { fail no("unit $name already exists for player $player") }
+    b.add(Unit {
+        name, player, design, at, health: b.designs[design].health, energy: b.designs[design].energy,
+        fought: [], sighted: [], from: .None, mind: Mind.new(), trace: .None,
+    })
+}
+
+/// Holds a unit as it is given, and puts it on its square if it stands on one.
+pub fn Board.add(mut b: Board, move unit: Unit) -> u64 {
+    let id = b.units.len()
+    let standing = unit.state != .Waiting && unit.stands()
+    let at = unit.at
+    b.units.push(move unit)
+    if standing { b.occupy(id, at) }
+    id
+}
+
+/// Takes back a unit that has not been played, as though it had never been put down. Every unit
+/// after it moves up a place.
+pub fn Board.take_back(mut b: Board, unit: u64) {
+    b.units.remove(unit) ?? return
+    for square in mut b.squares { square.clear() }
+    for i in 0..b.units.len() {
+        if b.units[i].state != .Waiting && b.units[i].stands() { b.squares[place(b.units[i].at)].push(i) }
+    }
+}
+
+/// Every flag's carrier, in the order of their players' numbers.
+pub fn Board.flag_bearers(b: Board) -> Vec<u64> {
+    let found: Vec<u64> = []
+    for player in b.players() {
+        if b.flag_of(player) is .Some(unit) { found.push(unit) }
+    }
+    found
+}
+
+pub fn Board.flag_of(b: Board, player: i64) -> Option<u64> {
+    for i in 0..b.units.len() {
+        if b.units[i].flag && b.units[i].player == player { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Board.flag_fallen(b: Board, player: i64) -> bool {
+    if b.flag_of(player) is .Some(unit) { b.units[unit].destroyed } else { false }
+}
+
+/// Plays a turn, and says what happened.
+pub fn Board.play(mut b: Board, turn: i64) -> Vec<Event> {
+    let events: Vec<Event> = []
+    let players = b.players()
+    let out: Vec<i64> = []
+    for player in players { if b.flag_fallen(player) { out.push(player) } }
+    b.out = out
+    for unit in mut b.units {
+        unit.woken = false
+        unit.trace = .None
+    }
+    b.think(turn, players)
+    // who was met last turn is what a program has just read, so it goes now and not before
+    for unit in mut b.units {
+        if unit.on_board {
+            unit.fought.clear()
+            unit.sighted.clear()
+            unit.from = .None
+        }
+    }
+    b.place_waiting(mut events)
+    let f = Fight { free: [], struck: Set.new() }
+    let pairs = b.go(mut events)
+    for square in b.squares { f.free.push(square.is_empty()) }
+    b.fight(mut events, pairs, mut f)
+    b.look()
+    for player in players { b.learn(player, turn) }
+    b.wake(mut events)
+    b.rest(mut events)
+    for unit in b.flag_bearers() {
+        if b.units[unit].destroyed && !b.out.contains(b.units[unit].player) { events.push(.FlagFallen { unit }) }
+    }
+    b.turn = turn
+    events
+}
+
+/// Places the units waiting and does nothing else, as when a player sets up.
+pub fn Board.settle(mut b: Board) -> Vec<Event> {
+    let events: Vec<Event> = []
+    b.place_waiting(mut events)
+    events
+}
+
+// ------------------------------------------------------------ squares
+
+priv fn Board.occupy(mut b: Board, unit: u64, at: At) {
+    b.units[unit].at = at
+    if !b.squares[place(at)].contains(unit) { b.squares[place(at)].push(unit) }
+}
+
+priv fn Board.vacate(mut b: Board, unit: u64) {
+    let at = place(b.units[unit].at)
+    b.squares[at].retain { each => each != unit }
+}
+
+/// Whether one unit comes before another where the rules must choose: by player, then by name.
+priv fn Board.order(b: Board, one: u64, other: u64) -> std.Ordering {
+    let players = b.units[one].player.cmp(b.units[other].player)
+    if players != .Equal { players } else { b.units[one].name.cmp(b.units[other].name) }
+}
+
+// ------------------------------------------------------------ thinking
+
+/// The row of a player's own edge of the board.
+priv fn Board.edge(b: Board, player: i64) -> i64 {
+    if rows_for(player, b.players(), b.size.y).0 == 0 { 0 } else { b.size.y - 1 }
+}
+
+priv fn Board.sight_of(b: Board, player: i64, turn: i64, move known: ArmyMap) -> Sight {
+    let friends: Vec<At> = []
+    for unit in b.units {
+        if unit.player == player && unit.stands() && unit.state != .Waiting { friends.push(unit.at) }
+    }
+    let my_flag: Option<At> = .None
+    let enemy_flags: Vec<At> = []
+    for id in b.flag_bearers() {
+        let unit = b.units[id]
+        if !unit.stands() { continue }
+        if unit.player == player { my_flag = .Some(unit.at) } else { enemy_flags.push(unit.at) }
+    }
+    Sight { turn, size: b.size, friends, my_flag, enemy_flags, known, edge: b.edge(player) }
+}
+
+/// The nearest enemy a unit fought last turn: where it stands, its attack and its health.
+priv fn Board.met_by(b: Board, unit: u64, edge: i64) -> Option<(At, i64, i64)> {
+    let me = b.units[unit]
+    let standing: Vec<At> = []
+    for id in me.fought {
+        if b.units[id].player != me.player && b.units[id].stands() { standing.push(b.units[id].at) }
+    }
+    let .Some(at) = nearest(standing, me.at, edge) else { return .None }
+    for id in me.fought {
+        let other = b.units[id]
+        if other.player != me.player && other.stands() && other.at == at {
+            return .Some((at, b.design(id).attack, b.design(id).health))
+        }
+    }
+    .None
+}
+
+/// A unit's place among its type's units in the order of their names, from 0. The fallen count, so
+/// that a number does not change as they fall.
+pub fn Board.number_of(b: Board, unit: u64) -> i64 {
+    let me = b.units[unit]
+    let before: i64 = 0
+    for other in b.units {
+        if other.player == me.player && b.designs[other.design].name == b.designs[me.design].name && other.name < me.name {
+            before += 1
+        }
+    }
+    before
+}
+
+@derive(Copy)
+priv struct Sent { from: u64, place: u64, to: u64, words: [i64; 3] }
+
+priv fn Board.think(mut b: Board, turn: i64, players: [i64]) {
+    b.traces.clear()
+    let sent: Vec<Sent> = []
+    for player in players {
+        if b.out.contains(player) { continue }
+        let minds: Vec<u64> = []
+        for i in 0..b.units.len() {
+            let unit = b.units[i]
+            if unit.player == player && unit.stands() && unit.state != .Waiting && b.design(i).program is .Some(_) { minds.push(i) }
+        }
+        minds.sort_by { x, y => b.units[x].name.cmp(b.units[y].name) }
+        let known = b.maps.remove(player) ?? ArmyMap.new()
+        let sight = b.sight_of(player, turn, move known)
+        for id in minds { b.think_one(id, sight, mut sent) }
+        b.maps.insert(player, move sight.known)
+    }
+    // in the order of who sent them and when, to whom they come by name
+    sent.sort_by { x, y =>
+        let by_name = b.units[x.from].name.cmp(b.units[y.from].name)
+        if by_name != .Equal { by_name } else if x.place != y.place { x.place.cmp(y.place) } else { b.units[x.to].name.cmp(b.units[y.to].name) }
+    }
+    for each in sent { b.units[each.to].mind.inbox.push(each.words) }
+}
+
+priv fn Board.think_one(mut b: Board, id: u64, sight: Sight, mut sent: Vec<Sent>) {
+    let trace = Trace { unit: id, said: [], dropped: [], lines: [] }
+    b.units[id].trace = .Some(b.traces.len())
+    if b.units[id].mind.asleep > 0 {
+        b.units[id].mind.asleep -= 1
+        trace.slept = true
+        b.traces.push(move trace)
+        return
+    }
+    let design = b.units[id].design
+    let body = Body {
+        at: b.units[id].at, health: b.units[id].health, energy: b.units[id].energy, flag: b.units[id].flag,
+        number: b.number_of(id), met: b.met_by(id, sight.edge), compute: b.designs[design].compute,
+    }
+    let .Some(program) = b.designs[design].program else { return }
+    let did = run(program, sight, body, mut b.units[id].mind)
+    if did.halted is .Some((line, word)) { trace.halted = .Some((line, program.words.text(word).to_owned())) }
+    for i in 0..did.said.len() {
+        let message = Message { to: program.words.text(did.said[i].to).to_owned(), words: did.said[i].words }
+        let heard = false
+        for to in 0..b.units.len() {
+            let other = b.units[to]
+            if other.player != b.units[id].player || !other.stands() || b.designs[other.design].compute <= 0 { continue }
+            if if message.to == "all" { to == id } else { other.name != message.to } { continue }
+            sent.push(Sent { from: id, place: i, to, words: message.words })
+            heard = true
+        }
+        if !heard { trace.dropped.push(message.clone()) }
+        trace.said.push(move message)
+    }
+    b.units[id].energy -= did.charged
+    match did.order {
+        .Nothing => (),
+        .Hold => {
+            b.units[id].state = .Still
+            b.units[id].way = 0
+        },
+        .Go { way } => {
+            b.units[id].state = .Moving
+            b.units[id].way = way
+        },
+    }
+    if did.sleep is .Some(turns) { b.units[id].mind.asleep = turns }
+    trace.ticks = did.ticks
+    trace.energy = did.charged
+    trace.order = did.order
+    trace.sleep = did.sleep
+    trace.lines = did.lines
+    b.traces.push(move trace)
+}
+
+// ------------------------------------------------------------ moving
+
+priv fn Board.place_waiting(mut b: Board, mut events: Vec<Event>) {
+    for unit in 0..b.units.len() {
+        if b.units[unit].state != .Waiting || !b.units[unit].stands() { continue }
+        let at = b.units[unit].at
+        b.occupy(unit, at)
+        b.units[unit].state = .Still
+        events.push(.Deployed { unit, at })
+    }
+}
+
+@derive(Copy)
+priv struct Plan { unit: u64, from: At, to: At, paired: bool }
+
+/// Where a unit means to go, or why it may not. Neither if it has no such order.
+priv fn Board.planned(b: Board, unit: u64) -> (Option<At>, Option<str>) {
+    let u = b.units[unit]
+    if u.state != .Moving { return (.None, .None) }
+    let to = match u.way {
+        1 => At { x: u.at.x, y: u.at.y - 1 },
+        2 => At { x: u.at.x + 1, y: u.at.y },
+        3 => At { x: u.at.x, y: u.at.y + 1 },
+        4 => At { x: u.at.x - 1, y: u.at.y },
+        _ => return (.None, .None),
+    }
+    if !b.holds(to) { return (.None, .Some("the move would leave the board")) }
+    if u.energy < b.design(unit).move_cost() { return (.None, .Some("not enough energy to move")) }
+    (.Some(to), .None)
+}
+
+/// Plans every move and makes them. Answers the pairs that were ordered into one another's
+/// squares, who meet instead of passing.
+priv fn Board.go(mut b: Board, mut events: Vec<Event>) -> Vec<(u64, u64)> {
+    let plans: Vec<Plan> = []
+    for unit in 0..b.units.len() {
+        if !b.units[unit].stands() { continue }
+        let from = b.units[unit].at
+        if !b.out.contains(b.units[unit].player) {
+            let (to, refused) = b.planned(unit)
+            if refused is .Some(reason) { events.push(.Refused { unit, at: from, reason }) }
+            if to is .Some(to) { plans.push(Plan { unit, from, to, paired: false }) }
+        }
+        // an order is used up whether or not it could be carried out
+        if b.units[unit].state == .Moving {
+            b.units[unit].state = .Still
+            b.units[unit].way = 0
+        }
+    }
+    let pairs: Vec<(u64, u64)> = []
+    for i in 0..plans.len() {
+        if plans[i].paired { continue }
+        let found: Option<u64> = .None
+        for j in 0..plans.len() { if plans[j].from == plans[i].to { found = .Some(j) } }
+        let .Some(j) = found else { continue }
+        if plans[j].paired || plans[j].to != plans[i].from { continue }
+        plans[i].paired = true
+        plans[j].paired = true
+        let (one, other) = (plans[i].unit, plans[j].unit)
+        pairs.push(if b.order(one, other) == .Greater { (other, one) } else { (one, other) })
+    }
+    pairs.sort_by { x, y => b.order(x.0, y.0) }
+    for plan in plans {
+        let fare = b.design(plan.unit).move_cost()
+        b.units[plan.unit].energy -= fare
+    }
+    plans.retain { plan => !plan.paired }
+    // how a move reads is told from the plans, before any is made, so that it does not depend on
+    // which is made first
+    let arrived: Vec<Event> = []
+    for plan in plans {
+        let unit = plan.unit
+        let at = plan.to
+        let standing = b.on(at)
+        let stays = false
+        if standing.len == 1 {
+            stays = true
+            for other in plans { if other.unit == standing[0] { stays = false } }
+        }
+        let arriving: u64 = 0
+        for other in plans { if other.to == at { arriving += 1 } }
+        arrived.push(if stays { .Engaged { unit, target: standing[0], at } } else if arriving > 1 { .Joined { unit, at } } else { .Moved { unit, at } })
+    }
+    for plan in plans { b.vacate(plan.unit) }
+    for plan in plans {
+        b.units[plan.unit].from = .Some(plan.from)
+        b.occupy(plan.unit, plan.to)
+    }
+    events.append_move(move arrived)
+    pairs
+}
+
+// ------------------------------------------------------------ fighting
+
+/// What a turn's fights share. `free` says of each square whether the moves left it empty, and
+/// `struck` who has struck whom: once a turn, in however many fights the two meet.
+priv struct Fight { free: Vec<bool>, struck: Set<(u64, u64)> }
+
+priv fn Board.fight(mut b: Board, mut events: Vec<Event>, pairs: [(u64, u64)], mut f: Fight) {
+    for x in 0..b.size.x {
+        for y in 0..b.size.y {
+            let at = At { x, y }
+            if b.on(at).len > 1 { b.contest(mut events, at, mut f) }
+        }
+    }
+    for (one, other) in pairs {
+        if !b.units[one].destroyed && !b.units[other].destroyed { b.collide(mut events, one, other, mut f) }
+    }
+    for unit in 0..b.units.len() {
+        if b.units[unit].destroyed && b.units[unit].on_board {
+            b.vacate(unit)
+            b.units[unit].on_board = false
+            events.push(.Removed { unit })
+        }
+    }
+}
+
+/// One exchange of blows. Every unit that can pay for its attack strikes each other one it has not
+/// struck this turn, all at the same moment, and pays once. `charge` is false for a unit pushed
+/// into a fight on its way back from another. Answers who is left.
+priv fn Board.exchange(mut b: Board, mut events: Vec<Event>, fighters: [u64], mut f: Fight, charge: bool) -> Vec<u64> {
+    let standing: Vec<u64> = []
+    for unit in fighters {
+        if b.units[unit].destroyed { continue }
+        standing.push(unit)
+        b.units[unit].woken = true
+    }
+    if standing.len() >= 2 {
+        for unit in standing {
+            for other in standing {
+                if other != unit && !b.units[unit].fought.contains(other) { b.units[unit].fought.push(other) }
+            }
+        }
+        let blows: Vec<(u64, u64)> = []
+        for unit in standing {
+            let attack = b.design(unit).attack
+            if attack <= 0 || b.out.contains(b.units[unit].player) || b.units[unit].energy < attack { continue }
+            let strikes = false
+            for target in standing {
+                if target == unit || f.struck.contains((unit, target)) { continue }
+                let _ = f.struck.insert((unit, target))
+                blows.push((unit, target))
+                strikes = true
+            }
+            if strikes && charge { b.units[unit].energy -= attack }
+        }
+        for (unit, target) in blows {
+            let damage = b.design(unit).attack
+            events.push(.Attacked { unit, target, damage })
+            b.units[target].health -= damage
+            if b.units[target].health <= 0 {
+                b.units[target].destroyed = true
+                events.push(.Destroyed { unit: target })
+            }
+        }
+    }
+    let left: Vec<u64> = []
+    for unit in fighters { if b.units[unit].destroyed { b.units[unit].on_board = false } else { left.push(unit) } }
+    left
+}
+
+/// Sends a unit back to the square it left, if that is free.
+priv fn Board.retreat(mut b: Board, mut events: Vec<Event>, unit: u64, mut f: Fight) -> bool {
+    let .Some(at) = b.units[unit].from else { return false }
+    if !f.free[place(at)] { return false }
+    f.free[place(at)] = false
+    b.vacate(unit)
+    b.units[unit].at = at
+    b.squares[place(at)] = [unit]
+    b.units[unit].from = .None
+    events.push(.Retreated { unit, at })
+    true
+}
+
+/// Puts a unit back where it came from after a fight nobody won. If another has taken that square
+/// they fight, and if both are left the other gives way in its turn. `crashing` are the units
+/// already on their way back. Answers whether the unit is gone from where it was.
+priv fn Board.fall_back(mut b: Board, mut events: Vec<Event>, unit: u64, mut f: Fight, crashing: Vec<u64>) -> bool {
+    let .Some(to) = b.units[unit].from else { return false }
+    if f.free[place(to)] { return b.retreat(mut events, unit, mut f) }
+    if b.on(to).len > 1 { return false }
+    if b.on(to).is_empty() {
+        f.free[place(to)] = true
+        return b.retreat(mut events, unit, mut f)
+    }
+    if crashing.contains(unit) { return false }
+    let other = b.on(to)[0]
+    events.push(.Collided { unit, target: other, from: b.units[unit].at, to })
+    let _ = b.exchange(mut events, [unit, other], mut f, false)
+    if b.units[unit].destroyed {
+        b.vacate(unit)
+        return true
+    }
+    if b.units[other].destroyed {
+        b.vacate(other)
+    } else {
+        let all = crashing.clone()
+        all.push(unit)
+        if !b.fall_back(mut events, other, mut f, all) { return false }
+    }
+    f.free[place(to)] = true
+    b.retreat(mut events, unit, mut f)
+}
+
+/// Fights over one square, and decides who is left on it.
+priv fn Board.contest(mut b: Board, mut events: Vec<Event>, at: At, mut f: Fight) {
+    let fighters = b.on(at).to_vec()
+    events.push(.Contested { at, units: fighters.len() })
+    let left = b.exchange(mut events, fighters, mut f, true)
+    for unit in fighters { if b.units[unit].destroyed { b.vacate(unit) } }
+    if left.len() > 1 {
+        events.push(.Undecided { at, units: left.clone() })
+        left.sort_by { x, y => b.order(x, y) }
+        let stuck: Vec<u64> = []
+        for unit in left { if !b.fall_back(mut events, unit, mut f, []) { stuck.push(unit) } }
+        left = move stuck
+    }
+    if left.len() > 1 {
+        // a ring, each holding the square another would go back to. The one that was here first
+        // keeps the square, or else the first by player and name, and the rest are lost
+        let keeps = left[0]
+        for unit in left {
+            if b.units[unit].from is .None {
+                keeps = unit
+                break
+            }
+        }
+        for unit in left {
+            if unit == keeps { continue }
+            b.units[unit].destroyed = true
+            events.push(.Destroyed { unit })
+        }
+        left = [keeps]
+    }
+    if left.is_empty() {
+        b.squares[place(at)].clear()
+        events.push(.Emptied { at })
+    } else {
+        let unit = left[0]
+        b.squares[place(at)] = [unit]
+        events.push(.Held { unit, at })
+    }
+}
+
+/// Two units ordered into one another's squares fight where they stand, and a single survivor
+/// makes its move.
+priv fn Board.collide(mut b: Board, mut events: Vec<Event>, one: u64, other: u64, mut f: Fight) {
+    events.push(.Collided { unit: one, target: other, from: b.units[one].at, to: b.units[other].at })
+    let left = b.exchange(mut events, [one, other], mut f, true)
+    for unit in [one, other] { if b.units[unit].destroyed { b.vacate(unit) } }
+    if left.len() == 1 {
+        let unit = left[0]
+        let at = b.units[if unit == one { other } else { one }].at
+        b.vacate(unit)
+        b.occupy(unit, at)
+        events.push(.Held { unit, at })
+    } else if left.len() == 2 {
+        events.push(.Undecided { at: b.units[one].at, units: left })
+    }
+}
+
+// ------------------------------------------------------------ after
+
+priv fn beside(a: At, b: At) -> bool { (a.x - b.x).abs() <= SIGHT_RANGE && (a.y - b.y).abs() <= SIGHT_RANGE }
+
+/// Notes which enemies ended the turn in sight of one another.
+priv fn Board.look(mut b: Board) {
+    for one in 0..b.units.len() {
+        if !b.units[one].stands() { continue }
+        let found: Vec<u64> = []
+        for other in 0..b.units.len() {
+            if b.units[other].stands() && b.units[one].player != b.units[other].player && beside(b.units[one].at, b.units[other].at) {
+                found.push(other)
+            }
+        }
+        b.units[one].sighted = found
+    }
+}
+
+/// Whether one of a player's units stands on a square or sees it.
+pub fn Board.sees(b: Board, player: i64, at: At) -> bool {
+    for unit in b.units {
+        if unit.player == player && unit.stands() && beside(unit.at, at) { return true }
+    }
+    false
+}
+
+/// Brings an army's map up to the board as the turn left it.
+priv fn Board.learn(mut b: Board, player: i64, turn: i64) {
+    let known = b.maps.remove(player) ?? ArmyMap.new()
+    for x in 0..b.size.x {
+        for y in 0..b.size.y {
+            let at = At { x, y }
+            if b.sees(player, at) { known.look(at, turn) }
+        }
+    }
+    for unit in b.units {
+        if unit.player != player || !unit.stands() { continue }
+        let met = unit.fought.clone()
+        met.append_move(unit.sighted.clone())
+        for id in met {
+            if b.units[id].player == player || !b.units[id].stands() { continue }
+            known.meet(b.units[id].at, Met { turn, attack: b.design(id).attack, health: b.design(id).health })
+        }
+    }
+    for unit in b.units { if unit.player == player && unit.stands() { known.look(unit.at, turn) } }
+    b.maps.insert(player, move known)
+}
+
+/// Ends the sleep of every unit that was in a fight, and reports what every program did.
+priv fn Board.wake(mut b: Board, mut events: Vec<Event>) {
+    for unit in 0..b.units.len() {
+        if !b.units[unit].woken || b.units[unit].mind.asleep == 0 { continue }
+        b.units[unit].mind.asleep = 0
+        if b.units[unit].trace is .Some(at) && at < b.traces.len() && b.traces[at].unit == unit { b.traces[at].woken = true }
+        events.push(.Woken { unit })
+    }
+    for trace in 0..b.traces.len() { events.push(.Thought { trace }) }
+}
+
+priv fn Board.rest(mut b: Board, mut events: Vec<Event>) {
+    for unit in 0..b.units.len() {
+        let most = b.design(unit).energy
+        if !b.units[unit].stands() || b.units[unit].energy >= most { continue }
+        let energy = std.num.min(most, b.units[unit].energy + REST_GAIN)
+        b.units[unit].energy = energy
+        events.push(.Rested { unit, energy })
+    }
+}

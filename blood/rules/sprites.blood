@@ -1,0 +1,30 @@
+/// What a type is drawn as, by name. Nothing that prices a type or plays a turn reads any of this.
+///
+/// A name is never taken out, as a game may have been saved with it.
+namespace bgc.rules
+
+/// The first eight are the types of the stock catalogue, in lower case.
+pub const SPRITES: [str; 64] = [
+    "wall", "scout", "pawn", "runner", "line", "lance", "keep", "heavy", "fighter", "crab", "squid", "saucer",
+    "beetle", "moth", "tank", "ghost", "spider", "scorpion", "snake", "bat", "bee", "snail", "jellyfish",
+    "mantis", "shark", "turtle", "frog", "owl", "wolf", "bull", "dragon", "raven", "rocket", "drone", "mech",
+    "cannon", "jeep", "submarine", "helicopter", "satellite", "crane", "train", "bomber", "glider", "digger",
+    "mortar", "radar", "robot", "knight", "archer", "wizard", "ninja", "viking", "pirate", "monk", "giant",
+    "ogre", "mummy", "imp", "golem", "alien", "astronaut", "samurai", "jester",
+]
+
+/// The sprite of a type that names none. One with a name from the catalogue has the catalogue's,
+/// and any other goes by its shape. That it has compute is no part of it, as an enemy's is never
+/// told.
+pub fn sprite_for(name: str, attack: i64, energy: i64) -> str {
+    match name {
+        "Wall" => "wall", "Scout" => "scout", "Pawn" => "pawn", "Runner" => "runner",
+        "Line" => "line", "Lance" => "lance", "Keep" => "keep", "Heavy" => "heavy",
+        _ => if attack != 0 { "fighter" } else if energy != 0 { "scout" } else { "wall" },
+    }
+}
+
+pub fn is_sprite(name: str) -> bool {
+    for each in SPRITES { if each == name { return true } }
+    false
+}

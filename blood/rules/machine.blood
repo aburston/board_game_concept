@@ -1,0 +1,635 @@
+/// The machine a unit runs its program on.
+///
+/// It has a stack of 32 cells, a return stack of 16 and a memory of 1,024 that lasts from turn to
+/// turn. Nothing here reads anything but what the army knows, the unit's own memory and the
+/// messages it was sent, so a run is the same whenever and wherever it is done. Every word has a
+/// price in ticks, and a run that cannot pay for its next word halts at it.
+namespace bgc.rules
+
+/// The longest a unit may sleep in one order.
+pub const MAX_SLEEP: i64 = 100
+/// The ticks one energy buys, for each point of compute, and the most a turn may spend.
+pub const TICKS_PER_COMPUTE: i64 = 100
+const CELLS: i64 = 1024
+
+/// What `map` answers for a square.
+pub const UNKNOWN: i64 = 0
+pub const EMPTY: i64 = 1
+pub const FRIEND: i64 = 2
+pub const ENEMY: i64 = 3
+pub const OFF_BOARD: i64 = 4
+
+@derive(Copy, Eq)
+pub enum Act {
+    Dup, Drop, Swap, Over, Rot, Nip, Tuck, Dup2, Drop2, Swap2, Keep, Back
+    Add, Sub, Inc, Dec, Negate, Abs, Sign, Min, Max, Mul, Div, Mod, And, Or, Xor, Invert
+    Eq, Ne, Lt, Gt, IsZero, IsNegative, Load, Store, Exit, Halt
+    Pos, Health, Energy, IsFlag, Me, Turn, Extent, Dist, MyFlag, EnemyFlag, Contact
+    Map, EnemyAt, NearestFriend, NearestEnemy, NearestUnknown
+    Recv, Flush, Move, Hold, Sleep
+}
+
+@derive(Copy, Eq)
+pub enum Step {
+    Push { value: i64 }
+    Call { to: u64 }
+    Jump { to: u64 }
+    /// Jumps if what is on top of the stack is 0.
+    JumpZero { to: u64 }
+    /// Sends three numbers to the unit named, among the program's words, or to `all`.
+    Say { to: u32 }
+    Do { act: Act }
+}
+
+/// One step of a program, its price, the line of the source it came from, and the word itself
+/// among the program's words, which is what a halt is told by.
+@derive(Copy)
+pub struct Code { pub step: Step, pub cost: i64, pub line: u64, pub word: u32 }
+
+/// Machine code as it is run.
+pub struct Program {
+    pub code: Vec<Code>
+    pub words: bgc.Names
+    /// Where the top level begins, after every definition.
+    pub start: u64
+    /// What a straight run through the top level costs.
+    pub ticks: i64
+}
+
+@derive(Copy)
+priv struct Opened { kind: Opener, at: u64, line: u64 }
+
+@derive(Copy, Eq)
+priv enum Opener { If, Else, Begin, While }
+
+@derive(Copy)
+priv enum Meaning { Word { at: u64 }, Number { value: i64 } }
+
+priv struct Reader { all: Vec<(u32, u64)>, next: u64, names: bgc.Names }
+
+/// Reads machine code. `lines` has the line of the source each of its lines came from, or 0.
+pub fn Program.read(text: str, lines: [u64]) -> Program fails { bgc.Refusal } {
+    let r = Reader { all: Vec.new<(u32, u64)>(), next: 0, names: bgc.Names.new() }
+    words_of(mut r, text, lines)
+    let code: Vec<Code> = []
+    let top: Vec<Code> = []
+    let open: Vec<Opened> = []
+    let meanings: Map<u32, Meaning> = Map.new()
+    let totals: Map<u64, i64> = Map.new()
+    let taken: i64 = 0
+    // the name being defined, and where its code begins
+    let defining: Option<(u32, u64)> = .None
+    while r.next < r.all.len() {
+        let (id, line) = r.all[r.next]
+        r.next += 1
+        let out: Vec<Code> = if defining is .Some(_) { std.mem.take(mut code) } else { std.mem.take(mut top) }
+        let word = r.names.text(id).to_owned()
+        match word {
+            ":" => {
+                if defining is .Some(_) { fail bad(line, word) }
+                let (name, _) = r.take(line)?
+                defining = .Some((name, code.len()))
+                top = move out
+                continue
+            },
+            ";" => {
+                let .Some((name, at)) = defining else { fail bad(line, word) }
+                if !open.is_empty() { fail bad(line, word) }
+                out.push(Code { step: .Do { act: .Exit }, cost: 1, line, word: id })
+                totals.insert(at, priced(out[at..], totals))
+                meanings.insert(name, .Word { at })
+                code = move out
+                defining = .None
+                continue
+            },
+            "constant" => {
+                let .Some(last) = out.try_pop() else { fail bad(line, word) }
+                let .Push { value } = last.step else { fail bad(line, word) }
+                let (name, _) = r.take(line)?
+                meanings.insert(name, .Number { value })
+            },
+            "variable" => {
+                let (name, _) = r.take(line)?
+                meanings.insert(name, .Number { value: taken })
+                taken += 1
+            },
+            "create" => {
+                let (name, _) = r.take(line)?
+                let (count, _) = r.take(line)?
+                let .Some(cells) = number_of(r.names.text(count)) else { fail bad(line, word) }
+                let (allot, _) = r.take(line)?
+                if r.names.text(allot) != "allot" { fail bad(line, word) }
+                meanings.insert(name, .Number { value: taken })
+                taken += cells
+            },
+            "say" => {
+                let (to, _) = r.take(line)?
+                out.push(Code { step: .Say { to }, cost: 5, line, word: id })
+            },
+            "if" => {
+                open.push(Opened { kind: .If, at: out.len(), line })
+                out.push(Code { step: .JumpZero { to: 0 }, cost: 1, line, word: id })
+            },
+            "else" => {
+                let was = closing(mut open, line, word, .If, .If)?
+                open.push(Opened { kind: .Else, at: out.len(), line })
+                out.push(Code { step: .Jump { to: 0 }, cost: 1, line, word: id })
+                out[was.at].step = .JumpZero { to: out.len() }
+            },
+            "then" => {
+                let was = closing(mut open, line, word, .If, .Else)?
+                out[was.at].step = if was.kind == .If { .JumpZero { to: out.len() } } else { .Jump { to: out.len() } }
+            },
+            "begin" => open.push(Opened { kind: .Begin, at: out.len(), line }),
+            "until" => {
+                let was = closing(mut open, line, word, .Begin, .Begin)?
+                out.push(Code { step: .JumpZero { to: was.at }, cost: 1, line, word: id })
+            },
+            "again" => {
+                let was = closing(mut open, line, word, .Begin, .Begin)?
+                out.push(Code { step: .Jump { to: was.at }, cost: 1, line, word: id })
+            },
+            "while" => {
+                open.push(Opened { kind: .While, at: out.len(), line })
+                out.push(Code { step: .JumpZero { to: 0 }, cost: 1, line, word: id })
+            },
+            "repeat" => {
+                let was = closing(mut open, line, word, .While, .While)?
+                let begun = closing(mut open, line, word, .Begin, .Begin)?
+                out.push(Code { step: .Jump { to: begun.at }, cost: 1, line, word: id })
+                out[was.at].step = .JumpZero { to: out.len() }
+            },
+            _ => {
+                if act_of(word) is .Some((act, cost)) {
+                    out.push(Code { step: .Do { act }, cost: cost, line, word: id })
+                } else if constant_of(word) is .Some(value) {
+                    out.push(Code { step: .Push { value }, cost: 1, line, word: id })
+                } else if number_of(word) is .Some(value) {
+                    out.push(Code { step: .Push { value }, cost: 1, line, word: id })
+                } else {
+                    match meanings.get_cloned(id) {
+                        .Some(.Word { at }) => out.push(Code { step: .Call { to: at }, cost: 1, line, word: id }),
+                        .Some(.Number { value }) => out.push(Code { step: .Push { value }, cost: 1, line, word: id }),
+                        .None => fail bad(line, word),
+                    }
+                }
+            },
+        }
+        if taken > CELLS { fail bad(line, word) }
+        if defining is .Some(_) { code = move out } else { top = move out }
+    }
+    if defining is .Some(_) || !open.is_empty() { fail bgc.Refusal { line: 0, message: "the machine code has no end" } }
+    let start = code.len()
+    let ticks = priced(top, totals)
+    for each in top {
+        let step: Step = match each.step {
+            .Jump { to } => .Jump { to: to + start },
+            .JumpZero { to } => .JumpZero { to: to + start },
+            other => other,
+        }
+        code.push(Code { step, cost: each.cost, line: each.line, word: each.word })
+    }
+    Program { code, words: r.names, start, ticks }
+}
+
+priv fn bad(line: u64, word: str) -> bgc.Refusal {
+    bgc.Refusal { line, message: "the machine code is damaged at $word" }
+}
+
+priv fn Reader.take(mut r: Reader, line: u64) -> (u32, u64) fails { bgc.Refusal } {
+    if r.next >= r.all.len() { fail bgc.Refusal { line, message: "the machine code ends too soon" } }
+    r.next += 1
+    r.all[r.next - 1]
+}
+
+priv fn closing(mut open: Vec<Opened>, line: u64, word: str, one: Opener, other: Opener) -> Opened fails { bgc.Refusal } {
+    let .Some(last) = open.try_pop() else { fail bad(line, word) }
+    if last.kind != one && last.kind != other { fail bad(line, word) }
+    last
+}
+
+priv fn priced(code: [Code], totals: Map<u64, i64>) -> i64 {
+    let sum: i64 = 0
+    for each in code {
+        sum += each.cost
+        if each.step is .Call { to } { sum += totals.get_cloned(to) ?? 0 }
+    }
+    sum
+}
+
+/// The words of the text and the line each came from, with the comments gone: `\` runs to the end
+/// of its line.
+priv fn words_of(mut r: Reader, text: str, lines: [u64]) {
+    let b: [u8] = text
+    let line: u64 = 0
+    let at: u64 = 0
+    while at < b.len {
+        if b[at] == '\n' {
+            line += 1
+            at += 1
+            continue
+        }
+        if b[at] <= ' ' {
+            at += 1
+            continue
+        }
+        let from = at
+        while at < b.len && b[at] > ' ' { at += 1 }
+        if at - from == 1 && b[from] == '\\' {
+            while at < b.len && b[at] != '\n' { at += 1 }
+            continue
+        }
+        let named = if line < lines.len && lines[line] > 0 { lines[line] } else { line + 1 }
+        r.all.push((r.names.id(text[from..at].clone()), named))
+    }
+}
+
+priv fn number_of(word: str) -> Option<i64> {
+    let b: [u8] = word
+    let minus = b.len > 0 && b[0] == '-'
+    let at: u64 = if minus { 1 } else { 0 }
+    if at == b.len || b.len > 11 { return .None }
+    let value: i64 = 0
+    while at < b.len {
+        if b[at] < '0' || b[at] > '9' { return .None }
+        value = value * 10 + (b[at] - '0').to_i64()
+        at += 1
+    }
+    if minus { value = -value }
+    if value < bgc.CELL_MIN || value > bgc.CELL_MAX { return .None }
+    .Some(value)
+}
+
+priv fn constant_of(word: str) -> Option<i64> {
+    match word {
+        "north" => .Some(1), "east" => .Some(2), "south" => .Some(3), "west" => .Some(4),
+        "unknown" => .Some(UNKNOWN), "empty" => .Some(EMPTY), "friend" => .Some(FRIEND),
+        "enemy" => .Some(ENEMY), "off-board" => .Some(OFF_BOARD),
+        "true" => .Some(-1), "false" => .Some(0),
+        _ => .None,
+    }
+}
+
+/// A word that is neither a number nor about control, and its price.
+priv fn act_of(word: str) -> Option<(Act, i64)> {
+    let found: (Act, i64) = match word {
+        "dup" => (.Dup, 1), "drop" => (.Drop, 1), "swap" => (.Swap, 1), "over" => (.Over, 1),
+        "rot" => (.Rot, 1), "nip" => (.Nip, 1), "tuck" => (.Tuck, 1), "2dup" => (.Dup2, 1),
+        "2drop" => (.Drop2, 1), "2swap" => (.Swap2, 1), ">r" => (.Keep, 1), "r>" => (.Back, 1),
+        "+" => (.Add, 1), "-" => (.Sub, 1), "1+" => (.Inc, 1), "1-" => (.Dec, 1),
+        "negate" => (.Negate, 1), "abs" => (.Abs, 1), "sign" => (.Sign, 1), "min" => (.Min, 1),
+        "max" => (.Max, 1), "*" => (.Mul, 2), "/" => (.Div, 2), "mod" => (.Mod, 2),
+        "and" => (.And, 1), "or" => (.Or, 1), "xor" => (.Xor, 1), "invert" => (.Invert, 1),
+        "=" => (.Eq, 1), "<>" => (.Ne, 1), "<" => (.Lt, 1), ">" => (.Gt, 1),
+        "0=" => (.IsZero, 1), "0<" => (.IsNegative, 1), "@" => (.Load, 1), "!" => (.Store, 1),
+        "exit" => (.Exit, 1), "halt" => (.Halt, 0),
+        "pos" => (.Pos, 1), "health" => (.Health, 1), "energy" => (.Energy, 1),
+        "flag?" => (.IsFlag, 1), "me" => (.Me, 1), "turn" => (.Turn, 1), "extent" => (.Extent, 1),
+        "dist" => (.Dist, 1), "my-flag" => (.MyFlag, 2), "enemy-flag" => (.EnemyFlag, 2),
+        "contact" => (.Contact, 2), "map" => (.Map, 3), "enemy-at" => (.EnemyAt, 3),
+        "nearest-friend" => (.NearestFriend, 4), "nearest-enemy" => (.NearestEnemy, 4),
+        "nearest-unknown" => (.NearestUnknown, 4),
+        "recv" => (.Recv, 2), "flush" => (.Flush, 1),
+        "move" => (.Move, 1), "hold" => (.Hold, 1), "sleep" => (.Sleep, 1),
+        _ => return .None,
+    }
+    .Some(found)
+}
+
+/// A square of the board.
+@derive(Copy, Eq)
+pub struct At { pub x: i64, pub y: i64 }
+
+pub fn At.to(a: At, b: At) -> i64 { (a.x - b.x).abs() + (a.y - b.y).abs() }
+
+/// The nearest square to `from`. Of two as near, the one in the row nearer the seat's own edge,
+/// then the one with the lower x, so that the two seats of a mirror choose alike.
+pub fn nearest(squares: [At], from: At, edge: i64) -> Option<At> {
+    let best: Option<At> = .None
+    for each in squares {
+        if best is .Some(was) {
+            let key = (each.to(from), (each.y - edge).abs(), each.x)
+            if key >= (was.to(from), (was.y - edge).abs(), was.x) { continue }
+        }
+        best = .Some(each)
+    }
+    best
+}
+
+/// What every unit of one army reads: the board as the turn began, made before any of them runs
+/// so that none sees what another does in the same turn.
+pub struct Sight {
+    pub turn: i64
+    pub size: At
+    /// The squares its standing units are on.
+    pub friends: Vec<At>
+    pub my_flag: Option<At>
+    pub enemy_flags: Vec<At>
+    pub known: ArmyMap
+    /// The row of the army's own edge of the board.
+    pub edge: i64
+}
+
+/// The kind of a square, the turn it was known on, and the attack and health of an enemy there.
+priv fn Sight.at(s: Sight, at: At) -> (i64, i64, i64, i64) {
+    if at.x < 0 || at.y < 0 || at.x >= s.size.x || at.y >= s.size.y { return (OFF_BOARD, -1, -1, -1) }
+    if s.friends.contains(at) { return (FRIEND, s.turn, -1, -1) }
+    if s.known.met(at) is .Some(m) { return (ENEMY, m.turn, m.attack, m.health) }
+    if s.known.seen(at) is .Some(turn) { return (EMPTY, turn, -1, -1) }
+    (UNKNOWN, -1, -1, -1)
+}
+
+priv fn Sight.nearest_kind(s: Sight, act: Act, from: At) -> Option<At> {
+    let squares: Vec<At> = []
+    for y in 0..s.size.y {
+        for x in 0..s.size.x {
+            let at = At { x, y }
+            let wanted = match act {
+                .NearestFriend => at != from && s.friends.contains(at),
+                // a friend may stand where an enemy was met, and the map still says so
+                .NearestEnemy => s.known.met(at) is .Some(_),
+                _ => s.at(at).0 == UNKNOWN,
+            }
+            if wanted { squares.push(at) }
+        }
+    }
+    nearest(squares, from, s.edge)
+}
+
+/// The unit's own state, as its program reads it. `met` is the enemy it fought last turn: where
+/// it stands, its attack and its health.
+pub struct Body {
+    pub at: At
+    pub health: i64
+    pub energy: i64
+    pub flag: bool
+    /// Its place among its type's units in the order of their names, from 0.
+    pub number: i64
+    pub met: Option<(At, i64, i64)>
+    pub compute: i64
+}
+
+/// What a unit keeps from turn to turn.
+pub struct Mind {
+    /// Ticks run up towards the next energy it will be charged.
+    pub meter: i64
+    /// The turns its program is still to sleep for.
+    pub asleep: i64
+    pub memory: std.BTreeMap<i64, i64>
+    /// Messages sent to it and not yet read, the oldest first.
+    pub inbox: Vec<[i64; 3]>
+}
+
+pub fn Mind.new() -> Mind { Mind { meter: 0, asleep: 0, memory: std.BTreeMap.new(), inbox: [] } }
+
+@derive(Copy, Eq)
+pub enum Order { Nothing, Hold, Go { way: i64 } }
+
+/// Something said: to whom, among the program's words.
+@derive(Copy)
+pub struct Said { pub to: u32, pub words: [i64; 3] }
+
+/// What one run did.
+pub struct Ran {
+    pub order: Order = .Nothing
+    pub said: Vec<Said>
+    pub sleep: Option<i64>
+    pub ticks: i64 = 0
+    /// The line and the word it was stopped at.
+    pub halted: Option<(u64, u32)>
+    /// The energy it cost.
+    pub charged: i64 = 0
+    /// The lines of the source it went through, in order.
+    pub lines: Vec<u64>
+}
+
+/// Why a run ends: a stack or the memory was misused, or the program is done.
+@derive(Copy)
+priv enum Stop { Fault, Done }
+
+priv struct Run { stack: Vec<i64>, returns: Vec<(bool, i64)> }
+
+priv fn Run.push(mut r: Run, value: i64) fails { Stop } {
+    if r.stack.len() >= bgc.DATA_DEPTH { fail .Fault }
+    r.stack.push(value)
+}
+
+priv fn Run.pop(mut r: Run) -> i64 fails { Stop } {
+    let .Some(value) = r.stack.try_pop() else { fail .Fault }
+    value
+}
+
+/// Keeps a value, or where a call is to return to.
+priv fn Run.keep(mut r: Run, returns: bool, value: i64) fails { Stop } {
+    if r.returns.len() >= bgc.CALL_DEPTH { fail .Fault }
+    r.returns.push((returns, value))
+}
+
+priv fn Run.square(mut r: Run) -> At fails { Stop } {
+    let y = r.pop()?
+    let x = r.pop()?
+    At { x, y }
+}
+
+priv fn Run.push_at(mut r: Run, at: Option<At>) fails { Stop } {
+    let found = at ?? At { x: -1, y: -1 }
+    r.push(found.x)?
+    r.push(found.y)?
+}
+
+/// A number as a cell holds it: wrapped into 32 bits.
+pub fn wrap(value: i64) -> i64 {
+    let low = value & 0xFFFF_FFFF
+    if low > bgc.CELL_MAX { low - 0x1_0000_0000 } else { low }
+}
+
+/// Runs a unit's program once. A word is charged before it runs. One the unit cannot pay for, or
+/// that faults, is not charged: the program halts at it and the unit has no order.
+pub fn run(program: Program, sight: Sight, body: Body, mut mind: Mind) -> Ran {
+    let ran = Ran { said: [], sleep: .None, halted: .None, lines: [] }
+    let limit = TICKS_PER_COMPUTE * body.compute
+    if limit <= 0 || program.code.is_empty() { return ran }
+    let r = Run { stack: Vec.with_capacity<i64>(bgc.DATA_DEPTH), returns: Vec.with_capacity<(bool, i64)>(bgc.CALL_DEPTH) }
+    let pc = program.start
+    while pc < program.code.len() {
+        let now = program.code[pc]
+        if ran.ticks + now.cost > limit || (mind.meter + ran.ticks + now.cost) / limit > body.energy {
+            ran.halted = .Some((now.line, now.word))
+            break
+        }
+        ran.ticks += now.cost
+        ran.lines.push(now.line)
+        pc += 1
+        try { act(mut r, mut ran, mut mind, mut pc, now.step, sight, body)? } catch {
+            Stop.Done => break,
+            Stop.Fault => {
+                ran.ticks -= now.cost
+                ran.halted = .Some((now.line, now.word))
+                break
+            },
+        }
+    }
+    // one that was stopped did not finish its thought
+    if ran.halted is .Some(_) { ran.order = .Nothing }
+    ran.lines.sort()
+    ran.lines.dedup()
+    let total = mind.meter + ran.ticks
+    ran.charged = total / limit
+    mind.meter = total % limit
+    ran
+}
+
+priv fn act(mut r: Run, mut ran: Ran, mut mind: Mind, mut pc: u64, step: Step, sight: Sight, body: Body) fails { Stop } {
+    match step {
+        .Push { value } => r.push(value)?,
+        .Call { to } => {
+            r.keep(true, pc.to_i64())?
+            pc = to
+        },
+        .Jump { to } => pc = to,
+        .JumpZero { to } => if r.pop()? == 0 { pc = to },
+        .Say { to } => {
+            let third = r.pop()?
+            let second = r.pop()?
+            let first = r.pop()?
+            ran.said.push(Said { to, words: [first, second, third] })
+        },
+        .Do { act } => match act {
+            .Exit => {
+                let .Some((returns, value)) = r.returns.try_pop() else { fail .Done }
+                if !returns { fail .Fault }
+                pc = value.to_u64()
+            },
+            .Halt => fail .Done,
+            .Load => {
+                let at = r.pop()?
+                if at < 0 || at >= CELLS { fail .Fault }
+                r.push(mind.memory.get_cloned(at) ?? 0)?
+            },
+            .Store => {
+                let at = r.pop()?
+                if at < 0 || at >= CELLS { fail .Fault }
+                mind.memory.insert(at, r.pop()?)
+            },
+            .Recv => {
+                if mind.inbox.is_empty() {
+                    for _ in 0..4 { r.push(0)? }
+                } else {
+                    let words = mind.inbox.remove(0) ?? [0, 0, 0]
+                    for each in words { r.push(wrap(each))? }
+                    r.push(-1)?
+                }
+            },
+            .Flush => mind.inbox.clear(),
+            .Move => {
+                let way = r.pop()?
+                if way >= 1 && way <= 4 { ran.order = .Go { way } }
+            },
+            .Hold => ran.order = .Hold,
+            .Sleep => {
+                ran.sleep = .Some(std.num.max(1, std.num.min(MAX_SLEEP, r.pop()?)))
+                fail .Done
+            },
+            .Dup | .Drop | .Swap | .Over | .Rot | .Nip | .Tuck | .Dup2 | .Drop2 | .Swap2 | .Keep | .Back => shuffle(mut r, act)?,
+            .Negate | .Abs | .Sign | .Invert | .Inc | .Dec | .IsZero | .IsNegative => {
+                let a = r.pop()?
+                r.push(wrap(match act {
+                    .Negate => -a, .Abs => a.abs(), .Sign => if a > 0 { 1 } else if a < 0 { -1 } else { 0 },
+                    .Invert => -a - 1, .Inc => a + 1, .Dec => a - 1,
+                    .IsZero => truth(a == 0),
+                    _ => truth(a < 0),
+                }))?
+            },
+            .Pos | .Health | .Energy | .IsFlag | .Me | .Turn | .Extent | .Dist | .MyFlag | .EnemyFlag | .Contact
+                | .Map | .EnemyAt | .NearestFriend | .NearestEnemy | .NearestUnknown => sense(mut r, act, sight, body)?,
+            _ => {
+                let b = r.pop()?
+                let a = r.pop()?
+                r.push(wrap(worked(act, a, b)))?
+            },
+        },
+    }
+}
+
+priv fn truth(so: bool) -> i64 { if so { -1 } else { 0 } }
+
+priv fn worked(act: Act, a: i64, b: i64) -> i64 {
+    match act {
+        .Add => a + b, .Sub => a - b, .Mul => a * b,
+        // rounded towards zero, and 0 for a divisor of 0
+        .Div => if b == 0 { 0 } else { a / b },
+        .Mod => if b == 0 { 0 } else { a % b },
+        .And => a & b, .Or => a | b, .Xor => a ^ b, .Min => std.num.min(a, b), .Max => std.num.max(a, b),
+        .Eq => truth(a == b), .Ne => truth(a != b), .Lt => truth(a < b),
+        _ => truth(a > b),
+    }
+}
+
+priv fn shuffle(mut r: Run, act: Act) fails { Stop } {
+    if act == .Back {
+        let .Some((returns, value)) = r.returns.try_pop() else { fail .Fault }
+        if returns { fail .Fault }
+        r.push(value)?
+        return
+    }
+    let d = r.pop()?
+    match act {
+        .Dup => r.push_all([d, d])?,
+        .Drop => (),
+        .Keep => r.keep(false, d)?,
+        _ => {
+            let c = r.pop()?
+            match act {
+                .Swap => r.push_all([d, c])?,
+                .Over => r.push_all([c, d, c])?,
+                .Nip => r.push(d)?,
+                .Tuck => r.push_all([d, c, d])?,
+                .Dup2 => r.push_all([c, d, c, d])?,
+                .Drop2 => (),
+                _ => {
+                    let b = r.pop()?
+                    if act == .Rot { return r.push_all([c, d, b])? }
+                    let a = r.pop()?
+                    r.push_all([c, d, a, b])?
+                },
+            }
+        },
+    }
+}
+
+priv fn Run.push_all(mut r: Run, values: [i64]) fails { Stop } { for each in values { r.push(each)? } }
+
+priv fn sense(mut r: Run, act: Act, sight: Sight, body: Body) fails { Stop } {
+    match act {
+        .Pos => r.push_at(.Some(body.at))?,
+        .Health => r.push(body.health)?,
+        .Energy => r.push(body.energy)?,
+        .IsFlag => r.push(truth(body.flag))?,
+        .Me => r.push(body.number)?,
+        .Turn => r.push(sight.turn)?,
+        .Extent => r.push_at(.Some(sight.size))?,
+        .Dist => {
+            let at = r.square()?
+            r.push(wrap(at.to(body.at)))?
+        },
+        .MyFlag => r.push_at(sight.my_flag)?,
+        .EnemyFlag => r.push_at(nearest(sight.enemy_flags, body.at, sight.edge))?,
+        .Contact => {
+            let (at, attack, health) = body.met ?? (At { x: -1, y: -1 }, -1, -1)
+            r.push_all([at.x, at.y, attack, health])?
+        },
+        .Map => {
+            let (kind, turn, _, _) = sight.at(r.square()?)
+            r.push_all([kind, turn])?
+        },
+        .EnemyAt => {
+            let (_, _, attack, health) = sight.at(r.square()?)
+            r.push_all([attack, health])?
+        },
+        _ => {
+            let found = sight.nearest_kind(act, body.at)
+            r.push_at(found)?
+            r.push(if found is .Some(at) { at.to(body.at) } else { -1 })?
+        },
+    }
+}

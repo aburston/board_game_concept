@@ -1,0 +1,7 @@
+/// Holds the game to what the Python game it was ported from answered, which is kept in
+/// `testdata`. Apart from the game, as it has to read files.
+Package {
+    name: "checks"
+    caps: [.Fs]
+    deps: [Dep { name: "bgc" }]
+}

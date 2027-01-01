@@ -1,0 +1,27 @@
+/// What happened while a turn was played, in the order it did.
+namespace bgc.rules
+
+/// One thing that happened. Units are named by their places on the board, and a trace by its place
+/// among the turn's.
+pub enum Event {
+    Thought { trace: u64 }
+    Deployed { unit: u64, at: At }
+    Refused { unit: u64, at: At, reason: str }
+    Moved { unit: u64, at: At }
+    /// It moved to a square another is moving to.
+    Joined { unit: u64, at: At }
+    /// It moved to a square another is standing on.
+    Engaged { unit: u64, target: u64, at: At }
+    Contested { at: At, units: u64 }
+    Attacked { unit: u64, target: u64, damage: i64 }
+    Destroyed { unit: u64 }
+    Undecided { at: At, units: Vec<u64> }
+    Retreated { unit: u64, at: At }
+    Collided { unit: u64, target: u64, from: At, to: At }
+    Held { unit: u64, at: At }
+    Emptied { at: At }
+    Removed { unit: u64 }
+    Woken { unit: u64 }
+    Rested { unit: u64, energy: i64 }
+    FlagFallen { unit: u64 }
+}
