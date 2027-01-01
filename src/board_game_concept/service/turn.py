@@ -10,7 +10,6 @@ import json
 import sys
 
 from ..domain import UnitType, budget, placement
-from ..domain.army_map import within
 from ..domain.events import players_in
 from ..storage.serialise import units_document
 from . import identity
@@ -636,38 +635,25 @@ def state_record(game):
     not the stamp on a square a friendly unit is standing on, which is the
     turn number again under another name: a unit that stands still restamps
     its square every turn and would make a game that never changes look as
-    though it did. A unit that sees restamps every square within its sight
-    the same way, so those stamps are left out too: of a square seen empty,
-    and of an enemy that is seen. A program that reads the turn and acts on
-    a particular one can still make a repeated state play on differently;
-    the cap is the backstop for that.
+    though it did. A program that reads the turn and acts on a particular
+    one can still make a repeated state play on differently; the cap is the
+    backstop for that.
     """
-    board = game.board
-    units = units_document(board)['units']
+    units = units_document(game.board)['units']
     for unit in units:
         unit.pop('id', None)
         # what a unit is drawn as is no part of the state of the game
         unit.pop('sprite', None)
-    standing, watched = {}, {}
-    for unit in board.units:
+    standing = {}
+    for unit in game.board.units:
         if unit.on_board and not unit.destroyed and unit.player is not None:
-            number = unit.player.number
-            standing.setdefault(number, set()).add((unit.x, unit.y))
-            if unit.type_sight > 0:
-                watched.setdefault(number, set()).update(within(
-                    unit.x, unit.y, unit.type_sight,
-                    board.size_x, board.size_y))
+            standing.setdefault(unit.player.number, set()).add((unit.x, unit.y))
     maps = {}
-    for number, army_map in sorted(board.maps.items()):
+    for number, army_map in sorted(game.board.maps.items()):
         record = army_map.record()
         held = standing.get(number, set())
-        seen = watched.get(number, set())
         record['visited'] = [[x, y, turn] for x, y, turn in record['visited']
-                             if (x, y) not in held and (x, y) not in seen]
-        if seen:
-            record['enemies'] = [
-                [x, y, None if (x, y) in seen else turn, attack, health]
-                for x, y, turn, attack, health in record['enemies']]
+                             if (x, y) not in held]
         maps[str(number)] = record
     return {
         'units': units,
@@ -837,10 +823,6 @@ def _remember_types(repository, number, view, turn_number):
                 'energy': unit['type_energy'],
                 'first_seen': turn_number,
                 'last_seen': turn_number,
-                # the sight it was designed with, which meeting it discloses
-                # with the rest; kept only where it has some
-                **({'sight': unit['type_sight']} if unit.get('type_sight')
-                   else {}),
             }
         else:
             seen['last_seen'] = turn_number
@@ -940,9 +922,6 @@ def _loaded_orders_document(game, number, player, turn):
             'type_energy': (unit.get('type_energy')
                             or type_record.get('energy')
                             or unit.get('energy')),
-            **({'type_sight': int(unit.get('type_sight')
-                                  or type_record.get('sight'))}
-               if unit.get('type_sight') or type_record.get('sight') else {}),
             'x': unit.get('x'), 'y': unit.get('y'),
             'state': unit.get('state'), 'direction': unit.get('direction'),
             'destroyed': unit.get('destroyed', False),

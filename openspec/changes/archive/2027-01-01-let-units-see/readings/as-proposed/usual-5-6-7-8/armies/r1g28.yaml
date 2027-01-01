@@ -1,0 +1,38 @@
+# r1g28: the champion of generation 28 of run 1, from seed 5
+# 7 Hunter 7/8/15/4, 2 Turret 10/9/12/1; the flag on turret1
+types:
+- name: Hunter
+  symbol: h
+  attack: 7
+  health: 8
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: number_of_type, value: 15}
+    do: {id: force_from_enemy}
+- name: Turret
+  symbol: T
+  attack: 10
+  health: 9
+  energy: 12
+  compute: 1
+  rules:
+  - when: {id: energy_below, value: 65}
+    do: {id: tell, value: advance}
+units:
+- [Hunter, hunter1, 5, 1]
+- [Turret, turret1, 3, 0]
+- [Hunter, hunter2, 3, 3]
+- [Hunter, hunter3, 7, 1]
+- [Hunter, hunter5, 2, 0]
+- [Hunter, hunter6, 4, 1]
+- [Hunter, hunter7, 4, 2]
+- [Hunter, hunter8, 7, 2]
+- [Turret, turret2, 1, 1]
+flag: turret1

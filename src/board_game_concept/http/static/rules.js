@@ -147,7 +147,7 @@ export function goneSaid(vocabulary, part) {
 
 // what the server may say is wrong with a card, as a word on it
 const WARNED = { never: 'never', late: 'too late', unheard: 'unheard',
-                 ignored: 'ignored', unmoved: 'never' };
+                 ignored: 'ignored' };
 
 /**
  * What is wrong with a card, or null: the `word` it carries, `why` it does
@@ -175,11 +175,6 @@ export function warningOf(rules, price, index) {
       ? `${first}${always} orders ${squadSaid(above.do.squad)} first, so `
         + 'this order is never given'
       : `${first}${always} ends the turn first, so this is never reached` };
-  }
-  if (kind === 'unmoved') {
-    return { word, why: 'a unit that sees, strikes and thinks is never '
-      + 'moved, so this step is never taken',
-      mend: 'Take this card away, or give the type no sight' };
   }
   if (kind === 'unheard') {
     const { squad } = rule.when;

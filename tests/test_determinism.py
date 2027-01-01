@@ -216,16 +216,11 @@ def build_programmed(spec, order, size=(5, 4)):
     players = {}
     carriers = set()
     for index in order:
-        (number, name, x, y, attack, health, energy, compute, program,
-         *sight) = spec[index]
+        number, name, x, y, attack, health, energy, compute, program = spec[index]
         player = players.setdefault(number, Player(number))
-        # a scenario of units that see names each one's sight last, and a
-        # unit with no compute has no controller and so no program
         board.add(player, x, y, name,
                   UnitType(name, name[0].upper(), attack, health, energy,
-                           compute,
-                           dict(PROGRAMS)[program] if compute else None,
-                           sight=sight[0] if sight else 0))
+                           compute, dict(PROGRAMS)[program]))
     for number, player in players.items():
         # the flag goes to the player's first unit by name, whatever the
         # registration order, so every permutation plays the same game
@@ -296,71 +291,6 @@ def test_the_same_programmed_game_twice_tells_the_same_story():
         # what it says happened
         reversed_order = programmed_outcome(
             build_programmed(spec, order[::-1]))
-        for told, told_again in zip(first[2], reversed_order[2]):
-            assert sorted(told.splitlines()) == sorted(
-                told_again.splitlines()), spec
-
-
-# --- units that see
-#
-# What a unit sees is written to its army's map when the turn resolves, and
-# read from it by every controller on the next. So it is one more thing the
-# answer must not turn on the order of: which unit saw a square first, which
-# of two that see it is asked last, or which unit the army met a type by.
-
-def sighted_scenarios(count, seed=20270101):
-    """Programmed scenarios in which most units see: scouts, sentries and,
-    with no compute, watch posts and turrets."""
-    rng = random.Random(seed)
-    for spec in programmed_scenarios(count, seed + 1):
-        made = []
-        for (number, name, x, y, attack, health, energy, compute,
-             program) in spec:
-            sight = rng.choice([0, 1, 2, 2, 3])
-            kind = rng.choice(['scout', 'sentry', 'post', 'turret', 'as is'])
-            if kind == 'scout':
-                attack = 0
-            elif kind == 'post':
-                attack, energy, compute = 0, 0, 0
-            elif kind == 'turret':
-                compute = 0
-            made.append((number, name, x, y, attack, health, energy,
-                         compute, program, sight))
-        yield made
-
-
-def test_the_order_units_that_see_are_registered_in_does_not_change_the_game():
-    divergent = []
-    seen = met = 0
-    for spec in sighted_scenarios(150):
-        answers = {repr(programmed_outcome(build_programmed(spec, order))[:2])
-                   for order in itertools.permutations(range(len(spec)))}
-        if len(answers) > 1:
-            divergent.append(spec)
-        board = build_programmed(spec, tuple(range(len(spec))))
-        programmed_outcome(board)
-        for army in board.maps.values():
-            seen += sum(1 for _turn, attack, _health in army.enemies.values()
-                        if attack < 0)
-            met += len(army.met)
-    assert not divergent, (
-        f"{len(divergent)} scenario(s) with units that see played "
-        f"differently depending on the order units were registered in; "
-        f"first: {divergent[0]}")
-    # and these are games in which enemies were seen that were never met,
-    # and types were met by armies that see
-    assert seen > 100 and met > 20
-
-
-def test_the_same_game_with_units_that_see_twice_tells_the_same_story():
-    for spec in sighted_scenarios(60, seed=5):
-        order = tuple(range(len(spec)))
-        first = programmed_outcome(build_programmed(spec, order))
-        second = programmed_outcome(build_programmed(spec, order))
-        assert first == second, spec
-        reversed_order = programmed_outcome(
-            build_programmed(spec, order[::-1]))
-        assert first[:2] == reversed_order[:2], spec
         for told, told_again in zip(first[2], reversed_order[2]):
             assert sorted(told.splitlines()) == sorted(
                 told_again.splitlines()), spec

@@ -97,18 +97,11 @@ def _thought(d):
     if d.get('halted') is not None:
         halted = f", halts at line {d['halted']}"
     order = d.get('order')
-    headings = {1: 'north', 2: 'east', 3: 'south', 4: 'west'}
-    heading = headings.get(order, order)
+    heading = {1: 'north', 2: 'east', 3: 'south', 4: 'west'}.get(order, order)
     decided = ("holds" if order in (None, 'hold')
                else f"moves {heading}")
-    # a sentry's order to move is dropped, and it is said which and why
-    unmoved = ""
-    if d.get('unmoved') is not None:
-        unmoved = (f", and its order to move "
-                   f"{headings.get(d['unmoved'], d['unmoved'])} is dropped: "
-                   f"a unit that sees, strikes and thinks is never moved")
     return (f"{d['unit']} thinks for {d['ticks']} ticks, pays "
-            f"{d['energy']}, {decided}{said}{halted}{unmoved}")
+            f"{d['energy']}, {decided}{said}{halted}")
 
 
 # the kinds that say a blow was struck. A board marks these squares, and

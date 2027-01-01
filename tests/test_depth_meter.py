@@ -63,21 +63,6 @@ RAIDERS = {'types': [POST, HUNTER],
 # one post, which stands where it is
 GARRISON = {'types': [POST], 'units': [['Post', 'post1', 4, 0]],
             'flag': 'post1'}
-# the raiders with eyes, one of each thing a unit that sees may be: their
-# post sees a step and strikes back, which makes it a sentry; a watch post
-# does nothing but see; a scout walks at what is unknown; and a turret
-# sees what is beside it
-SEER = {'name': 'Seer', 'symbol': 's', 'attack': 0, 'health': 4, 'energy': 6,
-        'compute': 3, 'rules': rule_program.doctrine('explorer'), 'sight': 2}
-WATCH = {'name': 'Watch', 'symbol': 'I', 'attack': 0, 'health': 3,
-         'energy': 0, 'compute': 0, 'rules': [], 'sight': 3}
-GUN = {'name': 'Gun', 'symbol': 'T', 'attack': 4, 'health': 6, 'energy': 8,
-       'compute': 0, 'rules': [], 'sight': 1}
-WATCHERS = {'types': [dict(POST, sight=1), HUNTER, WATCH, SEER, GUN],
-            'units': RAIDERS['units'] + [
-                ['Watch', 'watch1', 3, 3], ['Seer', 'seer1', 0, 3],
-                ['Gun', 'gun1', 4, 0]],
-            'flag': 'post1'}
 
 
 @pytest.fixture(name='measuring')
@@ -1414,27 +1399,8 @@ def carrier(army):
     return next(held for held in army['types'] if held['name'] == unit[0])
 
 
-def sees(held):
-    """How far a type sees, which is nothing where it is written with no
-    sight."""
-    return int(held.get('sight') or 0)
-
-
-def stands(held):
-    """A type that neither strikes, nor moves, nor thinks."""
-    return held['attack'] == held['energy'] == held['compute'] == 0
-
-
 def is_a_wall(held):
-    return stands(held) and not sees(held)
-
-
-def what_sees(held):
-    """What a type that sees is, by what it gave up for it."""
-    strikes, thinks = held['attack'] > 0, held['compute'] > 0
-    return ('a sentry' if strikes and thinks
-            else 'a turret that sees' if strikes
-            else 'a scout that sees' if thinks else 'a watch post')
+    return held['attack'] == held['energy'] == held['compute'] == 0
 
 
 def test_every_fresh_army_is_one_the_game_accepts(cards, fresh, measuring):
@@ -1479,98 +1445,34 @@ def test_fresh_armies_are_of_every_kind_the_meter_names(fresh):
 
 def test_fresh_armies_begin_from_the_stock_types(fresh):
     """The four stock doctrines, the headquarters and the soldier that
-    Command gives ready made, a wall and a turret. And of what sees: a
-    scout with the explorer's cards and no attack, a watch post, and a
-    sentry, which is a headquarters that strikes back with the alarm of
-    Command first among its cards."""
+    Command gives ready made, a wall and a turret."""
     ready = service.command_levels()[0].ready['types']
-    alarm, = rule_program.normalise([depth.ALARM])
     begun = collections.Counter()
-    commanded = 0
     for army in fresh:
         for held in army['types']:
             for name in ('hunter', 'explorer', 'vanguard', 'warden'):
                 if held['rules'] == rule_program.normalise(
                         rule_program.doctrine(name)):
-                    # only the scout sees, and it strikes nothing
-                    assert not sees(held) or (
-                        name == 'explorer' and held['attack'] == 0)
-                    begun['lookout' if sees(held) else name] += 1
+                    begun[name] += 1
             if held['rules'] == rule_program.normalise(ready[1]['rules']):
                 begun['soldier'] += 1
-                assert not sees(held)
             if gives_orders(held):
-                orders = [card['do']['squad'] for card in held['rules']
-                          if card['do']['id'] == 'order']
-                if sees(held):
-                    begun['sentry'] += 1
-                    # the alarm is first and to everyone, and then its
-                    # order to the soldiers that came with it
-                    assert held['rules'][0] == alarm
-                    assert orders == [rule_program.EVERYONE, 'Lance']
-                    assert what_sees(held) == 'a sentry'
-                else:
-                    begun['headquarters'] += 1
-                    # its order is to the soldiers that came with it
-                    assert orders == ['Lance']
-            if stands(held):
-                begun['watch' if sees(held) else 'wall'] += 1
+                begun['headquarters'] += 1
+                # its order is to the soldiers that came with it
+                assert [card['do']['squad'] for card in held['rules']
+                        if card['do']['id'] == 'order'] == ['Lance']
+            if is_a_wall(held):
+                begun['wall'] += 1
             elif not held['compute']:
                 begun['turret'] += 1
                 assert held['attack'] > 0 and held['energy'] > 0
-                assert not sees(held)
-        commanded += any(gives_orders(held) for held in army['types'])
     assert set(begun) == set(depth.KINDS)
-    assert len(depth.KINDS) == 11
     assert min(begun.values()) > 100
-    # what gives the orders and the soldier come together
-    assert begun['soldier'] == commanded
-    assert begun['headquarters'] + begun['sentry'] >= commanded
-    # and no army is of walls and watch posts alone, which has lost before
-    # it begins
-    assert all(any(not stands(held) for held in army['types'])
+    # the headquarters and the soldier come together
+    assert begun['headquarters'] == begun['soldier']
+    # and no army is of walls alone, which has lost before it begins
+    assert all(any(not is_a_wall(held) for held in army['types'])
                for army in fresh)
-
-
-def test_fresh_armies_hold_what_sees_at_every_sight(fresh):
-    """Among a thousand fresh armies are armies with a scout that sees,
-    with a watch post and with a sentry, each at every sight there is, and
-    armies with nothing that sees."""
-    assert depth.SIGHTS == service.SIGHTS == (1, 2, 3)
-    found = collections.defaultdict(set)
-    fielding = collections.Counter()
-    for army in fresh:
-        mine = {what_sees(held) for held in army['types'] if sees(held)}
-        assert depth.seeing(army) == [
-            kind for kind in depth.SEEING if kind in mine]
-        fielding.update(mine or ['nothing that sees'])
-        for held in army['types']:
-            # a type that sees nothing is written with no sight
-            assert 'sight' not in held or held['sight'] in depth.SIGHTS
-            if sees(held):
-                found[what_sees(held)].add(held['sight'])
-    assert found == {'a scout that sees': {1, 2, 3}, 'a watch post': {1, 2, 3},
-                     'a sentry': {1, 2, 3}}
-    assert min(fielding.values()) > 100
-    assert 300 < fielding['nothing that sees'] < 700
-    # what its sight costs an army is what its units that see paid for it
-    for army in fresh[::25]:
-        price = {held['name']: service.cost_of(held) - sum(
-            held[stat] for stat in service.DESIGN) for held in army['types']}
-        assert depth.sight_cost(army) == sum(
-            price[unit[0]] for unit in army['units'])
-        assert (depth.sight_cost(army) > 0) == bool(depth.seeing(army))
-
-
-def test_a_sentry_begins_with_the_alarm_command_teaches():
-    """The alarm a fresh sentry is given is the first card of the post in
-    the solution of the level of Command that teaches it."""
-    alarm = next(level for level in service.command_levels()
-                 if level.name == 'Alarm')
-    post = alarm.reference['types'][0]
-    assert post['rules'][0] == depth.ALARM
-    assert depth.KINDS['sentry'].attack[0] > 0
-    assert depth.COMMAND == ('headquarters', 'sentry')
 
 
 def test_the_same_seed_draws_the_same_fresh_armies(fresh, tmp_path):
@@ -1655,37 +1557,6 @@ def test_every_card_of_the_vocabulary_has_been_held(chain):
     assert held['cards'] == {entry.id for entry in rule_program.EVERY}
     assert held['orders'] == set(rule_program.ORDERS)
     assert held['signals'] == set(rule_program.SIGNALS)
-
-
-def test_a_change_moves_how_far_a_type_sees(cards, fresh, chain):
-    """A change of a statistic may be of its sight: a type comes to see,
-    sees further or less far and stops seeing, a step or two at a time,
-    and one that sees nothing is written with no sight."""
-    assert depth.STATISTICS == service.DESIGN + ('sight',)
-    assert depth.RANGES['sight'] == (0, 3)
-    draw = depth.Draw(7)
-    army = copy.deepcopy(fresh[0])
-    moved, held_at = collections.Counter(), set()
-    for _ in range(2000):
-        was = {held['name']: sees(held) for held in army['types']}
-        before = copy.deepcopy(army)
-        changed_it = depth._a_statistic(    # pylint: disable=protected-access
-            army, draw)
-        assert changed_it == (army != before)
-        for held in army['types']:
-            assert ('sight' in held) == (sees(held) > 0)
-            held_at.add(sees(held))
-            moved[sees(held) - was[held['name']]] += 1
-    assert set(moved) == {-2, -1, 0, 1, 2} and held_at == {0, 1, 2, 3}
-    # and among a thousand changed copies of one army are armies with each
-    # thing a unit that sees may be, the turret no fresh army has among
-    # them, and armies with nothing that sees
-    seen = collections.Counter()
-    for made, _kinds in chain:
-        seen.update(depth.seeing(made) or ['nothing that sees'])
-        assert all('sight' not in held or held['sight'] in depth.SIGHTS
-                   for held in made['types'])
-    assert set(seen) == set(depth.SEEING) | {'nothing that sees'}
 
 
 def test_changes_reach_what_a_fresh_army_never_is(chain):
@@ -1949,8 +1820,7 @@ def test_the_command_says_what_it_takes(capsys):
                   '4 runs of 63 generations of 16 new armies',
                   '4 runs of 255 generations', 'six figures', 'Fair',
                   'Decided', 'Tiers', 'Counters', 'best all-rounder', 'mix',
-                  'Bench', 'matches/bench', 'held back',
-                  'a seventh figure, Sight', 'field a unit that sees'):
+                  'Bench', 'matches/bench', 'held back'):
         assert named in said, named
     # with nothing said it is a usual reading on the game's own defaults
     args = depth._arguments([])             # pylint: disable=protected-access
@@ -2013,14 +1883,7 @@ def test_every_army_of_the_round_robin_is_written_as_a_file(taken, benched):
         held = yaml.safe_load(path.read_text())
         assert list(held) == list(reference) == ['types', 'units', 'flag']
         for design in held['types']:
-            # as a reference army's are, with how far it sees after its
-            # compute where it sees
-            keys = list(design)
-            assert [key for key in keys if key != 'sight'] == list(
-                reference['types'][0])
-            if 'sight' in design:
-                assert keys[keys.index('compute') + 1] == 'sight'
-                assert design['sight'] in depth.SIGHTS
+            assert list(design) == list(reference['types'][0])
         assert path.read_text().startswith(
             f'# {entry.name}: the champion of generation {entry.generation} '
             f'of run {entry.run}, from seed {entry.run}\n# ')
@@ -2382,289 +2245,6 @@ def test_an_army_is_read_back_from_its_file_as_it_was_written(tmp_path):
                                      'the flag on post1')
 
 
-# ------------------------------------------- what seeing was worth
-
-SEES_ALL = ['a scout that sees', 'a watch post', 'a turret that sees',
-            'a sentry']
-
-
-def test_what_sees_in_an_army_is_named_by_what_it_gave_up(measuring):
-    """A type with no attack that thinks is a scout, one that does neither
-    a watch post, one that strikes and does not think a turret, and one
-    that does both a sentry. What an army spent on sight is what each unit
-    of a type that sees paid for it."""
-    assert measuring.refusal(WATCHERS) is None
-    assert depth.seeing(WATCHERS) == list(depth.SEEING) == SEES_ALL
-    assert depth.seeing(RAIDERS) == []
-    # the post 4, the watch post 24, the scout 12 and the turret 4
-    assert depth.sight_cost(WATCHERS) == 44 and depth.sight_cost(RAIDERS) == 0
-    assert depth.cost(WATCHERS) == depth.cost(RAIDERS) + 27 + 25 + 22 + 4
-    # a type nobody is of sees nothing for its army, and two of one pay
-    # for it twice
-    fewer = changed(WATCHERS, units=[unit for unit in WATCHERS['units']
-                                     if unit[0] != 'Watch'])
-    assert depth.seeing(fewer) == [
-        'a scout that sees', 'a turret that sees', 'a sentry']
-    assert depth.sight_cost(fewer) == 20
-    more = changed(WATCHERS,
-                   units=WATCHERS['units'] + [['Watch', 'watch2', 6, 3]])
-    assert depth.seeing(more) == SEES_ALL and depth.sight_cost(more) == 68
-    assert depth.described(WATCHERS) == (
-        '1 Post 1/5/5/1 sees 1, 3 Hunter 5/8/14/7, 1 Watch 0/3/0/0 sees 3, '
-        '1 Seer 0/4/6/3 sees 2, 1 Gun 4/6/8/0 sees 1; the flag on post1')
-    assert depth.described(RAIDERS) == (
-        '1 Post 1/5/5/1, 3 Hunter 5/8/14/7; the flag on post1')
-
-
-def test_an_army_that_sees_is_written_with_how_far_and_read_back(tmp_path):
-    """A type's sight is written after its compute, wherever a change left
-    it, and a type that sees nothing is written as it always was."""
-    path = depth.write_army(WATCHERS, tmp_path / 'watchers.yaml')
-    assert depth.load_army(path) == WATCHERS
-    for design, mine in zip(yaml.safe_load(path.read_text())['types'],
-                            WATCHERS['types']):
-        keys = list(design)
-        assert [key for key in keys if key != 'sight'] == [
-            key for key in mine if key != 'sight']
-        assert design.get('sight') == mine.get('sight')
-        if 'sight' in design:
-            assert keys[keys.index('compute') + 1] == 'sight'
-    # entered from its file, it is the army that was written
-    (name, entered), = depth.entrants([path])
-    assert name == 'watchers' and entered == WATCHERS
-    # and an army that sees nothing is written byte for byte as it was
-    # before there was sight to write
-    plain = depth.write_army(RAIDERS, tmp_path / 'raiders.yaml')
-    assert 'sight' not in plain.read_text()
-    assert yaml.safe_load(plain.read_text()) == {
-        'types': RAIDERS['types'], 'units': RAIDERS['units'],
-        'flag': RAIDERS['flag']}
-
-
-def seeing_reading():
-    """A reading written by hand in which some armies see. Of its two
-    champions of the first band one is the watchers; of the twenty-four of
-    its last band three are the watchers and two the raiders with a post
-    that sees two steps; and one army of the bench is the watchers."""
-    sentries = with_type(RAIDERS, 'Post', sight=2)
-    reading = by_hand_reading((116, 1), (93, 35))
-    armies = {'r1g1': WATCHERS, 'bench-0': WATCHERS}
-    last = [entry.name for entry in reading['entries'] if entry.band == 1]
-    armies.update(dict.fromkeys(last[1:4], WATCHERS))
-    armies.update(dict.fromkeys(last[4:6], sentries))
-    reading['entries'] = [
-        entry._replace(army=armies.get(entry.name, RAIDERS))
-        for entry in reading['entries']]
-    return reading, set(armies)
-
-
-def test_a_reading_says_what_seeing_was_worth():
-    """How many of its champions field a unit that sees, what they spent
-    on sight and what it is that sees, the same of its last band, and the
-    share of the mix that is armies that see."""
-    reading, seers = seeing_reading()
-    told = depth.summary(reading, depth.under('made up'))
-    seen = told['sight']
-    assert list(told)[-1] == 'sight'
-    assert seen['champions'] == {
-        'armies': 26, 'that see': 6, 'points spent on sight': 4 * 44 + 2 * 12,
-        'with a scout that sees': 4, 'with a watch post': 4,
-        'with a turret that sees': 4, 'with a sentry': 6}
-    assert seen['the last band'] == {
-        'armies': 24, 'that see': 5, 'points spent on sight': 3 * 44 + 2 * 12,
-        'with a scout that sees': 3, 'with a watch post': 3,
-        'with a turret that sees': 3, 'with a sentry': 5}
-    # the mix is of an army that sees and one that does not, and whoever
-    # bred or wrote an army that sees, its share is counted
-    shares = {held['name']: held['share'] for held in told['mix']['shares']}
-    assert set(shares) == {'r1g1', 'r1g2'} and 'r1g2' not in seers
-    share = sum(shares.get(name, 0) for name in seers)
-    many = sum(1 for name in seers if shares.get(name, 0) >= 0.02)
-    assert seen['the mix'] == {'share that sees': round(share, 5),
-                               'armies that see': many}
-    assert 0 < share < 1 and many == 1
-    printed = depth.report(reading, depth.under('made up'))
-    assert (
-        'Sight     6 of 26 champions field a unit that sees, and spent 200 '
-        'points on sight:\n'
-        '            4 with a scout that sees, 4 with a watch post, 4 with a '
-        'turret that sees, 6 with a sentry\n'
-        '          of the last band, 5 of 24 do, and spent 156 points on '
-        'sight:\n'
-        '            3 with a scout that sees, 3 with a watch post, 3 with a '
-        'turret that sees, 5 with a sentry\n'
-        f'          armies that see hold {100 * share:.1f} parts in 100 of '
-        f'the mix no army beats, and {many} of them hold 2 parts or more\n'
-    ) in printed
-    assert printed.index('\nBench ') < printed.index('\nSight ')
-    assert printed.endswith(
-        'A type is given as its attack/health/energy/compute, and how far '
-        'it sees where it does.')
-
-
-def test_a_reading_in_which_nothing_sees_says_so():
-    reading = by_hand_reading((116, 1), (93, 35))
-    told = depth.summary(reading, depth.under('made up'))
-    nothing = {'that see': 0, 'points spent on sight': 0,
-               'with a scout that sees': 0, 'with a watch post': 0,
-               'with a turret that sees': 0, 'with a sentry': 0}
-    assert told['sight'] == {
-        'champions': dict(nothing, armies=26),
-        'the last band': dict(nothing, armies=24),
-        'the mix': {'share that sees': 0, 'armies that see': 0}}
-    assert (
-        'Sight     0 of 26 champions field a unit that sees, and spent 0 '
-        'points on sight\n'
-        '          of the last band, 0 of 24 do, and spent 0 points on '
-        'sight\n'
-        '          armies that see hold 0.0 parts in 100 of the mix no army '
-        'beats, and 0 of them hold 2 parts or more\n'
-    ) in depth.report(reading, depth.under('made up'))
-
-
-def test_a_reading_taken_by_the_command_says_what_seeing_was_worth(taken):
-    """What `reading.yaml` says of sight is what the armies the reading
-    wrote have of it, counted again from their files, and is what was
-    printed."""
-    told, printed = taken.told, taken.run.stdout
-    armies = {held['name']: depth.load_army(
-        taken.folder / 'armies' / f"{held['name']}.yaml")
-        for held in told['records']}
-    champions = [held for held in told['records'] if held['run'] is not None]
-    most = max(held['band'] for held in champions)
-
-    def counted(records):
-        mine = [armies[held['name']] for held in records]
-        kinds = [{what_sees(held) for held in army['types'] if sees(held)}
-                 for army in mine]
-        return {'armies': len(mine),
-                'that see': sum(1 for held in kinds if held),
-                'points spent on sight': sum(
-                    service.cost_of(held) - service.cost_of(
-                        {**held, 'sight': 0})
-                    for army in mine for unit in army['units']
-                    for held in army['types'] if held['name'] == unit[0]),
-                **{f'with {kind}': sum(1 for held in kinds if kind in held)
-                   for kind in SEES_ALL}}
-
-    seen = told['sight']
-    assert seen['champions'] == counted(champions)
-    assert seen['the last band'] == counted(
-        [held for held in champions if held['band'] == most])
-    seers = {name for name, army in armies.items()
-             if any(sees(held) for held in army['types'])}
-    assert seen['the mix'] == {
-        'share that sees': round(sum(
-            held['share'] for held in told['mix']['shares']
-            if held['name'] in seers), 5),
-        'armies that see': sum(
-            1 for held in told['mix']['shares']
-            if held['name'] in seers and held['share'] >= 0.02)}
-    everyone = seen['champions']
-    assert (f"Sight     {everyone['that see']} of 6 champions field a unit "
-            f"that sees, and spent {everyone['points spent on sight']} "
-            f"points on sight") in printed
-    assert (f"          armies that see hold "
-            f"{100 * seen['the mix']['share that sees']:.1f} parts in 100 "
-            f"of the mix no army beats") in printed
-    # the bench and the doctrines the game ships see nothing
-    assert not seers & set(BENCH_NAMES + HELD_NAMES + ['lancers'])
-    # and an army that sees says so where it is described
-    for name in seers:
-        assert ' sees ' in depth.described(armies[name])
-
-
-WITHOUT_SIGHT = """
-import importlib.util, json, sys
-sys.path[:0] = [{src!r}, {matches!r}]
-from board_game_concept.service import campaign
-# the game as it was before there was sight to buy
-del campaign.SIGHTS
-spec = importlib.util.spec_from_file_location('depth', {meter!r})
-depth = importlib.util.module_from_spec(spec)
-sys.modules['depth'] = depth
-spec.loader.exec_module(depth)
-game, draw = depth.Cards({folder!r}), depth.Draw(1)
-army = game.fresh(draw)
-drawn = [army]
-for _ in range(150):
-    drawn.append(game.fresh(draw))
-for _ in range(150):
-    army = game.varied(army, draw)[0]
-    drawn.append(army)
-reading = depth.read(game, depth.SIZES['small'], [1, 2])
-terms = depth.under('small')
-# the first two generations of a usual run from seed 1, bred against the
-# bench as a reading breeds them
-with depth.Fights(game, 1) as fights:
-    run = depth.breed(game, 1, depth.Size(1, 2, depth.SIZES['usual'].new),
-                      fights,
-                      bench=[army for _name, army in depth.the_bench()])
-print(json.dumps({{
-    'sights': list(depth.SIGHTS), 'statistics': list(depth.STATISTICS),
-    'kinds': list(depth.KINDS), 'ranges': sorted(depth.RANGES),
-    'seeing': sum(1 for held in drawn for design in held['types']
-                  if 'sight' in design),
-    'summary': sorted(depth.summary(reading, terms)),
-    'report': depth.report(reading, terms),
-    'champions': [entry.army for entry in reading['entries']],
-    'run': run}}))
-"""
-
-
-@pytest.fixture(name='without_sight', scope='module')
-def _without_sight(tmp_path_factory):
-    """What the meter does in a game with no sight to buy, which is the
-    game as it was before there was any: taken in a process of its own,
-    in which the game is read with its sight taken away."""
-    run = subprocess.run(
-        [sys.executable, '-c', WITHOUT_SIGHT.format(
-            src=str(ROOT / 'src'), matches=str(ROOT / 'matches'),
-            meter=str(ROOT / 'matches' / 'depth.py'),
-            folder=str(tmp_path_factory.mktemp('without') / 'cards'))],
-        capture_output=True, text=True, check=False)
-    assert run.returncode == 0, run.stderr
-    return json.loads(run.stdout)
-
-
-def test_a_reading_of_a_game_with_no_sight_says_nothing_of_sight(
-        small, without_sight):
-    """Where the game has no sight to buy, no army is drawn with any and
-    none comes to have any, and a reading says nothing of sight: it has
-    the figures it always had, and its champions are not those of the game
-    with sight."""
-    told = without_sight
-    assert told['sights'] == [] and told['seeing'] == 0
-    assert told['statistics'] == list(service.DESIGN)
-    assert told['ranges'] == sorted(service.DESIGN)
-    assert told['kinds'] == ['hunter', 'explorer', 'vanguard', 'warden',
-                             'headquarters', 'soldier', 'wall', 'turret']
-    with_sight = depth.summary(small, depth.under('small'))
-    assert set(with_sight) - set(told['summary']) == {'sight'}
-    assert 'sight' not in told['summary']
-    assert 'Sight' not in told['report'] and 'sees' not in told['report']
-    assert told['report'].endswith(
-        'A type is given as its attack/health/energy/compute.')
-    assert all('sight' not in held for army in told['champions']
-               for held in army['types'])
-    assert told['champions'] != [entry.army for entry in small['entries']]
-
-
-def test_a_game_with_no_sight_breeds_what_was_bred_before_there_was_any(
-        without_sight):
-    """The readings that are kept were taken of the game before sight. In
-    a game with no sight the meter draws and changes armies as it did
-    then: the first two champions of the first run are those the kept
-    reading holds, so a reading of the game with sight is set beside it
-    and not beside another meter."""
-    kept = ROOT / 'matches' / 'depth' / 'usual-1-2-3-4'
-    assert 'sight' not in yaml.safe_load(
-        (kept / 'reading.yaml').read_text(encoding='utf-8'))
-    assert without_sight['run'] == [
-        depth.load_army(kept / 'armies' / f'r1g{generation:02}.yaml')
-        for generation in (1, 2)]
-
-
 # -------------------------------------------- an army as a doctrine
 
 def test_an_army_written_out_as_a_doctrine_fields_what_the_reading_fought(
@@ -2693,72 +2273,6 @@ def test_an_army_written_out_as_a_doctrine_fields_what_the_reading_fought(
                 assert held['program'] == (
                     f"programs/{entry.name}-{held['name']}.c")
                 assert (tmp_path / held['program']).read_text().strip()
-
-
-def test_a_doctrine_says_how_far_its_types_see(tmp_path):
-    """An army that sees, written out as a doctrine, says each type's sight
-    after its compute, and a type that sees nothing is written as it always
-    was. Read as the game reads a doctrine, it fields in either seat what
-    the army fields in a fight of a reading."""
-    path = depth.write_doctrine(WATCHERS, 'watchers', tmp_path)
-    doctrine = yaml.safe_load(path.read_text())
-    assert doctrine['doctrine'] == depth.described(WATCHERS)
-    assert [(held['name'], held.get('sight'))
-            for held in doctrine['types']] == [
-        ('Post', 1), ('Hunter', None), ('Watch', 3), ('Seer', 2), ('Gun', 1)]
-    for held in doctrine['types']:
-        assert list(held) == [
-            'name', 'symbol', 'attack', 'health', 'energy', 'compute'] + [
-            key for key in ('sight', 'program') if key in held]
-    for seat in service.SEATS:
-        fought = service.army_setup(WATCHERS, seat)
-        fielded = service.doctrine_setup(doctrine, tmp_path, seat)
-        assert fielded['units'] == fought['units']
-        assert fielded['flag'] == fought['flag']
-        assert [dict(held, program=held['program'] or None)
-                for held in fielded['types']] == [
-            dict(held, program=held.get('program'))
-            for held in fought['types']]
-        assert [held.get('sight', 0) for held in fielded['types']] == [
-            1, 0, 3, 2, 1]
-
-
-@pytest.mark.slow
-def test_an_army_that_sees_played_through_the_roles_ends_as_the_game_says(
-        tmp_path, monkeypatch):
-    """The watchers and the fort of the bench, written out as doctrines and
-    played by `matches/arena.py` through the real roles from either seat:
-    the winner and the turn are those the game gives each fight in a
-    reading. They are not those of the same army with its sight taken
-    away, so the roles fielded an army that sees."""
-    import arena                        # pylint: disable=import-outside-toplevel
-    monkeypatch.setattr(arena, 'LOGS', tmp_path / 'logs')
-    (tmp_path / 'logs').mkdir()
-    fort = depth.load_army(depth.BENCH_FOLDER / 'fort.yaml')
-    blind = copy.deepcopy(WATCHERS)
-    for held in blind['types']:
-        held.pop('sight', None)
-    game = depth.Cards(tmp_path / 'cards')
-    armies = WATCHERS, fort
-    fights = game.fight(WATCHERS, fort), game.fight(fort, WATCHERS)
-    assert fights != (game.fight(blind, fort), game.fight(fort, blind))
-    assert all(winner is not None for winner, _turn in fights)
-    files = [depth.write_doctrine(army, name, tmp_path)
-             for army, name in zip(armies, ('watchers', 'fort'))]
-    for gameno, seats, (winner, turn) in zip((99993, 99994),
-                                             ((0, 1), (1, 0)), fights):
-        match = arena.Match(gameno, {
-            1: arena.load_doctrine(files[seats[0]]),
-            2: arena.load_doctrine(files[seats[1]])})
-        try:
-            outcome = match.play()
-        finally:
-            shutil.rmtree(arena.ROOT / 'games' / f'_{gameno}',
-                          ignore_errors=True)
-        assert outcome.startswith(
-            f'game over: player {winner + 1} wins on turn {turn}'), (
-            outcome, winner, turn)
-        assert match.turns == turn
 
 
 @pytest.mark.slow

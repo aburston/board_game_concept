@@ -253,23 +253,6 @@ class TestSetup:
             assert not [c for c in commands if c.startswith('remove ')]
             assert not [c for c in commands if c.startswith('add ')]
 
-    def test_a_type_that_sees_is_defined_with_its_sight(self, arena,
-                                                        tmp_path):
-        """A doctrine's type that sees is given to the client with its
-        sight after its compute, and one that does not as it always was."""
-        held = arena.Doctrine({'name': 'sees', 'types': [
-            {'name': 'Seer', 'symbol': 's', 'attack': 0, 'health': 4,
-             'energy': 6, 'compute': 3, 'sight': 2},
-            {'name': 'Watch', 'symbol': 'I', 'attack': 0, 'health': 3,
-             'energy': 0, 'sight': 3},
-            {'name': 'Wall', 'symbol': 'W', 'attack': 0, 'health': 10,
-             'energy': 0, 'compute': 0},
-            {'name': 'Blind', 'symbol': 'b', 'attack': 0, 'health': 4,
-             'energy': 6, 'compute': 3, 'sight': 0}]}, tmp_path)
-        assert held.setup(stock_view(1)) == [
-            'add type Seer s 0 4 6 3 2', 'add type Watch I 0 3 0 0 3',
-            'add type Wall W 0 10 0 0', 'add type Blind b 0 4 6 3']
-
     @pytest.mark.parametrize('name', REBUILT)
     def test_a_rebuilt_doctrine_takes_everything_back_first(self, arena,
                                                             name):

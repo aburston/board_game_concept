@@ -44,7 +44,7 @@ player builds a final army from.
   | The flag is on the middle square of the back row | It stands somewhere else from level to level: a corner, a side, behind its own lines |
   | Its sides are open | It is closed in, so that the way to it is the way the level teaches |
   | Most opponents wait | From Command 7 on, part of every opponent comes for the player's flag, soon enough to take one left alone |
-  | A defender answers only what strikes it | Defenders answer what their army knows: an alarm from their headquarters, and what its watch posts see if `let-units-see` is adopted |
+  | A defender answers only what strikes it | Defenders answer what their army knows: an alarm from their headquarters |
 
 - **The last four opponents may be outspent.** The opponents of Freeplay 13 to 16 may
   cost up to a quarter more than the player is given: 400 points against 320. Every
@@ -80,11 +80,12 @@ eight scattered starts each, and then random armies of two squads at 320 points.
 
 ### Choices made
 
-- **After sight is settled.** Opponents that can see are built differently, and sixteen
-  levels should be rebuilt once. The cap on health is settled: it was read and is not
-  adopted, so no opponent fields more than ten health. If harder levels are wanted
-  sooner, they can be built on today's rules with the extra points, and built again
-  later.
+- **On the rules as they are.** This waited on sight and on the cap on health, since
+  opponents that see, or that field more than ten health, are built differently and
+  sixteen levels should be rebuilt once. Both are settled: each was read and is not
+  adopted (`let-units-see` and `raise-the-health-cap`, archived). No opponent sees and
+  none fields more than ten health, so the levels are rebuilt on today's rules with the
+  extra points.
 - **More points, said openly.** The other ways to make an opponent stronger are hidden
   ones: rules the player does not have. Points are the game's own measure, and the
   briefing states them.
@@ -122,5 +123,5 @@ None.
   again and says so at its head.
 - `level.js`: the opponent's points. `README.md` where it describes the levels.
 - Nothing in `domain/`: no rule of the game changes here.
-- Depends on `check-no-one-plan-wins`. Follows `let-units-see`, whichever way it is
-  settled. `raise-the-health-cap` is settled: it is not adopted.
+- Depends on `check-no-one-plan-wins`. `let-units-see` and `raise-the-health-cap` are
+  settled: neither is adopted.

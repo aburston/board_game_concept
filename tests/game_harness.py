@@ -131,19 +131,16 @@ class GameHarness:
     @staticmethod
     def _define(client, types):
         """Define types from `(name, symbol, attack, health, energy)` tuples,
-        or seven-tuples that go on to name a compute and a program, or
-        eight, which end with a sight. A type named with five has no
-        controller, and is what a fixture written before units ran programs
-        means; one named with fewer than eight has no sight."""
+        or seven-tuples that go on to name a compute and a program. A type
+        named with five has no controller, and is what a fixture written
+        before units ran programs means."""
         for spec in types:
             name, symbol, attack, health, energy = spec[:5]
             compute = spec[5] if len(spec) > 5 else 0
             program = spec[6] if len(spec) > 6 else None
-            sight = spec[7] if len(spec) > 7 else None
             games.define_type(client, AddType(
                 name=name, symbol=symbol, attack=attack, health=health,
-                energy=energy, compute=compute, program=program,
-                sight=sight))
+                energy=energy, compute=compute, program=program))
 
     def publish_setup(self, player_number, types, units, flag=_FIRST):
         """Publish a setup straight to the repository, past the commit.

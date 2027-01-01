@@ -269,9 +269,9 @@ class ServerDisplayCommands(CliTestCase):
         lines = self.shown_table(server, SERVER_PROMPT, 'types')
         assert lines[0].split() == [
             'PLAYER', 'NAME', 'SYMBOL', 'ATTACK', 'HEALTH', 'ENERGY',
-            'COMPUTE', 'SIGHT', 'PROGRAM', 'COST']
-        assert lines[1].split() == ['1', 'O', 'O', '1', '1', '10', '0', '0',
-                                    'no', '12']
+            'COMPUTE', 'PROGRAM', 'COST']
+        assert lines[1].split() == ['1', 'O', 'O', '1', '1', '10', '0', 'no',
+                                    '12']
 
     def test_showing_units(self):
         # the server's prompt is setup, and a loaded player's units only reach

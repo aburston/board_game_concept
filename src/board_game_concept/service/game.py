@@ -504,10 +504,7 @@ class Game:
                         int(unit_type.get('compute') or 0),
                         unit_type.get('program') or None,
                         unit_type.get('machine') or None,
-                        sprite=unit_type.get('sprite') or None,
-                        # a type stored with no sight has none: that is a
-                        # type by today's rules, and not a game by old ones
-                        sight=int(unit_type.get('sight') or 0))
+                        sprite=unit_type.get('sprite') or None)
                     # a record from before there were sprites names none, and
                     # is given the one a type that names none is given
                     unit_type['sprite'] = unit_type['obj'].sprite
@@ -615,12 +612,8 @@ class Game:
             # that enemy has left - a floor of the health would report a spent
             # unit as a fresh one
             energy = max(energy, (health + 3) // 4)
-        # its sight is disclosed with its attack, health and energy, where
-        # it has any: a record with none is a type with none
-        sight = int(unit.get('type_sight') or 0)
         unit_type = UnitType(unit['type'], unit['symbol'], attack, health,
-                             energy, 0, sprite=unit.get('sprite') or None,
-                             sight=sight)
+                             energy, 0, sprite=unit.get('sprite') or None)
         types[unit['type']] = {
             'name': unit['type'],
             'symbol': unit['symbol'],
@@ -631,7 +624,6 @@ class Game:
             'program': None,
             'machine': None,
             'sprite': unit_type.sprite,
-            **({'sight': sight} if sight else {}),
             'obj': unit_type,
         }
         return unit_type

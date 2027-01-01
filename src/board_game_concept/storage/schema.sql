@@ -65,10 +65,6 @@ CREATE TABLE IF NOT EXISTS unit_types (
     -- what a unit is drawn as. An older database is given this column when it
     -- is opened, and a null in it reads as a type that names no sprite
     sprite        TEXT,
-    -- the fifth statistic: how many steps a unit of the type sees. Given to
-    -- an older database the same way, and a null in it reads as a type with
-    -- no sight, which is every type there was before anything saw
-    sight         INTEGER,
     PRIMARY KEY (player_number, name)
 );
 
@@ -103,9 +99,7 @@ CREATE TABLE IF NOT EXISTS units (
     meter         INTEGER,
     asleep        INTEGER,
     controller    TEXT,
-    sprite        TEXT,
-    -- the sight the unit's type was designed with, or null where it has none
-    type_sight    INTEGER
+    sprite        TEXT
 );
 
 -- one player's orders for the open turn. Present rows mean "not consumed
@@ -135,7 +129,6 @@ CREATE TABLE IF NOT EXISTS orders (
     asleep        INTEGER,
     controller    TEXT,
     sprite        TEXT,
-    type_sight    INTEGER,
     PRIMARY KEY (player_number, id)
 );
 
@@ -216,8 +209,6 @@ CREATE TABLE IF NOT EXISTS known_types (
     first_seen    INTEGER,
     last_seen     INTEGER,
     sprite        TEXT,
-    -- the sight the design was met with, or null where it has none
-    sight         INTEGER,
     PRIMARY KEY (player_number, owner, name)
 );
 

@@ -55,13 +55,6 @@ number of cores. Breeding is a weak player, so a reading is the least depth
 the game has and never the most; what it is good for is setting two sets of
 rules side by side under the same breeding.
 
-**Sight.** Where the game has it, the armies bred may see: a fresh army
-may begin with a scout that sees, a watch post or a sentry, and a change
-may give any type a step more or less of sight. A reading then has a
-seventh figure, `Sight`: how many of its champions field a unit that sees,
-what they spent on it, and the share of the mix that is armies that see. In
-a game with no sight the league breeds as it did and says nothing of it.
-
 The league knows three things of a game - a fresh army, a changed copy of
 one, and the result of a fight - and the tests measure it on made-up games
 whose depth is known before they trust it with this one.
@@ -644,15 +637,6 @@ MAX_TYPES = 8
 RANGES = {'attack': (0, 10), 'health': (1, 10), 'energy': (0, 100),
           'compute': (0, rule_program.MAX_COMPUTE)}
 
-# how far a type may be made to see, where the game has sight: nothing in a
-# game that has none, and then no army is drawn or changed any other way
-# than it was, and nothing is said of sight
-SIGHTS = tuple(getattr(campaign, 'SIGHTS', ()))
-# the statistics a change may move, and sight among them where there is any
-STATISTICS = campaign.DESIGN + (('sight',) if SIGHTS else ())
-if SIGHTS:
-    RANGES['sight'] = (0, SIGHTS[-1])
-
 # how often a changed copy is tried again before the army is left as it is,
 # and a fresh army drawn again before there is said to be none
 TRIES = 50
@@ -673,28 +657,9 @@ KINDS = {
     'wall': Kind('Wall', 'W', (0, 0)),
     'turret': Kind('Turret', 'T', (1, 10)),
 }
-# and where the game has sight, the three things a type that sees may be:
-# a scout that walks at what is unknown and strikes nothing, a watch post
-# that does nothing but see, and a sentry - a headquarters that sees,
-# strikes back and never moves, with the alarm of Command first among its
-# cards
-if SIGHTS:
-    KINDS.update({
-        'lookout': Kind('Lookout', 'O', (0, 0)),
-        'watch': Kind('Watch', 'I', (0, 0)),
-        'sentry': Kind('Sentry', 'S', (1, 4)),
-    })
-# the alarm, as the level of Command that teaches it has it: when the
-# nearest enemy is within two squares of my flag, everyone is to meet it
-ALARM = {'when': {'id': 'flag_threatened', 'value': 2},
-         'do': {'id': 'order', 'squad': rule_program.EVERYONE,
-                'value': 'meet'}}
-# the kinds that do not think, those a fresh army has only a few of, those
-# that give the orders, and those the flag is safest with
-STAND = ('wall', 'turret', 'watch')
-FEW = STAND + ('lookout',)
-COMMAND = ('headquarters', 'sentry')
-KEEP = ('headquarters', 'sentry', 'warden', 'wall', 'turret')
+# the kinds that do not think, and those the flag is safest with
+STAND = ('wall', 'turret')
+KEEP = ('headquarters', 'warden', 'wall', 'turret')
 # what a second type of a kind is called after its kind's own name, and what
 # it is drawn as where its kind's own symbol is taken: nothing a type of
 # the stock army is drawn as, which a seat played through the roles is
@@ -714,43 +679,6 @@ def cost(army):
     """What an army's units cost."""
     costs = {held['name']: campaign.cost_of(held) for held in army['types']}
     return sum(costs[unit[0]] for unit in army['units'])
-
-
-def _sight(held):
-    """How far a type sees, which is nothing where it is written with no
-    sight."""
-    return int(held.get('sight') or 0)
-
-
-def sight_cost(army):
-    """What an army spent on sight: for each unit of a type that sees, what
-    its type's sight costs."""
-    costs = {held['name']: (campaign.cost_of(held)
-                            - campaign.cost_of(dict(held, sight=0)))
-             for held in army['types'] if _sight(held)}
-    return sum(costs.get(unit[0], 0) for unit in army['units'])
-
-
-# what a unit that sees is, by what its type gave up for it
-SCOUT, WATCH_POST, TURRET, SENTRY = (
-    'a scout that sees', 'a watch post', 'a turret that sees', 'a sentry')
-SEEING = (SCOUT, WATCH_POST, TURRET, SENTRY)
-
-
-def seeing(army):
-    """What an army fields that sees: each of `SEEING` that a unit of it
-    is. A type with no attack that thinks is a scout, one that does
-    neither a watch post, one that strikes and does not think a turret,
-    and one that does both a sentry, which is never moved."""
-    fielded = {unit[0] for unit in army['units']}
-    found = set()
-    for held in army['types']:
-        if held['name'] in fielded and _sight(held):
-            strikes = int(held['attack']) > 0
-            thinks = int(held.get('compute') or 0) > 0
-            found.add(SENTRY if strikes and thinks else TURRET if strikes
-                      else SCOUT if thinks else WATCH_POST)
-    return [kind for kind in SEEING if kind in found]
 
 
 def _free(army):
@@ -846,17 +774,12 @@ def _a_card(army, draw):
 
 def _a_statistic(army, draw):
     held = draw.pick(army['types'])
-    stat = draw.pick(STATISTICS)
+    stat = draw.pick(campaign.DESIGN)
     low, high = RANGES[stat]
-    was = held.get(stat, 0)
-    value = max(low, min(high, was + draw.pick((-2, -1, 1, 2))))
-    if stat == 'sight' and not value:
-        # a type that sees nothing is written with no sight, as every type
-        # with none is
-        held.pop('sight', None)
-    else:
-        held[stat] = value
-    return value != was
+    value = max(low, min(high, held[stat] + draw.pick((-2, -1, 1, 2))))
+    changed = value != held[stat]
+    held[stat] = value
+    return changed
 
 
 def _a_card_added(army, draw):
@@ -1061,16 +984,12 @@ class Cards:
         field = campaign.field_for(
             held['name'], army['types'],
             [{'type': unit[0], 'name': unit[1]} for unit in army['units']])
-        # a type that sees and strikes is a sentry once it thinks, and a
-        # sentry's steps cost it nothing: it is priced as one that thinks
-        design = (dict(held, compute=max(1, held['compute']))
-                  if _sight(held) else held)
         asked = json.dumps([held['attack'], held['health'], held['rules'],
                             sorted(field.squads.items()), field.mine,
-                            field.askers, _sight(held) > 0])
+                            field.askers])
         if asked not in self._needs:
             self._needs[asked] = campaign.priced(
-                design, held['rules'], None, field)['compute_needed']
+                held, held['rules'], None, field)['compute_needed']
         return self._needs[asked]
 
     def _spent(self, army, draw):
@@ -1125,53 +1044,41 @@ class Cards:
         if kind == 'wall':
             return {'name': name, 'symbol': symbol, 'attack': 0,
                     'health': health, 'energy': 0, 'compute': 0, 'rules': []}
-        if kind == 'watch':
-            return {'name': name, 'symbol': symbol, 'attack': 0,
-                    'health': health, 'energy': 0, 'compute': 0, 'rules': [],
-                    'sight': draw.pick(SIGHTS)}
         if kind == 'turret':
             return {'name': name, 'symbol': symbol, 'attack': attack,
                     'health': health,
                     'energy': attack + draw.between(0, 10),
                     'compute': 0, 'rules': []}
         ready = campaign.command_levels()[0].ready['types']
-        if kind in COMMAND:
+        if kind == 'headquarters':
             soldiers = [held['name'] for held in army['types']
                         if any(rule['do']['id'] == 'obey'
                                for rule in held['rules'])]
             rules = rule_program.about_squads(ready[0]['rules'], {
                 ready[1]['name']: draw.pick(soldiers or _squads(
                     army, everyone=True))})
-            if kind == 'sentry':
-                rules = [copy.deepcopy(ALARM)] + list(rules)
         elif kind == 'soldier':
             rules = ready[1]['rules']
         else:
-            rules = rule_program.doctrine(
-                'explorer' if kind == 'lookout' else kind)
-        made = {'name': name, 'symbol': symbol, 'attack': attack,
+            rules = rule_program.doctrine(kind)
+        return {'name': name, 'symbol': symbol, 'attack': attack,
                 'health': health,
                 # a step and a strike, and some to spare
                 'energy': (rule_program.move_fare(health) + attack
                            + draw.between(0, 12)),
                 'compute': 1, 'rules': rule_program.normalise(rules)}
-        if kind in ('lookout', 'sentry'):
-            made['sight'] = draw.pick(SIGHTS)
-        return made
 
     def _fresh(self, draw):
         """A fresh army as it is drawn, which the game may yet refuse."""
         kinds = list(dict.fromkeys(
             draw.pick(tuple(KINDS)) for _ in range(draw.between(1, 4))))
         # the headquarters and the soldier come together, the soldier first
-        # so that the headquarters has it to give its order to; and a
-        # sentry gives orders as a headquarters does
-        commands = [kind for kind in kinds if kind in COMMAND]
-        if commands or 'soldier' in kinds:
+        # so that the headquarters has it to give its order to
+        if 'headquarters' in kinds or 'soldier' in kinds:
             kinds = (['soldier']
                      + [kind for kind in kinds
-                        if kind not in ('soldier',) + COMMAND]
-                     + (commands or ['headquarters']))
+                        if kind not in ('soldier', 'headquarters')]
+                     + ['headquarters'])
         army = {'types': [], 'units': [], 'flag': None}
         kind_of = {}
         for kind in kinds:
@@ -1184,14 +1091,14 @@ class Cards:
                 held['compute'] = min(
                     RANGES['compute'][1],
                     (self._needed(army, held) or 0) + draw.between(0, 2))
-        # one of each that gives orders, a few of what stands or scouts,
-        # and of the rest all that the points will pay for
+        # one headquarters, a few of what stands, and of the rest all that
+        # the points will pay for
         for held in army['types']:
-            if kind_of[held['name']] in FEW:
+            if kind_of[held['name']] in STAND:
                 for _ in range(draw.between(0, 2)):
                     _stand(army, held['name'], draw)
         ranks = [held for held in army['types']
-                 if kind_of[held['name']] not in FEW + COMMAND]
+                 if kind_of[held['name']] not in STAND + ('headquarters',)]
         while True:
             left = self.budget - cost(army)
             afforded = [held['name'] for held in ranks
@@ -1207,9 +1114,8 @@ class Cards:
     def fresh(self, draw):
         """A fresh army: one to four kinds of type with statistics drawn at
         random, on squares drawn at random, the flag most often on a unit
-        that stays at home. Where the game has sight a kind may be one that
-        sees, as far as is drawn. One the game refuses is drawn again, and
-        so is one of nothing but walls."""
+        that stays at home. One the game refuses is drawn again, and so is
+        one of nothing but walls."""
         for _ in range(DRAWS):
             army = self._kept(self._fresh(draw), draw)
             if (army is not None and _acts(army)
@@ -1279,13 +1185,11 @@ CHANGES = tuple(kind for kind in _CHANGE
 
 def described(army):
     """An army in a line: how many it has of each type, each type as its
-    attack, health, energy and compute, with how far it sees where it
-    does, and who carries the flag."""
+    attack, health, energy and compute, and who carries the flag."""
     many = collections.Counter(unit[0] for unit in army['units'])
     types = ', '.join(
         f"{many[held['name']]} {held['name']} {held['attack']}/"
         f"{held['health']}/{held['energy']}/{held.get('compute', 0)}"
-        + (f' sees {_sight(held)}' if _sight(held) else '')
         for held in army['types'] if many[held['name']])
     return f"{types}; the flag on {army['flag']}"
 
@@ -1293,21 +1197,6 @@ def described(army):
 def _dumped(data):
     return yaml.safe_dump(data, sort_keys=False, default_flow_style=None,
                           allow_unicode=True, width=100)
-
-
-def _in_order(held):
-    """A type as it is written: with how far it sees, where it sees, after
-    its compute and among its statistics, whichever change gave it."""
-    if 'sight' not in held:
-        return dict(held)
-    made = {}
-    for key, value in held.items():
-        if key != 'sight':
-            made[key] = value
-        if key == 'compute':
-            made['sight'] = held['sight']
-    made.setdefault('sight', held['sight'])
-    return made
 
 
 def write_army(army, path, note=''):
@@ -1319,7 +1208,7 @@ def write_army(army, path, note=''):
     path.parent.mkdir(parents=True, exist_ok=True)
     types = []
     for held in army['types']:
-        design = _in_order(held)
+        design = dict(held)
         if design.get('program'):
             file = Path('programs') / f"{path.stem}-{design['name']}.c"
             (path.parent / file).parent.mkdir(exist_ok=True)
@@ -1369,9 +1258,6 @@ def write_doctrine(army, name, folder):
     for design in campaign.army_setup(army, campaign.PLAYER_SEAT)['types']:
         held = {key: design[key]
                 for key in ('name', 'symbol') + campaign.DESIGN}
-        if design.get('sight'):
-            # how far it sees, after its statistics, where it sees
-            held['sight'] = design['sight']
         if design.get('program'):
             file = Path('programs') / f"{name}-{design['name']}.c"
             (folder / file).write_text(design['program'], encoding='utf-8')
@@ -1544,52 +1430,9 @@ def _bench(plain):
                  for held in plain['each']]}
 
 
-def _seen(entries):
-    """What these armies have of sight: how many there are, how many field
-    a unit that sees, what those spent on it, and how many field each thing
-    a unit that sees may be."""
-    armies = [entry.army for entry in entries]
-    fielded = [seeing(army) for army in armies]
-    return {'armies': len(armies),
-            'that see': sum(1 for kinds in fielded if kinds),
-            'points spent on sight': sum(map(sight_cost, armies)),
-            **{f'with {kind}': sum(1 for kinds in fielded if kind in kinds)
-               for kind in SEEING}}
-
-
-def sight(reading):
-    """The Sight figure as plain data: of the champions, and of those of
-    the last band, how many see and what they spent on it; and of the mix
-    no army beats, the share that is armies that see, whoever bred or
-    wrote them."""
-    entries = reading['entries']
-    champions = [entry for entry in entries if entry.run is not None]
-    most = reading['figures']['tiers']['most']
-    sees = {entry.name for entry in entries if seeing(entry.army)}
-    shares = reading['figures']['mix']['shares']
-    return {
-        'champions': _seen(champions),
-        'the last band': _seen([entry for entry in champions
-                                if entry.band == most]),
-        'the mix': {
-            'share that sees': round(sum(
-                share for name, share in shares if name in sees), 5),
-            'armies that see': sum(
-                1 for name, share in shares
-                if name in sees and share * 100 >= PARTS)}}
-
-
 def summary(reading, terms):
     """A reading as plain data: what it was taken under, and every figure
-    with the counts it comes from. Where the game has sight, what the
-    reading says of it is among them, and in a game with none nothing is."""
-    told = _summary(reading, terms)
-    if SIGHTS:
-        told['sight'] = sight(reading)
-    return told
-
-
-def _summary(reading, terms):
+    with the counts it comes from."""
     read_ = reading['figures']
     ladder, size = read_['tiers'], reading['size']
     return {
@@ -1777,41 +1620,14 @@ def report(reading, terms):
                 f"{held['the last band lost']:>2}; itself won {held['won']} "
                 f"and lost {held['lost']} of its {held['of']} pairings, "
                 f"{_place(held['place'])} of {told['armies']}")
-    if 'sight' in told:
-        lines += _sight_said(told['sight'])
     for held in told['entered']:
         lines.append(
             f"Entered   {held['name']} won {held['won']} and lost "
             f"{held['lost']} of its {held['of']} pairings, and is "
             f"{_place(held['place'])} of {told['armies']}")
         lines.append(f"            {described(army[held['name']])}")
-    lines.append('A type is given as its attack/health/energy/compute'
-                 + (', and how far it sees where it does.'
-                    if 'sight' in told else '.'))
+    lines.append('A type is given as its attack/health/energy/compute.')
     return '\n'.join(lines)
-
-
-def _sight_said(seen):
-    """The Sight figure as it is printed."""
-    def said(held, opening):
-        kinds = ', '.join(f"{held[f'with {kind}']:,} with {kind}"
-                          for kind in SEEING if held[f'with {kind}'])
-        line = (f"{opening}, and spent "
-                f"{held['points spent on sight']:,} points on sight")
-        return [line + ':', f'            {kinds}'] if kinds else [line]
-
-    everyone, last, held = (seen[part] for part in (
-        'champions', 'the last band', 'the mix'))
-    return [
-        *said(everyone,
-              f"Sight     {everyone['that see']:,} of "
-              f"{everyone['armies']:,} champions field a unit that sees"),
-        *said(last,
-              f"          of the last band, {last['that see']:,} of "
-              f"{last['armies']:,} do"),
-        f"          armies that see hold {100 * held['share that sees']:.1f}"
-        f" parts in 100 of the mix no army beats, and "
-        f"{held['armies that see']} of them hold {PARTS} parts or more"]
 
 
 def write(reading, terms, folder):
@@ -1861,11 +1677,7 @@ def _arguments(argv):
                     'stand against plain play. The armies of the bench, '
                     'kept under matches/bench, and the doctrines the game '
                     'ships, which are held back from the breeding, fight '
-                    'the round robin beside the champions.'
-                    + (' The game has sight, so a seventh figure, Sight, '
-                       'says how many champions field a unit that sees, '
-                       'what they spent on it, and the share of the mix '
-                       'that is armies that see.' if SIGHTS else ''),
+                    'the round robin beside the champions.',
         epilog='The same seeds and size give the same reading, on any '
                'number of workers. A reading changes nothing of the game.')
     parser.add_argument(

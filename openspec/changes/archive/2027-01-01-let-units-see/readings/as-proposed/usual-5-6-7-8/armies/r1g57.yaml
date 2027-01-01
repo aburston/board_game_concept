@@ -1,0 +1,56 @@
+# r1g57: the champion of generation 57 of run 1, from seed 5
+# 7 Hunter 5/8/11/4, 1 Turret 7/9/12/1 sees 1, 9 TurretB 2/5/3/0; the flag on turret1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 7}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+- name: Turret
+  symbol: T
+  attack: 7
+  health: 9
+  energy: 12
+  compute: 1
+  sight: 1
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep_long}
+  - when: {id: carry_flag}
+    do:
+      id: order
+      squad: Hunter
+      value: goto
+      place: [5, 2]
+- name: TurretB
+  symbol: '2'
+  attack: 2
+  health: 5
+  energy: 3
+  compute: 0
+  rules: []
+units:
+- [Turret, turret1, 3, 0]
+- [Hunter, hunter2, 3, 3]
+- [Hunter, hunter3, 7, 0]
+- [TurretB, turretb7, 2, 2]
+- [Hunter, hunter5, 4, 0]
+- [Hunter, hunter6, 4, 1]
+- [Hunter, hunter7, 0, 1]
+- [Hunter, hunter9, 0, 3]
+- [TurretB, turretb1, 4, 3]
+- [TurretB, turretb2, 6, 2]
+- [TurretB, turretb3, 5, 3]
+- [TurretB, turretb4, 7, 2]
+- [TurretB, turretb5, 3, 2]
+- [TurretB, turretb6, 6, 3]
+- [Hunter, hunter1, 5, 1]
+- [TurretB, turretb8, 1, 0]
+- [TurretB, turretb9, 2, 3]
+flag: turret1

@@ -234,32 +234,6 @@ EVERY = VOCABULARY + COMMAND
 CONDITIONS = {entry.id: entry for entry in EVERY if entry.kind == CONDITION}
 ACTIONS = {entry.id: entry for entry in EVERY if entry.kind == ACTION}
 
-# the actions that step: every move, and the forced twin of each
-MOVES = frozenset(
-    entry.id for entry in EVERY if entry.kind == ACTION
-    and (f'force_{entry.id}' in ACTIONS
-         or entry.id.removeprefix('force_') != entry.id))
-
-
-def sentry(design):
-    """Whether a design is a sentry's: one that sees, strikes and thinks,
-    and so is never moved, as `UnitType.sentry` says of the type it makes.
-    A design that names no sight has none."""
-    return (int(design.get('sight') or 0) > 0 and int(design['attack']) > 0
-            and int(design.get('compute') or 0) > 0)
-
-
-def unmoved(design, part):
-    """Whether this action is a step on a type that is never moved. It is
-    written as one that cannot be carried out, and passes on."""
-    return part['id'] in MOVES and sentry(design)
-
-
-def _stands_to_orders(design, part):
-    """Whether this is `do as I was told` on a type that is never moved,
-    which does it only where that is to hold."""
-    return part['id'] == 'obey' and sentry(design)
-
 # who stands in a formation, for the cards that name them: `squads` is the
 # number each squad goes by in a message, from 1, by the name of its type;
 # `mine` the squad of the type whose program this is; and `askers` the names
@@ -697,27 +671,6 @@ bool flag_threatened(int squares) {
 )
 
 
-# what a step is on a sentry: the name of the helper it becomes, and of what
-# is wrong with a rule whose action is one
-UNMOVED = 'unmoved'
-
-# the helpers of a type that is never moved, which no other type is given.
-# They are written after every other, which is below all they call
-_SENTRY_HELPERS = (
-    _Helper(UNMOVED, (), (), """\
-/* I see, strike and think, so I am never moved: a step does nothing, and my
- * next rule is tried */
-void unmoved(void) { }
-"""),
-    _Helper('obey_unmoved', (), ('stay', 'in_place'), """\
-/* carry out the order that stands, where it leads: there, I hold. I see,
- * strike and think, so I am never moved, and I take no step towards it:
- * anywhere else this does nothing and my next rule is tried */
-void obey_unmoved(void) { if (in_place()) stay(); }
-"""),
-)
-
-
 def _commanding(field, asks, counts, listens_for):
     """The helpers of the command cards, written for a formation. `asks` is
     whether the program asks how a squad is, `counts` whether it asks how many
@@ -1053,15 +1006,6 @@ def _code(part, design, field):
     """The C one side of a rule becomes."""
     entry = CONDITIONS.get(part['id']) or ACTIONS[part['id']]
     value = part.get('value')
-    if entry.kind == ACTION and unmoved(design, part):
-        # a step on a type that is never moved cannot be carried out, and
-        # is written as what it does there: nothing, so that the rule below
-        # is tried, as it is after any step that cannot be taken
-        return f'{UNMOVED}();'
-    if entry.kind == ACTION and _stands_to_orders(design, part):
-        # and the steps of an order are left out the same way: what is
-        # left of doing as it was told is holding where the order leads
-        return 'obey_unmoved();'
     if entry.squad:
         return _squad_code(entry, part, field)
     if entry.argument is None:
@@ -1110,8 +1054,6 @@ def _needed(rules, design, field):
                               'fewer_left' in asked, 'silence' in asked)
         hear, *others = written
         helpers = (hear,) + _HELPERS + _COMMAND_HELPERS + tuple(others)
-    if sentry(design):
-        helpers = helpers + _SENTRY_HELPERS
     known = {helper.name: helper for helper in helpers}
     wanted = set()
 
@@ -1125,13 +1067,6 @@ def _needed(rules, design, field):
     for rule in rules:
         for side, table in (('when', CONDITIONS), ('do', ACTIONS)):
             entry = table[rule[side]['id']]
-            if side == 'do' and unmoved(design, rule[side]):
-                # the step is not written, so nothing it is made of is
-                want(UNMOVED)
-                continue
-            if side == 'do' and _stands_to_orders(design, rule[side]):
-                want('obey_unmoved')
-                continue
             if entry.squad:
                 for name in _CALLED.findall(_code(rule[side], design, field)):
                     want(name)
@@ -1426,7 +1361,6 @@ NEVER = 'never'         # one above it always comes first
 LATE = 'late'           # a report no unit in its place gets as far as
 UNHEARD = 'unheard'     # asks about a squad that does not say
 IGNORED = 'ignored'     # an order to a squad that does not carry out any
-# `UNMOVED`, named with the helpers: a step on a type that is never moved
 
 # the actions that end a turn whatever it is like: any other may find that it
 # cannot be done, and pass on
@@ -1476,24 +1410,16 @@ def _heeds(rules, index):
             or rules[index]['when']['id'] in ('no_orders', 'silence'))
 
 
-def warnings(rules, squads, design=None):
+def warnings(rules, squads):
     """What is wrong with the rules that cannot work, at most one thing of
     each, as `{'rule', 'kind', 'above'}`: the number of the rule from 0, what
     is wrong, and for `NEVER` and `LATE` the rule that is in its way.
 
     `squads` holds, by the name of each squad in the formation, the rule lists
     of its types there. A rule about a squad that is not there is left out:
-    that is what is to be said of it.
-
-    `design` is the type the rules are for, where the caller has one. Of a
-    sentry each rule whose action steps is said to be `UNMOVED`: it never
-    acts on this type, which is never moved. Nothing is said for it of a
-    type that moves, or where no design is given."""
+    that is what is to be said of it."""
     found = []
     for index, rule in enumerate(rules):
-        if design is not None and unmoved(design, rule['do']):
-            found.append({'rule': index, 'kind': UNMOVED, 'above': None})
-            continue
         named = [part['squad'] for part in rule.values() if 'squad' in part]
         if any(squad != EVERYONE and squad not in squads for squad in named):
             continue

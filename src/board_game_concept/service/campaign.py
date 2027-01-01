@@ -60,7 +60,6 @@ from ..domain.compiler import compile as compile_program
 from ..domain.events import players_in
 from ..domain.program import DIRECTIONS, ProgramError, cap
 from ..domain.sprites import SPRITES, numbers_among_types, sprite_for
-from ..domain.unit import SIGHT_PRICE, sight_price
 from . import commands, games, orders, replay
 from .errors import (GameDataError, GameError, NoSuchGame, NotAuthorised,
                      SaveChanged)
@@ -146,8 +145,6 @@ int main(void) {
 '''
 
 DESIGN = ('attack', 'health', 'energy', 'compute')
-# how far a type may be made to see, in steps, nearest first
-SIGHTS = tuple(range(1, len(SIGHT_PRICE)))
 
 # what a win is scored by, and a step's three targets are set for
 MEASURES = ('points', 'turns', 'ticks')
@@ -581,10 +578,7 @@ def doctrine_setup(doctrine, base, seat):
             'attack': int(design['attack']), 'health': int(design['health']),
             'energy': int(design['energy']),
             'compute': int(design.get('compute', 0)),
-            'program': _program(design, base),
-            # a type written with no sight has none, as every type had
-            **({'sight': int(design['sight'])} if design.get('sight')
-               else {})}
+            'program': _program(design, base)}
     for type_name, name, x, depth in doctrine.get('units') or []:
         units.append({'type': type_name, 'name': name, 'x': int(x),
                       'y': _depth_row(seat, int(depth))})
@@ -604,8 +598,7 @@ def field(session, setup):
             name=design['name'], symbol=design['symbol'],
             attack=design['attack'], health=design['health'],
             energy=design['energy'], compute=design['compute'],
-            program=design.get('program'), sprite=design.get('sprite'),
-            sight=design.get('sight')))
+            program=design.get('program'), sprite=design.get('sprite')))
     for unit in setup['units']:
         games.deploy_unit(session, commands.AddUnit(
             type_name=unit['type'], name=unit['name'],
@@ -729,20 +722,8 @@ def squads_for(types, units):
     return squads
 
 
-def _sight_of(design):
-    """The sight a written design names, or 0 for one that names none."""
-    try:
-        return int(design.get('sight') or 0)
-    except (TypeError, ValueError) as error:
-        raise GameError('sight must be a number') from error
-
-
 def cost_of(design):
-    """What a type costs: its statistics, and what its sight costs where it
-    has some. A sight no type may have costs nothing here, and is the
-    game's to refuse when the type is made."""
-    return sum(int(design[stat]) for stat in DESIGN) + sight_price(
-        _sight_of(design))
+    return sum(int(design[stat]) for stat in DESIGN)
 
 
 def _struck(record):
@@ -1075,13 +1056,8 @@ def priced(design, rules, unlocked=None, field=rule_program.NOBODY):
     """What a rule list would cost a type: each rule's sentence and price,
     the most a turn can cost, and the cap the type's compute buys. `field` is
     who stands in the formation it is for."""
-    sight = _sight_of(design)
     design = _design(dict(design, name=design.get('name') or 'type',
                           symbol=design.get('symbol') or '?'))
-    if sight:
-        # a type that sees, strikes and thinks is never moved, and its
-        # steps cost it what doing nothing costs
-        design['sight'] = sight
     try:
         checked = rule_program.normalise(list(rules or []), unlocked)
         return rule_program.price(design, checked, field)
@@ -1123,10 +1099,6 @@ def _written_type(design):
     held = _design(dict(design, compute=design.get('compute', 0)))
     if design.get('sprite'):
         held['sprite'] = design['sprite']
-    # the sight it is written with, where it has some: a type written with
-    # none has none, and is the type it was before there was sight
-    if _sight_of(design):
-        held['sight'] = _sight_of(design)
     if design.get('program'):
         return dict(held, rules=[], program=_checked_text(design['program']))
     try:
@@ -1138,8 +1110,7 @@ def _written_type(design):
 def army_setup(written, seat):
     """What an army fields in a seat, as plain data. The army is written as
     a level's reference is: `types`, each a name, a symbol, its statistics
-    - with its `sight`, where it sees - and its `rules`, or in their place
-    the text of a `program` in C; `units`,
+    and its `rules`, or in their place the text of a `program` in C; `units`,
     each `[type, name, column, depth]` with the depth counted from the seat's
     own edge; and `flag`, the carrier.
 
@@ -1664,8 +1635,7 @@ class Campaign:
         units = self._standing(document, types, key)
         return dict(
             priced(design, checked, unlocked, field_for(name, types, units)),
-            warnings=rule_program.warnings(
-                checked, squads_for(types, units), design))
+            warnings=rule_program.warnings(checked, squads_for(types, units)))
 
     def army_view(self, key=None):
         """The army as its account designs it, priced for the formation of
@@ -1690,8 +1660,7 @@ class Campaign:
             described['price'] = (
                 dict(rule_program.price(held, held['rules'], field_for(
                     held['name'], document['types'], units)),
-                     warnings=rule_program.warnings(
-                         held['rules'], squads, held))
+                     warnings=rule_program.warnings(held['rules'], squads))
                 if int(held['compute']) > 0 else None)
             types.append(described)
         return {'types': types, 'room': self.room(document),

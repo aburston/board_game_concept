@@ -155,8 +155,7 @@ class DefiningUnitTypes(ClientTestCase):
         # the table also lists the catalogue this player was registered with,
         # so the type just defined is looked for rather than counted to
         rows = [line.split() for line in lines[1:]]
-        assert ['1', 'Cross', 'X', '1', '1', '10', '0', '0', 'no', '12'
-                ] in rows
+        assert ['1', 'Cross', 'X', '1', '1', '10', '0', 'no', '12'] in rows
 
     def test_wrong_argument_count(self):
         client = self.player_client()
@@ -232,28 +231,6 @@ class DefiningUnitTypes(ClientTestCase):
         assert runner[lines[0].split().index('COMPUTE')] == '5'
         # compute is bought like the other three: 2 + 4 + 10 + 5
         assert runner[lines[0].split().index('COST')] == '21'
-        # and a type defined with no number after its compute sees nothing
-        assert runner[lines[0].split().index('SIGHT')] == '0'
-
-    def test_defining_a_type_that_sees(self):
-        client = self.player_client()
-        client.send_line('add type Seer s 0 4 6 2 2')
-        client.read_until_count(CLIENT_PROMPT, 2)
-        lines = self.shown_table(client, CLIENT_PROMPT, 'types')
-        seer = [line.split() for line in lines[1:]
-                if line.split()[1] == 'Seer'][0]
-        assert seer[lines[0].split().index('SIGHT')] == '2'
-        # its sight is bought by what it reaches: 0 + 4 + 6 + 2, and 12
-        assert seer[lines[0].split().index('COST')] == '24'
-
-    def test_a_sight_outside_its_range_is_refused(self):
-        client = self.player_client()
-        client.send_line('add type Seer s 0 4 6 2 4')
-        client.read_until('error adding unit type: sight must be a value '
-                          'from 0 to 3')
-        client.read_until(CLIENT_PROMPT)
-        lines = self.shown_table(client, CLIENT_PROMPT, 'types')
-        assert not [line for line in lines[1:] if line.split()[1] == 'Seer']
 
 
 class DeployingUnits(ClientTestCase):
@@ -476,12 +453,10 @@ class ClientDisplayCommands(ClientTestCase):
         lines = self.shown_table(client, CLIENT_PROMPT, 'types')
         assert lines[0].split() == [
             'PLAYER', 'NAME', 'SYMBOL', 'ATTACK', 'HEALTH', 'ENERGY',
-            'COMPUTE', 'SIGHT', 'PROGRAM', 'COST']
+            'COMPUTE', 'PROGRAM', 'COST']
         rows = [line.split() for line in lines[1:]]
-        assert ['1', 'Cross', 'X', '1', '1', '10', '0', '0', 'no', '12'
-                ] in rows
-        assert ['1', 'Heavy', 'H', '5', '10', '15', '4', '0', 'yes', '34'
-                ] in rows, (
+        assert ['1', 'Cross', 'X', '1', '1', '10', '0', 'no', '12'] in rows
+        assert ['1', 'Heavy', 'H', '5', '10', '15', '4', 'yes', '34'] in rows, (
             'the catalogue is listed alongside it, compute and program too')
 
     def test_showing_units(self):

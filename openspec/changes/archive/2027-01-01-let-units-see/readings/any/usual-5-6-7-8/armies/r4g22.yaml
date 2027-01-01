@@ -1,0 +1,52 @@
+# r4g22: the champion of generation 22 of run 4, from seed 8
+# 4 Lance 9/2/15/7, 3 Hunter 10/1/19/4, 3 Sentry 2/8/11/6; the flag on sentry1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 9
+  health: 2
+  energy: 15
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 1
+  energy: 19
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Sentry
+  symbol: S
+  attack: 2
+  health: 8
+  energy: 11
+  compute: 6
+  rules:
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: line, place: 3}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: fought}
+    do: {id: sleep_long}
+units:
+- [Lance, lance1, 5, 1]
+- [Hunter, hunter1, 4, 3]
+- [Sentry, sentry1, 0, 0]
+- [Lance, lance2, 5, 2]
+- [Lance, lance3, 1, 3]
+- [Sentry, sentry2, 2, 3]
+- [Hunter, hunter4, 0, 1]
+- [Lance, lance4, 0, 3]
+- [Hunter, hunter5, 6, 3]
+- [Sentry, sentry3, 1, 2]
+flag: sentry1

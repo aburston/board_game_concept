@@ -13,18 +13,6 @@ from .sprites import SPRITES, sprite_for
 #   health: total amount of health
 
 
-# what a type's sight costs, by how many steps it sees: the number of squares
-# within that many steps of a unit standing on an open board. Each further
-# step shows more than the last, and is priced by what it shows
-SIGHT_PRICE = (0, 4, 12, 24)
-
-
-def sight_price(sight):
-    """What a sight of so many steps costs. A sight no type may have costs
-    nothing here: it is refused where the type is made."""
-    return SIGHT_PRICE[sight] if 0 <= sight < len(SIGHT_PRICE) else 0
-
-
 class UnitType:
 
     NONE = 0
@@ -47,7 +35,7 @@ class UnitType:
     REST_GAIN = 2
 
     def __init__(self, name, symbol, attack, health, energy, compute=0,
-                 program=None, machine=None, sprite=None, sight=0):
+                 program=None, machine=None, sprite=None):
         self.name = name
         self.type_name = name
 
@@ -114,19 +102,6 @@ class UnitType:
         assert (energy > 0 or compute == 0), (
             "a type with no energy has no controller: compute must be 0")
 
-        # the fifth statistic: how many steps away a unit of this type sees.
-        # Most types have none, and a type with none is the type it always
-        # was. One that sees gives up one of the three things a unit does,
-        # and which one is read off the statistics above and chosen nowhere:
-        # with no attack it lands no blow, with no compute it is never
-        # ordered, and with both it is a sentry, which thinks and strikes
-        # back and is never moved. `sentry` below says which that is
-        self.sight = sight
-        assert isinstance(sight, int) and not isinstance(sight, bool), (
-            "sight must be an integer value")
-        assert 0 <= sight < len(SIGHT_PRICE), (
-            f"sight must be a value from 0 to {len(SIGHT_PRICE) - 1}")
-
         # the design this unit was made from, kept alongside the values play
         # wears down. `type_name` was already preserved through the copy for
         # the same reason; a unit's current health is not its type's health,
@@ -143,7 +118,6 @@ class UnitType:
         self.type_health = health
         self.type_energy = energy
         self.type_compute = compute
-        self.type_sight = sight
 
         # the program every unit of this type runs, compiled once and shared
         # by the copies, which never write to it. `program` is the C source;
@@ -244,20 +218,7 @@ class UnitType:
         the type already holds can only ever disagree with it.
         """
         return (self.type_attack + self.type_health + self.type_energy
-                + self.type_compute + SIGHT_PRICE[self.type_sight])
-
-    @property
-    def sentry(self):
-        """Whether this unit sees, strikes and thinks, and so is never moved.
-
-        A type that sees gives up moving, fighting or thinking. One with no
-        attack has given up fighting, and one with no compute has nothing to
-        order it. One with both has given up neither, so what it gives up is
-        moving: the board takes no move from it. Read from the design, so a
-        sentry is one for the whole of its life.
-        """
-        return (self.type_sight > 0 and self.type_attack > 0
-                and self.type_compute > 0)
+                + self.type_compute)
 
     @property
     def move_cost(self):

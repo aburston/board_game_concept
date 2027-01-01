@@ -9,6 +9,13 @@ sees, strikes and thinks is a sentry, and is never moved. The readings are set
 beside the two of today's rules that `matches/RESULTS-DEPTH.md` keeps, from
 the same seeds, and beside a third of each taken for this.
 
+Sight is not adopted. The change was closed on 1 January 2027 and is
+archived with its readings, under
+`openspec/changes/archive/2027-01-01-let-units-see/`. The rule is not in the
+game: it was built so that it could be read, and taken out again when the
+change was closed. What was built is kept beside the readings, as
+`readings/sight-as-built.patch`.
+
 What they say, in short. By the table of the proposal, sight as proposed is
 not adopted. From three sets of seeds the game with sight reads a tier
 deeper than today's once, the same once and a tier shallower once. The
@@ -40,23 +47,25 @@ On this board the squares beside a flag can be held by standing on them.
 change proposes it in the rules, the command line and the served interface,
 and a meter that breeds units that see. The workshop, the board and the
 campaign know nothing of sight at that commit: they were to be built only if
-sight was kept.
+sight was kept. It is the commit before it, `bc8aa06`, with
+`readings/sight-as-built.patch` on it, and the commit that closed the change
+has the game of `bc8aa06` again.
 
 **The commands.** At that commit, `python matches/depth.py` and the same with
 `--seeds 5 6 7 8`. They took 41 and 62 minutes on four cores, the second with
 other work beside it. Each was then taken again with
-`--enter openspec/changes/let-units-see/armies/*.yaml`, without breeding its
-champions a second time: a fight the first reading had fought was given the
-result it had there. A third reading, with `--seeds 9 10 11 12`, took 46
-minutes, and today's game was read from those seeds too, at commit `bc8aa06`,
-the last before sight.
+`--enter openspec/changes/archive/2027-01-01-let-units-see/armies/*.yaml`,
+without breeding its champions a second time: a fight the first reading had
+fought was given the result it had there. A third reading, with
+`--seeds 9 10 11 12`, took 46 minutes, and today's game was read from those
+seeds too, at commit `bc8aa06`, the last before sight.
 
 | | |
 |---|---|
 | board, budget, breeding, bench, held back, size | as the readings of today's rules: 8 x 8, 320 points a side, breeding 4, the five armies of `matches/bench/`, the six doctrines held back, and the usual size of 4 runs of 63 generations of 16 new armies |
 | seeds | 1, 2, 3, 4 for the first reading, 5, 6, 7, 8 for the second, and 9, 10, 11, 12 for the third, which the judging came to ask for |
 | fights | 112,562 a reading, and 113,924 with the six armies entered |
-| kept | `openspec/changes/let-units-see/readings/`, with a README that says what each folder is |
+| kept | `openspec/changes/archive/2027-01-01-let-units-see/readings/`, with a README that says what each folder is |
 
 **What the breeding was given.** Where the game has sight, a fresh army may
 begin with three more kinds of type: a scout that sees, with the explorer's
@@ -336,7 +345,7 @@ the keep sees nothing and the points are in walls. In the other the guards
 have no program to speak of: they stand where they began. Each fought the
 117 armies of each round robin in both seats, and those that see fought
 them again blindfolded. The armies, the two programs and the records are
-under `openspec/changes/let-units-see/readings/guards`.
+under `openspec/changes/archive/2027-01-01-let-units-see/readings/guards`.
 
 | The guards | The keep sees | Walls | Seeds 1-4: won and lost | Blindfolded | Seeds 5-8: won and lost | Blindfolded |
 |---|---|---|---|---|---|---|
@@ -516,7 +525,9 @@ readings are what they were to within a point or two.
 
 The same prices with nothing given up: a type that sees, strikes and thinks
 is moved as it is ordered (`patches/any.py`). It was bred from seeds 1 to 4,
-in 41 minutes.
+in 41 minutes, and from seeds 5 to 8, in 50 with other work beside it.
+
+Seeds 1, 2, 3, 4:
 
 | Figure | Today | Sight with the swap | Sight any type may buy | Those armies, nobody seeing |
 |---|---|---|---|---|
@@ -540,6 +551,35 @@ generation alone. So it reads as the swap reads, and what was said of that
 reading holds of this one. Of its 24 champions that see, 16 had no fight
 end otherwise blindfolded, three were better for seeing and two worse, and
 seeing was worth 2 pairings fewer in all.
+
+Seeds 5, 6, 7, 8:
+
+| Figure | Today | Sight with the swap | Sight any type may buy | Those armies, nobody seeing |
+|---|---|---|---|---|
+| **Fair** | 12 of 6,105 | 21 of 6,105 | 22 of 6,105 | 22 of 6,105 |
+| **Decided** | 10,319 of 12,210 | 10,927 of 12,210 | 10,858 of 12,210 | 10,754 of 12,210 |
+| **Tiers** | 1 of 5: band 6 | 1 of 5: band 6 | 1 of 5: band 5 | 1 of 5: band 5 |
+| **Climb** | 68.4 in 100 (1,730-800) | 63.6 in 100 (1,709-976) | 65.5 in 100 (1,748-919) | 65.5 in 100 (1,725-908) |
+| **Counters**, the last band | 178 of 1,282 threes (13.9 in 100) | 231 of 1,544 threes (15.0 in 100) | 318 of 1,462 threes (21.8 in 100) | 318 of 1,462 threes (21.8 in 100) |
+| **Best all-rounder** | `r3g63`, 102 and 6 | `held-executioner`, 98 and 10 | `held-fugitive`, 100 and 6 | `held-fugitive`, 100 and 6 |
+| **Mix** | 6 armies, the largest 23.0 in 100 | 9 armies, the largest 22.0 in 100 | 9 armies, the largest 29.8 in 100 | 9 armies, the largest 29.8 in 100 |
+| **Bench**: the last band against the bench | 86 and 16 | 75 and 33 | 70 and 36 | 70 and 36 |
+| **Bench**: against the armies held back | 114 and 26 | 57 and 69 | 62 and 67 | 62 and 67 |
+| Champions that see | none to buy | 47 of 100, and 1,044 points | 38 of 100, and 940 points | |
+| The share of the mix that is armies that see | none to buy | 37.2 in 100 | 15.1 in 100 | 15.1 in 100 |
+| The last band against today's last band, of 576 pairings | | 138 and 389 | 147 and 371 | 147 and 371 |
+
+From these seeds it reads as the swap reads again: one tier, as today's game
+has, and a climb 2.9 points lower, which is the same by the judging. So it
+is deeper on one set of seeds and the same on the other, as the swap is. Of
+its 100 champions 83 are the swap's: two runs are the same from first to
+last, one differs from generation 51 and one from generation 14. Its
+champions are as short of plain play as the swap's were, and lose to
+today's last band as badly. Of its 38 champions that see, 21 had no fight
+end otherwise blindfolded, two were better for seeing and 14 worse, and
+seeing was worth 83 pairings fewer in all, 77 of them among the 19 that
+have a sentry. With nobody seeing, 399 of the 12,210 fights of the round
+robin ended otherwise, and the ladder is the one it was.
 
 That says what the swap takes from an army: next to nothing. No champion
 from seeds 1 to 4 has a type that sees, strikes and thinks, and when the
@@ -639,10 +679,15 @@ of one rule move that far with the seeds.
   the price is not what decides: an army blindfolded has paid for its
   sight and has no use of it, and the armies that see did no better than
   that.
-- **The plainer rules from a second set of seeds.** Each was bred from
-  seeds 1 to 4 alone. What was read on both sets instead is the same armies
-  under both rules, which costs a tenth as much and says what a breeding
-  cannot.
+- **Two steps for every unit from a second set of seeds.** It was bred from
+  seeds 1 to 4 alone. It read no deeper than today's game there and failed
+  on the seat, so no second reading could have made it more of a ladder.
+  What was read on both sets instead is today's kept armies fought again
+  under it, which costs a tenth as much and says what a breeding cannot.
+- **Sight any type may buy from a third set of seeds.** It reads deeper
+  from the first set and the same from the second, as the swap does, which
+  by the judging asks for a third. The third was read for the swap alone.
+  Nearly every army this rule bred is one the swap bred.
 - **The workshop, the board, the campaign level and the documents** the
   change describes. They were to be built if sight was kept.
 
@@ -665,9 +710,10 @@ written to use it did no better than themselves blindfolded. A guard whose
 program goes to stand where a seen enemy will step is better for seeing,
 and no better than a guard that stands still and sees nothing.
 
-Neither plainer rule reads deeper. The swap takes next to nothing from an
-army, and giving it up buys nothing. Two steps of sight for every unit
-changes a fight in six and leaves the ladder where it was.
+Neither plainer rule reads deeper. Sight any type may buy reads as the
+swap reads, from both sets of seeds it was bred from. The swap takes next
+to nothing from an army, and giving it up buys nothing. Two steps of sight
+for every unit changes a fight in six and leaves the ladder where it was.
 
 It is not a matter of price. The table's other row - every army of the mix
 sees, or none does, so the price is wrong - does not apply by its words.
@@ -679,5 +725,6 @@ do now: a flag that had to be found, a unit that could stop an enemy
 without standing on its very square, or more than one thing to defend.
 None of those is this change.
 
-The change is not closed by this document. Closing it, and taking the rule
-of sight out of the game again, is the decision it is written for.
+The change was closed on this verdict, on 1 January 2027, and the rule of
+sight was taken out of the game again. No specification of the game was
+changed by it.
