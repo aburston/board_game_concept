@@ -147,6 +147,152 @@ export function emptySymbol(board) {
   return ' ';
 }
 
+// --- part of the board
+//
+// A large board can be looked at 8 by 8 squares at a time. What is in view is
+// a smaller `viewBox`, so a pointer still says which square it is on, and the
+// rest is clipped, so nothing out of view can be pressed.
+
+/** How many squares of a board are in view, either way, when it is zoomed. */
+export const ZOOMED = 8;
+
+/** Whether a board is large enough to be zoomed in on. */
+export const isLarge = (board) => board.size_x > ZOOMED || board.size_y > ZOOMED;
+
+/** The part of a board around a square: its top left square, on the board. */
+export function partAround(board, x, y) {
+  return withinBoard(board, x - ZOOMED / 2, y - ZOOMED / 2);
+}
+
+function withinBoard(board, x, y) {
+  const held = (at_, size) => Math.min(Math.max(at_, 0),
+                                       Math.max(size - ZOOMED, 0));
+  return { x: held(x, board.size_x), y: held(y, board.size_y) };
+}
+
+/** A part that settles on whole squares. */
+export const wholeSquares = ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) });
+
+/** Bring part of a board that is drawn into view. */
+export function showPart(root, { x, y }) {
+  const [left, top] = [x * SQUARE, y * SQUARE];
+  const side = ZOOMED * SQUARE;
+  root.setAttribute('viewBox',
+                    `${left} ${top} ${side + PAD * 2} ${side + PAD * 2}`);
+  const clip = root.querySelector('.part rect');
+  clip.setAttribute('x', left + PAD);
+  clip.setAttribute('y', top + PAD);
+  clip.setAttribute('width', side);
+  clip.setAttribute('height', side);
+}
+
+/** Clip a board that is drawn to the part in view, and let it be dragged. */
+function zoomInOn(root, board, settings) {
+  const clip = svg('clipPath', { id: 'part-in-view', class: 'part' });
+  clip.append(svg('rect', {}));
+  const all = svg('g', { 'clip-path': 'url(#part-in-view)' });
+  all.append(...root.childNodes);
+  root.append(clip, all);
+  showPart(root, settings.zoom);
+  if (settings.onPan) makePannable(root, board, settings);
+}
+
+/**
+ * Let the part in view follow a drag. Heard on the window, and told to the
+ * screen rather than written here: a fight being shown draws the board anew
+ * every turn, with a finger still down on the one before.
+ */
+function makePannable(root, board, settings) {
+  // the browser is not to make a flick of it, which would be stopped by the
+  // next tap and take that tap for itself
+  root.addEventListener('touchmove', (event) => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+  root.addEventListener('pointerdown', (event) => {
+    if (event.button || !event.isPrimary) return;
+    const from = settings.zoom;
+    const glass = [event.clientX, event.clientY];
+    const { a: scale } = root.getScreenCTM();
+    let moved = false;
+    const move = (to) => {
+      if (to.pointerId !== event.pointerId) return;
+      const [dx, dy] = [to.clientX - glass[0], to.clientY - glass[1]];
+      if (!moved && Math.hypot(dx, dy)
+        < (DRAG_THRESHOLD[to.pointerType] || DRAG_THRESHOLD.other)) return;
+      moved = true;
+      settings.onPan(withinBoard(board, from.x - dx / scale / SQUARE,
+                                 from.y - dy / scale / SQUARE), false);
+    };
+    const end = (to) => {
+      if (to.pointerId !== event.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!moved) return;
+      if (to.type === 'pointerup') swallowClick();
+      settings.onPan(null, true);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+}
+
+/** Show the part of the board a press would zoom in on, and choose it. No
+    press means anything else while this is being chosen. */
+function aimAt(root, board, settings) {
+  const side = ZOOMED * SQUARE;
+  const frame = svg('rect', { class: 'aim', width: side, height: side });
+  const show = ({ x, y }) => {
+    frame.setAttribute('x', PAD + x * SQUARE);
+    frame.setAttribute('y', PAD + y * SQUARE);
+  };
+  const partAt = (event) => {
+    const here = at(root, event);
+    return partAround(board, Math.floor((here.x - PAD) / SQUARE),
+                      Math.floor((here.y - PAD) / SQUARE));
+  };
+  show(settings.aim);
+  root.append(frame);
+  const follow = (event) => {
+    event.stopPropagation();
+    const part = partAt(event);
+    show(part);
+    settings.onAim(part, false);
+  };
+  root.addEventListener('pointerdown', follow, { capture: true });
+  root.addEventListener('pointermove', follow, { capture: true });
+  root.addEventListener('pointerup', (event) => {
+    event.stopPropagation();
+    swallowClick();
+    settings.onAim(partAt(event), true);
+  }, { capture: true });
+}
+
+/**
+ * The whole board in small, with a mark for each unit and a frame around the
+ * part in view. `onPress` is told the square that was pressed.
+ */
+export function renderSmallMap(board, units, zoom, mine, onPress) {
+  const root = svg('svg', { class: 'small-map', 'aria-hidden': 'true',
+                            viewBox: `0 0 ${board.size_x} ${board.size_y}` });
+  root.append(svg('rect', { class: 'ground', width: board.size_x,
+                            height: board.size_y }));
+  for (const unit of units) {
+    if (unit.x === null || unit.y === null) continue;
+    root.append(svg('rect', { class: unit.player === mine ? 'mine' : 'theirs',
+                              x: unit.x - 0.25, y: unit.y - 0.25,
+                              width: 1.5, height: 1.5 }));
+  }
+  root.append(svg('rect', { class: 'part-shown', x: zoom.x, y: zoom.y,
+                            width: ZOOMED, height: ZOOMED }));
+  root.addEventListener('click', (event) => {
+    const here = at(root, event);
+    onPress(Math.floor(here.x), Math.floor(here.y));
+  });
+  return root;
+}
+
 /**
  * Draw a board.
  *
@@ -156,7 +302,8 @@ export function emptySymbol(board) {
  * drawn over the squares: unknown squares and remembered enemies, from the
  * record's map. For a turn of a record, `record` is anything that stands for
  * which record it is, `began` when the turn was shown, and `arrival` how long
- * its units take to come.
+ * its units take to come. `zoom` is the top left square of the part in view,
+ * where it is not the whole, and `aim` that of the part a press would show.
  */
 export function renderBoard(board, units, options) {
   const settings = options || {};
@@ -174,6 +321,7 @@ export function renderBoard(board, units, options) {
       + (settings.known ? ' known' : '')
       // what was fought is marked once the units are there
       + (slide ? ' arriving' : '')
+      + (settings.zoom ? ' zoomed' : '') + (settings.aim ? ' aiming' : '')
       + (settings.onFinger ? ' choosing' : ''),
     viewBox: `0 0 ${width} ${height}`,
     width,
@@ -387,6 +535,8 @@ export function renderBoard(board, units, options) {
     }));
   }
   if (settings.onFinger) chooseByFinger(root, board, units, settings);
+  if (settings.zoom) zoomInOn(root, board, settings);
+  if (settings.aim) aimAt(root, board, settings);
   // once it is on the page, and before it is painted
   if (slide) queueMicrotask(() => setSliding(root, slide));
   return root;
@@ -586,6 +736,10 @@ function makeDraggable(root, group, unit, settings) {
     }, { capture: true, once: true });
     const x = Math.floor((here.x - PAD) / SQUARE);
     const y = Math.floor((here.y - PAD) / SQUARE);
+    // what is out of view is not where anybody means to put it
+    const { zoom } = settings;
+    if (zoom && (x < zoom.x || y < zoom.y || x >= zoom.x + ZOOMED
+      || y >= zoom.y + ZOOMED)) return;
     settings.onDrop(unit, x, y);
   };
   group.addEventListener('pointerup', drop);

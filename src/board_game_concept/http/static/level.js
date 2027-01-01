@@ -20,7 +20,8 @@ import { state, set, refuse, say, tell, lost, element, button, linkButton,
          signOutButton, freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
 import { isCovered, uncovered } from './covered.js';
-import { renderBoard, describeUnit, knownAt } from './board.js';
+import { ZOOMED, renderBoard, describeUnit, isLarge, knownAt, partAround,
+         renderSmallMap, showPart, wholeSquares } from './board.js';
 import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
@@ -58,6 +59,10 @@ export function freshLevel() {
     reading: null,      // the opposing type being read in its place
     picked: null,       // the unit of the formation that is picked up
     cursor: { x: 7, y: 14 },
+    // the part of the board in view, by its top left square, where it is not
+    // the whole; and the one a press would bring there, while it is chosen
+    zoom: null,
+    aim: null,
     // what has the workshop's place, if anything has: `icons`, `hint`,
     // `card`, `looks`, `sprites`, `stock`, `c` or `machine`, and on a level of
     // Hacker `numbers`, `costs` or `words`
@@ -899,8 +904,16 @@ function onBoardKey(event) {
     level.cursor = {
       x: Math.min(Math.max(x + by[0], 0), briefing.size_x - 1),
       y: Math.min(Math.max(y + by[1], 0), briefing.size_y - 1) };
+    keepInView(level);
     tell(sayAt(level.cursor));
     set({});
+  } else if (key === 'z' && isLarge(briefing)) {
+    zoomTo(level.zoom ? null : partAround(briefing, level.cursor.x,
+                                          level.cursor.y));
+  } else if (key === 'Escape' && level.aim) {
+    zoomTo(null);
+  } else if (key === 'Enter' && level.aim) {
+    zoomTo(partAround(briefing, level.cursor.x, level.cursor.y));
   } else if (key === 'Enter' || (key === ' ' && !studying)) {
     press(level.cursor.x, level.cursor.y);
     tell(sayAt(level.cursor));
@@ -917,6 +930,56 @@ function onBoardKey(event) {
   } else return;
   event.preventDefault();
   event.stopPropagation();
+}
+
+// --- looking closer
+
+/** Bring a part of the board into view, or the whole of it. */
+function zoomTo(part) {
+  const level = here();
+  level.zoom = part && wholeSquares(part);
+  level.aim = null;
+  tell(part ? 'Zoomed in' : 'The whole board');
+  set({});
+}
+
+/** Move the part in view no more than brings the keyboard's square into it. */
+function keepInView(level) {
+  const { zoom, cursor, aim } = level;
+  if (aim) level.aim = partAround(state.campaign.briefing, cursor.x, cursor.y);
+  if (!zoom) return;
+  const held = (from, at) => Math.min(Math.max(from, at - ZOOMED + 1), at);
+  level.zoom = { x: held(zoom.x, cursor.x), y: held(zoom.y, cursor.y) };
+}
+
+/** Follow a drag of the board, and settle it on whole squares at its end. */
+function pan(part, done) {
+  const level = here();
+  if (!level || !level.zoom) return;
+  level.zoom = done ? wholeSquares(level.zoom) : part;
+  const drawn = document.querySelector('.stage .board.zoomed');
+  if (drawn) showPart(drawn, level.zoom);
+  if (done) set({});
+}
+
+/** What a level's board is looked at with: a button, and while only a part is
+    in view a small map of the whole. */
+function zoomTools(brief) {
+  const level = here();
+  if (!isLarge(brief) || level.phase === 'shown' || level.explaining) return [];
+  const [says, act] = level.zoom ? ['Zoom out', () => zoomTo(null)]
+    : level.aim ? ['Cancel', () => zoomTo(null)]
+      : ['Zoom in', () => {
+        level.aim = wholeSquares(partAround(brief, level.cursor.x, level.cursor.y));
+        set({});
+      }];
+  const tools = [button(level.zoom || level.aim ? 'zoom-out' : 'zoom-in',
+                        says, act, { class: 'small zoom', 'data-focus': 'zoom' })];
+  if (level.zoom) {
+    tools.push(renderSmallMap(brief, onTheBoard().units, level.zoom, OURS,
+                              (x, y) => zoomTo(partAround(brief, x, y))));
+  }
+  return tools;
 }
 
 /** What stands on a square, in words. */
@@ -1117,6 +1180,10 @@ function renderStage(brief) {
   const about = explaining && explaining.bubbles[explaining.at];
   const chosen = about ? `${about.player}/${about.unit}`
     : studying ? level.studied : building && level.picked && `${OURS}/${level.picked}`;
+  // the bubbles of an attack are beside the units they are about, wherever
+  // those are
+  const zoom = explaining ? null : level.zoom;
+  const aim = explaining || level.phase === 'shown' ? null : level.aim;
   const drawn = renderBoard({
     size_x: brief.size_x, size_y: brief.size_y, empty: '.',
     rows: Array.from({ length: brief.size_y },
@@ -1136,7 +1203,14 @@ function renderStage(brief) {
     // and one with a mark on it, to read what was learned there
     onSquare: building || (studying && known) ? press : null,
     onDrop: building ? (unit, x, y) => moveTo(unit.name, x, y) : null,
-    onFinger: building ? nameSquare(brief) : null,
+    // where part of it is in view a square is as wide as a finger, and what
+    // slides is the board
+    onFinger: building && !zoom && !aim ? nameSquare(brief) : null,
+    zoom, aim, onPan: pan,
+    onAim: (part, chosen) => {
+      if (chosen) zoomTo(part);
+      else level.aim = part;
+    },
   });
   const stage = element('div', { class: 'stage' });
   const field = element('div', {
@@ -1267,8 +1341,11 @@ function renderBar(brief) {
   const { line, tools, go } = draw ? draw(brief) : {};
   const there = level.side === 'shop' ? 'BOARD' : 'UNITS';
   return element('div', { class: `level-bar ${phase}` },
-    line || element('p', { class: 'line' }),
-    element('p', { class: 'board-tools' }, tools || null),
+    level.aim ? element('p', { class: 'line' },
+                        'Press the part of the board to zoom in on.')
+      : line || element('p', { class: 'line' }),
+    element('p', { class: 'board-tools' }, ...(tools || []),
+            ...zoomTools(brief)),
     element('p', { class: 'bar-buttons' },
       ['building', 'studying'].includes(phase)
         ? button(there === 'BOARD' ? 'board' : 'workshop', there, flip, { class: 'flip', 'data-focus': 'flip',

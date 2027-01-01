@@ -61,7 +61,7 @@ async function watched(page, patience = 25000) {
     const all = `${each.title} ${each.words} ${each.labels}`;
     const told = TELLS.exec(all);
     check(!told, `turn ${each.turn} tells "${told && told[0]}"`);
-    check(each.controls.join() === 'SKIP',
+    check(each.controls.join() === 'Zoom in,SKIP',
           `turn ${each.turn} offers ${JSON.stringify(each.controls)}`);
   }
   const gaps = turns.slice(1).map((each, index) => each.at - turns[index].at);

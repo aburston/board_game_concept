@@ -631,6 +631,17 @@ def test_a_large_board_is_worked_with_a_finger(served):
 
 
 @pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
+def test_a_large_board_is_zoomed_in_on(served, how):
+    app, base, base_path = served
+    campaign = having_said(a_campaign(app, base_path, 'near'), 1)
+    campaign.add_type(RUNNER, [FORWARD])
+    run_walk('campaign_zoom', base=base, username='near', how=how,
+             password=PLAYER_PASSWORD,
+             phone='finger' if how == 'finger' else None,
+             shots=os.environ.get('WALK_SHOTS'))
+
+
+@pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
 def test_a_hardcore_save_shows_what_its_army_knows(served, how):
     app, base, base_path = served
     make_player(app, 'blind')
