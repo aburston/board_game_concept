@@ -615,7 +615,8 @@ function dressed(icon, words, bare) {
   // the buttons that may be a picture alone, or hold what they are to choose:
   // something chosen by its picture, a pair that makes something less or more,
   // a pair that moves something up or down, a number or signal to choose, and
-  // the settings where there is no room. Listed here since settings asks for its button while this file is read
+  // the settings where there is no room. Listed here since settings asks for
+  // its button while this file is read
   const may = ['choice', 'step', 'move', 'value', 'settings'];
   if (bare && !may.includes(bare)) throw new Error(`no such bare: ${bare}`);
   if (!bare && !(icon && words)) {
