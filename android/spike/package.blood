@@ -1,0 +1,4 @@
+Package {
+    name: "probe"
+    ffi: Ffi { symbols: ["bgc_probe*"] }
+}

@@ -1,0 +1,24 @@
+/// A throwaway library for tasks 1.1 and 1.2 of compile-programs-in-blood.
+namespace probe
+
+/// Writes an answer about `text` to `out`, as much as fits. Returns the whole length.
+@export("bgc_probe")
+pub fn answer(text: [u8], mut out: [u8]) -> u64 {
+    let lines = 1u64
+    for i in 0..text.len() { if text[i] == '\n' { lines += 1 } }
+    let said: Vec<u8> = []
+    let words = std.bytes.of_str("{\"bytes\": ${text.len()}, \"lines\": ${lines}}")
+    said.push_bytes(words.view_of())
+    let _ = std.slice.copy_bytes(mut out, said)
+    said.len()
+}
+
+/// Divides by zero, which traps, when `by` is 0.
+@export("bgc_probe_trap")
+pub fn trap(by: u64) -> u64 { 84 / by }
+
+test "the answer and its length" {
+    let out: [u8; 24] = [0; 24]
+    assert answer("a\nbc", mut out) == 24
+    assert out == b"{\"bytes\": 4, \"lines\": 2}"
+}

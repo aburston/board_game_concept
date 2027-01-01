@@ -1,0 +1,16 @@
+diff --git a/android/app/src/main/java/io/github/aburston/boardgameconcept/MainActivity.java b/android/app/src/main/java/io/github/aburston/boardgameconcept/MainActivity.java
+index ce37933..b5681d7 100644
+--- a/android/app/src/main/java/io/github/aburston/boardgameconcept/MainActivity.java
++++ b/android/app/src/main/java/io/github/aburston/boardgameconcept/MainActivity.java
+@@ -69,6 +69,11 @@ public class MainActivity extends Activity {
+                 if (!Python.isStarted()) {
+                     Python.start(platform);
+                 }
++                try {
++                    Python.getInstance().getModule("blood_probe").callAttr("run");
++                } catch (RuntimeException | LinkageError error) {
++                    Log.e(TAG, "BLOOD-PROBE failed", error);
++                }
+                 List<PyObject> started = Python.getInstance()
+                         .getModule("board_game_concept.http.embedded")
+                         .callAttr("start", home).asList();
