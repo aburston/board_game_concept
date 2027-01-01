@@ -159,24 +159,32 @@ export const ZOOMED = 8;
 /** Whether a board is large enough to be zoomed in on. */
 export const isLarge = (board) => board.size_x > ZOOMED || board.size_y > ZOOMED;
 
-/** The part of a board around a square: its top left square, on the board. */
-export function partAround(board, x, y) {
-  return withinBoard(board, x - ZOOMED / 2, y - ZOOMED / 2);
+/** The part of a board around a square: its top left square, on the board, and
+    how many squares it is either way. */
+export function partAround(board, x, y, size = ZOOMED) {
+  return withinBoard(board, x - size / 2, y - size / 2, size);
 }
 
-function withinBoard(board, x, y) {
-  const held = (at_, size) => Math.min(Math.max(at_, 0),
-                                       Math.max(size - ZOOMED, 0));
-  return { x: held(x, board.size_x), y: held(y, board.size_y) };
+function withinBoard(board, x, y, size) {
+  const held = (at_, all) => Math.min(Math.max(at_, 0), Math.max(all - size, 0));
+  return { x: held(x, board.size_x), y: held(y, board.size_y), size };
 }
 
-/** A part that settles on whole squares. */
-export const wholeSquares = ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) });
+/** How many squares a part is either way that is the whole board. */
+export const wholeOf = (board) => Math.max(board.size_x, board.size_y);
 
-/** Bring part of a board that is drawn into view. */
-export function showPart(root, { x, y }) {
+/** A part that settles on whole squares, or null if it is the whole board. */
+export function wholeSquares(board, part) {
+  const size = Math.round(part.size);
+  return size >= wholeOf(board) ? null
+    : withinBoard(board, Math.round(part.x), Math.round(part.y), size);
+}
+
+/** Bring part of a board that is drawn into view, and clip it to that. */
+export function showPart(root, { x, y, size }) {
   const [left, top] = [x * SQUARE, y * SQUARE];
-  const side = ZOOMED * SQUARE;
+  const side = size * SQUARE;
+  if (!root.querySelector('.part')) clipToPart(root);
   root.setAttribute('viewBox',
                     `${left} ${top} ${side + PAD * 2} ${side + PAD * 2}`);
   const clip = root.querySelector('.part rect');
@@ -186,15 +194,104 @@ export function showPart(root, { x, y }) {
   clip.setAttribute('height', side);
 }
 
-/** Clip a board that is drawn to the part in view, and let it be dragged. */
-function zoomInOn(root, board, settings) {
+function clipToPart(root) {
   const clip = svg('clipPath', { id: 'part-in-view', class: 'part' });
   clip.append(svg('rect', {}));
   const all = svg('g', { 'clip-path': 'url(#part-in-view)' });
   all.append(...root.childNodes);
   root.append(clip, all);
-  showPart(root, settings.zoom);
-  if (settings.onPan) makePannable(root, board, settings);
+}
+
+// --- zooming with two fingers
+
+// where each finger that came down on a board is, by its pointer
+const fingers = new Map();
+
+/** Know where a finger is until it is lifted. Heard on the window and before
+    anything else, whatever becomes of the board it came down on. */
+function followFinger(event) {
+  const id = event.pointerId;
+  fingers.set(id, { x: event.clientX, y: event.clientY, target: event.target });
+  const follow = (to) => {
+    // a cancel said by `letGoOf` is no finger lifted
+    if (to.pointerId !== id || !to.isTrusted) return;
+    if (to.type === 'pointermove') {
+      Object.assign(fingers.get(id), { x: to.clientX, y: to.clientY });
+      return;
+    }
+    fingers.delete(id);
+    for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+      window.removeEventListener(type, follow, { capture: true });
+    }
+  };
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(type, follow, { capture: true });
+  }
+}
+
+/** End what one finger had begun, a unit picked up or a board dragged, as if
+    it had been called away: a second finger says it meant neither. */
+function letGoOf(id, { target }) {
+  (target.isConnected ? target : window).dispatchEvent(
+    new PointerEvent('pointercancel', { pointerId: id, pointerType: 'touch',
+                                        bubbles: true }));
+}
+
+/** How far apart two fingers are, and the middle between them. */
+function spread([one, other]) {
+  return { apart: Math.max(Math.hypot(one.x - other.x, one.y - other.y), 1),
+           x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 };
+}
+
+/**
+ * Let two fingers zoom in and out and move the board at once, from the whole
+ * of it to ZOOMED squares. What is between them stays between them.
+ */
+function zoomByPinch(root, board, settings) {
+  root.addEventListener('touchmove', (event) => {
+    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  root.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    followFinger(event);
+    if (fingers.size < 2) return;
+    event.stopImmediatePropagation();
+    if (fingers.size > 2) return;
+
+    // where the board is on the glass, which a change of part leaves alone
+    const view = root.viewBox.baseVal;
+    const { a: scale, e: right, f: down } = root.getScreenCTM();
+    const [left, top] = [right + scale * view.x, down + scale * view.y];
+    const wide = scale * view.width;
+    const size = (view.width - PAD * 2) / SQUARE;
+    const ids = [...fingers.keys()];
+    const began = spread([...fingers.values()]);
+    const held = { x: ((began.x - right) / scale - PAD) / SQUARE,
+                   y: ((began.y - down) / scale - PAD) / SQUARE };
+    letGoOf(ids[0], fingers.get(ids[0]));
+
+    const move = (to) => {
+      if (!ids.includes(to.pointerId)) return;
+      const now = spread(ids.map((id) => fingers.get(id)));
+      const shown = Math.min(Math.max((size * began.apart) / now.apart, ZOOMED),
+                             wholeOf(board));
+      const by = wide / (shown * SQUARE + PAD * 2);
+      settings.onPinch(withinBoard(
+        board, held.x - ((now.x - left) / by - PAD) / SQUARE,
+        held.y - ((now.y - top) / by - PAD) / SQUARE, shown), false);
+    };
+    const end = (to) => {
+      if (!ids.includes(to.pointerId) || !to.isTrusted) return;
+      window.removeEventListener('pointermove', move, { capture: true });
+      window.removeEventListener('pointerup', end, { capture: true });
+      window.removeEventListener('pointercancel', end, { capture: true });
+      swallowClick();
+      settings.onPinch(null, true);
+    };
+    window.addEventListener('pointermove', move, { capture: true });
+    window.addEventListener('pointerup', end, { capture: true });
+    window.addEventListener('pointercancel', end, { capture: true });
+  }, { capture: true });
 }
 
 /**
@@ -221,7 +318,8 @@ function makePannable(root, board, settings) {
         < (DRAG_THRESHOLD[to.pointerType] || DRAG_THRESHOLD.other)) return;
       moved = true;
       settings.onPan(withinBoard(board, from.x - dx / scale / SQUARE,
-                                 from.y - dy / scale / SQUARE), false);
+                                 from.y - dy / scale / SQUARE, from.size),
+                     false);
     };
     const end = (to) => {
       if (to.pointerId !== event.pointerId) return;
@@ -285,7 +383,7 @@ export function renderSmallMap(board, units, zoom, mine, onPress) {
                               width: 1.5, height: 1.5 }));
   }
   root.append(svg('rect', { class: 'part-shown', x: zoom.x, y: zoom.y,
-                            width: ZOOMED, height: ZOOMED }));
+                            width: zoom.size, height: zoom.size }));
   root.addEventListener('click', (event) => {
     const here = at(root, event);
     onPress(Math.floor(here.x), Math.floor(here.y));
@@ -302,8 +400,9 @@ export function renderSmallMap(board, units, zoom, mine, onPress) {
  * drawn over the squares: unknown squares and remembered enemies, from the
  * record's map. For a turn of a record, `record` is anything that stands for
  * which record it is, `began` when the turn was shown, and `arrival` how long
- * its units take to come. `zoom` is the top left square of the part in view,
- * where it is not the whole, and `aim` that of the part a press would show.
+ * its units take to come. `zoom` is the part in view, its top left square and
+ * its size, where it is not the whole, and `aim` the part a press would show.
+ * `onPinch` is told the part two fingers bring into view, and when they let go.
  */
 export function renderBoard(board, units, options) {
   const settings = options || {};
@@ -322,7 +421,8 @@ export function renderBoard(board, units, options) {
       // what was fought is marked once the units are there
       + (slide ? ' arriving' : '')
       + (settings.zoom ? ' zoomed' : '') + (settings.aim ? ' aiming' : '')
-      + (settings.onFinger ? ' choosing' : ''),
+      + (settings.onFinger ? ' choosing' : '')
+      + (settings.onPinch ? ' pinching' : ''),
     viewBox: `0 0 ${width} ${height}`,
     width,
     height,
@@ -534,8 +634,13 @@ export function renderBoard(board, units, options) {
       height: SQUARE,
     }));
   }
+  // heard first: a second finger is the start of a pinch and of nothing else
+  if (settings.onPinch) zoomByPinch(root, board, settings);
   if (settings.onFinger) chooseByFinger(root, board, units, settings);
-  if (settings.zoom) zoomInOn(root, board, settings);
+  if (settings.zoom) {
+    showPart(root, settings.zoom);
+    if (settings.onPan) makePannable(root, board, settings);
+  }
   if (settings.aim) aimAt(root, board, settings);
   // once it is on the page, and before it is painted
   if (slide) queueMicrotask(() => setSliding(root, slide));
@@ -738,8 +843,8 @@ function makeDraggable(root, group, unit, settings) {
     const y = Math.floor((here.y - PAD) / SQUARE);
     // what is out of view is not where anybody means to put it
     const { zoom } = settings;
-    if (zoom && (x < zoom.x || y < zoom.y || x >= zoom.x + ZOOMED
-      || y >= zoom.y + ZOOMED)) return;
+    if (zoom && (x < zoom.x || y < zoom.y || x >= zoom.x + zoom.size
+      || y >= zoom.y + zoom.size)) return;
     settings.onDrop(unit, x, y);
   };
   group.addEventListener('pointerup', drop);

@@ -5,6 +5,7 @@ On a 16 by 16 board a square is about 21 pixels wide on a phone. It is hard to c
 ## What Changes
 
 - On a level, a player can zoom in on 8 by 8 squares of the board, at a place they choose, and zoom out to the whole of it.
+- On a touch screen, two fingers zoom in and out to any size between the two.
 - While zoomed in, the board is dragged to look elsewhere, and a small map shows which part is in view and can be pressed to go there.
 - Everything done on the board works zoomed in: choosing, placing and dragging units, a fight being shown, and studying one.
 - Nothing in the rules, the record or the server changes.

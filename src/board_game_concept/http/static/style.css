@@ -231,6 +231,8 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   max-width: 100%;
   max-height: calc(100vh - 12rem);
 }
+/* two fingers zoom in on the board, and not on the page */
+.board.pinching { touch-action: pan-x pan-y; }
 .board .square { fill: var(--card); stroke: var(--line); stroke-width: 1; }
 /* the square a finger is on, which the finger covers most of */
 .board .under-finger { fill: none; stroke: var(--focus); stroke-width: 4; pointer-events: none; }

@@ -8,6 +8,8 @@
 - [x] 2.1 Add the button, the small map and the Z key to `level.js` in every phase. Verify that the window lasts from preparing to studying, and that `campaign_fits` finds nothing out of place
 - [x] 2.2 Verify in a walk, with a mouse, a finger and the keyboard, that a unit is chosen, moved across the board and dropped out of view as the spec says
 
+- [x] 2.3 Zoom with two fingers, to any size from 8 squares to the whole. Verify by the browser's own touch events that what is pinched stays in place, that it stops at both ends, and that a pinch begun on a unit leaves it alone
+
 ## 3. Finish
 
 - [ ] 3.1 Describe it in `README.md` if the screens are described there, and in `SPEC_COVERAGE.md`. Verify with the full suite on both backends and every browser walk

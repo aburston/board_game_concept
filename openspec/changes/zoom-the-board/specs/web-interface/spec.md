@@ -31,6 +31,30 @@ On a level whose board is more than 8 squares either way, a player SHALL be able
 - **WHEN** a player on the board presses Z
 - **THEN** it is zoomed in around the keyboard's square, or zoomed out if it was zoomed in, and the view follows that square as it moves
 
+### Requirement: Two Fingers Zoom The Board
+
+On a level whose board can be zoomed in on, moving two fingers apart or together on it SHALL zoom in and out, between the whole board and 8 by 8 squares. What is between the fingers SHALL stay between them as far as the board's edges allow. The pinch SHALL choose, place and move nothing, and SHALL leave the size of the page alone.
+
+#### Scenario: Pinching in
+
+- **WHEN** a player moves two fingers apart on the whole board and lifts them
+- **THEN** the squares that were between them are in view, larger, and the part in view settles on whole squares
+
+#### Scenario: No closer than 8 squares
+
+- **WHEN** the fingers are moved further apart than 8 by 8 squares would take
+- **THEN** 8 by 8 squares are in view
+
+#### Scenario: Pinching out
+
+- **WHEN** a player moves two fingers together until the whole board is in view
+- **THEN** the board is no longer zoomed in on
+
+#### Scenario: A finger on a unit
+
+- **WHEN** the first finger of a pinch comes down on one of the player's units
+- **THEN** the unit is neither moved nor chosen
+
 ### Requirement: A Zoomed Board Can Be Moved And Played On
 
 While the board is zoomed in on, dragging it SHALL move the view, and a small map SHALL show the whole board, where its units are and which part is in view. Pressing the map SHALL move the view there. A unit SHALL be chosen, placed and dragged as on the whole board, and nothing out of view SHALL be chosen.

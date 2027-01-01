@@ -95,6 +95,69 @@ walk(async (page, { base, username, password, how, shots }) => {
     await touchAt(at);
   };
 
+  /** Two fingers from two places to two others, the second a little after the
+      first. */
+  const pinch = async (from, to) => {
+    const points = (at) => at.map(([x, y], id) => ({ x, y, id }));
+    const together = (type, at) => touch.send('Input.dispatchTouchEvent', {
+      type, touchPoints: points(at) });
+    await together('touchStart', from.slice(0, 1));
+    await together('touchStart', from);
+    for (let step = 1; step <= 8; step += 1) {
+      await together('touchMove', from.map((at, which) => at.map(
+        (each, way) => each + ((to[which][way] - each) * step) / 8)));
+    }
+    await together('touchEnd', to.slice(0, 1));
+    await together('touchEnd', []);
+  };
+  const beside = ([x, y], by) => [[x - by, y - by], [x + by, y + by]];
+  const chosen = () => page.locator('.board .selected').count();
+
+  /** Zooming with two fingers, ending on the part in view it began on. */
+  const pinches = async (from) => {
+    const before = await unit();
+    // closed on a unit that is picked up by the first finger, as far as the
+    // whole board and no further
+    const on = await middle(before.x, before.y);
+    const whole = async (what) => until(
+      async () => (await view()).count === 256, what);
+    await pinch([on, [on[0] - 120, on[1] + 120]], [on, [on[0] - 15, on[1] + 15]]);
+    await whole('pinched out to the whole board');
+    await stands(before.x, before.y, 'the unit a finger of the pinch was on');
+    check(!await chosen(), 'the pinch chose something');
+    check(await page.evaluate(() => window.visualViewport.scale) === 1,
+          'the page was zoomed too');
+
+    // opened about a square, which stays where it was, and no closer than 8
+    const at = await middle(4, 11);
+    const wide = (await view()).least;
+    await pinch(beside(at, 15), beside(at, 21));
+    await until(async () => (await view()).count < 256, 'pinched in a little');
+    const some = Math.sqrt((await view()).count);
+    check(some > 9 && some < 14, `${some} squares across`);
+    const now = await middle(4, 11);
+    check(Math.hypot(now[0] - at[0], now[1] - at[1]) < 1.5 * wide,
+          `what was pinched went from ${at} to ${now}`);
+    if (shots) await page.screenshot({ path: `${shots}/zoom-pinched.png` });
+    // a part of that size is moved, and played on, as any other
+    await drag(await middle(4, 11), await middle(5, 11));
+    check(Math.sqrt((await view()).count) === some, 'a drag changed its size');
+    await tap(before.x, before.y);
+    await until(chosen, 'the unit chosen');
+    await tap(before.x, before.y);
+    await until(async () => !await chosen(), 'the unit let go');
+    const middleOfIt = await middle(5, 11);
+    await pinch(beside(middleOfIt, 12), beside(middleOfIt, 90));
+    await until(async () => (await view()).count === 64, 'pinched in all the way');
+
+    // and back to where it was
+    await zoom.click();
+    await whole('zoomed out');
+    await press('zoom');
+    await tap(from[0] + 4, from[1] + 4);
+    await sees(from, 'as before the pinches');
+  };
+
   const first = await unit();
   check((await view()).count === 256, 'it does not open on the whole board');
 
@@ -173,6 +236,8 @@ walk(async (page, { base, username, password, how, shots }) => {
   await drag(await middle(10, 10), [Math.max(edge[0] - wide, 2), edge[1] + 9 * wide]);
   await page.waitForTimeout(300);
   await stands(10, 10, 'the unit dropped out of view');
+
+  if (finger) await pinches(from);
 
   // --- through the fight and the study of it
   await press('fight');

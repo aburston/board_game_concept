@@ -20,8 +20,8 @@ import { state, set, refuse, say, tell, lost, element, button, linkButton,
          signOutButton, freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
 import { isCovered, uncovered } from './covered.js';
-import { ZOOMED, renderBoard, describeUnit, isLarge, knownAt, partAround,
-         renderSmallMap, showPart, wholeSquares } from './board.js';
+import { renderBoard, describeUnit, isLarge, knownAt, partAround,
+         renderSmallMap, showPart, wholeOf, wholeSquares } from './board.js';
 import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
@@ -59,8 +59,8 @@ export function freshLevel() {
     reading: null,      // the opposing type being read in its place
     picked: null,       // the unit of the formation that is picked up
     cursor: { x: 7, y: 14 },
-    // the part of the board in view, by its top left square, where it is not
-    // the whole; and the one a press would bring there, while it is chosen
+    // the part of the board in view, by its top left square and its size, where
+    // it is not the whole; and the one a press would bring there, while it is chosen
     zoom: null,
     aim: null,
     // what has the workshop's place, if anything has: `icons`, `hint`,
@@ -937,7 +937,7 @@ function onBoardKey(event) {
 /** Bring a part of the board into view, or the whole of it. */
 function zoomTo(part) {
   const level = here();
-  level.zoom = part && wholeSquares(part);
+  level.zoom = part && wholeSquares(state.campaign.briefing, part);
   level.aim = null;
   tell(part ? 'Zoomed in' : 'The whole board');
   set({});
@@ -948,18 +948,32 @@ function keepInView(level) {
   const { zoom, cursor, aim } = level;
   if (aim) level.aim = partAround(state.campaign.briefing, cursor.x, cursor.y);
   if (!zoom) return;
-  const held = (from, at) => Math.min(Math.max(from, at - ZOOMED + 1), at);
-  level.zoom = { x: held(zoom.x, cursor.x), y: held(zoom.y, cursor.y) };
+  const held = (from, at) => Math.min(Math.max(from, at - zoom.size + 1), at);
+  level.zoom = { ...zoom, x: held(zoom.x, cursor.x), y: held(zoom.y, cursor.y) };
 }
 
 /** Follow a drag of the board, and settle it on whole squares at its end. */
 function pan(part, done) {
   const level = here();
   if (!level || !level.zoom) return;
-  level.zoom = done ? wholeSquares(level.zoom) : part;
-  const drawn = document.querySelector('.stage .board.zoomed');
-  if (drawn) showPart(drawn, level.zoom);
+  level.zoom = done ? wholeSquares(state.campaign.briefing, level.zoom) : part;
+  const drawn = document.querySelector('.stage .board');
+  if (drawn && level.zoom) showPart(drawn, level.zoom);
   if (done) set({});
+}
+
+/** Follow two fingers, which may begin on the whole board or end on it. */
+function pinch(part, done) {
+  const level = here();
+  if (!level) return;
+  if (part && !level.zoom) {
+    level.zoom = { x: 0, y: 0, size: wholeOf(state.campaign.briefing) };
+    level.aim = null;
+    set({});
+  }
+  const zoomed = Boolean(level.zoom);
+  pan(part, done);
+  if (done && zoomed) tell(level.zoom ? 'Zoomed in' : 'The whole board');
 }
 
 /** What a level's board is looked at with: a button, and while only a part is
@@ -970,14 +984,15 @@ function zoomTools(brief) {
   const [says, act] = level.zoom ? ['Zoom out', () => zoomTo(null)]
     : level.aim ? ['Cancel', () => zoomTo(null)]
       : ['Zoom in', () => {
-        level.aim = wholeSquares(partAround(brief, level.cursor.x, level.cursor.y));
+        level.aim = partAround(brief, level.cursor.x, level.cursor.y);
         set({});
       }];
   const tools = [button(level.zoom || level.aim ? 'zoom-out' : 'zoom-in',
                         says, act, { class: 'small zoom', 'data-focus': 'zoom' })];
   if (level.zoom) {
     tools.push(renderSmallMap(brief, onTheBoard().units, level.zoom, OURS,
-                              (x, y) => zoomTo(partAround(brief, x, y))));
+                              (x, y) => zoomTo(partAround(
+                                brief, x, y, here().zoom.size))));
   }
   return tools;
 }
@@ -1207,6 +1222,8 @@ function renderStage(brief) {
     // slides is the board
     onFinger: building && !zoom && !aim ? nameSquare(brief) : null,
     zoom, aim, onPan: pan,
+    onPinch: isLarge(brief) && !explaining && level.phase !== 'shown'
+      ? pinch : null,
     onAim: (part, chosen) => {
       if (chosen) zoomTo(part);
       else level.aim = part;
