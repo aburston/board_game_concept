@@ -1,6 +1,7 @@
 // The armoury's program editor, which the levels of Hacker write in too.
 //
-// A program is typed a key at a time, is refused at a line and cannot be sent,
+// What is typed before a type's stored program has come is kept. A program is
+// typed a key at a time, is refused at a line and cannot be sent,
 // is mended, and is carried by its type. The machine code stays open and
 // follows the text.
 
@@ -9,9 +10,35 @@ const { until } = require('./level.cjs');
 
 walk(async (page, { base, username, password, gameno, seat, shots }) => {
   await signIn(page, base, username, password);
-  await page.goto(`${base}/#/setup/${gameno}/${seat}`);
   const code = page.locator('#program-text');
+
+  // --- typed before the stored program has come: what was typed stays, and
+  // so does the keyboard
+  let come;
+  const held = new Promise((go) => { come = go; });
+  const stored = '**/programs/*';
+  await page.route(stored, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${base}/#/setup/${gameno}/${seat}`);
   await code.waitFor();
+  await code.click();
+  await page.keyboard.type('// mine');
+  const answered = page.waitForResponse(stored);
+  come();
+  await (await answered).finished();
+  await page.waitForTimeout(200);
+  await page.keyboard.type('!');
+  check(await code.inputValue() === '// mine!',
+        `the stored program took the place of what was typed: "${
+          (await code.inputValue()).slice(0, 40)}"`);
+  await page.unroute(stored);
+
+  // --- and where nothing is typed it is put in the editor
+  await page.reload();
+  await until(async () => /main/.test(await code.inputValue()),
+              'the stored program');
   const send = page.getByRole('button', { name: 'Set program' });
   const verdict = page.locator('.code-verdict:not(.stale)');
   const name = await page.locator('#program-type').inputValue();
