@@ -22,7 +22,7 @@ from board_game_concept.service.commands import AddType
 from board_game_concept.service.errors import GameError, NotAuthorised
 from board_game_concept.storage.campaign_store import make_campaign_store
 
-from conftest import past_basics, retuning
+from conftest import past_basics
 from game_harness import DEFAULT_BACKEND, GameHarness
 
 BACKENDS = ('yaml', 'sqlite')
@@ -1119,7 +1119,6 @@ def test_a_reference_army_uses_only_what_its_step_has_unlocked(number):
     assert setup['flag'] in {unit['name'] for unit in setup['units']}
 
 
-@retuning
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_every_reference_army_wins_its_step(tmp_path, backend):
     """Each step in turn, with the army its file names, on each backend:
@@ -1260,7 +1259,7 @@ def test_each_star_is_earned_from_the_best_of_its_own_measure(campaign):
 
 
 def test_a_fight_says_which_stars_it_earned_and_none_is_lost(
-        campaign, easy_targets):
+        campaign):
     service.with_reference(campaign, '1')
     # a point dearer than the reference, which is what the target is
     campaign.change_type('Runner', {'energy': 11})

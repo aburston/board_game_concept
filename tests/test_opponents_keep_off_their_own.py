@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from conftest import retuning
 from board_game_concept import campaign as content
 from board_game_concept.domain import army_map, compiler, program
 from board_game_concept.service import campaign as service
@@ -172,7 +171,6 @@ def blows_on(before, record, flag):
     return found
 
 
-@retuning
 @pytest.mark.parametrize('key', PROVEN)
 def test_a_shipped_solution_strikes_the_flag_itself(tmp_path, key):
     level = LEVELS[key]

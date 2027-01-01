@@ -12,7 +12,7 @@ lesson: >-
   so one that sets out with less than both arrives unable to fight. sleep(1) rests
   a turn and ends the program there and then. The flag's carrier need not think
   at all: with compute 0 it has no program and stands where you put it.
-targets: {ticks: 90}
+targets: {ticks: 200}
 solution:
   types:
     - {name: Bearer, symbol: b, attack: 0, health: 1, energy: 1, compute: 0}

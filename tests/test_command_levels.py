@@ -8,7 +8,6 @@ from board_game_concept.domain import rule_program
 from board_game_concept.service import campaign as service
 
 import command_check as check
-from conftest import retuning
 
 # fights are resolved to their end, which SQLite does in a fraction of the
 # time, and what they show is the cards' and not the storage's
@@ -30,7 +29,6 @@ def needs_command(wins):
         1, *(won for plan, won in wins.items() if plan != check.SOLUTION))
 
 
-@retuning
 @pytest.mark.parametrize('level', LEVELS, ids=name_of)
 def test_a_solution_wins_within_every_target_and_nothing_halts(level):
     setup = service.reference_setup(level)
@@ -91,7 +89,6 @@ def test_a_solutions_formation_does_not_win_without_its_cards(level, plan):
         level, check.with_plan(service.reference_setup(level), plan))
 
 
-@retuning
 @pytest.mark.parametrize('level', NEEDING, ids=name_of)
 def test_a_level_needs_command_over_a_spread_of_formations(level):
     wins = check.survey(level, FORMATIONS)
@@ -110,7 +107,6 @@ def test_the_first_step_of_workshop_does_not_need_command():
 HARDER = service.harder_levels()
 
 
-@retuning
 @pytest.mark.parametrize('level', HARDER, ids=name_of)
 def test_a_harder_level_is_beaten_by_an_army_that_commands(level):
     setup = service.reference_setup(level)

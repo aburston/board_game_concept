@@ -12,7 +12,7 @@ lesson: >-
   headquarters. Then your headquarters can ask whether the squad has formed
   up, and order it forward on the turn it has.
 budget: 300
-targets: {points: 265, turns: 16, ticks: 20500}
+targets: {points: 265, turns: 26, ticks: 40500}
 types: 3
 opponent:
   name: The Bastion

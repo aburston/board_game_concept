@@ -13,7 +13,7 @@ lesson: >-
   whatever comes close, so let that be the Scout and not your Lines. Set it
   out in front, near the middle, and watch which way they go.
 budget: 210
-targets: {points: 200, turns: 12, ticks: 6500}
+targets: {points: 200, turns: 20, ticks: 13600}
 new: {type: Scout, rules: explorer}
 opponent:
   name: Lying in Wait
@@ -22,7 +22,7 @@ opponent:
   types:
     - {name: Heavy, symbol: H, attack: 5, health: 10, energy: 15, compute: 4, program: programs/guard8.c}
     - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
-    - {name: Keep, symbol: K, attack: 1, health: 4, energy: 5, compute: 8, program: programs/warden.c}
+    - {name: Keep, symbol: K, attack: 1, health: 2, energy: 5, compute: 8, program: programs/warden.c}
   units:
     - [Heavy, heavy1, 2, 1]
     - [Heavy, heavy2, 4, 1]

@@ -79,7 +79,7 @@ def test_the_last_of_workshop_opens_command_and_half_of_freeplay(tmp_path):
     assert before.overview()['arrive'] == 'command-1'
 
 
-def test_each_level_opens_the_next_and_no_other(tmp_path, easy_targets):
+def test_each_level_opens_the_next_and_no_other(tmp_path):
     campaign = past_workshop(a_new_campaign(tmp_path), command=2)
     assert win(campaign, 'command-3')['next'] == 'command-4'
     assert open_(campaign, 'command-') == [
@@ -94,13 +94,7 @@ def test_the_last_level_opens_the_harder_half_all_at_once(tmp_path):
     with pytest.raises(GameError, match='level 8 of Command must be won '
                                         'first'):
         campaign.fight('freeplay-9')
-    # its own reference army does not win it until it is retuned, and what
-    # winning it opens does not depend on who does
-    service.with_reference(campaign, '5')
-    army = service.reference_setup(campaign.challenge('5'))
-    campaign.arrange('command-8', army['units'], army['flag'])
-    result = campaign.fight('command-8')
-    assert result['result'] == service.WON
+    result = win(campaign, 'command-8')
     assert result['next'] is None
     assert open_(campaign, 'freeplay-') == [
         f'freeplay-{number}' for number in range(9, 17)]

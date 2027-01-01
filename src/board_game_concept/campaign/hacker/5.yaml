@@ -8,15 +8,15 @@ lesson: >-
   number 3 another way. When the way ahead is blocked by one of your own, try the
   other way before giving up the turn. halt() stops the thinking once the order is
   given: every line after it is a line you do not pay for.
-targets: {ticks: 1300}
+targets: {ticks: 1800}
 solution:
   types:
     - {name: Bastion, symbol: B, attack: 4, health: 10, energy: 10, compute: 1, program: programs/sleep.c}
     - {name: Lance, symbol: '!', attack: 5, health: 6, energy: 12, compute: 2, program: programs/hunt.c}
   units:
     - [Bastion, bastion1, 3, 0]
-    - [Lance, lance1, 4, 1]
-    - [Lance, lance2, 2, 1]
-    - [Lance, lance3, 5, 1]
-    - [Lance, lance4, 1, 1]
+    - [Lance, lance1, 4, 3]
+    - [Lance, lance2, 0, 3]
+    - [Lance, lance3, 2, 3]
+    - [Lance, lance4, 3, 3]
   flag: bastion1

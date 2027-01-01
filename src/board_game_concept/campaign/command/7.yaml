@@ -12,7 +12,7 @@ lesson: >-
   flag, order everyone to meet the nearest enemy. Below it, form your line
   and go when the raid is over.
 budget: 290
-targets: {points: 229, turns: 25, ticks: 27000}
+targets: {points: 229, turns: 42, ticks: 56900}
 types: 4
 opponent:
   name: The Counterattack
@@ -42,8 +42,8 @@ reference:
       compute: 3
       rules:
         - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
-        - {when: {id: turn, value: 12}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 3}}
+        - {when: {id: turn, value: 16}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 4}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'

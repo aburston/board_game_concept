@@ -25,8 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
                       authorise, make_admin, make_observer,
-                      make_player, past_basics, past_hacker, past_workshop,
-                      retuning)
+                      make_player, past_basics, past_hacker, past_workshop)
 from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
 from board_game_concept.domain import army                      # noqa: E402
 from board_game_concept.http.app import create_app              # noqa: E402
@@ -259,7 +258,7 @@ def having_finished(campaign):
     return past_workshop(campaign, command=len(campaigns.command_levels()))
 
 
-def test_a_player_arrives_where_they_are_wanted(served, easy_targets):
+def test_a_player_arrives_where_they_are_wanted(served):
     app, base, base_path = served
     harness = GameHarness(base_path, gameno='lobby1')
     harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
@@ -285,7 +284,7 @@ def test_a_player_arrives_where_they_are_wanted(served, easy_targets):
     ('fits', None, False), ('observer', None, False),
     ('unreachable', None, False)])
 def test_a_save_is_chosen_and_settings_opened_over_anything(
-        served, easy_targets, part, phone, keys):
+        served, part, phone, keys):
     app, base, base_path = served
     password = PLAYER_PASSWORD
     if part == 'observer':
@@ -459,8 +458,7 @@ def test_a_formation_is_arranged_on_the_levels_board(served):
              password=PLAYER_PASSWORD, enemies=setup['units'])
 
 
-def test_a_fight_is_shown_and_its_end_told_only_at_its_end(served,
-                                                           easy_targets):
+def test_a_fight_is_shown_and_its_end_told_only_at_its_end(served):
     app, base, base_path = served
     a_campaign(app, base_path, 'fighter').add_type(RUNNER, [FORWARD])
     # alone, it carries the flag into the Keep, which destroys it in one blow
@@ -508,8 +506,7 @@ SPRITES = ('crab', 'squid', 'ghost', 'moth', 'saucer', 'beetle', 'tank',
            'scout')
 
 
-def test_workshop_is_played_from_its_first_level_to_its_last(served,
-                                                             easy_targets):
+def test_workshop_is_played_from_its_first_level_to_its_last(served):
     """A player with no army, through the interface alone, wins every level
     with its reference army and all three stars; the games listed are the
     games there were."""
@@ -557,7 +554,7 @@ def the_way_to_win(level):
 
 @pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
 def test_basics_is_played_from_registering_and_on_into_workshop(
-        served, winnable, how):
+        served, how):
     _app, base, _base_path = served
     run_walk('campaign_basics', base=base, username='voyager',
              password=PLAYER_PASSWORD, how=how,
@@ -654,11 +651,9 @@ def test_a_hardcore_save_shows_what_its_army_knows(served, how):
              shots=os.environ.get('WALK_SHOTS'))
 
 
-@pytest.mark.parametrize('first, last', [
-    (1, 3), (4, 5), pytest.param(6, 7, marks=retuning),
-    pytest.param(8, 8, marks=retuning)])
+@pytest.mark.parametrize('first, last', [(1, 3), (4, 5), (6, 7), (8, 8)])
 def test_command_is_played_from_its_first_level_to_its_last(
-        served, easy_targets, first, last):
+        served, first, last):
     """As Workshop is, a few levels at a time."""
     app, base, base_path = served
     past_workshop(a_campaign(app, base_path, 'voyager'), command=first - 1)
@@ -670,7 +665,6 @@ def test_command_is_played_from_its_first_level_to_its_last(
              shots=os.environ.get('WALK_SHOTS'))
 
 
-@retuning
 @pytest.mark.parametrize('number', range(9, 17))
 def test_the_harder_half_of_freeplay_is_won_by_building_an_army(
         served, number):
@@ -787,7 +781,7 @@ def test_a_level_of_freeplay_leads_back_to_the_map(served):
 
 
 @pytest.mark.parametrize('phone', ['finger', 'keys'])
-def test_a_whole_level_is_played_on_a_phone(served, easy_targets, phone):
+def test_a_whole_level_is_played_on_a_phone(served, phone):
     """From building to studying in a window of 360 by 640, with a finger and
     from the keyboard alone."""
     app, base, base_path = served
@@ -797,7 +791,7 @@ def test_a_whole_level_is_played_on_a_phone(served, easy_targets, phone):
              levels=[the_proof(campaigns.ladder()[1])])
 
 
-def test_a_whole_level_is_played_from_the_keyboard_alone(served, easy_targets):
+def test_a_whole_level_is_played_from_the_keyboard_alone(served):
     app, base, base_path = served
     having_said(a_campaign(app, base_path, 'typist'), 1)
     run_walk('campaign_levels', base=base, username='typist',
@@ -819,7 +813,7 @@ HACKING = [('mouse', None, False, (1280, 720)), ('finger', 'finger', False, None
                          ids=[each[0] for each in HACKING])
 @pytest.mark.parametrize('part', ['first', 'types', 'study'])
 def test_hacker_is_played_in_code(
-        served, easy_targets, part, phone, keys, size):
+        served, part, phone, keys, size):
     app, base, base_path = served
     if part == 'types':
         # with an army in Workshop to bring a type from
@@ -855,7 +849,7 @@ def test_a_program_is_typed_without_being_disturbed(served, phone, size):
 
 
 @pytest.mark.parametrize('phone', [None, 'finger'])
-def test_the_last_of_hacker_is_won_in_code(served, easy_targets, phone):
+def test_the_last_of_hacker_is_won_in_code(served, phone):
     app, base, base_path = served
     past_hacker(past_basics(a_beginner(app, base_path, 'hacker')), 7)
     level = campaigns.hacker_levels()[-1]

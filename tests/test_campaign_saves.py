@@ -120,7 +120,7 @@ def past_basics_of(campaign):
             document['steps'].setdefault(level.key, {'fought': 1, 'won': 1})
 
 
-def test_the_list_has_the_stars_the_map_has(store, easy_targets):
+def test_the_list_has_the_stars_the_map_has(store):
     campaign = playing(store)
     win(campaign, 'basics-1')
     past_basics_of(campaign)
@@ -249,7 +249,7 @@ def test_interrupted_before_it_is_as_it_was(store, monkeypatch):
 
 @pytest.mark.parametrize('damage', [b'\xff\x00{{{: not it', None])
 @pytest.mark.parametrize('number', [1, 2])
-def test_a_damaged_save_keeps_nobody_from_the_others(store, easy_targets,
+def test_a_damaged_save_keeps_nobody_from_the_others(store,
                                                      number, damage):
     campaign = playing(store)
     win(campaign, 'basics-1')

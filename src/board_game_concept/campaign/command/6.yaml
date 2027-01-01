@@ -12,7 +12,7 @@ lesson: >-
   each squad to a square at the far edge, one on the left and one on the
   right, and send it on to the flag when it has formed up there.
 budget: 230
-targets: {points: 196, turns: 13, ticks: 17000}
+targets: {points: 196, turns: 23, ticks: 39200}
 types: 4
 opponent:
   name: The Wedge
@@ -40,9 +40,9 @@ reference:
       compute: 10
       rules:
         - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 8]}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [5, 16]}}
         - {when: {id: formed_up, squad: Spear}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [7, 8]}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [11, 16]}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'

@@ -16,7 +16,7 @@ from board_game_concept.domain.sprites import CATALOGUE_SPRITES
 from board_game_concept.service import campaign as service
 from board_game_concept.service.errors import GameError
 
-from conftest import past_basics, retuning
+from conftest import past_basics
 from test_campaign_service import (
     BACKENDS, FORWARD, RUNNER, a_new_campaign, having_won, win)
 
@@ -26,7 +26,7 @@ import basics as measuring  # noqa: E402
 # how many in a hundred of the sample `matches/basics.py` draws win each
 # level. It is what "harder than the last" is held to, and is measured again
 # below: a change that moves one is to be looked at, and written here
-SHARES = (100.0, 63.5, 42.0, 32.0, 27.5, 24.5, 15.5, 9.5)
+SHARES = (99.0, 82.0, 46.5, 38.0, 30.5, 21.0, 17.0, 13.0)
 
 EIGHT = range(1, 9)
 
@@ -110,7 +110,6 @@ def _as_c(types):
                     if programs[held['name']] else {})) for held in types]
 
 
-@retuning
 @pytest.mark.parametrize('number', EIGHT)
 def test_the_cards_play_as_the_stock_programs_do(tmp_path, number):
     """Every formation the chapter ships ends for the same side with either,
@@ -166,7 +165,6 @@ def test_the_lines_and_lessons_are_for_somebody_who_designs_nothing():
 
 # -------------------------------------------------------------- the proofs
 
-@retuning
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_the_chapter_is_won_level_by_level(tmp_path, backend):
     """Each level as it opens, then with the formation it ships with: only
@@ -214,7 +212,6 @@ def test_no_opponent_costs_more_than_the_player_or_less_than_the_last():
         assert cost <= level.budget
 
 
-@retuning
 def test_each_level_is_harder_than_the_last():
     """Measured again, the same way for every level. The measuring keeps
     its fights in SQLite whichever backend the suite is run for."""
@@ -389,7 +386,7 @@ def test_a_rule_still_locked_is_read_and_fought_with(beginner):
     assert beginner.kept_program(key(2), 'latest', 'Runner')['rules']
 
 
-def test_a_level_has_as_many_stars_as_targets(beginner, easy_targets):
+def test_a_level_has_as_many_stars_as_targets(beginner):
     service.with_reference(beginner, key(1))
     assert beginner.fight(key(1))['new_stars'] == ['turns', 'ticks']
     assert beginner.briefing(key(1))['stars'] == ['turns', 'ticks']

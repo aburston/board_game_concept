@@ -835,7 +835,7 @@ def test_a_type_is_added_by_its_sprite_alone_and_renamed(ada):
     assert refused.get_json() == {'error': 'there is no sprite called unicorn'}
 
 
-def test_targets_stars_and_the_showing_are_served(ada, easy_targets):
+def test_targets_stars_and_the_showing_are_served(ada):
     brief = ada.get('/campaign/steps/1').get_json()['briefing']
     assert set(brief['targets']) == {'points', 'turns', 'ticks'}
     assert brief['asks'] and brief['stars'] == []
@@ -914,7 +914,7 @@ def test_a_new_account_begins_at_basics(bea):
         bea.post('/campaign/army', dict(RUNNER, rules=FORWARD)))
 
 
-def test_a_basics_level_is_briefed_arranged_and_fought(bea, easy_targets):
+def test_a_basics_level_is_briefed_arranged_and_fought(bea):
     brief = bea.get('/campaign/steps/basics-1').get_json()['briefing']
     assert (brief['chapter'], brief['level'], brief['step'],
             brief['exact']) == ('Basics', 1, None, True)
