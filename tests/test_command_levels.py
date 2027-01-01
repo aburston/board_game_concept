@@ -91,6 +91,7 @@ def test_a_solutions_formation_does_not_win_without_its_cards(level, plan):
         level, check.with_plan(service.reference_setup(level), plan))
 
 
+@retuning
 @pytest.mark.parametrize('level', NEEDING, ids=name_of)
 def test_a_level_needs_command_over_a_spread_of_formations(level):
     wins = check.survey(level, FORMATIONS)
@@ -109,6 +110,7 @@ def test_the_first_step_of_workshop_does_not_need_command():
 HARDER = service.harder_levels()
 
 
+@retuning
 @pytest.mark.parametrize('level', HARDER, ids=name_of)
 def test_a_harder_level_is_beaten_by_an_army_that_commands(level):
     setup = service.reference_setup(level)

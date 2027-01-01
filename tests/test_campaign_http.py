@@ -521,7 +521,7 @@ def test_a_formation_is_read_and_changed(ada):
         'units': [{'type': 'Runner', 'x': 9, 'y': 14}], 'flag': 'runner1'})
     whole = whole.get_json()['formation']
     assert [(unit['x'], unit['y'], unit['flag'])
-            for unit in whole['units']] == [(5, 6, True)]
+            for unit in whole['units']] == [(9, 14, True)]
 
     again = ada.delete('/campaign/steps/1/formation').get_json()['formation']
     assert again['arranged'] is False

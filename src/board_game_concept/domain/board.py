@@ -364,7 +364,8 @@ class Board:
         self._fight(events, pairs, free, struck)
         self._look()
         # what every army learned this turn, from where its units stand and
-        # what they fought or saw; read by the controllers next turn and never this
+        # what they fought or saw; read by the controllers next turn and never
+        # this
         for number in self._playerNumbers():
             self.maps.setdefault(number, ArmyMap()).observe(
                 self.units, number, turn, self.seenBy(number))

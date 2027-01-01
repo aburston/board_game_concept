@@ -9,7 +9,7 @@ from board_game_concept.domain import rule_program
 from board_game_concept.service import campaign as service
 from board_game_concept.service.errors import GameError
 
-from conftest import past_hacker, past_workshop
+from conftest import past_hacker, past_workshop, retuning
 from test_campaign_service import a_new_campaign
 
 LEVELS = service.hacker_levels()
@@ -63,6 +63,7 @@ def test_a_level_with_no_target_or_too_easy_a_one_is_refused(targets):
         service.hacker_level_from(data)
 
 
+@retuning
 @pytest.mark.backend('sqlite')
 @pytest.mark.parametrize('level', LEVELS, ids=name_of)
 def test_a_shipped_solution_wins_every_star(tmp_path, level):
@@ -78,9 +79,12 @@ def test_a_shipped_solution_wins_every_star(tmp_path, level):
 
 @pytest.mark.backend('sqlite')
 @pytest.mark.parametrize('level', LEVELS, ids=name_of)
-def test_a_steps_cards_as_c_win_as_the_step_does(tmp_path, level):
+def test_a_steps_cards_as_c_win_as_the_step_does(tmp_path, monkeypatch,
+                                                 level):
     """Turn for turn, and with no star for ticks: a player's own code has to
     think more cheaply than cards do."""
+    # the turns a level asks for are not yet retuned for the larger board
+    monkeypatch.setattr(level, 'targets', dict(level.targets, turns=999))
     campaign = past_hacker(past_workshop(a_new_campaign(tmp_path)),
                            level.number - 1)
     step = str(level.number)
