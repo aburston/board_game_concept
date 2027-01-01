@@ -143,6 +143,10 @@ walk(async (page, { base, username, password, part, keys, phone, second,
   }
 
   if (part === 'card') {
+    // what the first card says. That another card keeps it from being given is
+    // said too, once the server has priced it, which may be before this reads
+    const begins = async () => (await sentences(page))[0]
+      .replace(/; never: .*$/, '');
     await openLevel(page, base, 'command-8');
     await shown('Post');
     await putAway();
@@ -154,12 +158,12 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await press('tray/order');
     // it is first for a squad that is there, and is no code to type
     const open = page.locator('.rule-card.open');
-    check((await sentences(page))[0]
+    check(await begins()
       === 'always, order the Lance squad to take their flag',
-          `it begins as "${(await sentences(page))[0]}"`);
+          `it begins as "${await begins()}"`);
     await fits('a card with an order');
     await press('rule/do/squad/everyone');
-    await until(async () => (await sentences(page))[0]
+    await until(async () => await begins()
       === 'always, order everyone to take their flag', 'everyone');
     await press('rule/do/squad/Lance');
     await press('rule/do/order/line');
@@ -173,11 +177,11 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     // sixteen choices of row, and no more
     while (await control('rule/do/row/more')
       .getAttribute('aria-disabled') !== 'true') {
-      const was = (await sentences(page))[0];
+      const was = await begins();
       await press('rule/do/row/more');
-      await until(async () => (await sentences(page))[0] !== was, 'a row on');
+      await until(async () => await begins() !== was, 'a row on');
     }
-    await until(async () => /on row 16$/.test((await sentences(page))[0]),
+    await until(async () => /on row 16$/.test(await begins()),
                 'the last row');
     check(await control('rule/do/row/more')
       .getAttribute('aria-disabled') === 'true', 'there is a seventeenth row');
@@ -194,7 +198,7 @@ walk(async (page, { base, username, password, part, keys, phone, second,
       if (phone) await at.tap();
       else await at.click();
     }
-    await until(async () => (await sentences(page))[0]
+    await until(async () => await begins()
       === 'always, order the Lance squad to go to column 7, row 14',
                 'the square');
     check(await page.locator('.place-square.on').count() === 1
@@ -214,7 +218,7 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await press('tray/fewer_left');
     await press('rule/when/more');
     await until(async () => /^when the Lance squad has fewer than 2 left, /
-      .test((await sentences(page))[0]), 'the condition');
+      .test(await begins()), 'the condition');
     check(await control('rule/when/squad/everyone').count() === 0,
           'a question may be asked of everyone');
     await fits('a question about a squad');
