@@ -718,11 +718,13 @@ function renderProgramEditor(game) {
   // the stored program is read once into the editor, when a type is chosen
   // whose text is not in hand yet
   if (editing.type !== chosen.name || editing.text === null) {
-    state.program = { type: chosen.name, text: '' };
+    const reading = { type: chosen.name, text: '' };
+    state.program = reading;
     if (chosen.program) {
       api.readProgram(game.gameno, game.number, chosen.name)
         .then((answer) => {
-          if (state.program && state.program.type === chosen.name) {
+          // what has been typed meanwhile is not written over
+          if (state.program === reading && !reading.text) {
             set({ program: { type: chosen.name,
                              text: (answer.program || {}).program || '' } });
           }
