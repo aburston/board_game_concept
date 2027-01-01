@@ -30,7 +30,9 @@ The patch goes on a checkout of the commit, and the meter is run there:
     python matches/depth.py --seeds 1 2 3 4 --out ../reading-with-7-entered \
         --enter openspec/changes/raise-the-health-cap/armies/*.yaml
 
-A reading takes about an hour on four cores. The same seeds give the same folder.
+A reading takes about an hour on four cores. The same seeds give the same folder. Every
+fight of the first two readings was fought again afterwards, to see how it was won, and
+each had the winner and the turn its reading gives.
 
 ## How the two with armies entered were taken
 
