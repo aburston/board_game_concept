@@ -7,8 +7,8 @@ We want to move as much of the game as we can from Python to [Blood](https://git
 - The preprocessor and the C compiler are written in Blood, and built as a shared library that the Python game calls.
 - The Python compiler stays. It is what the Blood one is checked against, and what runs where there is no library for the machine.
 - Both give the same machine code, prices and refusals for every program.
-- There is a second Android app, **Board Game Concept Blood**, which carries the library. It needs Android 9 or later on an arm64 phone.
-- It installs beside the present app. Its name and its app ID end in "blood", it has its own saves, and its server uses port 45680 where the present app uses 45679, so both can be open at once.
+- There is a second Android app, **Blood – Board Game Concept**, which carries the library. It needs Android 9 or later on an arm64 phone.
+- It installs beside the present app. Its name begins with "Blood" and its app ID ends in `.blood`, it has its own saves, and its server uses port 45680 where the present app uses 45679, so both can be open at once.
 - The present app stays as it is: Python, Android 7 or later, with the same ID, port, saves and download address.
 - **BREAKING** A `#if` whose arithmetic leaves the signed 64-bit range is refused. Today it is worked out with integers of any size.
 - Nothing else in the rules, the record or the served contract changes, and recorded games keep the machine code they were recorded with.

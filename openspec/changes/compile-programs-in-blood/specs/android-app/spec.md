@@ -5,8 +5,7 @@
 The game SHALL be offered as two Android apps, one that compiles programs with
 Python and one that compiles them with Blood. Both SHALL be installable on one
 phone at once. The Blood app's app ID SHALL be the Python app's followed by
-`.blood`, and the name shown for it SHALL be the Python app's followed by
-"Blood".
+`.blood`, and the name shown for it SHALL be "Blood – Board Game Concept".
 
 #### Scenario: Installing the second app
 

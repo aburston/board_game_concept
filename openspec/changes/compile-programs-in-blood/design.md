@@ -113,7 +113,7 @@ share the Java, the Python and the signing key, and differ in:
 | | `python` | `blood` |
 |---|---|---|
 | App ID | `io.github.aburston.boardgameconcept` | the same with `.blood` |
-| Name | Board Game Concept | Board Game Concept Blood |
+| Name | Board Game Concept | Blood – Board Game Concept |
 | Port | 45679 | 45680 |
 | Oldest Android | 7 (API 24) | 9 (API 28) |
 | Compiler | Python | Blood |
@@ -130,9 +130,10 @@ own.
 address, so a port chosen at each start would lose them. 45678 is
 `bgcapiserver`'s and 45679 the Python app's.
 
-**A different icon colour too.** A home screen cuts long names short, and the
-word at the end is the part that is lost. The Blood app's icon is the same
-drawing on dark red.
+**"Blood" comes first in the name, and the icon is another colour.** Installers
+and home screens cut long names short, and the word at the end is the part that
+is lost: a trial named with "Blood" last was taken for the present app. The
+Blood app's icon is the same drawing on dark red.
 
 **Blood's app starts at Android 9**, because Blood's Android target starts at
 API 28.
