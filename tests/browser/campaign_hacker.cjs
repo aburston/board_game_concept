@@ -239,6 +239,14 @@ walk(async (page, { base, username, password, part, keys, phone, programs,
           'it is not the code as it was written');
     await reach('page').catch(() => {});
     await fits('the code with what ran');
+    if (!phone && !keys) {
+      // the least room there is for a study's line: an editor beside it, and
+      // the small map of a zoomed board
+      await press('zoom');
+      await page.locator('.board .square[data-x="7"][data-y="12"]').click();
+      await page.locator('.small-map').waitFor();
+      await fits('a study zoomed in beside the code');
+    }
     return;
   }
 

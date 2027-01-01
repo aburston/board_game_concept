@@ -3,7 +3,7 @@
 // That rule is the whole of the discipline here, and nothing enforces it, so
 // it is written down: a framework's job is to make partial updates safe, and
 // without one the cheapest way to stay correct is not to do partial updates
-// at all. The board is at most 10x10, so redrawing everything on every change
+// at all. The board is at most 16x16, so redrawing everything on every change
 // costs nothing a person can perceive.
 //
 // The seat is read from the address every time and never held in `state` as a

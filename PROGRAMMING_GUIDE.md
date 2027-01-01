@@ -676,19 +676,21 @@ what `map()` answers in `kind`. `MAX_SLEEP` (100) is the longest sleep.
 ### 5.3 What my army knows of the board
 
 The shared map is the army's knowledge of the board. A square becomes known
-only when one of your units stands on it or fights on it. Nothing is sensed
-from a distance. For each square the map holds one of five kinds:
+only when one of your units stands on it, fights on it, or ends a turn beside
+it. Nothing further off is sensed. For each square the map holds one of five kinds:
 
 | `kind` | Meaning | `turn` with it |
 |---|---|---|
-| `UNKNOWN` | No unit of yours has stood or fought here | −1 |
-| `EMPTY` | A unit of yours stood here, and nothing was met since | the turn it last stood here |
+| `UNKNOWN` | No unit of yours has stood, fought or looked here | −1 |
+| `EMPTY` | A unit of yours stood here or beside it, and nothing was met since | the turn it was last stood on or seen |
 | `FRIEND` | One of your units stands here now | the current turn |
-| `ENEMY` | An enemy was met here | the turn it was met |
+| `ENEMY` | An enemy was fought or seen here | the turn it was last met |
 | `OFF_BOARD` | The coordinates are outside the board | −1 |
 
-A remembered enemy stays on the map until one of your units stands on that
-square, or meets that enemy somewhere else. The map is not told when an enemy
+Every unit sees the eight squares around it at the end of a turn, so an enemy
+beside one of yours is on the map next turn, though `contact()` answers only
+for one you fought. A remembered enemy stays on the map until one of your
+units stands on that square or beside it and finds it gone. The map is not told when an enemy
 walks away, so check the `turn` a cell carries to judge how stale a sighting
 is.
 
@@ -1630,8 +1632,8 @@ Things to look for:
    the numbering matters.
 7. **`contact()` and `enemy_at()` report designed statistics,** not the
    health an enemy has left.
-8. **The map is memory, not sight.** An enemy stays where it was met until
-   you stand on its square. Check the `turn` in a `map()` cell for the age of
+8. **The map is memory beyond one square.** An enemy further off stays where
+   it was met until you stand on its square or beside it. Check the `turn` in a `map()` cell for the age of
    a sighting.
 9. **`nearest_friend()` excludes your own square;** `my_flag()` does not care
    whether you are the carrier. Use `has_flag()` for that.

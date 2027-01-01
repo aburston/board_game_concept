@@ -36,7 +36,7 @@ reference:
       rules:
         - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
         - {when: {id: turn, value: 16}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 3}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 4}}
         - {when: {id: fewer_left, squad: Lance, value: 2}, do: {id: order, squad: Spear, value: flag}}
         - {when: {id: always}, do: {id: order, squad: Spear, value: line, place: 2}}
         - {when: {id: always}, do: {id: hold}}

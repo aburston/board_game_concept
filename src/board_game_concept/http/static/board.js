@@ -47,8 +47,10 @@ const UNIT = {
 
 // how far the pointer travels before a click becomes a drag. Without it every
 // tap on a unit is a one-pixel drag, and choosing a unit - the thing done
-// most often - stops working
-const DRAG_THRESHOLD = 4;
+// most often - stops working. In pixels on the glass and not in the board's
+// own units, which are smaller on it the more squares there are; a finger is
+// less steady than a mouse
+const DRAG_THRESHOLD = { touch: 8, other: 4 };
 
 // what a square of an army's map is drawn with when the map is all the army
 // knows of it, as `service/replay.py` writes them
@@ -145,6 +147,263 @@ export function emptySymbol(board) {
   return ' ';
 }
 
+// --- part of the board
+//
+// A large board can be looked at 8 by 8 squares at a time. What is in view is
+// a smaller `viewBox`, so a pointer still says which square it is on, and the
+// rest is clipped, so nothing out of view can be pressed.
+
+/** How many squares of a board are in view, either way, when it is zoomed. */
+export const ZOOMED = 8;
+
+/** Whether a board is large enough to be zoomed in on. */
+export const isLarge = (board) => board.size_x > ZOOMED || board.size_y > ZOOMED;
+
+/** The part of a board around a square: its top left square, on the board, and
+    how many squares it is the longer way of it. */
+export function partAround(board, x, y, size = ZOOMED) {
+  const { wide, high } = squaresOf(board, size);
+  return withinBoard(board, x - wide / 2, y - high / 2, size);
+}
+
+function withinBoard(board, x, y, size) {
+  const { wide, high } = squaresOf(board, size);
+  const held = (at_, most) => Math.min(Math.max(at_, 0), Math.max(most, 0));
+  return { x: held(x, board.size_x - wide), y: held(y, board.size_y - high),
+           size };
+}
+
+/** The size of a part that is the whole board. */
+export const wholeOf = (board) => Math.max(board.size_x, board.size_y);
+
+/** How many squares a part is either way: as many as its size the longer way
+    of the board and in proportion the other, so that it has the board's shape
+    and takes the same room on the page. */
+export function squaresOf(board, size) {
+  const some = size / wholeOf(board);
+  return { wide: board.size_x * some, high: board.size_y * some };
+}
+
+/** A part that settles on whole squares, or null if it is the whole board. */
+export function wholeSquares(board, part) {
+  const size = Math.round(part.size);
+  return size >= wholeOf(board) ? null
+    : withinBoard(board, Math.round(part.x), Math.round(part.y), size);
+}
+
+/** Bring part of a board that is drawn into view, and clip it to that. */
+export function showPart(root, board, { x, y, size }) {
+  const [left, top] = [x * SQUARE, y * SQUARE];
+  const { wide, high } = squaresOf(board, size);
+  const [width, height] = [wide * SQUARE, high * SQUARE];
+  if (!root.querySelector('.part')) clipToPart(root);
+  root.setAttribute('viewBox',
+                    `${left} ${top} ${width + PAD * 2} ${height + PAD * 2}`);
+  const clip = root.querySelector('.part rect');
+  clip.setAttribute('x', left + PAD);
+  clip.setAttribute('y', top + PAD);
+  clip.setAttribute('width', width);
+  clip.setAttribute('height', height);
+}
+
+function clipToPart(root) {
+  const clip = svg('clipPath', { id: 'part-in-view', class: 'part' });
+  clip.append(svg('rect', {}));
+  const all = svg('g', { 'clip-path': 'url(#part-in-view)' });
+  all.append(...root.childNodes);
+  root.append(clip, all);
+}
+
+// --- zooming with two fingers
+
+// where each finger that came down on a board is, by its pointer
+const fingers = new Map();
+
+/** Know where a finger is until it is lifted. Heard on the window and before
+    anything else, whatever becomes of the board it came down on. */
+function followFinger(event) {
+  const id = event.pointerId;
+  fingers.set(id, { x: event.clientX, y: event.clientY, target: event.target });
+  const follow = (to) => {
+    // a cancel said by `letGoOf` is no finger lifted
+    if (to.pointerId !== id || !to.isTrusted) return;
+    if (to.type === 'pointermove') {
+      Object.assign(fingers.get(id), { x: to.clientX, y: to.clientY });
+      return;
+    }
+    fingers.delete(id);
+    for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+      window.removeEventListener(type, follow, { capture: true });
+    }
+  };
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(type, follow, { capture: true });
+  }
+}
+
+/** End what one finger had begun, a unit picked up or a board dragged, as if
+    it had been called away: a second finger says it meant neither. */
+function letGoOf(id, { target }) {
+  (target.isConnected ? target : window).dispatchEvent(
+    new PointerEvent('pointercancel', { pointerId: id, pointerType: 'touch',
+                                        bubbles: true }));
+}
+
+/** How far apart two fingers are, and the middle between them. */
+function spread([one, other]) {
+  return { apart: Math.max(Math.hypot(one.x - other.x, one.y - other.y), 1),
+           x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 };
+}
+
+/**
+ * Let two fingers zoom in and out and move the board at once, from the whole
+ * of it to ZOOMED squares. What is between them stays between them.
+ */
+function zoomByPinch(root, board, settings) {
+  root.addEventListener('touchmove', (event) => {
+    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  root.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    followFinger(event);
+    if (fingers.size < 2) return;
+    event.stopImmediatePropagation();
+    if (fingers.size > 2) return;
+
+    // where the board is on the glass, which a change of part leaves alone
+    const view = root.viewBox.baseVal;
+    const { a: scale, e: right, f: down } = root.getScreenCTM();
+    const [left, top] = [right + scale * view.x, down + scale * view.y];
+    const glass = scale * view.width;
+    const size = (Math.max(view.width, view.height) - PAD * 2) / SQUARE;
+    const ids = [...fingers.keys()];
+    const began = spread([...fingers.values()]);
+    const held = { x: ((began.x - right) / scale - PAD) / SQUARE,
+                   y: ((began.y - down) / scale - PAD) / SQUARE };
+    letGoOf(ids[0], fingers.get(ids[0]));
+
+    const move = (to) => {
+      if (!ids.includes(to.pointerId)) return;
+      const now = spread(ids.map((id) => fingers.get(id)));
+      const shown = Math.min(Math.max((size * began.apart) / now.apart, ZOOMED),
+                             wholeOf(board));
+      const by = glass / (squaresOf(board, shown).wide * SQUARE + PAD * 2);
+      settings.onPinch(withinBoard(
+        board, held.x - ((now.x - left) / by - PAD) / SQUARE,
+        held.y - ((now.y - top) / by - PAD) / SQUARE, shown), false);
+    };
+    const end = (to) => {
+      if (!ids.includes(to.pointerId) || !to.isTrusted) return;
+      window.removeEventListener('pointermove', move, { capture: true });
+      window.removeEventListener('pointerup', end, { capture: true });
+      window.removeEventListener('pointercancel', end, { capture: true });
+      swallowClick();
+      settings.onPinch(null, true);
+    };
+    window.addEventListener('pointermove', move, { capture: true });
+    window.addEventListener('pointerup', end, { capture: true });
+    window.addEventListener('pointercancel', end, { capture: true });
+  }, { capture: true });
+}
+
+/**
+ * Let the part in view follow a drag. Heard on the window, and told to the
+ * screen rather than written here: a fight being shown draws the board anew
+ * every turn, with a finger still down on the one before.
+ */
+function makePannable(root, board, settings) {
+  // the browser is not to make a flick of it, which would be stopped by the
+  // next tap and take that tap for itself
+  root.addEventListener('touchmove', (event) => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+  root.addEventListener('pointerdown', (event) => {
+    if (event.button || !event.isPrimary) return;
+    const from = settings.zoom;
+    const glass = [event.clientX, event.clientY];
+    const { a: scale } = root.getScreenCTM();
+    let moved = false;
+    const move = (to) => {
+      if (to.pointerId !== event.pointerId) return;
+      const [dx, dy] = [to.clientX - glass[0], to.clientY - glass[1]];
+      if (!moved && Math.hypot(dx, dy)
+        < (DRAG_THRESHOLD[to.pointerType] || DRAG_THRESHOLD.other)) return;
+      moved = true;
+      settings.onPan(withinBoard(board, from.x - dx / scale / SQUARE,
+                                 from.y - dy / scale / SQUARE, from.size),
+                     false);
+    };
+    const end = (to) => {
+      if (to.pointerId !== event.pointerId) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!moved) return;
+      if (to.type === 'pointerup') swallowClick();
+      settings.onPan(null, true);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+}
+
+/** Show the part of the board a press would zoom in on, and choose it. No
+    press means anything else while this is being chosen. */
+function aimAt(root, board, settings) {
+  const side = ZOOMED * SQUARE;
+  const frame = svg('rect', { class: 'aim', width: side, height: side });
+  const show = ({ x, y }) => {
+    frame.setAttribute('x', PAD + x * SQUARE);
+    frame.setAttribute('y', PAD + y * SQUARE);
+  };
+  const partAt = (event) => {
+    const here = at(root, event);
+    return partAround(board, Math.floor((here.x - PAD) / SQUARE),
+                      Math.floor((here.y - PAD) / SQUARE));
+  };
+  show(settings.aim);
+  root.append(frame);
+  const follow = (event) => {
+    event.stopPropagation();
+    const part = partAt(event);
+    show(part);
+    settings.onAim(part, false);
+  };
+  root.addEventListener('pointerdown', follow, { capture: true });
+  root.addEventListener('pointermove', follow, { capture: true });
+  root.addEventListener('pointerup', (event) => {
+    event.stopPropagation();
+    swallowClick();
+    settings.onAim(partAt(event), true);
+  }, { capture: true });
+}
+
+/**
+ * The whole board in small, with a mark for each unit and a frame around the
+ * part in view. `onPress` is told the square that was pressed.
+ */
+export function renderSmallMap(board, units, zoom, mine, onPress) {
+  const { wide, high } = squaresOf(board, zoom.size);
+  const root = svg('svg', { class: 'small-map', 'aria-hidden': 'true',
+                            viewBox: `0 0 ${board.size_x} ${board.size_y}` });
+  root.append(svg('rect', { class: 'ground', width: board.size_x,
+                            height: board.size_y }));
+  for (const unit of units) {
+    if (unit.x === null || unit.y === null) continue;
+    root.append(svg('rect', { class: unit.player === mine ? 'mine' : 'theirs',
+                              x: unit.x - 0.25, y: unit.y - 0.25,
+                              width: 1.5, height: 1.5 }));
+  }
+  root.append(svg('rect', { class: 'part-shown', x: zoom.x, y: zoom.y,
+                            width: wide, height: high }));
+  root.addEventListener('click', (event) => {
+    const here = at(root, event);
+    onPress(Math.floor(here.x), Math.floor(here.y));
+  });
+  return root;
+}
+
 /**
  * Draw a board.
  *
@@ -154,7 +413,9 @@ export function emptySymbol(board) {
  * drawn over the squares: unknown squares and remembered enemies, from the
  * record's map. For a turn of a record, `record` is anything that stands for
  * which record it is, `began` when the turn was shown, and `arrival` how long
- * its units take to come.
+ * its units take to come. `zoom` is the part in view, its top left square and
+ * its size, where it is not the whole, and `aim` the part a press would show.
+ * `onPinch` is told the part two fingers bring into view, and when they let go.
  */
 export function renderBoard(board, units, options) {
   const settings = options || {};
@@ -171,7 +432,10 @@ export function renderBoard(board, units, options) {
     class: 'board' + (settings.watching ? ' watching' : '')
       + (settings.known ? ' known' : '')
       // what was fought is marked once the units are there
-      + (slide ? ' arriving' : ''),
+      + (slide ? ' arriving' : '')
+      + (settings.zoom ? ' zoomed' : '') + (settings.aim ? ' aiming' : '')
+      + (settings.onFinger ? ' choosing' : '')
+      + (settings.onPinch ? ' pinching' : ''),
     viewBox: `0 0 ${width} ${height}`,
     width,
     height,
@@ -241,6 +505,8 @@ export function renderBoard(board, units, options) {
     for (const [x, y, turn, attack, health] of known.enemies || []) {
       // on the turn it is fought over, what the fight did is drawn there
       if (marks.has(`${x},${y}`)) continue;
+      // and an enemy in sight is drawn itself, and is no memory yet
+      if (units.some((unit) => unit.x === x && unit.y === y)) continue;
       const group = svg('g', {
         class: 'remembered-enemy',
         transform: `translate(${PAD + x * SQUARE}, ${PAD + y * SQUARE})`,
@@ -351,7 +617,7 @@ export function renderBoard(board, units, options) {
     // screen's to decide, exactly as `onUnit` is. Offered only where the
     // screen offers it, which is the deploy board and nowhere else
     if (settings.onDrop && own) {
-      makeDraggable(root, group, unit, settings);
+      makeDraggable(root, board, group, unit, settings);
     }
     // what a person gets for hovering: everything the unit is, and how to
     // read more of it
@@ -381,6 +647,14 @@ export function renderBoard(board, units, options) {
       height: SQUARE,
     }));
   }
+  // heard first: a second finger is the start of a pinch and of nothing else
+  if (settings.onPinch) zoomByPinch(root, board, settings);
+  if (settings.onFinger) chooseByFinger(root, board, units, settings);
+  if (settings.zoom) {
+    showPart(root, board, settings.zoom);
+    if (settings.onPan) makePannable(root, board, settings);
+  }
+  if (settings.aim) aimAt(root, board, settings);
   // once it is on the page, and before it is painted
   if (slide) queueMicrotask(() => setSliding(root, slide));
   return root;
@@ -532,7 +806,7 @@ function drawFight(mark, held) {
  * through the screen, the contract and a redraw like every other action, so
  * what is finally drawn still comes from the server.
  */
-function makeDraggable(root, group, unit, settings) {
+function makeDraggable(root, board, group, unit, settings) {
   group.classList.add('draggable');
   const home = `translate(${PAD + unit.x * SQUARE}, ${PAD + unit.y * SQUARE})`;
   let gesture = null;
@@ -541,7 +815,8 @@ function makeDraggable(root, group, unit, settings) {
     // the primary button only: a right-click is a menu, not a move
     if (event.button) return;
     event.stopPropagation();
-    gesture = { id: event.pointerId, from: at(root, event), moved: false };
+    gesture = { id: event.pointerId, from: at(root, event), moved: false,
+                glass: [event.clientX, event.clientY] };
     group.setPointerCapture(event.pointerId);
   });
 
@@ -550,7 +825,9 @@ function makeDraggable(root, group, unit, settings) {
     const here = at(root, event);
     const dx = here.x - gesture.from.x;
     const dy = here.y - gesture.from.y;
-    if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    const [x, y] = gesture.glass;
+    if (!gesture.moved && Math.hypot(event.clientX - x, event.clientY - y)
+      < (DRAG_THRESHOLD[event.pointerType] || DRAG_THRESHOLD.other)) return;
     if (!gesture.moved) play('lift');
     gesture.moved = true;
     group.classList.add('dragging');
@@ -577,6 +854,11 @@ function makeDraggable(root, group, unit, settings) {
     }, { capture: true, once: true });
     const x = Math.floor((here.x - PAD) / SQUARE);
     const y = Math.floor((here.y - PAD) / SQUARE);
+    // what is out of view is not where anybody means to put it
+    const { zoom } = settings;
+    const part = zoom && squaresOf(board, zoom.size);
+    if (zoom && (x + 1 <= zoom.x || y + 1 <= zoom.y
+      || x >= zoom.x + part.wide || y >= zoom.y + part.high)) return;
     settings.onDrop(unit, x, y);
   };
   group.addEventListener('pointerup', drop);
@@ -586,6 +868,85 @@ function makeDraggable(root, group, unit, settings) {
     group.classList.remove('dragging');
     group.setAttribute('transform', home);
   });
+}
+
+// --- choosing a square with a finger
+//
+// A square can be half as wide as the finger on it, so the square under the
+// finger is marked and named while it is down, and the choice is made where
+// it is lifted. A unit that is dragged is dropped by `makeDraggable`, and is
+// only followed here.
+
+/** Mark the square under a finger, and choose the one it is lifted from. */
+function chooseByFinger(root, board, units, settings) {
+  let finger = null;
+  const squareAt = (event) => {
+    const here = at(root, event);
+    const x = Math.floor((here.x - PAD) / SQUARE);
+    const y = Math.floor((here.y - PAD) / SQUARE);
+    return x >= 0 && y >= 0 && x < board.size_x && y < board.size_y
+      ? { x, y } : null;
+  };
+  const show = (square) => {
+    finger.mark.remove();
+    if (square) {
+      finger.mark.setAttribute('x', PAD + square.x * SQUARE);
+      finger.mark.setAttribute('y', PAD + square.y * SQUARE);
+      root.append(finger.mark);
+    }
+    settings.onFinger(square);
+  };
+  const end = () => {
+    show(null);
+    finger = null;
+  };
+  // on the way down, since a unit lets no press on it come back up
+  root.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || finger) return;
+    const from = squareAt(event);
+    finger = { id: event.pointerId, from,
+               mark: svg('rect', { class: 'under-finger',
+                                   width: SQUARE, height: SQUARE }) };
+    show(from);
+  }, { capture: true });
+  root.addEventListener('pointermove', (event) => {
+    if (finger && event.pointerId === finger.id) show(squareAt(event));
+  }, { capture: true });
+  root.addEventListener('pointercancel', (event) => {
+    if (finger && event.pointerId === finger.id) end();
+  }, { capture: true });
+  root.addEventListener('pointerup', (event) => {
+    if (!finger || event.pointerId !== finger.id) return;
+    const { from } = finger;
+    const to = squareAt(event);
+    end();
+    swallowClick();
+    if (root.querySelector('.unit.dragging')) return;
+    // a press on a unit that did not become a drag is a press on the unit,
+    // however little the finger wandered off it
+    const own = from && unitAt(units, from.x, from.y);
+    const chosen = to && own && own.player === settings.mine ? from : to;
+    if (!chosen || (isOutOfPlay(settings, chosen.y) && !settings.everySquare
+      && !unitAt(units, chosen.x, chosen.y))) return;
+    settings.onSquare(chosen.x, chosen.y, event);
+  }, { capture: true });
+}
+
+/** Let the click a browser makes of the tap just ended choose nothing more.
+    The board may be drawn anew before it comes, so it is heard for above. */
+function swallowClick() {
+  const swallow = (event) => {
+    done();
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  const done = () => {
+    window.removeEventListener('click', swallow, { capture: true });
+    window.removeEventListener('pointerdown', done, { capture: true });
+  };
+  window.addEventListener('click', swallow, { capture: true });
+  window.addEventListener('pointerdown', done, { capture: true });
+  window.setTimeout(done, 400);
 }
 
 /**
@@ -638,7 +999,7 @@ function describeKnowledge(knowledge, known, x, y) {
       ([vx, vy]) => vx === x && vy === y);
     // where the army is to be placed is known, and nobody has stood there
     if (turn === undefined) return '';
-    return `. Known empty, last stood on by this army on turn ${turn}`;
+    return `. Known empty, last stood on or seen by this army on turn ${turn}`;
   }
   return '';
 }

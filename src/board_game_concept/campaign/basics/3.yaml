@@ -11,14 +11,14 @@ lesson: >-
   turns before the next. So the first unit to reach it is lost, and the ones
   just behind it are safe to strike. Your Pawn gets there first, with your
   flag. Send another ahead of it, or give the flag to one that comes later.
-targets: {turns: 11, ticks: 2400}
+targets: {turns: 19, ticks: 4900}
 new: {type: Line, rules: hunter}
 opponent:
   name: The Heavy Hand
   doctrine: a Keep carrying the flag, asleep until struck, whose one blow destroys any unit and takes five turns to save for again
   rebuild: true
   types:
-    - {name: Keep, symbol: K, attack: 10, health: 6, energy: 10, compute: 8, program: programs/warden.c}
+    - {name: Keep, symbol: K, attack: 10, health: 4, energy: 10, compute: 8, program: programs/warden.c}
   units:
     - [Keep, keep1, 3, 0]
   flag: keep1

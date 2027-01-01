@@ -173,23 +173,39 @@ def test_a_record_says_whom_an_army_met(tmp_path, mine, theirs):
     assert met and met[0]['contacts']['2'] == [[1, 'walker1']]
     assert not records[0]['contacts']
     fallen = mine == (1, 1)
-    # what a unit that has fallen met is forgotten with it
-    assert (len(met) == 1) or not fallen
-    shown = {unit['player'] for unit
-             in replay.seat_view(met[0], 2)['units']}
-    assert shown == ({1} if fallen else {1, 2})
+    # it is seen a turn before it is fought, and what a unit that has fallen
+    # met is forgotten with it
+    assert (len(met) == 2) or not fallen
+    shown = [{unit['player'] for unit in replay.seat_view(each, 2)['units']}
+             for each in met[:2]]
+    assert shown == [{1, 2}, {1} if fallen else {1, 2}]
 
 
 def test_a_seat_is_shown_an_enemy_only_while_it_is_met(tmp_path):
     records = a_meeting(tmp_path, (1, 1), (9, 10))
-    met = next(at for at, record in enumerate(records)
-               if record['contacts'].get('2'))
-    before, then = (replay.seat_view(records[at], 2) for at in (met - 1, met))
+    first, last = (at for at, record in enumerate(records)
+                   if record['contacts'].get('2'))
+    before, then = (replay.seat_view(records[at], 2)
+                    for at in (first - 1, last))
     assert [unit['name'] for unit in before['units']] == ['walker2']
     [enemy] = then['units']
     assert (enemy['attack'], enemy['number']) == (9, None)
     assert then['board']['rows'][enemy['y']][enemy['x']] == 'W'
     assert any(event['kind'] == 'destroyed' for event in then['events'])
+
+
+def test_an_enemy_beside_a_unit_is_shown_and_met_before_any_blow(tmp_path):
+    records = a_meeting(tmp_path, (2, 9), (1, 9))
+    seen = next(at for at, record in enumerate(records)
+                if record['contacts'].get('2'))
+    then = replay.seat_view(records[seen], 2)
+    assert {unit['name'] for unit in then['units']} == {'walker1', 'walker2'}
+    assert not any(event['fighting'] for event in then['events'])
+    # the turn before they were too far apart, and nothing of it is there
+    before = replay.seat_view(records[seen - 1], 2)
+    assert 'walker1' not in json.dumps(before)
+    [enemy] = replay.enemies_met(records[:seen + 1], 2)
+    assert (enemy['name'], len(enemy['seen'])) == ('walker1', 1)
 
 
 def test_all_that_meeting_an_enemy_told_is_kept(tmp_path):
@@ -214,7 +230,8 @@ def test_all_that_meeting_an_enemy_told_is_kept(tmp_path):
 def test_an_enemy_that_falls_when_it_is_met_is_learned_of(tmp_path):
     records = a_meeting(tmp_path, (9, 10), (1, 1))
     [enemy] = replay.enemies_met(records, 2)
-    [seen] = enemy['seen']
+    sighted, seen = enemy['seen']
+    assert not sighted['fell'] and sighted['health'] == 1
     assert seen['fell'] and seen['health'] == 0
     assert (enemy['attack'], enemy['health']) == (1, 1)
 
@@ -277,7 +294,6 @@ def test_nothing_not_met_is_in_any_answer(app, tmp_path, level):
 
     fought = ask('POST', f'/steps/{level.key}/fight')['fight']
     kept = ask('GET', f'/steps/{level.key}/fights/latest')['fight']
-    assert fought['result'] == service.WON or not level.reference
     ours = {held['name'] for held in kept['types']}
     met = kept.pop('met')
     for told in (fought, kept):

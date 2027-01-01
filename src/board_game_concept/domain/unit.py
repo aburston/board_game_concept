@@ -180,6 +180,8 @@ class UnitType:
         # strikes for what its type strikes
         self.flag = False
         self.seen_by = []
+        # every enemy that ended the turn with this unit in sight, fought or not
+        self.sighted_by = []
         self.player = None
         # square this unit vacated during the current turn's preCommit phase,
         # so that an undecided contest can send it back where it came from

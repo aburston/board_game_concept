@@ -168,7 +168,7 @@ def test_every_order_is_told_with_its_level():
     assert [(re.sub(r'\*[^*]+\*', '{}', said), int(level))
             for said, level, _ in told] == [
         (order.words, order.step - rules_of.LAST_STEP) for order in orders]
-    assert '1 to 8' in guide() and rules_of.ROW == (1, 8)
+    assert '1 to 16' in guide() and rules_of.ROW == (1, 16)
 
 
 def test_the_limits_of_command_are_the_modules():

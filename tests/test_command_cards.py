@@ -62,8 +62,8 @@ def test_a_command_card_reads_as_a_sentence(made, said):
     ({'when': ALWAYS, 'do': {'id': 'order', 'value': 'flag'}},
      'needs a squad'),
     (order('Lance', 'dance'), 'an order is one of'),
-    (order('Lance', 'line'), 'number from 1 to 8'),
-    (order('Lance', 'line', 9), 'number from 1 to 8'),
+    (order('Lance', 'line'), 'number from 1 to 16'),
+    (order('Lance', 'line', 17), 'number from 1 to 16'),
     (order('Lance', 'hold', 3), 'names no place'),
     ({'when': ALWAYS, 'do': {'id': 'hold', 'squad': 'Lance'}},
      'is about no squad'),
@@ -352,7 +352,8 @@ def test_a_later_card_reads_as_a_sentence(made, said):
     assert rules_of.sentence(rules_of.normalise([made])[0]) == said
 
 
-@pytest.mark.parametrize('place', [None, 3, [3], [3, 11], [0, 3], [1, 2, 3]])
+@pytest.mark.parametrize('place', [None, 3, [3], [3, 17], [17, 3], [0, 3],
+                                   [1, 2, 3]])
 def test_a_square_is_a_column_and_a_row(place):
     with pytest.raises(RuleError, match='a column and a row, each from 1'):
         rules_of.normalise([order('Lance', 'goto', place)])
@@ -360,12 +361,44 @@ def test_a_square_is_a_column_and_a_row(place):
 
 @pytest.mark.parametrize('inbox, at, orders', [
     # column 1 is the leftmost, and row 2 the second from my own edge
-    ([told('goto', 16 + 2)], (3, 5), WEST),
-    ([told('goto', 16 + 2)], (1, 6), 'hold'),
+    ([told('goto', rules_of.ACROSS + 2)], (3, 5), WEST),
+    ([told('goto', rules_of.ACROSS + 2)], (1, 6), 'hold'),
     ([told('back', 1)], (3, 4), SOUTH), ([told('back', 1)], (3, 6), 'hold'),
     ([told('meet')], (3, 6), None)])
 def test_a_later_order_is_carried_out(inbox, at, orders):
     assert think([OBEY], inbox, at).order == orders
+
+
+def test_an_order_can_name_any_square_of_the_board():
+    for column, row in ((16, 16), (1, 16), (16, 1), (9, 15)):
+        [made] = rules_of.normalise([order('Lance', 'goto', [column, row])])
+        assert made['do']['place'] == [column, row]
+        source = rules_of.generate(DESIGN, [made], LANCE).source
+        place = column * rules_of.ACROSS + row
+        assert str(place) in source
+        assert rules_of.message(told('goto', place), {'Lance': 1}) == (
+            'Lance', 'goto', [column, row])
+    with pytest.raises(RuleError, match='from 1 to 16'):
+        rules_of.normalise([order('Lance', 'line', 17)])
+
+
+@pytest.mark.parametrize('seat, start, corner', [
+    (1, (12, 1), (15, 15)), (2, (12, 14), (15, 0))])
+def test_the_far_corner_is_walked_to_from_either_seat(seat, start, corner):
+    """Column 16, row 16: the last column of the enemy's own edge."""
+    lance = UnitType('Lance', '!', 5, 8, 100, 10, rules_of.generate(
+        DESIGN, [OBEY, HOLD], LANCE).source)
+    board = Board(16, 16)
+    players = {number: Player(number) for number in (1, 2)}
+    board.add(players[seat], *start, 'lance1', lance)
+    other = UnitType('Post', 'P', 0, 8, 0)
+    board.add(players[3 - seat], 0, 15 if seat == 1 else 0, 'post1', other)
+    board.settle()
+    [walker] = board.getUnitByName('lance1')
+    walker.inbox.append(told('goto', 16 * rules_of.ACROSS + 16))
+    for _turn in range(40):
+        board.commit()
+    assert abs(walker.x - corner[0]) + abs(walker.y - corner[1]) <= 1
 
 
 def report(number, inplace=False):

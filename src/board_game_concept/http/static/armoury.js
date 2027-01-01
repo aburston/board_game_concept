@@ -16,6 +16,7 @@ import { state, set, say, refuse, go, load, loadSeat, element, button,
          field, link, linkButton, submit } from './app.js';
 import { play as playSound } from './sound.js';
 import { renderBoard } from './board.js';
+import { zoomable, zoomOut } from './zooming.js';
 import { budgetBlock, budgetBlocks, namedSprite, statisticKey,
          statisticRows } from './blocks.js';
 import { renderCodeEditor, renderCostTable, renderMachineCode }
@@ -339,8 +340,8 @@ function renderAdminSetup(game) {
     });
     return made;
   };
-  const x = bindSize('Width (2–10)', 'x', game.board ? game.board.size_x : '');
-  const y = bindSize('Height (2–10)', 'y', game.board ? game.board.size_y : '');
+  const x = bindSize('Width (2–16)', 'x', game.board ? game.board.size_x : '');
+  const y = bindSize('Height (2–16)', 'y', game.board ? game.board.size_y : '');
   if (game.board) {
     card.append(element('p', { class: 'muted small' },
       `Sized ${game.board.size_x}×${game.board.size_y}. `
@@ -914,6 +915,7 @@ function renderDeploy(game) {
   card.append(renderBoard(game.board, game.units, {
     mine: game.number,
     placeable,
+    ...zoomable(game, game.board),
     onUnit: takeBack,
     onDrop: replace,
     onSquare: async (x, y) => {
@@ -939,7 +941,7 @@ function renderDeploy(game) {
         refuse(error);
       }
     },
-  }));
+  }), ...zoomOut(game));
   return card;
 }
 

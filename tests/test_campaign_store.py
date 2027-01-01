@@ -28,7 +28,7 @@ DOCUMENT = {
                'rules': [{'when': {'id': 'always'},
                           'do': {'id': 'sleep', 'value': 3}}]}],
     'formations': {'1': {'units': [{'type': 'Runner', 'name': 'runner1',
-                                    'x': 3, 'y': 7}], 'flag': 'runner1'}},
+                                    'x': 7, 'y': 15}], 'flag': 'runner1'}},
     'steps': {'1': {'fought': 2, 'won': 1,
                     'best': {'points': 17, 'turns': 10, 'ticks': 579}}},
 }

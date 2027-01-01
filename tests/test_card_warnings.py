@@ -73,7 +73,7 @@ def test_a_card_below_one_that_always_comes_first(listed, found):
 # -------------------------------------------------- reports, and who obeys
 
 ASKS = [order('Lance', 'flag', when=formed_up('Lance')),
-        order('Lance', 'line', 8), HOLD]
+        order('Lance', 'line', 16), HOLD]
 COUNTS = [order('Lance', 'back', when=fewer('Lance', 2)),
           order('Lance', 'flag'), HOLD]
 
@@ -196,8 +196,8 @@ def _sixth(tmp_path, request):
     campaign.add_type(dict(POST, compute=10), ASKS)
     campaign.add_type(LANCE, SOLDIER)
     campaign.arrange('command-6', [
-        {'type': 'Post', 'x': 3, 'y': 7}] + [
-        {'type': 'Lance', 'x': x, 'y': 4} for x in (0, 1, 6, 7)], 'post1')
+        {'type': 'Post', 'x': 7, 'y': 15}] + [
+        {'type': 'Lance', 'x': x, 'y': 12} for x in (4, 5, 10, 11)], 'post1')
     return campaign
 
 
@@ -232,11 +232,11 @@ def test_a_warning_follows_the_formation_and_what_is_checked(sixth):
     assert sixth.check_rules(held, ASKS, 'command-6')['warnings'] == [
         {'rule': 0, 'kind': UNHEARD, 'above': None}]
     # with nobody of the squad here, that is what is to be said
-    sixth.arrange('command-6', [{'type': 'Post', 'x': 3, 'y': 7}], 'post1')
+    sixth.arrange('command-6', [{'type': 'Post', 'x': 7, 'y': 15}], 'post1')
     assert of(sixth, 'Post') == []
     # a type with no compute has no cards, and carries out nothing
-    sixth.arrange('command-6', [{'type': 'Post', 'x': 3, 'y': 7},
-                                {'type': 'Lance', 'x': 3, 'y': 6}], 'post1')
+    sixth.arrange('command-6', [{'type': 'Post', 'x': 7, 'y': 15},
+                                {'type': 'Lance', 'x': 7, 'y': 14}], 'post1')
     sixth.change_type('Lance', {'compute': 0}, [])
     assert of(sixth, 'Post') == [(1, UNHEARD), (2, IGNORED)]
 

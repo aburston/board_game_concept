@@ -9,7 +9,7 @@ lesson: >-
   more. contact().x is 0 or more when a unit fought last turn. A carrier can call
   for help that way. Listening costs every unit ticks on every turn, so count
   what it wins you.
-targets: {ticks: 2500}
+targets: {ticks: 4700}
 solution:
   types:
     - {name: Bastion, symbol: B, attack: 4, health: 10, energy: 10, compute: 1, program: programs/sleep.c}

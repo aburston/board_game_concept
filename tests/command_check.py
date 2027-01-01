@@ -70,10 +70,11 @@ def scattered(setup, seed):
              if unit['type'] in leaders}
     rows = [service._depth_row(service.PLAYER_SEAT, depth)
             for depth in (1, 2, 3)]
-    wide = service.SIZE_X
-    columns = sorted(
-        list(range(wide)) * (len(led) // wide)
-        + chosen.sample(range(wide), len(led) % wide))
+    # the eight columns an army opens in
+    wide = [service.FIRST_COLUMN + x
+            for x in range(service.SIZE_X - 2 * service.FIRST_COLUMN)]
+    columns = sorted(wide * (len(led) // len(wide))
+                     + chosen.sample(wide, len(led) % len(wide)))
     for column, unit in zip(columns, led):
         square = chosen.choice([(column, row) for row in rows
                                 if (column, row) not in taken])

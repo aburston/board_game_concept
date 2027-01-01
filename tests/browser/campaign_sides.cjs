@@ -97,18 +97,18 @@ walk(async (page, { base, username, password }) => {
   // --- placing another type without leaving the board
   const mine = page.locator('.board .unit.mine');
   await press('place/Type2');
-  await square(0, 7);
+  await square(4, 15);
   await until(async () => await mine.count() === 3, 'a third unit');
   await isUp('board', 'placing a unit,');
 
   // --- what a press asks for: a unit of one's own, and an enemy
-  await square(3, 7);
+  await square(7, 15);
   await page.locator('.line.picked').waitFor();
   await isUp('board', 'picking a unit up,');
-  await square(3, 6);
-  await until(() => page.locator('.unit.mine[data-x="3"][data-y="6"]').count(),
+  await square(7, 14);
+  await until(() => page.locator('.unit.mine[data-x="7"][data-y="14"]').count(),
               'it moved');
-  await square(3, 6);
+  await square(7, 14);
   await press('unit/back');
   await until(async () => await mine.count() === 2, 'it taken back');
   await press('reset');
@@ -122,8 +122,8 @@ walk(async (page, { base, username, password }) => {
                 'one taken back');
   }
   await press('place/Type0');
-  await square(0, 5);
-  await until(() => page.locator('.unit.mine[data-x="0"][data-y="5"]').count(),
+  await square(4, 13);
+  await until(() => page.locator('.unit.mine[data-x="4"][data-y="13"]').count(),
               'one of the first type placed');
   if (!(await control('fight').isEnabled())) {
     await mine.first().click();

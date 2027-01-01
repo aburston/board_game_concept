@@ -16,7 +16,7 @@ lesson: >-
   faces the enemy's edge, and every step has a twin that goes even onto
   one of your own.
 budget: 75
-targets: {points: 67, turns: 23, ticks: 2800}
+targets: {points: 67, turns: 33, ticks: 4700}
 types: 3
 unlocks: [to_enemy_flag, force_to_enemy_flag, left, force_left, right, force_right,
           no_enemy_flag]

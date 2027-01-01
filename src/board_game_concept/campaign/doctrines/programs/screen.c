@@ -2,8 +2,8 @@
 
 /* screen: walk to the frontier row in the column in front of the Keeps on
  * my side of the board, round my own units, and stand there. Written for
- * the default board, where the frontier rows are 3 and 4 and the Keeps
- * stand in columns 3 and 4; I strike nothing, so a step is all I need to
+ * the default board, where the frontier rows are 7 and 8 and the Keeps
+ * stand in columns 7 and 8; I strike nothing, so a step is all I need to
  * afford. */
 
 #define NEED 1
@@ -17,13 +17,13 @@ _Noreturn void step(int direction) { move(direction); halt(); }
 /* stand where I am, as an order, so that the trace says so */
 _Noreturn void stay(void) { hold(); halt(); }
 
-/* the column in front of the Keeps on my side: 3 from the left half of
- * the board, 4 from the right */
-int goal_x(void) { return pos().x < 4 ? 3 : 4; }
+/* the column in front of the Keeps on my side: 7 from the left half of
+ * the board, 8 from the right */
+int goal_x(void) { return pos().x < 8 ? 7 : 8; }
 
-/* the frontier row on my side: 3 for the north half, 4 for the south, read
+/* the frontier row on my side: 7 for the north half, 8 for the south, read
  * off where my flag stands */
-int goal_y(void) { return my_flag().y < 4 ? 3 : 4; }
+int goal_y(void) { return my_flag().y < 8 ? 7 : 8; }
 
 /* is one of mine on the square? */
 bool mine(int x, int y) { return map(x, y).kind == FRIEND; }

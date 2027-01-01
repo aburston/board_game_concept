@@ -125,7 +125,7 @@ def test_one_accounts_campaign_is_not_anothers(tmp_path):
 def test_a_campaign_is_as_it_was_left_under_a_new_store(tmp_path, backend):
     first = a_campaign(tmp_path, backend)
     first.add_type(RUNNER, FORWARD)
-    first.place('1', 'Runner', 5, 6)
+    first.place('1', 'Runner', 9, 14)
     again = a_campaign(tmp_path, backend)
     assert again.army() == first.army()
     assert again.formation('1') == first.formation('1')
@@ -149,7 +149,7 @@ def test_an_illegal_design_is_refused_as_any_setup_refuses_it(
         campaign, design, tmp_path):
     """The same sentence a multiplayer seat is given for the same design."""
     harness = GameHarness(tmp_path / 'multiplayer')
-    harness.create(8, 8, [1, 2])
+    harness.create(16, 16, [1, 2])
     with pytest.raises(GameError) as multiplayer:
         games.define_type(harness.session(1), AddType(**design))
     with pytest.raises(GameError) as refused:
@@ -160,7 +160,7 @@ def test_an_illegal_design_is_refused_as_any_setup_refuses_it(
 
 def test_a_design_any_setup_accepts_is_accepted(campaign, tmp_path):
     harness = GameHarness(tmp_path / 'multiplayer')
-    harness.create(8, 8, [1, 2])
+    harness.create(16, 16, [1, 2])
     games.define_type(harness.session(1), AddType(**WALL))
     assert campaign.add_type(WALL)['cost'] == 10
 
@@ -277,9 +277,9 @@ def test_removing_a_type_takes_its_units_out_of_every_formation(campaign):
     having_won(campaign, 1)
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, FORWARD)
-    campaign.place('1', 'Runner', 0, 5)
-    campaign.place('2', 'Lance', 0, 4)
-    campaign.place('2', 'Runner', 1, 4)
+    campaign.place('1', 'Runner', 4, 13)
+    campaign.place('2', 'Lance', 4, 12)
+    campaign.place('2', 'Runner', 5, 12)
     assert campaign.formations_using('Runner') == ['1', '2']
     campaign.remove_type('Runner')
     assert [held['name'] for held in campaign.army()] == ['Lance']
@@ -294,8 +294,8 @@ def test_removing_the_flag_carriers_type_leaves_no_carrier(campaign):
     having_won(campaign, 1)
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, FORWARD)
-    campaign.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7},
-                           {'type': 'Lance', 'x': 0, 'y': 4}], 'runner1')
+    campaign.arrange('2', [{'type': 'Runner', 'x': 7, 'y': 15},
+                           {'type': 'Lance', 'x': 4, 'y': 12}], 'runner1')
     assert campaign.formation('2')['flag'] == 'runner1'
     campaign.remove_type('Runner')
     formation = campaign.formation('2')
@@ -325,7 +325,7 @@ def test_a_rule_list_is_priced_for_a_design(campaign):
 def test_the_first_formation_is_one_unit_carrying_the_flag(campaign):
     campaign.add_type(RUNNER, FORWARD)
     formation = campaign.formation('1')
-    assert squares(formation) == {'runner1': (3, 7)}
+    assert squares(formation) == {'runner1': (7, 15)}
     assert formation['flag'] == 'runner1'
     assert formation['arranged'] is False
     assert formation['cost'] == 17 and formation['budget'] == 20
@@ -347,7 +347,7 @@ def test_a_new_type_fills_in_the_next_steps_formation(campaign):
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, RESTING)
     formation = campaign.formation('2')
-    assert squares(formation) == {'runner1': (3, 7), 'lance1': (3, 6)}
+    assert squares(formation) == {'runner1': (7, 15), 'lance1': (7, 14)}
     assert formation['flag'] == 'runner1'
     assert formation['cost'] == 42 <= formation['budget'] == 45
     assert formation['refusal'] is None
@@ -360,12 +360,17 @@ def test_the_fill_goes_from_the_middle_of_the_front_rank_outward(campaign):
     formation = campaign.formation('2')
     pegs = [(unit['x'], unit['y']) for unit in formation['units']
             if unit['type'] == 'Peg']
-    assert pegs[:8] == [(3, 6), (4, 6), (2, 6), (5, 6),
-                        (1, 6), (6, 6), (0, 6), (7, 6)]
+    assert pegs[:8] == [(7, 14), (8, 14), (6, 14), (9, 14),
+                        (5, 14), (10, 14), (4, 14), (11, 14)]
     # the back rank next, with the flag carrier's square left alone
-    assert pegs[8:] == [(4, 7), (2, 7), (5, 7), (1, 7), (6, 7), (0, 7),
-                        (7, 7)]
-    assert formation['cost'] == 17 + 15
+    assert pegs[8:15] == [(8, 15), (6, 15), (9, 15), (5, 15), (10, 15),
+                          (4, 15), (11, 15)]
+    # then outside the middle eight columns, from the front rank again
+    assert pegs[15:] == [(3, 14), (12, 14), (2, 14), (13, 14), (1, 14),
+                         (14, 14), (0, 14), (15, 14), (3, 15), (12, 15),
+                         (2, 15), (13, 15), (1, 15), (14, 15), (0, 15),
+                         (15, 15)][:len(pegs) - 15]
+    assert formation['cost'] == 17 + len(pegs)
 
 
 def a_ladder(monkeypatch, budgets):
@@ -388,14 +393,15 @@ def test_the_proposal_at_step_five_is_built_up_from_the_steps_before(
     for name in 'ABCDE':
         campaign.add_type(dict(peg, name=name, symbol=name.lower()))
     one = campaign.formation('1')
-    assert squares(one) == {'a1': (3, 7)} and one['flag'] == 'a1'
+    assert squares(one) == {'a1': (7, 15)} and one['flag'] == 'a1'
     five = campaign.formation('5')
     # step one's unit, and the newest type alone filling every free square
-    # of the two ranks: fifteen squares at five points is 75 of 160
+    # of the two ranks as far as the budget goes: 31 squares at five points
+    # is 155 of 160, and five more for step one's
     assert five['types_used'] == ['A', 'E']
     assert five['flag'] == 'a1'
-    assert len(five['units']) == 16
-    assert five['cost'] == 80 and five['refusal'] is None
+    assert len(five['units']) == 32
+    assert five['cost'] == 160 and five['refusal'] is None
 
 
 def test_a_proposal_copies_what_the_step_before_was_left_as(
@@ -405,16 +411,16 @@ def test_a_proposal_copies_what_the_step_before_was_left_as(
     peg = dict(WALL, health=5)
     for name in 'ABCDE':
         campaign.add_type(dict(peg, name=name, symbol=name.lower()))
-    campaign.arrange('4', [{'type': 'A', 'x': 0, 'y': 4},
-                           {'type': 'B', 'x': 1, 'y': 4},
-                           {'type': 'C', 'x': 2, 'y': 4}], 'b1')
+    campaign.arrange('4', [{'type': 'A', 'x': 4, 'y': 12},
+                           {'type': 'B', 'x': 5, 'y': 12},
+                           {'type': 'C', 'x': 6, 'y': 12}], 'b1')
     five = campaign.formation('5')
     assert five['types_used'] == ['A', 'B', 'C', 'E']
     assert five['flag'] == 'b1'
     assert {name: square for name, square in squares(five).items()
             if not name.startswith('e')} == {
-                'a1': (0, 4), 'b1': (1, 4), 'c1': (2, 4)}
-    assert len(five['units']) == 3 + 16
+                'a1': (4, 12), 'b1': (5, 12), 'c1': (6, 12)}
+    assert len(five['units']) == 3 + 29      # 15 points, and 145 of 160
 
 
 def test_a_proposal_is_never_over_its_steps_budget_or_types(
@@ -424,8 +430,8 @@ def test_a_proposal_is_never_over_its_steps_budget_or_types(
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, FORWARD)
     campaign.add_type(dict(WALL, name='Peg', health=9))
-    campaign.arrange('2', [{'type': 'Runner', 'x': 0, 'y': 7},
-                           {'type': 'Lance', 'x': 1, 'y': 7}], 'runner1')
+    campaign.arrange('2', [{'type': 'Runner', 'x': 4, 'y': 15},
+                           {'type': 'Lance', 'x': 5, 'y': 15}], 'runner1')
     three = campaign.formation('3')
     # 30 points pay for the Runner and one nine-point Peg and no Lance
     assert three['types_used'] == ['Peg', 'Runner']
@@ -435,12 +441,12 @@ def test_a_proposal_is_never_over_its_steps_budget_or_types(
 def test_a_formation_is_kept_as_it_was_left(campaign):
     having_won(campaign, 1)
     campaign.add_type(RUNNER, FORWARD)
-    moved = campaign.move('1', 'runner1', 0, 4)
+    moved = campaign.move('1', 'runner1', 4, 12)
     assert moved['arranged'] is True
-    assert squares(campaign.formation('1')) == {'runner1': (0, 4)}
+    assert squares(campaign.formation('1')) == {'runner1': (4, 12)}
     # a type added later does not disturb a formation that was arranged
     campaign.add_type(LANCE, FORWARD)
-    assert squares(campaign.formation('1')) == {'runner1': (0, 4)}
+    assert squares(campaign.formation('1')) == {'runner1': (4, 12)}
 
 
 def test_changing_one_steps_formation_leaves_anothers(campaign):
@@ -448,27 +454,27 @@ def test_changing_one_steps_formation_leaves_anothers(campaign):
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, FORWARD)
     campaign.add_type(WALL)
-    campaign.place('3', 'Wall', 0, 4)
+    campaign.place('3', 'Wall', 4, 12)
     three = campaign.formation('3')
-    campaign.move('2', 'runner1', 7, 4)
-    campaign.place('1', 'Runner', 6, 6)
+    campaign.move('2', 'runner1', 11, 12)
+    campaign.place('1', 'Runner', 10, 14)
     assert campaign.formation('3') == three
 
 
 def test_a_unit_is_placed_moved_taken_back_and_given_the_flag(campaign):
     campaign.add_type(RUNNER, FORWARD)
-    placed = campaign.place('1', 'Runner', 5, 4)
-    assert squares(placed) == {'runner1': (3, 7), 'runner2': (5, 4)}
+    placed = campaign.place('1', 'Runner', 9, 12)
+    assert squares(placed) == {'runner1': (7, 15), 'runner2': (9, 12)}
     assert placed['refusal'].startswith('the formation costs 34 points, 14 '
                                         'more than the 20')
     campaign.set_flag('1', 'runner2')
     taken = campaign.take_back('1', 'runner1')
-    assert squares(taken) == {'runner2': (5, 4)}
+    assert squares(taken) == {'runner2': (9, 12)}
     assert taken['flag'] == 'runner2' and taken['refusal'] is None
     campaign.take_back('1', 'runner2')
     assert campaign.formation('1')['flag'] is None
     # the proposal can be had back
-    assert squares(campaign.propose('1')) == {'runner1': (3, 7)}
+    assert squares(campaign.propose('1')) == {'runner1': (7, 15)}
     assert campaign.formation('1')['arranged'] is False
 
 
@@ -477,14 +483,14 @@ def test_a_placement_is_refused_as_any_setup_refuses_it(campaign):
     with pytest.raises(GameError) as other_half:
         campaign.place('1', 'Runner', 3, 2)
     assert 'half' in str(other_half.value)
-    with pytest.raises(GameError, match=r'\(3, 7\) is taken: runner1'):
-        campaign.place('1', 'Runner', 3, 7)
+    with pytest.raises(GameError, match=r'\(7, 15\) is taken: runner1'):
+        campaign.place('1', 'Runner', 7, 15)
     with pytest.raises(GameError, match='not on the board'):
-        campaign.place('1', 'Runner', 3, 8)
+        campaign.place('1', 'Runner', 3, 16)
     with pytest.raises(GameError, match='no type called Lance'):
-        campaign.place('1', 'Lance', 0, 4)
+        campaign.place('1', 'Lance', 4, 12)
     with pytest.raises(GameError, match='no unit called runner9'):
-        campaign.move('1', 'runner9', 0, 4)
+        campaign.move('1', 'runner9', 4, 12)
     with pytest.raises(GameError, match='a square is two numbers'):
         campaign.move('1', 'runner1', 'left', 4)
     assert campaign.formation('1')['arranged'] is False
@@ -493,7 +499,7 @@ def test_a_placement_is_refused_as_any_setup_refuses_it(campaign):
 def test_the_refusal_of_the_other_half_is_the_games_own(campaign, tmp_path):
     from board_game_concept.service.commands import AddUnit
     harness = GameHarness(tmp_path / 'multiplayer')
-    harness.create(8, 8, [1, 2], default_army=False)
+    harness.create(16, 16, [1, 2], default_army=False)
     seat = harness.session(2)
     with pytest.raises(GameError) as multiplayer:
         games.deploy_unit(seat, AddUnit(type_name='Runner', name='r1',
@@ -558,10 +564,10 @@ def test_a_hand_written_step_is_loaded_as_written():
     # depth is counted from the seat's own edge, which for seat 1 is row 0
     assert [(unit['name'], unit['x'], unit['y'])
             for unit in setup['units']] == [
-        ('post1', 2, 0), ('post2', 5, 1), ('guard1', 7, 3)]
+        ('post1', 6, 0), ('post2', 9, 1), ('guard1', 11, 3)]
     assert setup['flag'] == 'post2'
     assert service.reference_setup(step)['units'] == [
-        {'type': 'Runner', 'name': 'runner1', 'x': 5, 'y': 7}]
+        {'type': 'Runner', 'name': 'runner1', 'x': 9, 'y': 15}]
 
 
 def test_a_loaded_steps_opponent_stands_on_the_board_as_written(
@@ -574,9 +580,9 @@ def test_a_loaded_steps_opponent_stands_on_the_board_as_written(
     theirs = {unit['name']: (unit['type'], unit['x'], unit['y'],
                              unit['flag'])
               for unit in first['units'] if unit['player'] == 1}
-    assert theirs == {'post1': ('Post', 2, 0, False),
-                      'post2': ('Post', 5, 1, True),
-                      'guard1': ('Guard', 7, 3, False)}
+    assert theirs == {'post1': ('Post', 6, 0, False),
+                      'post2': ('Post', 9, 1, True),
+                      'guard1': ('Guard', 11, 3, False)}
     fight = campaign.read()['steps']['1'][service.LATEST]['fight']
     repository = make_repository(
         fight, backend=campaign.backend,
@@ -598,7 +604,7 @@ def test_a_doctrine_that_changes_the_stock_army_begins_from_it():
             for design in setup['types']] == [
         (name, program) for name, *_rest, program in army.CATALOGUE]
     assert [(unit['type'], unit['name'], unit['x'], unit['y'])
-            for unit in setup['units']] == army.placements(1, (1, 2), 8, 8)
+            for unit in setup['units']] == army.placements(1, (1, 2), 16, 16)
     assert setup['flag'] == army.FLAG_UNIT
     garrison = service.doctrine_setup(content.read_doctrine('garrison'),
                                       content.DOCTRINES, 1)
@@ -622,8 +628,8 @@ def test_a_formation_over_budget_is_refused_saying_by_how_much(campaign):
     having_won(campaign, 1)
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, FORWARD)
-    campaign.arrange('2', [{'type': 'Lance', 'x': 0, 'y': 7},
-                           {'type': 'Lance', 'x': 1, 'y': 7}], 'lance1')
+    campaign.arrange('2', [{'type': 'Lance', 'x': 4, 'y': 15},
+                           {'type': 'Lance', 'x': 5, 'y': 15}], 'lance1')
     with pytest.raises(GameError, match='costs 50 points, 5 more than the '
                                         '45'):
         campaign.fight('2')
@@ -637,16 +643,16 @@ def test_a_formation_of_too_many_types_is_refused(campaign):
     campaign.add_type(dict(WALL, name='Peg', health=1))
     having_won(campaign, 2)
     campaign.add_type(dict(WALL, name='Pin', health=1))
-    campaign.arrange('2', [{'type': 'Runner', 'x': 0, 'y': 7},
-                           {'type': 'Peg', 'x': 1, 'y': 7},
-                           {'type': 'Pin', 'x': 2, 'y': 7}], 'runner1')
+    campaign.arrange('2', [{'type': 'Runner', 'x': 4, 'y': 15},
+                           {'type': 'Peg', 'x': 5, 'y': 15},
+                           {'type': 'Pin', 'x': 6, 'y': 15}], 'runner1')
     with pytest.raises(GameError, match='uses 3 types and step 2 allows 2'):
         campaign.fight('2')
 
 
 def test_a_formation_with_no_carrier_is_refused(campaign):
     campaign.add_type(RUNNER, FORWARD)
-    campaign.arrange('1', [{'type': 'Runner', 'x': 3, 'y': 7}], None)
+    campaign.arrange('1', [{'type': 'Runner', 'x': 7, 'y': 15}], None)
     with pytest.raises(GameError, match='a unit must carry the flag'):
         campaign.fight('1')
 
@@ -720,7 +726,7 @@ def test_a_fight_goes_as_a_multiplayer_game_of_the_same_setups_does(
                                            document['formations']['2'])
     theirs = service.doctrine_setup(step.opponent, step.base, 1)
     harness = GameHarness(tmp_path / 'multiplayer', backend=backend)
-    harness.create(8, 8, [(1, step.budget), (2, step.budget)],
+    harness.create(16, 16, [(1, step.budget), (2, step.budget)],
                    default_army=False)
     for seat, setup in ((1, theirs), (2, mine)):
         session = harness.session(seat)
@@ -795,7 +801,7 @@ def test_a_later_loss_locks_nothing(campaign):
     assert campaign.overview()['furthest'] == 3
     # a lone unit carrying the flag walks into the Keep of step two and is
     # destroyed by its first blow
-    campaign.arrange('2', [{'type': 'Pike', 'x': 3, 'y': 7}], 'pike1')
+    campaign.arrange('2', [{'type': 'Pike', 'x': 7, 'y': 15}], 'pike1')
     lost = campaign.fight('2')
     assert lost['result'] == service.LOST
     assert lost['score'] is None
@@ -814,7 +820,7 @@ def test_an_earlier_step_is_fought_again_with_the_army_as_it_now_is(
     win(campaign, '2')
     campaign.change_type('Pike', {'attack': 3, 'health': 4},
                          [rule('energy_below', 'sleep', 2, 1)] + FORWARD)
-    campaign.arrange('1', [{'type': 'Pike', 'x': 3, 'y': 7}], 'pike1')
+    campaign.arrange('1', [{'type': 'Pike', 'x': 7, 'y': 15}], 'pike1')
     again = campaign.fight('1')
     assert again['result'] == service.WON
     assert again['score']['points'] == 18 <= 20
@@ -932,7 +938,7 @@ def test_a_kept_turn_shows_what_a_seat_is_shown(campaign):
     assert sorted((unit['player'], unit['name']) for unit in first['units']
                   ) == [(1, 'keep1'), (2, 'bearer1'), (2, 'pike1'),
                         (2, 'pike2')]
-    assert first['board']['rows'][0][3] == 'K'
+    assert first['board']['rows'][0][7] == 'K'
     assert any(turn['events'] for turn in seen)
     traces = [trace for turn in seen for trace in turn['traces']]
     assert traces and {trace['player'] for trace in traces} == {2}
@@ -1065,7 +1071,7 @@ def test_the_ladder_ends_at_the_stock_army_on_the_default_budget():
     setup = service.doctrine_setup(last.opponent, last.base, 1)
     assert sorted((unit['name'], unit['type'], unit['x'], unit['y'])
                   for unit in setup['units']) == sorted(
-        (name, kind, x, depth) for depth, x, kind, name in army.ARRAY)
+        (name, kind, 4 + x, depth) for depth, x, kind, name in army.ARRAY)
     assert setup['flag'] == 'keep1'
     stock = {design['name']: design for design in setup['types']}
     for name, symbol, attack, health, energy, compute, program in (
@@ -1094,7 +1100,7 @@ def test_an_opponent_costs_no_more_than_its_steps_budget(number):
     assert sum(costs[unit['type']] for unit in setup['units']) <= step.budget
     assert setup['flag'] in {unit['name'] for unit in setup['units']}
     for unit in setup['units']:
-        assert 0 <= unit['x'] < 8 and 0 <= unit['y'] < 4
+        assert 4 <= unit['x'] < 12 and 0 <= unit['y'] < 8
 
 
 @pytest.mark.parametrize('number', content.step_numbers())
@@ -1252,7 +1258,8 @@ def test_each_star_is_earned_from_the_best_of_its_own_measure(campaign):
     assert campaign.briefing('1')['stars'] == ['points', 'turns', 'ticks']
 
 
-def test_a_fight_says_which_stars_it_earned_and_none_is_lost(campaign):
+def test_a_fight_says_which_stars_it_earned_and_none_is_lost(
+        campaign):
     service.with_reference(campaign, '1')
     # a point dearer than the reference, which is what the target is
     campaign.change_type('Runner', {'energy': 11})
@@ -1423,17 +1430,17 @@ def test_a_renamed_type_keeps_its_units_and_their_numbers(campaign):
     campaign.add_type(LANCE, FORWARD)
     campaign.add_type(RUNNER, FORWARD)
     for column in range(8):
-        campaign.place('8', 'Lance', column, 5)
-        campaign.place('7', 'Lance', column, 5)
+        campaign.place('8', 'Lance', column, 13)
+        campaign.place('7', 'Lance', column, 13)
     taken = {(unit['x'], unit['y']) for unit in campaign.formation('8')['units']}
-    free = [(x, y) for y in (4, 6, 7) for x in range(8)
+    free = [(x, y) for y in (12, 14, 15) for x in range(8)
             if (x, y) not in taken]
     while sum(unit['type'] == 'Lance' for unit in
               campaign.formation('8')['units']) < 11:
         campaign.place('8', 'Lance', *free.pop())
     carrier = campaign.formation('8')['units'][3]['name']
     campaign.set_flag('8', carrier)
-    campaign.arrange('3', [{'type': 'Lance', 'x': 3, 'y': 7}], 'lance1')
+    campaign.arrange('3', [{'type': 'Lance', 'x': 7, 'y': 15}], 'lance1')
     campaign.fight('3')
 
     def standing(key):
@@ -1514,8 +1521,8 @@ def _runners(campaign):
     having_won(campaign, 1, 2, 3, 4)
     campaign.add_type(RUNNER, FORWARD)
     for key in ('1', '2', '4'):
-        campaign.arrange(key, [{'type': 'Runner', 'x': x, 'y': 6}
-                               for x in ((3,) if key == '1' else (3, 4))],
+        campaign.arrange(key, [{'type': 'Runner', 'x': x, 'y': 14}
+                               for x in ((7,) if key == '1' else (7, 8))],
                          'runner1')
     return campaign
 
@@ -1546,7 +1553,7 @@ def test_a_type_no_other_step_uses_is_changed_itself(campaign):
     campaign.formation('1')               # proposed, which uses nothing
     made = campaign.change_type('Runner', {'health': 6}, step='2')
     assert made['name'] == 'Runner' and 'kept_by' not in made
-    campaign.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    campaign.arrange('2', [{'type': 'Runner', 'x': 7, 'y': 15}], 'runner1')
     campaign.change_type('Runner', {'health': 7}, step='2')
     assert named(campaign) == ['Runner']
 
@@ -1571,7 +1578,7 @@ def test_a_change_with_no_step_named_is_for_every_step(runners):
 def test_versions_are_numbered_in_roman_and_never_twice(runners):
     runners.change_type('Runner', {'health': 5}, step='4')
     # one of a version is a version of the type
-    runners.arrange('5', [{'type': 'Runner-II', 'x': 3, 'y': 7}], None)
+    runners.arrange('5', [{'type': 'Runner-II', 'x': 7, 'y': 15}], None)
     assert runners.change_type('Runner-II', {'health': 6}, step='5')[
         'name'] == 'Runner-III'
     assert runners.change_type('Runner', {'health': 7}, step='2')[
@@ -1595,7 +1602,7 @@ def test_a_version_of_a_type_with_the_longest_name(campaign):
     having_won(campaign, 1)
     longest = 'R' * service.MAX_NAME
     campaign.add_type(dict(RUNNER, name=longest), FORWARD)
-    campaign.arrange('1', [{'type': longest, 'x': 3, 'y': 7}], None)
+    campaign.arrange('1', [{'type': longest, 'x': 7, 'y': 15}], None)
     assert campaign.change_type(longest, {'health': 5}, step='2')[
         'name'] == f'{longest}-II'
     assert campaign.change_type(f'{longest}-II', {'health': 6}, step='2')[
@@ -1696,7 +1703,7 @@ def test_versions_take_no_room_and_are_each_a_type_of_a_formation(campaign):
     having_won(campaign, 1)
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(WALL)
-    campaign.arrange('1', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    campaign.arrange('1', [{'type': 'Runner', 'x': 7, 'y': 15}], 'runner1')
     assert campaign.overview()['types'] == campaign.overview()['room'] == 2
     campaign.change_type('Runner', {'health': 1, 'energy': 3}, step='2')
     assert named(campaign) == ['Runner', 'Runner-II', 'Wall']
@@ -1705,8 +1712,8 @@ def test_versions_take_no_room_and_are_each_a_type_of_a_formation(campaign):
     with pytest.raises(GameError, match='holds 2 types'):
         campaign.add_type(LANCE)
     formation = campaign.arrange('2', [
-        {'type': 'Runner', 'x': 3, 'y': 7}, {'type': 'Wall', 'x': 1, 'y': 7},
-        {'type': 'Runner-II', 'x': 2, 'y': 7}], 'runner1')
+        {'type': 'Runner', 'x': 7, 'y': 15}, {'type': 'Wall', 'x': 5, 'y': 15},
+        {'type': 'Runner-II', 'x': 6, 'y': 15}], 'runner1')
     assert formation['refusal'] == (
         'the formation uses 3 types and step 2 allows 2')
 
@@ -1728,13 +1735,13 @@ def test_a_type_removed_on_a_step_is_kept_for_the_others(runners):
     # but its name is not, nor may it stand where it does not
     with pytest.raises(GameError, match='already has a type called Runner'):
         runners.add_type(RUNNER)
-    for change in (lambda: runners.place('4', 'Runner', 1, 7),
+    for change in (lambda: runners.place('4', 'Runner', 5, 15),
                    lambda: runners.arrange('4', [
-                       {'type': 'Runner', 'x': 1, 'y': 7}], None)):
+                       {'type': 'Runner', 'x': 5, 'y': 15}], None)):
         with pytest.raises(GameError, match='has been removed'):
             change()
     # where it stands it may be placed, moved and changed as ever
-    runners.place('2', 'Runner', 1, 7)
+    runners.place('2', 'Runner', 5, 15)
     runners.change_type('Runner', {'health': 6}, step='2')
     assert types_on(runners, '1') == ['Runner']
     runners.add_type(LANCE, FORWARD)
@@ -1757,7 +1764,7 @@ def test_a_version_is_put_everywhere(runners):
     runners.fight('1')
     fought = runners.kept_fight('1', 'latest')
     runners.change_type('Runner', {'health': 5}, step='4')
-    runners.arrange('5', [{'type': 'Runner-II', 'x': 3, 'y': 7}], 'runner1')
+    runners.arrange('5', [{'type': 'Runner-II', 'x': 7, 'y': 15}], 'runner1')
     runners.change_type('Runner-II', {'health': 8}, step='5')
     # one edited since gives way to what is put into it
     runners.change_type('Runner', {'attack': 7})

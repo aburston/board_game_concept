@@ -168,19 +168,19 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     const theirs = await page.locator('.place-board .theirs').count();
     check((hardcore ? theirs === 1 : theirs > 1) && await page.locator('.place-board .own').count(),
           'the board of the card shows other units than it should');
-    check(await page.locator('.place-square.on').count() === 8,
+    check(await page.locator('.place-square.on').count() === 16,
           'a row is not shown whole');
-    // eight choices of row, and no more
+    // sixteen choices of row, and no more
     while (await control('rule/do/row/more')
       .getAttribute('aria-disabled') !== 'true') {
       const was = (await sentences(page))[0];
       await press('rule/do/row/more');
       await until(async () => (await sentences(page))[0] !== was, 'a row on');
     }
-    await until(async () => /on row 8$/.test((await sentences(page))[0]),
+    await until(async () => /on row 16$/.test((await sentences(page))[0]),
                 'the last row');
     check(await control('rule/do/row/more')
-      .getAttribute('aria-disabled') === 'true', 'there is a ninth row');
+      .getAttribute('aria-disabled') === 'true', 'there is a seventeenth row');
     await press('rule/do/order/goto');
     await page.locator('[data-focus="rule/do/column/more"]')
       .waitFor({ state: 'attached' });
@@ -190,24 +190,24 @@ walk(async (page, { base, username, password, part, keys, phone, second,
       await press('rule/do/row/less');
     } else {
       await reach('rule/do/row/more');
-      const at = page.locator('[data-place="3,6"]');
+      const at = page.locator('[data-place="7,14"]');
       if (phone) await at.tap();
       else await at.click();
     }
     await until(async () => (await sentences(page))[0]
-      === 'always, order the Lance squad to go to column 3, row 6',
+      === 'always, order the Lance squad to go to column 7, row 14',
                 'the square');
     check(await page.locator('.place-square.on').count() === 1
       && await page.locator('.place-square.on').getAttribute('data-place')
-        === '3,6', 'the square is not marked');
+        === '7,14', 'the square is not marked');
     await fits('an order to a square');
     check(await open.locator('.sprite-picture').count() === 1
       && await open.locator('.rule-icon').count() === 3
-      && await said(open.locator('.card-half.do .rule-value')) === '3, 6',
+      && await said(open.locator('.card-half.do .rule-value')) === '7, 14',
           'the card does not show who, what and where');
     await until(async () => (await typesOf()).some((type) => type.rules.some(
       ({ do: act }) => act.id === 'order' && act.value === 'goto'
-        && act.squad === 'Lance' && `${act.place}` === '3,6')), 'it kept');
+        && act.squad === 'Lance' && `${act.place}` === '7,14')), 'it kept');
 
     // --- a condition about a squad
     await press('rule/when');
@@ -363,7 +363,7 @@ walk(async (page, { base, username, password, part, keys, phone, second,
   };
   const told = page.locator('.told');
   await turn(2);
-  await square(3, 7);
+  await square(7, 15);
   await until(async () => /This turn it ordered the Lance squad to take their flag/
     .test(await told.textContent().catch(() => '')), 'the order sent');
   await turn(3);

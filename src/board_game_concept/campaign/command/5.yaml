@@ -12,7 +12,7 @@ lesson: >-
   is through. Make two squads. Send the first from its line, keep the second
   behind it, and send that when the first has fewer than 2 left.
 budget: 330
-targets: {points: 302, turns: 27, ticks: 40000}
+targets: {points: 302, turns: 45, ticks: 77600}
 types: 4
 opponent:
   name: The Long Wall

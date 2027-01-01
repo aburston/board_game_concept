@@ -36,9 +36,9 @@ reference:
       compute: 10
       rules:
         - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 8]}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 16]}}
         - {when: {id: formed_up, squad: Spear}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [7, 8]}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [15, 16]}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'
@@ -64,12 +64,12 @@ reference:
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 0, 2]
-    - [Lance, lance2, 1, 2]
-    - [Lance, lance3, 2, 3]
-    - [Lance, lance4, 3, 1]
-    - [Spear, spear1, 4, 3]
-    - [Spear, spear2, 5, 1]
-    - [Spear, spear3, 6, 2]
-    - [Spear, spear4, 7, 2]
+    - [Lance, lance1, 1, 3]
+    - [Lance, lance2, 6, 1]
+    - [Lance, lance3, 7, 1]
+    - [Lance, lance4, 0, 3]
+    - [Spear, spear1, 3, 1]
+    - [Spear, spear2, 5, 3]
+    - [Spear, spear3, 1, 1]
+    - [Spear, spear4, 4, 1]
   flag: post1

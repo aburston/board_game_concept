@@ -238,7 +238,7 @@ def test_a_type_is_added_read_changed_and_removed(ada):
 def test_removing_a_type_says_which_formations_its_units_left(ada):
     ada.post('/campaign/army', dict(RUNNER, rules=FORWARD))
     assert ada.post('/campaign/steps/1/formation/units',
-                    {'type': 'Runner', 'x': 0, 'y': 7}).status_code == 201
+                    {'type': 'Runner', 'x': 4, 'y': 15}).status_code == 201
     army = ada.get('/campaign/army').get_json()['army']
     assert army['types'][0]['used_in'] == ['1']
     assert ada.delete('/campaign/army/Runner').get_json()['left'] == ['1']
@@ -420,9 +420,9 @@ def test_a_briefing_says_what_a_step_asks_and_shows_the_opponent(ada):
     assert opponent['types'] == [{'name': 'Post', 'symbol': 'P', 'attack': 0,
                                   'health': 6, 'energy': 1,
                                   'sprite': 'scout'}]
-    assert opponent['units'] == [{'type': 'Post', 'name': 'post1', 'x': 3,
+    assert opponent['units'] == [{'type': 'Post', 'name': 'post1', 'x': 7,
                                   'y': 0, 'flag': True}]
-    assert brief['size_x'] == 8 and brief['size_y'] == 8
+    assert brief['size_x'] == 16 and brief['size_y'] == 16
 
 
 def test_a_briefing_says_nothing_of_the_opponents_compute_or_programs(ada):
@@ -471,18 +471,18 @@ def test_a_formation_is_read_and_changed(ada):
     assert formation['cost'] == 17 and formation['budget'] == 20
     assert formation['types_used'] == ['Runner']
     assert formation['types_allowed'] == 1
-    assert formation['rows'] == [4, 5, 6, 7]
+    assert formation['rows'] == list(range(8, 16))
     assert formation['refusal'] is None
 
     moved = ada.put('/campaign/steps/1/formation/units/runner1',
-                    {'x': 0, 'y': 7})
+                    {'x': 4, 'y': 15})
     moved = moved.get_json()['formation']
     assert moved['arranged'] is True
-    assert (moved['units'][0]['x'], moved['units'][0]['y']) == (0, 7)
+    assert (moved['units'][0]['x'], moved['units'][0]['y']) == (4, 15)
     assert moved['units'][0]['name'] == 'runner1'
 
     placed = ada.post('/campaign/steps/1/formation/units',
-                      {'type': 'Runner', 'x': 1, 'y': 7})
+                      {'type': 'Runner', 'x': 5, 'y': 15})
     assert placed.status_code == 201
     placed = placed.get_json()['formation']
     assert [unit['name'] for unit in placed['units']] == ['runner1',
@@ -504,24 +504,24 @@ def test_a_formation_is_read_and_changed(ada):
 
     # the refusals a square can be given
     assert 'not on the board' in refused(ada.put(
-        '/campaign/steps/1/formation/units/runner1', {'x': 9, 'y': 7}))
+        '/campaign/steps/1/formation/units/runner1', {'x': 16, 'y': 15}))
     refused(ada.put('/campaign/steps/1/formation/units/runner1',
                     {'x': 0, 'y': 0}))
     refused(ada.put('/campaign/steps/1/formation/units/runner1', {'x': 'a'}))
     refused(ada.put('/campaign/steps/1/formation/units/nobody',
-                    {'x': 0, 'y': 7}))
+                    {'x': 4, 'y': 15}))
     refused(ada.post('/campaign/steps/1/formation/units',
-                     {'type': 'Runner', 'x': 0, 'y': 7}))
+                     {'type': 'Runner', 'x': 4, 'y': 15}))
     refused(ada.post('/campaign/steps/1/formation/units',
-                     {'type': 'Nobody', 'x': 1, 'y': 7}))
+                     {'type': 'Nobody', 'x': 5, 'y': 15}))
     refused(ada.put('/campaign/steps/1/formation/flag', {'unit': 'nobody'}))
     refused(ada.put('/campaign/steps/1/formation', {'units': 'all'}))
 
     whole = ada.put('/campaign/steps/1/formation', {
-        'units': [{'type': 'Runner', 'x': 5, 'y': 6}], 'flag': 'runner1'})
+        'units': [{'type': 'Runner', 'x': 9, 'y': 14}], 'flag': 'runner1'})
     whole = whole.get_json()['formation']
     assert [(unit['x'], unit['y'], unit['flag'])
-            for unit in whole['units']] == [(5, 6, True)]
+            for unit in whole['units']] == [(9, 14, True)]
 
     again = ada.delete('/campaign/steps/1/formation').get_json()['formation']
     assert again['arranged'] is False
@@ -556,7 +556,7 @@ def test_step_three_is_refused_before_step_two_is_won(ada):
     for answer in (ada.post('/campaign/steps/3/fight'),
                    ada.get('/campaign/steps/3/formation'),
                    ada.post('/campaign/steps/3/formation/units',
-                            {'type': 'Runner', 'x': 0, 'y': 7})):
+                            {'type': 'Runner', 'x': 4, 'y': 15})):
         assert refused(answer) == \
             'step 3 is not open: step 2 must be won first'
     campaign = ada.campaign()
@@ -569,7 +569,7 @@ def test_a_lost_fight_is_answered_as_lost_and_opens_nothing(ada):
     # step one's Runner alone, carrying the flag, walks at the Keep and is
     # destroyed by its first blow
     ada.put('/campaign/steps/2/formation', {
-        'units': [{'type': 'Runner', 'x': 3, 'y': 7}], 'flag': 'runner1'})
+        'units': [{'type': 'Runner', 'x': 7, 'y': 15}], 'flag': 'runner1'})
     answer = ada.post('/campaign/steps/2/fight')
     assert answer.status_code == 200
     fight = answer.get_json()['fight']
@@ -656,7 +656,7 @@ def test_a_kept_fight_is_read_in_the_shape_of_a_games_record(app, ada):
         assert keep, turn
         assert {'type', 'attack', 'health', 'energy', 'x', 'y'} <= \
             set(keep[0]) and keep[0]['type'] == 'Keep'
-        assert (keep[0]['x'], keep[0]['y']) == (3, 0)
+        assert (keep[0]['x'], keep[0]['y']) == (7, 0)
     # and what every unit of both sides did is told, turn by turn - where
     # the Keep was placed and where it fell - but not what the opponent's
     # controllers thought
@@ -693,7 +693,7 @@ def test_a_type_named_as_the_opponents_reads_only_its_own_program(ada):
     assert ada.post('/campaign/army', dict(
         RUNNER, name='Keep', symbol='k', rules=FORWARD)).status_code == 201
     ada.put('/campaign/steps/2/formation', {
-        'units': [{'type': 'Keep', 'x': 3, 'y': 7}], 'flag': 'keep1'})
+        'units': [{'type': 'Keep', 'x': 7, 'y': 15}], 'flag': 'keep1'})
     assert ada.post('/campaign/steps/2/fight').status_code == 200
     listing = ada.get('/campaign/steps/2/fights/latest/programs/Keep')
     assert listing.status_code == 200
@@ -928,7 +928,7 @@ def test_a_basics_level_is_briefed_arranged_and_fought(bea):
     formation = bea.get(path).get_json()['formation']
     assert formation['exact'] and formation['refusal'] is None
     assert 'every unit is fought with' in refused(
-        bea.post(f'{path}/units', {'type': 'Pawn', 'x': 0, 'y': 7}))
+        bea.post(f'{path}/units', {'type': 'Pawn', 'x': 4, 'y': 15}))
     assert 'every unit is fought with' in refused(
         bea.delete(f'{path}/units/pawn1'))
     fight = bea.post('/campaign/steps/basics-1/fight').get_json()['fight']
@@ -940,7 +940,7 @@ def test_a_basics_level_is_briefed_arranged_and_fought(bea):
     assert kept['types'][0]['name'] == 'Pawn'
     attack, after = (bea.get(
         f'/campaign/steps/basics-1/fights/latest/turns/{turn}').get_json()[
-            'turn'] for turn in (5, 6))
+            'turn'] for turn in (9, 10))
     assert attack['account']['energy']['left'] == 0
     assert 'account' not in after
     for refusal, words in (

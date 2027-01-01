@@ -15,7 +15,7 @@ lesson: >-
   is heard on the next turn, and telling costs nothing but the turn's
   thought: the carrier that is struck can call the others home.
 budget: 265
-targets: {points: 249, turns: 13, ticks: 9100}
+targets: {points: 249, turns: 22, ticks: 16400}
 types: 7
 unlocks: [tell, heard]
 opponent:

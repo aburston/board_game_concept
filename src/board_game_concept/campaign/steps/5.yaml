@@ -16,7 +16,7 @@ lesson: >-
   so one program can give units of one type different work, and keep a
   wounded unit out of the next blow.
 budget: 160
-targets: {points: 133, turns: 13, ticks: 2800}
+targets: {points: 133, turns: 21, ticks: 5100}
 types: 5
 unlocks: [friend_ahead, number_of_type, health_below, back, force_back]
 opponent:

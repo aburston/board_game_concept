@@ -21,7 +21,7 @@ lesson: >-
   own; "step forward, even onto my own" does, so that the unit behind keeps
   close - but if the one ahead has not moved off, the two fight each other.
 budget: 45
-targets: {points: 37, turns: 11, ticks: 1100}
+targets: {points: 37, turns: 19, ticks: 2400}
 types: 2
 unlocks: [hold, force_forward]
 opponent:
