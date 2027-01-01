@@ -2,6 +2,7 @@
 // on and the one a game is replayed on, by the browser's own touch events.
 
 const { walk, check, signIn } = require('./walk.cjs');
+const { until } = require('./level.cjs');
 
 walk(async (page, { base, username, password, seat, shots }) => {
   await signIn(page, base, username, password);
@@ -50,8 +51,10 @@ walk(async (page, { base, username, password, seat, shots }) => {
              room: [Math.round(room.width), Math.round(room.height)] };
   });
   const middle = async (x, y) => {
-    const box = await page.locator(
-      `.board .square[data-x="${x}"][data-y="${y}"]`).boundingBox();
+    // a board drawn again while it is measured is measured again
+    const box = await until(() => page.locator(
+      `.board .square[data-x="${x}"][data-y="${y}"]`).boundingBox(),
+                            `the square (${x}, ${y})`);
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
   // clear of the foot of the window, where the last thing said is shown

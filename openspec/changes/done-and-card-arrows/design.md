@@ -27,6 +27,10 @@ as high as they were (47 or 54). Side by side they would need about 25 pixels mo
 the widest cards have not got. At the right end they would sit where the ticks and
 warnings go.
 
+The widths above are in Inter. In a wider typeface, DejaVu Sans, the fullest cards were 2
+to 15 pixels too wide, so the handle is narrower than it was, 1.3rem for 1.7rem, and what is
+on a card stands closer together in a window less than 600 wide.
+
 **The handle stays.** It is the only way to take a card many places, or to another page,
 in one go with a pointer. Taking it out would gain room, but was not asked for.
 
