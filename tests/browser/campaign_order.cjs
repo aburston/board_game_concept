@@ -29,9 +29,12 @@ walk(async (page, { base, username, many, password }) => {
     (node) => Number(getComputedStyle(node).opacity));
   check(await faint(0, 'up') < 0.6 && await faint(0, 'down') === 1,
         'an arrow that cannot is not greyed out');
+  // pressed again if the page was being drawn again just then
+  const inVain = (node, how) => until(() => node[how]({ force: true }).then(
+    () => true, () => false), 'an arrow that cannot being pressed');
   // the first two do nothing, or the order after the third would be another
-  await arrow(page, 0, 'up').click({ force: true });
-  await arrow(page, 2, 'down').click({ force: true });
+  await inVain(arrow(page, 0, 'up'), 'click');
+  await inVain(arrow(page, 2, 'down'), 'click');
   await arrow(page, 2, 'up').click();
   await shown(page, 'forward,hold,sleep');
   check(await focused(page) === 'card/1', 'the card moved has not the keyboard');
@@ -117,8 +120,8 @@ walk(async (page, { base, username, many, password }) => {
     await shown(touch, 'sleep');
     check(await arrows(touch) === '--',
           `the arrows of a card alone are ${await arrows(touch)}`);
-    await arrow(touch, 0, 'up').tap({ force: true });
-    await arrow(touch, 0, 'down').tap({ force: true });
+    await inVain(arrow(touch, 0, 'up'), 'tap');
+    await inVain(arrow(touch, 0, 'down'), 'tap');
     check(await touch.locator('.put-away').count() === 0,
           'an arrow that cannot opened a card');
 
@@ -135,19 +138,23 @@ walk(async (page, { base, username, many, password }) => {
       cards.findIndex((card) => !card.getClientRects().length)));
     check(second > 0, 'sixteen cards are on one page');
     await reach(`card/${second}`);
-    const turned = await touch.locator('.turn-page:visible').innerText();
+    // which page it is, and not of how many: that waits on the meter, which
+    // comes with the server's price of the cards
+    const pageShown = async () => (await touch.locator('.turn-page:visible')
+      .innerText()).split(' of ')[0].trim();
+    check(await pageShown() === '2', `${second} is on page ${await pageShown()}`);
     await arrow(touch, second, 'up').tap();
     const swapped = [...all];
     [swapped[second - 1], swapped[second]] = [all[second], all[second - 1]];
     await shown(touch, swapped.join());
     await until(() => touch.locator(`[data-card="${second - 1}"]`).isVisible(),
                 'the page the card was moved to');
+    check(await pageShown() === '1', `it went to page ${await pageShown()}`);
     await arrow(touch, second - 1, 'down').tap();
     await shown(touch, all.join());
     await until(() => touch.locator(`[data-card="${second}"]`).isVisible(),
                 'the page it was moved back to');
-    check(await touch.locator('.turn-page:visible').innerText() === turned,
-          'the card is back and another page is shown');
+    check(await pageShown() === '2', `it is back on page ${await pageShown()}`);
     await reach('card/15');
     from = await middle(touch, 15, '.grip');
     const over = await middle(touch, 0, '.turn-page:visible');
