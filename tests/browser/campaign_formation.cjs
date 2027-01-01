@@ -200,7 +200,7 @@ walk(async (page, { base, username, password, enemies }) => {
   check((await said(page.locator('.lesson'))).startsWith(
     'A unit is four numbers and its rules.'), 'the hint is not the lesson');
   const targets = await said(page.locator('.targets'));
-  check(/17 points .* 12 turns .* 700 thinking/.test(targets),
+  check(/17 points .* 20 turns .* 1300 thinking/.test(targets),
         `the targets read "${targets}"`);
   await press('hint/away');
   await page.locator('.lesson').waitFor({ state: 'detached' });
