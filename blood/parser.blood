@@ -1,0 +1,704 @@
+/// A recursive-descent parser for the subset of C. This and the files it leads to are
+/// `domain/compiler.py` over again, and are to give its answer for every program.
+namespace bgc
+
+priv struct Parser { names: Names, tokens: Vec<Tok>, at: u64 = 0, last: Tok, depth: u64 = 0, tree: Tree }
+
+pub struct Parsed { pub names: Names, pub tree: Tree }
+
+pub fn parse(move read: Preprocessed) -> Parsed fails { Refusal } {
+    let Preprocessed { names, tokens } = move read
+    let first = tokens[0]
+    let p = Parser { names, tokens, last: first, tree: Tree.new() }
+    while peek_at(p, 0).kind != .End { top_level(mut p)? }
+    let Parser { names, tree, .. } = move p
+    Parsed { names, tree }
+}
+
+// -- the stream
+
+priv fn peek_at(p: Parser, ahead: u64) -> Tok {
+    p.tokens[std.num.min(p.at + ahead, p.tokens.len() - 1)]
+}
+
+priv fn next(mut p: Parser) -> Tok {
+    let tok = p.tokens[p.at]
+    if tok.kind != .End { p.at += 1 }
+    p.last = tok
+    tok
+}
+
+priv fn stands(p: Parser, ahead: u64, text: str) -> bool {
+    let tok = peek_at(p, ahead)
+    (tok.kind == .Name || tok.kind == .Punct) && p.names.text(tok.text) == text
+}
+
+priv fn is_at(p: Parser, text: str) -> bool { stands(p, 0, text) }
+
+priv fn accept(mut p: Parser, text: str) -> bool {
+    let found = is_at(p, text)
+    if found { let _ = next(mut p) }
+    found
+}
+
+priv fn tok_at(tok: Tok) -> At { At { line: tok.line, macro: tok.macro } }
+
+priv fn wrong_tok(p: Parser, tok: Tok, says: str) -> Refusal { refusal(p.names, tok_at(tok), says) }
+
+priv fn expect(mut p: Parser, text: str) -> Tok fails { Refusal } {
+    if is_at(p, text) { return next(mut p) }
+    // a missing semicolon is wanted at the end of the line before, where the player will look
+    // for it
+    if text == ";" { fail wrong_tok(p, p.last, "expected ';'") }
+    let tok = peek_at(p, 0)
+    if tok.kind == .End {
+        fail Refusal { line: tok.line, message: "expected ${quoted(text)} at the end of the program" }
+    }
+    fail wrong_tok(p, tok, "expected ${quoted(text)} before ${written_as(p, tok)}")
+}
+
+priv fn written_as(p: Parser, tok: Tok) -> str { quoted(p.names.text(tok.text)) }
+
+priv fn stray(p: Parser, tok: Tok) -> Refusal {
+    let text = p.names.text(tok.text)
+    if tok.kind == .End { return Refusal { line: tok.line, message: "the program ends early" } }
+    if tok.kind == .Name && unsupported(text) is .Some(says) { return wrong_tok(p, tok, says) }
+    if tok.kind == .Text { return wrong_tok(p, tok, "a string can only be the recipient of say") }
+    wrong_tok(p, tok, "unexpected ${quoted(text)}")
+}
+
+priv fn name_of(mut p: Parser, what: str) -> Tok fails { Refusal } {
+    let tok = peek_at(p, 0)
+    if tok.kind == .Punct { fail wrong_tok(p, tok, "expected $what before ${written_as(p, tok)}") }
+    if tok.kind != .Name { fail stray(p, tok) }
+    let text = p.names.text(tok.text)
+    if unsupported(text) is .Some(says) { fail wrong_tok(p, tok, says) }
+    if supported(text) { fail wrong_tok(p, tok, "$text is a keyword and cannot be $what") }
+    next(mut p)
+}
+
+/// Goes one deeper in. Whoever calls this takes one off `depth` when it is out again.
+priv fn enter(mut p: Parser) fails { Refusal } {
+    if p.depth == MAX_NEST { fail wrong_tok(p, peek_at(p, 0), "this nests more than $MAX_NEST deep") }
+    p.depth += 1
+}
+
+// -- nodes
+
+priv fn leaf(mut p: Parser, kind: Expr, at: At) -> u32 {
+    p.tree.exprs.push(ExprNode { kind, at })
+    (p.tree.exprs.len() - 1).to_u32()
+}
+
+/// An operation on `parts`.
+priv fn over(mut p: Parser, kind: Expr, at: At, parts: [u32]) -> u32 fails { Refusal } {
+    let tall: u64 = 0
+    for part in parts { tall = std.num.max(tall, p.tree.expr(part).tall) }
+    if tall >= MAX_TALL {
+        fail refusal(p.names, at, "this expression is more than $MAX_TALL operations deep; split it")
+    }
+    p.tree.exprs.push(ExprNode { kind, at, tall: tall + 1 })
+    (p.tree.exprs.len() - 1).to_u32()
+}
+
+priv fn stmt(mut p: Parser, kind: Stmt, tok: Tok) -> u32 {
+    p.tree.stmts.push(StmtNode { kind, at: tok_at(tok) })
+    (p.tree.stmts.len() - 1).to_u32()
+}
+
+// -- types
+
+/// Whether a declaration starts here.
+priv fn at_type(p: Parser) -> bool {
+    let tok = peek_at(p, 0)
+    if tok.kind != .Name { return false }
+    match p.names.text(tok.text) {
+        "int" | "bool" | "void" | "const" | "static" | "_Noreturn" | "struct" => true,
+        "float" | "double" | "char" | "unsigned" | "signed" | "long" | "short" | "enum" | "union" => true,
+        "typedef" | "extern" | "register" | "volatile" | "auto" | "inline" | "_Bool" | "_Atomic" => true,
+        "_Thread_local" | "_Alignas" | "_Complex" => true,
+        _ => false,
+    }
+}
+
+@derive(Copy)
+priv struct Specifiers { base: u32, fixed: bool = false, lasting: bool = false, noreturn: bool = false }
+
+/// `const`, `static` and `_Noreturn` in any order, then the type.
+priv fn specifiers(mut p: Parser) -> Specifiers fails { Refusal } {
+    let s = Specifiers { base: INT }
+    while true {
+        if accept(mut p, "const") { s.fixed = true }
+        else if accept(mut p, "static") { s.lasting = true }
+        else if accept(mut p, "_Noreturn") { s.noreturn = true }
+        else { break }
+    }
+    let tok = peek_at(p, 0)
+    if tok.kind == .Name && unsupported(p.names.text(tok.text)) is .Some(says) { fail wrong_tok(p, tok, says) }
+    if accept(mut p, "int") {
+        s.base = INT
+    } else if accept(mut p, "bool") {
+        s.base = BOOL
+    } else if accept(mut p, "void") {
+        s.base = VOID
+    } else if accept(mut p, "struct") {
+        let name = name_of(mut p, "a struct name")?
+        s.base = p.tree.types.struct_of(name.text)
+    } else {
+        fail wrong_tok(p, tok, "expected a type before ${written_as(p, tok)}")
+    }
+    while accept(mut p, "const") { s.fixed = true }
+    s
+}
+
+/// The `*`s of a declarator.
+priv fn pointer(mut p: Parser, base: u32) -> u32 fails { Refusal } {
+    let made = base
+    while is_at(p, "*") {
+        let star = next(mut p)
+        if p.tree.types.of(made) is .Ptr(_) { fail wrong_tok(p, star, "a pointer to a pointer is not supported") }
+        if made == VOID { fail wrong_tok(p, star, "void * is not supported") }
+        made = p.tree.types.ptr(made)
+        while accept(mut p, "const") {}
+    }
+    made
+}
+
+/// `[n]` after a declarator's name, once.
+priv fn array_size(mut p: Parser, name: Tok) -> Option<u32> fails { Refusal } {
+    if !accept(mut p, "[") { return .None }
+    if is_at(p, "]") {
+        fail wrong_tok(p, name, "${p.names.text(name.text)}[] needs its size; an array has a fixed size")
+    }
+    let size = assignment(mut p)?
+    let _ = expect(mut p, "]")?
+    if is_at(p, "[") { fail wrong_tok(p, name, "only one-dimensional arrays are supported") }
+    .Some(size)
+}
+
+// -- the top level
+
+priv fn at_struct_definition(p: Parser) -> bool {
+    is_at(p, "struct") && peek_at(p, 1).kind == .Name && stands(p, 2, "{")
+}
+
+priv fn top_level(mut p: Parser) fails { Refusal } {
+    let tok = peek_at(p, 0)
+    if accept(mut p, ";") { return }
+    if !at_type(p) {
+        let text = p.names.text(tok.text)
+        if tok.kind == .Name && !supported(text) && unsupported(text) is .None {
+            fail wrong_tok(p, tok, "expected a declaration before ${quoted(text)}; a program is declarations and functions, with int main(void) run every turn")
+        }
+        fail stray(p, tok)
+    }
+    if at_struct_definition(p) { return struct_definition(mut p)? }
+    let s = specifiers(mut p)?
+    if (peek_at(p, 0).kind == .Name && stands(p, 1, "("))
+        || (is_at(p, "*") && peek_at(p, 1).kind == .Name && stands(p, 2, "(")) {
+        let ret = pointer(mut p, s.base)?
+        let name = name_of(mut p, "a function name")?
+        return function(mut p, ret, name, s.noreturn)?
+    }
+    if s.noreturn { fail wrong_tok(p, tok, "_Noreturn belongs on a function") }
+    if s.base == VOID { fail wrong_tok(p, tok, "a variable cannot be void") }
+    for decl in declarators(mut p, s)? { p.tree.items.push(.Variable { decl }) }
+}
+
+priv fn struct_definition(mut p: Parser) fails { Refusal } {
+    let _ = next(mut p)
+    let name = name_of(mut p, "a struct name")?
+    let _ = expect(mut p, "{")?
+    let fields = Vec.new<Named>()
+    while !is_at(p, "}") {
+        let tok = peek_at(p, 0)
+        if tok.kind == .End {
+            fail wrong_tok(p, name, "struct ${p.names.text(name.text)} is never closed with }")
+        }
+        let s = specifiers(mut p)?
+        if s.fixed || s.lasting || s.noreturn {
+            fail wrong_tok(p, tok, "a struct field is a plain int, bool or struct")
+        }
+        if s.base == VOID { fail wrong_tok(p, tok, "a struct field cannot be void") }
+        while true {
+            let type_ = pointer(mut p, s.base)?
+            if type_ != s.base { fail wrong_tok(p, tok, "a struct field cannot be a pointer") }
+            let field = name_of(mut p, "a field name")?
+            if is_at(p, "[") { fail wrong_tok(p, field, "an array cannot be a struct field") }
+            if is_at(p, "=") { fail wrong_tok(p, field, "a struct field takes no initialiser") }
+            fields.push(Named { type_, name: field.text, line: field.line })
+            if !accept(mut p, ",") { break }
+        }
+        let _ = expect(mut p, ";")?
+    }
+    let _ = next(mut p)
+    let _ = expect(mut p, ";")?
+    if fields.is_empty() { fail wrong_tok(p, name, "struct ${p.names.text(name.text)} has no fields") }
+    p.tree.items.push(.Struct { at: p.tree.structs.len() })
+    p.tree.structs.push(StructDef { name: name.text, fields, line: name.line })
+}
+
+/// `type a, *b, c[3] = {...};` as a declaration for each name.
+priv fn declarators(mut p: Parser, s: Specifiers) -> Vec<u32> fails { Refusal } {
+    let made = Vec.new<u32>()
+    while true {
+        let type_ = pointer(mut p, s.base)?
+        let name = name_of(mut p, "a name")?
+        if is_at(p, "(") {
+            fail wrong_tok(p, name, "a function cannot be declared inside another, or in a list of variables")
+        }
+        let size = array_size(mut p, name)?
+        let init: Option<u32> = if accept(mut p, "=") { .Some(initialiser(mut p)?) } else { .None }
+        made.push(p.tree.decls.len().to_u32())
+        p.tree.decls.push(Decl { type_, size, name: name.text, init, fixed: s.fixed, lasting: s.lasting, at: tok_at(name) })
+        if !accept(mut p, ",") { break }
+    }
+    let _ = expect(mut p, ";")?
+    made
+}
+
+priv fn initialiser(mut p: Parser) -> u32 fails { Refusal } {
+    if !is_at(p, "{") { return assignment(mut p)? }
+    let brace = next(mut p)
+    let items = Vec.new<u32>()
+    while !is_at(p, "}") {
+        enter(mut p)?
+        items.push(initialiser(mut p)?)
+        p.depth -= 1
+        if !accept(mut p, ",") { break }
+    }
+    let _ = expect(mut p, "}")?
+    let list = p.tree.add_list(move items)
+    leaf(mut p, .Braces { items: list }, tok_at(brace))
+}
+
+priv fn function(mut p: Parser, ret: u32, name: Tok, noreturn: bool) fails { Refusal } {
+    let _ = expect(mut p, "(")?
+    let params = Vec.new<Named>()
+    if is_at(p, "void") && stands(p, 1, ")") {
+        let _ = next(mut p)
+    } else if !is_at(p, ")") {
+        while true {
+            params.push(param(mut p)?)
+            if !accept(mut p, ",") { break }
+        }
+    }
+    let _ = expect(mut p, ")")?
+    let body: Option<u32> = .None
+    if !accept(mut p, ";") {
+        if !is_at(p, "{") {
+            fail wrong_tok(p, peek_at(p, 0), "expected ; or { after ${p.names.text(name.text)}(...)")
+        }
+        body = .Some(block(mut p)?)
+    }
+    p.tree.items.push(.Function { at: p.tree.functions.len() })
+    p.tree.functions.push(FuncDef { ret, name: name.text, params, body, noreturn, at: tok_at(name) })
+}
+
+priv fn param(mut p: Parser) -> Named fails { Refusal } {
+    let tok = peek_at(p, 0)
+    if is_at(p, "const") && stands(p, 1, "char") {
+        // `const char *to`: the recipient say takes, and the one place a string stands in the
+        // language
+        let _ = next(mut p)
+        let _ = next(mut p)
+        let _ = expect(mut p, "*")?
+        let name = name_of(mut p, "a parameter name")?
+        return Named { type_: STRING, name: name.text, line: name.line }
+    }
+    let s = specifiers(mut p)?
+    if s.lasting || s.noreturn { fail wrong_tok(p, tok, "a parameter is a plain type") }
+    if s.base == VOID { fail wrong_tok(p, tok, "a parameter cannot be void") }
+    let type_ = pointer(mut p, s.base)?
+    let name = name_of(mut p, "a parameter name")?
+    if accept(mut p, "[") {
+        if !is_at(p, "]") { let _ = assignment(mut p)? }
+        let _ = expect(mut p, "]")?
+        // an array parameter is a pointer, as in C
+        type_ = p.tree.types.ptr(type_)
+    }
+    Named { type_, name: name.text, line: name.line }
+}
+
+// -- statements
+
+priv fn block(mut p: Parser) -> u32 fails { Refusal } {
+    let opener = expect(mut p, "{")?
+    let items = Vec.new<u32>()
+    while !is_at(p, "}") {
+        if peek_at(p, 0).kind == .End { fail wrong_tok(p, opener, "{ is never closed with }") }
+        block_item(mut p, mut items)?
+    }
+    let end = next(mut p).line
+    let list = p.tree.add_list(move items)
+    stmt(mut p, .Block { items: list, end }, opener)
+}
+
+/// A declaration or a statement inside a block.
+priv fn block_item(mut p: Parser, mut items: Vec<u32>) fails { Refusal } {
+    if !at_type(p) {
+        items.push(statement(mut p, 0)?)
+        return
+    }
+    let tok = peek_at(p, 0)
+    if at_struct_definition(p) {
+        fail wrong_tok(p, tok, "define a struct at the top of the program, outside any function")
+    }
+    let s = specifiers(mut p)?
+    if s.noreturn { fail wrong_tok(p, tok, "_Noreturn belongs on a function") }
+    if s.base == VOID { fail wrong_tok(p, tok, "a variable cannot be void") }
+    for decl in declarators(mut p, s)? { items.push(stmt(mut p, .Decl { decl }, tok)) }
+}
+
+/// The statement a branch or a loop holds.
+priv fn body(mut p: Parser) -> u32 fails { Refusal } {
+    enter(mut p)?
+    let made = if is_at(p, "{") { block(mut p)? } else { statement(mut p, 0)? }
+    p.depth -= 1
+    made
+}
+
+/// `( test )`.
+priv fn condition(mut p: Parser) -> u32 fails { Refusal } {
+    let _ = expect(mut p, "(")?
+    let made = expression(mut p)?
+    let _ = expect(mut p, ")")?
+    made
+}
+
+priv fn statement(mut p: Parser, else_ifs: u64) -> u32 fails { Refusal } {
+    let tok = peek_at(p, 0)
+    if is_at(p, "{") { return body(mut p)? }
+    if accept(mut p, ";") { return stmt(mut p, .Empty, tok) }
+    if tok.kind == .Name {
+        let text = p.names.text(tok.text).to_owned()
+        match text {
+            "if" => {
+                let _ = next(mut p)
+                let asks = condition(mut p)?
+                let then = body(mut p)?
+                let otherwise: Option<u32> = .None
+                if accept(mut p, "else") {
+                    if !is_at(p, "if") {
+                        otherwise = .Some(body(mut p)?)
+                    } else if else_ifs == MAX_ELSE_IFS {
+                        fail wrong_tok(p, peek_at(p, 0), "more than $MAX_ELSE_IFS else ifs in a row")
+                    } else {
+                        otherwise = .Some(statement(mut p, else_ifs + 1)?)
+                    }
+                }
+                return stmt(mut p, .If { asks, then, otherwise }, tok)
+            },
+            "while" => {
+                let _ = next(mut p)
+                let asks = condition(mut p)?
+                let body = body(mut p)?
+                return stmt(mut p, .While { asks, body }, tok)
+            },
+            "do" => {
+                let _ = next(mut p)
+                let body = body(mut p)?
+                let _ = expect(mut p, "while")?
+                let asks = condition(mut p)?
+                let _ = expect(mut p, ";")?
+                return stmt(mut p, .DoWhile { body, asks }, tok)
+            },
+            "for" => { return for_loop(mut p)? },
+            "switch" => { return switch(mut p)? },
+            "break" | "continue" => {
+                let _ = next(mut p)
+                let _ = expect(mut p, ";")?
+                return stmt(mut p, if text == "break" { .Break } else { .Continue }, tok)
+            },
+            "return" => {
+                let _ = next(mut p)
+                let value: Option<u32> = if is_at(p, ";") { .None } else { .Some(expression(mut p)?) }
+                let _ = expect(mut p, ";")?
+                return stmt(mut p, .Return { value }, tok)
+            },
+            "case" | "default" => { fail wrong_tok(p, tok, "$text belongs inside a switch") },
+            "else" => { fail wrong_tok(p, tok, "else without an if") },
+            _ => {},
+        }
+        if unsupported(text) is .Some(says) { fail wrong_tok(p, tok, says) }
+        if text is "int" | "bool" | "struct" | "const" | "static" {
+            fail wrong_tok(p, tok, "a declaration cannot stand here")
+        }
+        if stands(p, 1, ":") && !supported(text) { fail wrong_tok(p, tok, "labels and goto are not supported") }
+    }
+    let expr = expression(mut p)?
+    let _ = expect(mut p, ";")?
+    stmt(mut p, .Value { expr }, tok)
+}
+
+priv fn for_loop(mut p: Parser) -> u32 fails { Refusal } {
+    let tok = next(mut p)
+    let _ = expect(mut p, "(")?
+    let decls = Vec.new<u32>()
+    let init: Option<u32> = .None
+    if at_type(p) {
+        let start = peek_at(p, 0)
+        let s = specifiers(mut p)?
+        if s.lasting || s.noreturn || s.base == VOID {
+            fail wrong_tok(p, start, "a for loop's variable is a plain int")
+        }
+        decls = declarators(mut p, s)?
+    } else if !accept(mut p, ";") {
+        init = .Some(expression(mut p)?)
+        let _ = expect(mut p, ";")?
+    }
+    let asks: Option<u32> = if is_at(p, ";") { .None } else { .Some(expression(mut p)?) }
+    let _ = expect(mut p, ";")?
+    let step: Option<u32> = if is_at(p, ")") { .None } else { .Some(expression(mut p)?) }
+    let _ = expect(mut p, ")")?
+    let body = body(mut p)?
+    let list = p.tree.add_list(move decls)
+    stmt(mut p, .For { decls: list, init, asks, step, body }, tok)
+}
+
+priv fn switch(mut p: Parser) -> u32 fails { Refusal } {
+    let tok = next(mut p)
+    let value = condition(mut p)?
+    enter(mut p)?
+    let opener = expect(mut p, "{")?
+    let groups = Vec.new<u32>()
+    while !is_at(p, "}") {
+        let first = peek_at(p, 0)
+        if first.kind == .End { fail wrong_tok(p, opener, "{ is never closed with }") }
+        let labels = Vec.new<Option<u32>>()
+        while true {
+            if accept(mut p, "case") { labels.push(.Some(choice(mut p)?)) }
+            else if accept(mut p, "default") { labels.push(.None) }
+            else { break }
+            let _ = expect(mut p, ":")?
+        }
+        if labels.is_empty() {
+            fail wrong_tok(p, first, "a switch holds case and default labels, each followed by statements")
+        }
+        let items = Vec.new<u32>()
+        while !is_at(p, "case") && !is_at(p, "default") && !is_at(p, "}") {
+            if peek_at(p, 0).kind == .End { fail wrong_tok(p, opener, "{ is never closed with }") }
+            block_item(mut p, mut items)?
+        }
+        let list = p.tree.add_list(move items)
+        groups.push(p.tree.groups.len().to_u32())
+        p.tree.groups.push(Cases { labels, items: list, line: first.line })
+    }
+    let _ = next(mut p)
+    p.depth -= 1
+    let list = p.tree.add_list(move groups)
+    stmt(mut p, .Switch { value, groups: list }, tok)
+}
+
+// -- expressions
+
+/// A full expression, commas and all.
+priv fn expression(mut p: Parser) -> u32 fails { Refusal } {
+    let left = assignment(mut p)?
+    while is_at(p, ",") {
+        let comma = next(mut p)
+        let right = assignment(mut p)?
+        left = over(mut p, .Comma { left, right }, tok_at(comma), [left, right])?
+    }
+    left
+}
+
+priv fn nested_expression(mut p: Parser) -> u32 fails { Refusal } {
+    enter(mut p)?
+    let made = expression(mut p)?
+    p.depth -= 1
+    made
+}
+
+priv fn nested_assignment(mut p: Parser) -> u32 fails { Refusal } {
+    enter(mut p)?
+    let made = assignment(mut p)?
+    p.depth -= 1
+    made
+}
+
+/// What stands before the `=` of an assignment, or `None` if this is not one.
+priv fn assigns(text: str) -> Option<Option<Op>> {
+    match text {
+        "=" => .Some(.None),
+        "+=" => .Some(.Some(.Add)),
+        "-=" => .Some(.Some(.Sub)),
+        "*=" => .Some(.Some(.Mul)),
+        "/=" => .Some(.Some(.Div)),
+        "%=" => .Some(.Some(.Mod)),
+        "&=" => .Some(.Some(.BitAnd)),
+        "|=" => .Some(.Some(.BitOr)),
+        "^=" => .Some(.Some(.BitXor)),
+        "<<=" => .Some(.Some(.Shl)),
+        ">>=" => .Some(.Some(.Shr)),
+        _ => .None,
+    }
+}
+
+priv fn assignment(mut p: Parser) -> u32 fails { Refusal } {
+    let target = choice(mut p)?
+    let tok = peek_at(p, 0)
+    let .Some(op) = assigns(p.names.text(tok.text)) else { return target }
+    let _ = next(mut p)
+    let value = nested_assignment(mut p)?
+    over(mut p, .Assign { op, target, value }, tok_at(tok), [target, value])?
+}
+
+priv fn choice(mut p: Parser) -> u32 fails { Refusal } {
+    let asks = binary_from(mut p, 0)?
+    if !is_at(p, "?") { return asks }
+    let tok = next(mut p)
+    let yes = nested_expression(mut p)?
+    let _ = expect(mut p, ":")?
+    enter(mut p)?
+    let no = choice(mut p)?
+    p.depth -= 1
+    over(mut p, .Cond { asks, yes, no }, tok_at(tok), [asks, yes, no])?
+}
+
+/// An operator between two values, and how tightly it binds, the loosest 0.
+priv fn binds(text: str) -> Option<(Op, u64)> {
+    match text {
+        "||" => .Some((.Or, 0)),
+        "&&" => .Some((.And, 1)),
+        "|" => .Some((.BitOr, 2)),
+        "^" => .Some((.BitXor, 3)),
+        "&" => .Some((.BitAnd, 4)),
+        "==" => .Some((.Eq, 5)),
+        "!=" => .Some((.Ne, 5)),
+        "<" => .Some((.Lt, 6)),
+        ">" => .Some((.Gt, 6)),
+        "<=" => .Some((.Le, 6)),
+        ">=" => .Some((.Ge, 6)),
+        "<<" => .Some((.Shl, 7)),
+        ">>" => .Some((.Shr, 7)),
+        "+" => .Some((.Add, 8)),
+        "-" => .Some((.Sub, 8)),
+        "*" => .Some((.Mul, 9)),
+        "/" => .Some((.Div, 9)),
+        "%" => .Some((.Mod, 9)),
+        _ => .None,
+    }
+}
+
+/// Operations that bind at least so tightly, the left one first.
+priv fn binary_from(mut p: Parser, least: u64) -> u32 fails { Refusal } {
+    let left = unary_expression(mut p)?
+    while true {
+        let tok = peek_at(p, 0)
+        let .Some((op, level)) = binds(p.names.text(tok.text)) else { break }
+        if level < least { break }
+        let _ = next(mut p)
+        let right = binary_from(mut p, level + 1)?
+        left = over(mut p, .Binary { op, left, right }, tok_at(tok), [left, right])?
+    }
+    left
+}
+
+priv fn prefix(text: str) -> Option<Op> {
+    match text {
+        "-" => .Some(.Sub),
+        "+" => .Some(.Add),
+        "!" => .Some(.Not),
+        "~" => .Some(.Invert),
+        "*" => .Some(.Deref),
+        "&" => .Some(.Address),
+        "++" => .Some(.PreUp),
+        "--" => .Some(.PreDown),
+        _ => .None,
+    }
+}
+
+priv fn unary_expression(mut p: Parser) -> u32 fails { Refusal } {
+    let tok = peek_at(p, 0)
+    if prefix(p.names.text(tok.text)) is .Some(op) {
+        let _ = next(mut p)
+        enter(mut p)?
+        let operand = unary_expression(mut p)?
+        p.depth -= 1
+        if op == .Sub && p.tree.expr(operand).kind is .Num(value) {
+            return leaf(mut p, .Num { value: -value }, tok_at(tok))
+        }
+        return over(mut p, .Unary { op, operand }, tok_at(tok), [operand])?
+    }
+    if is_at(p, "(") && peek_at(p, 1).kind == .Name {
+        let text = p.names.text(peek_at(p, 1).text)
+        if text is "int" | "bool" | "struct" | "const" || unsupported(text) is .Some(_) {
+            fail wrong_tok(p, tok, "casts are not supported; every value is a cell")
+        }
+    }
+    let node = primary_expression(mut p)?
+    postfix(mut p, node)?
+}
+
+priv fn postfix(mut p: Parser, first: u32) -> u32 fails { Refusal } {
+    let node = first
+    while true {
+        let tok = peek_at(p, 0)
+        if tok.kind != .Punct { break }
+        if accept(mut p, "[") {
+            let index = nested_expression(mut p)?
+            let _ = expect(mut p, "]")?
+            node = over(mut p, .Index { base: node, index }, tok_at(tok), [node, index])?
+        } else if is_at(p, "(") {
+            let called = p.tree.expr(node)
+            let .Name(name) = called.kind else { fail wrong_tok(p, tok, "only a function's name can be called") }
+            let _ = next(mut p)
+            let args = Vec.new<u32>()
+            if !is_at(p, ")") {
+                while true {
+                    args.push(nested_assignment(mut p)?)
+                    if !accept(mut p, ",") { break }
+                }
+            }
+            let _ = expect(mut p, ")")?
+            let list = p.tree.add_list(args.clone())
+            args.push(node)
+            node = over(mut p, .Call { name, args: list }, called.at, args)?
+        } else if is_at(p, ".") || is_at(p, "->") {
+            let arrow = is_at(p, "->")
+            let _ = next(mut p)
+            let field = name_of(mut p, "a field name")?
+            node = over(mut p, .Field { base: node, field: field.text, arrow }, tok_at(tok), [node])?
+        } else if is_at(p, "++") || is_at(p, "--") {
+            let op: Op = if is_at(p, "++") { .PostUp } else { .PostDown }
+            let _ = next(mut p)
+            node = over(mut p, .Unary { op, operand: node }, tok_at(tok), [node])?
+        } else {
+            break
+        }
+    }
+    node
+}
+
+priv fn primary_expression(mut p: Parser) -> u32 fails { Refusal } {
+    let tok = next(mut p)
+    let text = p.names.text(tok.text).to_owned()
+    match tok.kind {
+        .Number => {
+            let .Some(value) = number_value(text, tok.line)? else {
+                fail wrong_tok(p, tok, "$text does not fit a cell ($CELL_MIN to $CELL_MAX)")
+            }
+            leaf(mut p, .Num { value }, tok_at(tok))
+        },
+        .Char => {
+            let value = char_value(text, tok.line)?
+            leaf(mut p, .Num { value }, tok_at(tok))
+        },
+        .Text => {
+            let inside = p.names.id(text[1..text.len() - 1].clone())
+            leaf(mut p, .Text { text: inside }, tok_at(tok))
+        },
+        .Name => {
+            if unsupported(text) is .Some(says) { fail wrong_tok(p, tok, says) }
+            if supported(text) { fail wrong_tok(p, tok, "unexpected $text") }
+            leaf(mut p, .Name { name: tok.text }, tok_at(tok))
+        },
+        _ => {
+            if text != "(" { fail stray(p, tok) }
+            let inside = nested_expression(mut p)?
+            let _ = expect(mut p, ")")?
+            inside
+        },
+    }
+}

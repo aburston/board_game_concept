@@ -12,6 +12,12 @@ pub const MAX_DEPTH: u64 = 64
 pub const MAX_LINE_WORK: u64 = 65536
 pub const MAX_WORK: u64 = 262144
 pub const MAX_IF_DEPTH: u64 = 32
+pub const MAX_NEST: u64 = 32
+pub const MAX_TALL: u64 = 128
+pub const MAX_ELSE_IFS: u64 = 128
+pub const MAX_CELLS: u64 = 65536
+pub const MAX_WORDS: u64 = 131072
+pub const WIDTH: u64 = 72
 
 /// Names a program's own may not take in the machine.
 pub const WORDS: [str; 85] = [
@@ -113,4 +119,169 @@ priv fn header(name: str) -> Option<str> {
     if name == "stdbool.h" { return .Some(STDBOOL_H.clone()) }
     if name == "stdint.h" { return .Some(STDINT_H.clone()) }
     .None
+}
+
+/// The word of the machine a function of `unit.h` is.
+priv fn builtin(name: str) -> Option<str> {
+    match name {
+        "pos" => .Some("pos"),
+        "health" => .Some("health"),
+        "energy" => .Some("energy"),
+        "has_flag" => .Some("flag?"),
+        "me" => .Some("me"),
+        "turn" => .Some("turn"),
+        "extent" => .Some("extent"),
+        "dist" => .Some("dist"),
+        "my_flag" => .Some("my-flag"),
+        "enemy_flag" => .Some("enemy-flag"),
+        "contact" => .Some("contact"),
+        "map" => .Some("map"),
+        "enemy_at" => .Some("enemy-at"),
+        "nearest_friend" => .Some("nearest-friend"),
+        "nearest_enemy" => .Some("nearest-enemy"),
+        "nearest_unknown" => .Some("nearest-unknown"),
+        "say" => .Some("say"),
+        "recv" => .Some("recv"),
+        "flush" => .Some("flush"),
+        "move" => .Some("move"),
+        "hold" => .Some("hold"),
+        "sleep" => .Some("sleep"),
+        "halt" => .Some("halt"),
+        "abs" => .Some("abs"),
+        "sign" => .Some("sign"),
+        "min" => .Some("min"),
+        "max" => .Some("max"),
+        _ => .None,
+    }
+}
+
+/// How many cells a word of the machine takes, and how many it leaves.
+priv fn effect(name: str) -> (i64, i64) {
+    match name {
+        "dup" => (1, 2),
+        "drop" => (1, 0),
+        "swap" => (2, 2),
+        "over" => (2, 3),
+        "rot" => (3, 3),
+        "nip" => (2, 1),
+        "tuck" => (2, 3),
+        "2dup" => (2, 4),
+        "2drop" => (2, 0),
+        "2swap" => (4, 4),
+        "+" => (2, 1),
+        "-" => (2, 1),
+        "*" => (2, 1),
+        "/" => (2, 1),
+        "mod" => (2, 1),
+        "and" => (2, 1),
+        "or" => (2, 1),
+        "xor" => (2, 1),
+        "min" => (2, 1),
+        "max" => (2, 1),
+        "=" => (2, 1),
+        "<>" => (2, 1),
+        "<" => (2, 1),
+        ">" => (2, 1),
+        "1+" => (1, 1),
+        "1-" => (1, 1),
+        "negate" => (1, 1),
+        "abs" => (1, 1),
+        "sign" => (1, 1),
+        "invert" => (1, 1),
+        "0=" => (1, 1),
+        "0<" => (1, 1),
+        "@" => (1, 1),
+        "!" => (2, 0),
+        "if" => (1, 0),
+        "else" => (0, 0),
+        "then" => (0, 0),
+        "begin" => (0, 0),
+        "until" => (1, 0),
+        "again" => (0, 0),
+        "while" => (1, 0),
+        "repeat" => (0, 0),
+        "exit" => (0, 0),
+        "halt" => (0, 0),
+        "pos" => (0, 2),
+        "health" => (0, 1),
+        "energy" => (0, 1),
+        "flag?" => (0, 1),
+        "me" => (0, 1),
+        "turn" => (0, 1),
+        "extent" => (0, 2),
+        "dist" => (2, 1),
+        "my-flag" => (0, 2),
+        "enemy-flag" => (0, 2),
+        "contact" => (0, 4),
+        "map" => (2, 2),
+        "enemy-at" => (2, 2),
+        "nearest-friend" => (0, 3),
+        "nearest-enemy" => (0, 3),
+        "nearest-unknown" => (0, 3),
+        "say" => (3, 0),
+        "recv" => (0, 4),
+        "flush" => (0, 0),
+        "move" => (1, 0),
+        "hold" => (0, 0),
+        "sleep" => (1, 0),
+        _ => (0, 0),
+    }
+}
+
+/// What is said of a keyword of C that the language does not have.
+priv fn unsupported(name: str) -> Option<str> {
+    match name {
+        "float" => .Some("floats are not supported; every number is an int"),
+        "double" => .Some("double is not supported; every number is an int"),
+        "char" => .Some("char is not supported; the language has no strings or characters, only ints (a character literal such as 'a' is an int)"),
+        "unsigned" => .Some("unsigned is not supported; every number is a signed 32-bit int"),
+        "signed" => .Some("signed is not needed; every number is a signed 32-bit int"),
+        "long" => .Some("long is not supported; every number is a 32-bit int"),
+        "short" => .Some("short is not supported; every number is a 32-bit int"),
+        "enum" => .Some("enum is not supported; name numbers with #define or const int"),
+        "union" => .Some("union is not supported"),
+        "typedef" => .Some("typedef is not supported"),
+        "extern" => .Some("extern is not supported; a program is one file"),
+        "register" => .Some("register is not needed"),
+        "volatile" => .Some("volatile is not needed"),
+        "auto" => .Some("auto is not supported"),
+        "inline" => .Some("inline is not needed; every function is a definition of the machine"),
+        "restrict" => .Some("restrict is not needed"),
+        "_Bool" => .Some("write bool, from <stdbool.h>"),
+        "sizeof" => .Some("sizeof is not supported; every value is a cell"),
+        "goto" => .Some("goto is not supported"),
+        "_Alignas" => .Some("_Alignas is not supported"),
+        "_Alignof" => .Some("_Alignof is not supported"),
+        "_Atomic" => .Some("_Atomic is not supported"),
+        "_Static_assert" => .Some("_Static_assert is not supported; use #if and #error"),
+        "_Thread_local" => .Some("_Thread_local is not supported"),
+        "_Complex" => .Some("complex numbers are not supported"),
+        "_Generic" => .Some("_Generic is not supported"),
+        _ => .None,
+    }
+}
+
+/// Whether a name is a keyword the language has.
+priv fn supported(name: str) -> bool {
+    match name {
+        "_Noreturn" => true,
+        "bool" => true,
+        "break" => true,
+        "case" => true,
+        "const" => true,
+        "continue" => true,
+        "default" => true,
+        "do" => true,
+        "else" => true,
+        "for" => true,
+        "if" => true,
+        "int" => true,
+        "return" => true,
+        "static" => true,
+        "struct" => true,
+        "switch" => true,
+        "void" => true,
+        "while" => true,
+        _ => false,
+    }
 }

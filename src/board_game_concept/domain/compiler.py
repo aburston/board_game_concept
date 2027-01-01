@@ -24,12 +24,22 @@ import re
 from collections import namedtuple
 
 from . import preprocessor
-from .preprocessor import char_value, number_value, preprocess
+from .preprocessor import char_value, number_value, preprocess, quoted
 from .program import (CALL_DEPTH, CALL_TICKS, CELL_BITS, CELL_MAX, CELL_MIN,
                       CONSTANTS, DATA_DEPTH, MAX_SLEEP, MEMORY_CELLS,
                       NUMBER_TICKS, Program, ProgramError, TICKS,
                       TICKS_PER_COMPUTE, wrap)
 
+
+# limits on what a program may ask of the compiler itself, generous beside
+# what the machine will run. Without them a few lines of C could keep the
+# server at work for hours, or call deeper than Python allows, which would be
+# a fault of the server's and not a refusal
+MAX_NEST = 32             # brackets, blocks, loops and branches in each other
+MAX_TALL = 128            # operations on the way down an expression
+MAX_ELSE_IFS = 128
+MAX_CELLS = 64 * MEMORY_CELLS     # counted before the program is refused
+MAX_WORDS = 1 << 17       # of machine code
 
 # ----------------------------------------------------------------- types
 
@@ -108,18 +118,27 @@ KEYWORDS = {'int', 'bool', 'void', 'struct', 'const', 'static', '_Noreturn',
 # ------------------------------------------------------------------- AST
 
 # expressions; every node carries the line of the token it begins at and
-# the macro that token came from, for the message if it is refused
+# the macro that token came from, for the message if it is refused. `tall` is
+# how many operations deep the expression under it goes
 Num = namedtuple('Num', 'value line macro')
 Str = namedtuple('Str', 'text line macro')
 Name = namedtuple('Name', 'name line macro')
-Unary = namedtuple('Unary', 'op operand line macro')
-Binary = namedtuple('Binary', 'op left right line macro')
-Assign = namedtuple('Assign', 'op target value line macro')
-Cond = namedtuple('Cond', 'test yes no line macro')
-Call = namedtuple('Call', 'name args line macro')
-Index = namedtuple('Index', 'base index line macro')
-Field = namedtuple('Field', 'base field arrow line macro')
-Comma = namedtuple('Comma', 'left right line macro')
+Unary = namedtuple('Unary',
+                   'op operand line macro tall', defaults=(1,))
+Binary = namedtuple('Binary',
+                    'op left right line macro tall', defaults=(1,))
+Assign = namedtuple('Assign',
+                    'op target value line macro tall', defaults=(1,))
+Cond = namedtuple('Cond',
+                  'test yes no line macro tall', defaults=(1,))
+Call = namedtuple('Call',
+                  'name args line macro tall', defaults=(1,))
+Index = namedtuple('Index',
+                   'base index line macro tall', defaults=(1,))
+Field = namedtuple('Field',
+                   'base field arrow line macro tall', defaults=(1,))
+Comma = namedtuple('Comma',
+                   'left right line macro tall', defaults=(1,))
 InitList = namedtuple('InitList', 'items line macro')
 
 # statements
@@ -157,6 +176,28 @@ class _Parser:
         self.tokens = tokens
         self.at = 0
         self.last = tokens[0]
+        self.depth = 0
+
+    # -- its limits
+
+    def nested(self, part):
+        """A part read one deeper in."""
+        if self.depth == MAX_NEST:
+            raise _error(self.peek(),
+                         f"this nests more than {MAX_NEST} deep")
+        self.depth += 1
+        made = part()
+        self.depth -= 1
+        return made
+
+    @staticmethod
+    def over(node, *parts):
+        """An operation, knowing how tall it stands on its parts."""
+        tall = 1 + max(getattr(part, 'tall', 1) for part in parts)
+        if tall > MAX_TALL:
+            raise _error(node, f"this expression is more than {MAX_TALL} "
+                               f"operations deep; split it")
+        return node._replace(tall=tall)
 
     # -- the stream
 
@@ -189,10 +230,10 @@ class _Parser:
             # where the player will look for it
             raise _error(self.last, "expected ';'")
         if tok.kind == 'end':
-            raise ProgramError(tok.line, f"expected {what or repr(text)} at "
+            raise ProgramError(tok.line, f"expected {what or quoted(text)} at "
                                          f"the end of the program")
-        raise _error(tok, f"expected {what or repr(text)} before "
-                          f"{tok.text!r}")
+        raise _error(tok, f"expected {what or quoted(text)} before "
+                          f"{quoted(tok.text)}")
 
     def unexpected(self, tok):
         if tok.kind == 'end':
@@ -201,13 +242,13 @@ class _Parser:
             return _error(tok, UNSUPPORTED[tok.text])
         if tok.kind == 'string':
             return _error(tok, "a string can only be the recipient of say")
-        return _error(tok, f"unexpected {tok.text!r}")
+        return _error(tok, f"unexpected {quoted(tok.text)}")
 
     def name(self, what):
         tok = self.peek()
         if tok.kind != 'name':
             raise self.unexpected(tok) if tok.kind != 'punct' else _error(
-                tok, f"expected {what} before {tok.text!r}")
+                tok, f"expected {what} before {quoted(tok.text)}")
         if tok.text in UNSUPPORTED:
             raise _error(tok, UNSUPPORTED[tok.text])
         if tok.text in KEYWORDS:
@@ -252,7 +293,7 @@ class _Parser:
             self.next()
         tok = self.peek()
         if tok.kind != 'name':
-            raise _error(tok, f"expected a type before {tok.text!r}")
+            raise _error(tok, f"expected a type before {quoted(tok.text)}")
         if tok.text in UNSUPPORTED:
             raise _error(tok, UNSUPPORTED[tok.text])
         if tok.text == 'int':
@@ -269,7 +310,7 @@ class _Parser:
             name = self.name('a struct name')
             base = ('struct', name.text)
         else:
-            raise _error(tok, f"expected a type before {tok.text!r}")
+            raise _error(tok, f"expected a type before {quoted(tok.text)}")
         # trailing const, as in `int const x`
         while self.accept('const'):
             const = True
@@ -319,7 +360,7 @@ class _Parser:
         if not self.at_type():
             if tok.kind == 'name' and tok.text not in KEYWORDS:
                 raise _error(tok, f"expected a declaration before "
-                                  f"{tok.text!r}; a program is declarations "
+                                  f"{quoted(tok.text)}; a program is declarations "
                                   f"and functions, with int main(void) run "
                                   f"every turn")
             raise self.unexpected(tok)
@@ -403,7 +444,7 @@ class _Parser:
             brace = self.next()
             items = []
             while not self.is_at('}'):
-                items.append(self.initialiser())
+                items.append(self.nested(self.initialiser))
                 if not self.accept(','):
                     break
             self.expect('}')
@@ -484,11 +525,15 @@ class _Parser:
             return self.declarators(base, const, static, tok)
         return [self.statement()]
 
-    def statement(self):
+    def body(self):
+        """The statement a branch or a loop holds."""
+        return self.nested(self.block if self.is_at('{') else self.statement)
+
+    def statement(self, else_ifs=0):
         tok = self.peek()
         if tok.kind == 'punct':
             if tok.text == '{':
-                return self.block()
+                return self.nested(self.block)
             if tok.text == ';':
                 self.next()
                 return Empty(tok.line)
@@ -498,20 +543,26 @@ class _Parser:
                 self.expect('(')
                 test = self.expression()
                 self.expect(')')
-                then = self.statement()
+                then = self.body()
                 otherwise = None
                 if self.accept('else'):
-                    otherwise = self.statement()
+                    if not self.is_at('if'):
+                        otherwise = self.body()
+                    elif else_ifs == MAX_ELSE_IFS:
+                        raise _error(self.peek(), f"more than {MAX_ELSE_IFS} "
+                                                  f"else ifs in a row")
+                    else:
+                        otherwise = self.statement(else_ifs + 1)
                 return If(test, then, otherwise, tok.line)
             if tok.text == 'while':
                 self.next()
                 self.expect('(')
                 test = self.expression()
                 self.expect(')')
-                return While(test, self.statement(), tok.line)
+                return While(test, self.body(), tok.line)
             if tok.text == 'do':
                 self.next()
-                body = self.statement()
+                body = self.body()
                 self.expect('while')
                 self.expect('(')
                 test = self.expression()
@@ -575,13 +626,17 @@ class _Parser:
         if not self.is_at(')'):
             step = self.expression()
         self.expect(')')
-        return For(init, test, step, self.statement(), tok.line)
+        return For(init, test, step, self.body(), tok.line)
 
     def switch(self):
         tok = self.next()
         self.expect('(')
         value = self.expression()
         self.expect(')')
+        groups = self.nested(self.switch_groups)
+        return Switch(value, groups, tok.line)
+
+    def switch_groups(self):
         opener = self.expect('{')
         groups = []
         while not self.is_at('}'):
@@ -608,7 +663,7 @@ class _Parser:
                 items.extend(self.block_item())
             groups.append(Group(labels, items, first.line))
         self.next()
-        return Switch(value, groups, tok.line)
+        return groups
 
     # -- expressions, by precedence
 
@@ -623,7 +678,8 @@ class _Parser:
         while self.is_at(','):
             comma = self.next()
             right = self.assignment()
-            left = Comma(left, right, comma.line, comma.macro)
+            left = self.over(Comma(left, right, comma.line, comma.macro),
+                             left, right)
         return left
 
     ASSIGN_OPS = ('=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=',
@@ -634,49 +690,57 @@ class _Parser:
         tok = self.peek()
         if tok.kind == 'punct' and tok.text in self.ASSIGN_OPS:
             self.next()
-            right = self.assignment()
-            return Assign(tok.text, left, right, tok.line, tok.macro)
+            right = self.nested(self.assignment)
+            return self.over(
+                Assign(tok.text, left, right, tok.line, tok.macro),
+                left, right)
         return left
 
     def conditional(self):
         test = self.binary(0)
         if self.is_at('?'):
             tok = self.next()
-            yes = self.expression()
+            yes = self.nested(self.expression)
             self.expect(':')
-            no = self.conditional()
-            return Cond(test, yes, no, tok.line, tok.macro)
+            no = self.nested(self.conditional)
+            return self.over(Cond(test, yes, no, tok.line, tok.macro),
+                             test, yes, no)
         return test
 
-    LEVELS = [('||',), ('&&',), ('|',), ('^',), ('&',), ('==', '!='),
-              ('<', '>', '<=', '>='), ('<<', '>>'), ('+', '-'),
-              ('*', '/', '%')]
+    # how tightly each operator binds, the loosest 0
+    LEVELS = {op: level for level, ops in enumerate((
+        ('||',), ('&&',), ('|',), ('^',), ('&',), ('==', '!='),
+        ('<', '>', '<=', '>='), ('<<', '>>'), ('+', '-'), ('*', '/', '%')))
+        for op in ops}
 
-    def binary(self, level):
-        if level == len(self.LEVELS):
-            return self.unary()
-        left = self.binary(level + 1)
+    def binary(self, least):
+        """Operations that bind at least so tightly, the left one first."""
+        left = self.unary()
         while True:
             tok = self.peek()
-            if tok.kind != 'punct' or tok.text not in self.LEVELS[level]:
+            level = self.LEVELS.get(tok.text) if tok.kind == 'punct' else None
+            if level is None or level < least:
                 return left
             self.next()
             right = self.binary(level + 1)
-            left = Binary(tok.text, left, right, tok.line, tok.macro)
+            left = self.over(Binary(tok.text, left, right, tok.line,
+                                    tok.macro), left, right)
 
     def unary(self):
         tok = self.peek()
         if tok.kind == 'punct':
             if tok.text in ('-', '+', '!', '~', '*', '&'):
                 self.next()
-                operand = self.unary()
+                operand = self.nested(self.unary)
                 if tok.text == '-' and isinstance(operand, Num):
                     return Num(-operand.value, tok.line, tok.macro)
-                return Unary(tok.text, operand, tok.line, tok.macro)
+                return self.over(Unary(tok.text, operand, tok.line, tok.macro),
+                                 operand)
             if tok.text in ('++', '--'):
                 self.next()
-                return Unary('pre' + tok.text, self.unary(), tok.line,
-                             tok.macro)
+                operand = self.nested(self.unary)
+                return self.over(Unary('pre' + tok.text, operand, tok.line,
+                                       tok.macro), operand)
             if tok.text == '(' and self.peek(1).kind == 'name' and (
                     self.peek(1).text in ('int', 'bool', 'struct', 'const')
                     or self.peek(1).text in UNSUPPORTED):
@@ -693,9 +757,10 @@ class _Parser:
                 return node
             if tok.text == '[':
                 self.next()
-                index = self.expression()
+                index = self.nested(self.expression)
                 self.expect(']')
-                node = Index(node, index, tok.line, tok.macro)
+                node = self.over(Index(node, index, tok.line, tok.macro),
+                                 node, index)
             elif tok.text == '(':
                 if not isinstance(node, Name):
                     raise _error(tok, "only a function's name can be called")
@@ -703,26 +768,32 @@ class _Parser:
                 args = []
                 if not self.is_at(')'):
                     while True:
-                        args.append(self.expression(assignment=True))
+                        args.append(self.nested(self.assignment))
                         if not self.accept(','):
                             break
                 self.expect(')')
-                node = Call(node.name, args, node.line, node.macro)
+                node = self.over(Call(node.name, args, node.line, node.macro),
+                                 node, *args)
             elif tok.text in ('.', '->'):
                 self.next()
                 field = self.name('a field name')
-                node = Field(node, field.text, tok.text == '->', tok.line,
-                             tok.macro)
+                node = self.over(Field(node, field.text, tok.text == '->',
+                                       tok.line, tok.macro), node)
             elif tok.text in ('++', '--'):
                 self.next()
-                node = Unary('post' + tok.text, node, tok.line, tok.macro)
+                node = self.over(Unary('post' + tok.text, node, tok.line,
+                                       tok.macro), node)
             else:
                 return node
 
     def primary(self):
         tok = self.next()
         if tok.kind == 'number':
-            return Num(number_value(tok.text, tok.line), tok.line, tok.macro)
+            value = number_value(tok.text, tok.line)
+            if value is None:
+                raise _error(tok, f"{tok.text} does not fit a cell "
+                                  f"({CELL_MIN} to {CELL_MAX})")
+            return Num(value, tok.line, tok.macro)
         if tok.kind == 'char':
             return Num(char_value(tok.text, tok.line), tok.line, tok.macro)
         if tok.kind == 'string':
@@ -734,7 +805,7 @@ class _Parser:
                 raise _error(tok, f"unexpected {tok.text}")
             return Name(tok.text, tok.line, tok.macro)
         if tok.kind == 'punct' and tok.text == '(':
-            inner = self.expression()
+            inner = self.nested(self.expression)
             self.expect(')')
             return inner
         raise self.unexpected(tok)
@@ -789,11 +860,12 @@ _WIDTH = 72
 
 
 class _Struct:
-    def __init__(self, name, fields, size, line):
+    def __init__(self, name, fields, size, line, depth):
         self.name = name
         self.fields = fields      # name -> (type, offset), in order
         self.size = size
         self.line = line
+        self.depth = depth        # how many structs deep it goes
 
 
 class _Var:
@@ -929,6 +1001,7 @@ class _Compiler:
         self.globals = {}          # name -> _Var
         self.functions = {}        # name -> _Func
         self.used_names = set()    # machine names taken, lowercased
+        self.tries = {}            # name -> the number last put after it
         self.cells = []            # (forth, size, line) in address order
         self.address = 0
         self.overflow_line = None
@@ -941,6 +1014,7 @@ class _Compiler:
         self.scopes = []
         self.constructs = []
         self.words = []
+        self.emitted = 0           # how many words, in every function
         self.decls = []
         self.depth = 0
         self.branches = []
@@ -986,11 +1060,15 @@ class _Compiler:
         machine lowercases it and clear of its own words."""
         name = base.lower()
         candidate = name
-        n = 1
+        # a number once passed over is never free again
+        n = self.tries.get(name, 1)
+        if n > 1:
+            candidate = f"{name}.{n}"
         while (candidate in TICKS or candidate in CONSTANTS
                or _NUMBER.match(candidate) or candidate in self.used_names):
             n += 1
             candidate = f"{name}.{n}"
+        self.tries[name] = n
         self.used_names.add(candidate)
         return candidate
 
@@ -1005,6 +1083,10 @@ class _Compiler:
         addresses. The symbol table keeps the name's address."""
         address = self.address
         self.address += size
+        if self.address > MAX_CELLS:
+            raise ProgramError(line, f"the program needs more than "
+                                     f"{MAX_CELLS} cells of memory; the "
+                                     f"machine has {MEMORY_CELLS}")
         if self.address > MEMORY_CELLS and self.overflow_line is None:
             self.overflow_line = line
         self.symbols[forth] = address
@@ -1170,6 +1252,10 @@ class _Compiler:
         if self.depth > self.func.need:
             self.func.need = self.depth
             self.func.need_line = line
+        self.emitted += 1
+        if self.emitted > MAX_WORDS:
+            raise ProgramError(line, f"the program comes to more than "
+                                     f"{MAX_WORDS} words of machine code")
         self.words.append((text, line))
 
     def word(self, w, line):
@@ -1291,6 +1377,10 @@ class _Compiler:
                 name = e.base.name if isinstance(e.base, Name) else 'the array'
                 raise _error(e, f"index {index} is out of range for "
                                 f"{name}[{count}]")
+            if index is not None and not (
+                    CELL_MIN <= index * size <= CELL_MAX):
+                raise _error(e, f"index {index} is further than the machine "
+                                f"can count")
             pure = self.pure(e.base) and self.pure(e.index)
 
             def emit(e=e, index=index, size=size):
@@ -1581,9 +1671,9 @@ class _Compiler:
             if yes[0] == 'void':
                 raise _error(e, "the branches of ?: need values")
             self.begin_else(e.line)
-            no = self.value(e.no)
+            both = self.unify(yes, self.value(e.no), e)
             self.end_if(e.line)
-            return self.unify(yes, no, e)
+            return both
         if isinstance(e, Call):
             return self.call(e, condition=False)
         if isinstance(e, Field) and not e.arrow and not self.is_place(e.base):
@@ -1774,6 +1864,9 @@ class _Compiler:
         if left[0] == 'struct' or right[0] == 'struct':
             raise _error(e, "structs cannot be compared; compare their "
                             "fields")
+        for side in (left, right):
+            if side[0] == 'void':
+                raise _error(e, f"{e.op} needs an int, not void")
         if (left[0] == 'ptr') != (right[0] == 'ptr'):
             raise _error(e, "a pointer can only be compared with a pointer")
         for w in self.COMPARE[e.op]:
@@ -1911,7 +2004,8 @@ class _Compiler:
                     raise _error(arg, f"the recipient of {func.name} must be "
                                       f"a name in quotes: a unit's name, or "
                                       f"\"all\"")
-                if not arg.text or not re.match(r'^\S+$', arg.text):
+                # a ( would open a comment in the machine code
+                if not re.match(r'^\S+$', arg.text) or arg.text == '(':
                     raise _error(arg, "the recipient must be a unit's name, "
                                       "or \"all\", with no spaces")
                 recipient = arg.text
@@ -2003,6 +2097,7 @@ class _Compiler:
         """The items of a block in order. After a statement a break or a
         continue may leave, the rest of the block is wrapped in a test that
         it did not."""
+        opened = []
         for index, item in enumerate(items):
             if isinstance(item, Decl):
                 self.local(item)
@@ -2018,9 +2113,9 @@ class _Compiler:
                 targets = self.targets(kinds, item)
                 self.guard(targets, item.line)
                 self.begin_if(item.line)
-                self.block_items(rest, is_body)
-                self.end_if(item.line)
-                return
+                opened.append(item.line)
+        for line in reversed(opened):
+            self.end_if(line)
 
     def targets(self, kinds, tok):
         found = []
@@ -2154,6 +2249,7 @@ class _Compiler:
                 if value is None:
                     raise _error(label, "a case label must be a constant "
                                         "number; a const int is not one in C")
+                self.check_cell(value, label)
                 if value in labels_seen:
                     raise _error(label, f"case {value} appears twice")
                 labels_seen[value] = index
@@ -2173,7 +2269,7 @@ class _Compiler:
         self.lit(construct.flag, line)
         self.word('!', line)
         self.constructs.append(construct)
-        self.groups(s, s.groups, cell, construct, default_at, labels_seen)
+        self.groups(s, cell, construct, default_at, labels_seen)
         self.constructs.pop()
 
     def simple_switch(self, s):
@@ -2222,11 +2318,12 @@ class _Compiler:
         self.block_items(items)
         self.scopes.pop()
 
-    def groups(self, s, groups, cell, construct, default_at, labels_seen):
+    def groups(self, s, cell, construct, default_at, labels_seen):
         """The groups of a switch with fall-through, each run while the
         switch is running; a continue inside guards the groups after it."""
         line = s.line
-        for index, group in enumerate(groups):
+        opened = []
+        for index, group in enumerate(s.groups):
             # has this group's label come up? only while nothing has yet
             first = group is s.groups[0]
             if not first:
@@ -2256,14 +2353,14 @@ class _Compiler:
             self.scopes.pop()
             self.end_if(group.line)
             kinds = _group_jumps(group.items) - {'break'}
-            rest = groups[index + 1:]
+            rest = s.groups[index + 1:]
             if kinds and rest:
                 targets = self.targets(kinds, group)
                 self.guard(targets, group.line)
                 self.begin_if(group.line)
-                self.groups(s, rest, cell, construct, default_at, labels_seen)
-                self.end_if(group.line)
-                return
+                opened.append(group.line)
+        for at in reversed(opened):
+            self.end_if(at)
 
     def group_test(self, group, cell, s, default_at, labels_seen):
         """Push whether this group's labels name the switch's value; the
@@ -2644,6 +2741,7 @@ class _Compiler:
                                                   f"{self.structs[item.name].line}")
                 fields = {}
                 size = 0
+                depth = 1
                 for ftype, fname, fline in item.fields:
                     if fname in fields:
                         raise ProgramError(fline, f"struct {item.name} has two "
@@ -2652,11 +2750,20 @@ class _Compiler:
                         if ftype[1] == item.name:
                             raise ProgramError(fline, f"struct {item.name} "
                                                       f"cannot hold itself")
-                        self.struct(ftype[1], Num(0, fline, None))
+                        held = self.struct(ftype[1], Num(0, fline, None))
+                        depth = max(depth, held.depth + 1)
+                        if depth > MAX_NEST:
+                            raise ProgramError(
+                                fline, f"struct {item.name} nests more than "
+                                       f"{MAX_NEST} deep")
                     fields[fname] = (ftype, size)
                     size += self.size(ftype)
+                    if size > MEMORY_CELLS:
+                        raise ProgramError(
+                            fline, f"struct {item.name} is larger than the "
+                                   f"machine's {MEMORY_CELLS} cells")
                 self.structs[item.name] = _Struct(item.name, fields, size,
-                                                  item.line)
+                                                  item.line, depth)
             elif isinstance(item, Decl):
                 self.global_(item)
             elif isinstance(item, FuncDef):
@@ -2767,40 +2874,41 @@ class _Compiler:
             calls_in(decl.body, found)
             callees[decl.name] = found
 
-        def visit(name, path):
-            if state.get(name) == 'done':
-                return
-            if state.get(name) == 'open':
-                cycle = path[path.index(name):]
-                line = callees[path[-2]][name]
-                raise ProgramError(line, " calls ".join(cycle))
-            state[name] = 'open'
-            for callee in callees.get(name, {}):
-                visit(callee, path + [callee])
-            state[name] = 'done'
-            order.append(name)
-
+        # a function's callees before it, walked without a call for each so
+        # that a long chain of them is not deeper than Python will go
         for decl in definitions:
-            visit(decl.name, [decl.name])
+            if decl.name in state:
+                continue
+            path = [decl.name]
+            left = [iter(callees[decl.name])]
+            state[decl.name] = 'open'
+            while path:
+                callee = next(left[-1], None)
+                if callee is None:
+                    left.pop()
+                    order.append(path.pop())
+                    state[order[-1]] = 'done'
+                elif state.get(callee) == 'open':
+                    cycle = path[path.index(callee):] + [callee]
+                    raise ProgramError(callees[path[-1]][callee],
+                                       " calls ".join(cycle))
+                elif callee not in state:
+                    state[callee] = 'open'
+                    path.append(callee)
+                    left.append(iter(callees[callee]))
         return order
 
-    def chains(self):
+    def chains(self, order):
         """Refuse calls nested deeper than the return stack along any path
-        from main."""
-        done = {}
-
-        def chain(name):
-            if name in done:
-                return done[name]
+        from main. `order` has every function after those it calls."""
+        longest = {}
+        for name in order:
             best = []
             for callee in self.functions[name].callees:
-                below = [callee] + chain(callee)
-                if len(below) > len(best):
-                    best = below
-            done[name] = best
-            return best
-
-        below = chain('main')
+                if len(longest[callee]) >= len(best):
+                    best = [callee] + longest[callee]
+            longest[name] = best
+        below = longest['main']
         if len(below) > CALL_DEPTH:
             raise ProgramError(
                 self.main.line, f"calls nest {len(below)} deep along "
@@ -2874,7 +2982,7 @@ class _Compiler:
                 continue
             self.lower_function(func)
         self.lower_function(self.main)
-        self.chains()
+        self.chains(order)
         if self.overflow_line is not None:
             raise ProgramError(self.overflow_line,
                                f"the program needs {self.address} cells of "

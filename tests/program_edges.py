@@ -1,5 +1,5 @@
-"""Texts at the edges of what the preprocessor takes, for two of them to be
-compared on: one for each rule and limit it has, and either side of it.
+"""Texts at the edges of what the preprocessor and the compiler take, for two of
+each to be compared on: one for each rule and limit it has, and either side of it.
 """
 
 
@@ -82,3 +82,113 @@ SHORT = [
 ]
 
 EDGES = SHORT + LONG
+
+
+# what main may hold: a rule, or a way round one, in each
+BODIES = [
+    'p[9223372036854775807].a=1;', 'p[4294967296].a=1;', 'p[2147483648].b=1;',
+    'q[-9223372036854775807]=1;', 'q[2147483647]=1;', 'p[-1].b=1;',
+    'x=-9223372036854775807;', 'x=9223372036854775807+1;',
+    'x=9223372036854775807*9223372036854775807;', 'x=~9223372036854775807;',
+    'x=-2147483648;', 'x=-(-2147483648);', 'x=(-2147483648)/-1;',
+    'x=(-2147483648)%-1;', 'x=(-9223372036854775807-1)/-1;', 'x=1<<31;',
+    'x=-1>>31;', 'x=x<<31;', 'x=x>>30;', 'x>>=31;', 'x<<=0;',
+    'x=4294967296==0;', 'x=4294967296?1:2;', 'if(4294967296)x=1;',
+    'while(4294967296)x=1;', 'x=4294967296&&x;', 'x=x&&4294967296;',
+    'x=4294967296||x;', 'switch(x){case 4294967296:hold();}',
+    'switch(4294967296){case 1:hold();}', 'int a[4294967296];', 'int a[-1];',
+    'const int K=4294967296;x=K;', 'const int K=4294967296;x=K+1;',
+    'static int k=4294967296;', 'static bool k=4294967296;', 'p=p+4294967296;',
+    'say("\xe9",1,2,3);', 'say("a\xa0b",1,2,3);', 'say("a\u2003",1,2,3);',
+    'say("(",1,2,3);', 'say("((",1,2,3);', 'say("\\n",1,2,3);',
+    'say("\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409'
+    '\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409'
+    '\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409'
+    '\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409'
+    '\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409\U0001f409'
+    '\U0001f409\U0001f409\U0001f409\U0001f409",1,2,3);x=1;x=2;x=3;x=4;x=5;',
+    'x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x=1;x='
+    '1;x=1;x=1;',
+    'g[x];', 'g[1];', 'pos();', 'pos().x;', 'return pos();', 'return hold();',
+    'return x++;return 2;', 't=p;', 't=x;', 'x=t;', 't=!x;', 't+=2;', 't++;',
+    'int q=q;', 'int x=x;', 'const bool B=7;x=B;', 'const int *c=&x;',
+    'struct s z={1,2,3};', 'struct s z={{1},2};', 'struct s z=g[1];',
+    'struct s z=x;', 'struct s z[2]={g[0],{x}};', 'int z={1};', 'int z[2]=1;',
+    'int *z={0};', 'int *z=0;', 'int *z=q;', 'static struct s z=g[0];',
+    'static int *z;', 'static int z[3]={0,0,1,};',
+    'static struct s z[2]={{0,1},{1}};', 'p->a++;(*p).b--;++p->b;',
+    'p++->a=2;', 'p++->a+=2;', 'g[x++]=g[x++];', '*p++=g[0];',
+    'g[0]=g[1]=g[2];', '(g[0]);', 'x=(g[0]=g[1],1);', '&x;', '&g;', '&g[1];',
+    '&(x+1);', '&x==q;', 'q-p;', 'p-p;', 'p+p;', 'x-p;', 'x+p;', 'p<x;', '!p;',
+    'p&&q;', 'p?1:0;', 'x?p:p;', 'x?p:q;', 'x?g[0]:g[1];', '(x?g[0]:g[1]).b;',
+    '-t;', 't?t:x;', 'x=t==t;', 'main();', 'foo();', 'foo;', 'x();', 'hold;',
+    'hold(1);', 'move();', 'sizeof x;', 'int hold;hold();', 'int main;',
+    'for(int i=0;;){break;}', 'for(;;){if(x)continue;hold();}',
+    'for(x=0;x<3;x++){if(x)break;if(t)continue;x=2;}',
+    'do{if(x)continue;x=1;}while(x);', 'do{if(x)break;}while(1);',
+    'while(0){if(x)break;}', 'switch(x){default:for(;;){continue;}}',
+    'for(;;)switch(x){case 1:continue;case 2:break;default:x=1;}',
+    'for(;;){switch(x){case 1:continue;case 2:x=2;default:x=1;}x=9;}',
+    'switch(x){case 1:{break;}case 2:;}',
+    'switch(x){case 1:default:case 2:x=1;case 3:;}',
+    'switch(x){default:case 2:x=1;}', 'switch(x){default:x=1;case 2:x=3;}',
+    'switch(x){case 1:return 1;case 2:halt();case 3:x=1;}',
+    'switch(t){case 1:x=1;}', 'switch(p){case 1:x=1;}', 'switch(x){x=1;}',
+    'break;', '{continue;}', 'if(x);else;', 'if(x)int y;',
+    'x=has_flag()+has_flag();', 'if(has_flag()&&!has_flag())x=1;',
+    'x=recv().from;', 'p[1073741824].a=1;', 'p[1073741823].b=1;',
+    'p[-1073741824].a=1;', 'p[-1073741825].a=1;',
+]
+
+# whole programs
+WHOLE = [
+    '', ' ', '\n\n', ';', ';;', 'int x;', 'int main(void);',
+    'int main(void){}', 'int main(){}', 'void main(void){}',
+    'int main(int a){return 1;}', 'int main(void){}\n\n\n',
+    'int f(void){return 1;}\x0c\nint main(void){return f();}   \x1c',
+    'int main(void){int a;}int main(void){}',
+    'int a;int a(void);int main(void){}',
+    'int f(void);int f(int a){return a;}int main(void){}',
+    'int f(int a,int a);int main(void){}',
+    'void f(void){return;f();}int main(void){}',
+    'int g(void);int f(void){return g();}int g(void){return f();}int '
+    'main(void){}',
+    'int main(void){int UP;int up;int dup;int init;}int UP;',
+    'struct a{struct b c;};struct b{int a;};int main(void){}',
+    'struct a *p;struct a{int b;};int main(void){p->b=1;}',
+    'int f(struct z a);int main(void){}', 'struct z f(void);int main(void){}',
+    'int a[1024];int b;int main(void){}', 'int a[1024];int main(void){}',
+    'int a[1025];int main(void){}',
+    'struct s{int a;};static struct s x={4};int i[3]={0,5};int '
+    'main(void){static bool b=3;}',
+    '_Noreturn int x;int main(void){}', 'int f(const char*a);int main(void){}',
+    'void say(const char*a,int b,int c,int d);int '
+    'main(void){say("all",1,2,3);}',
+    'int f(int *a,int b[3]){return a[0]+b[1];}int x;int '
+    'main(void){return f(&x,&x);}',
+]
+
+
+def _in_main(body):
+    return ('#include <unit.h>\nstruct s { int a; int b; }; struct s g[3];\n'
+            'struct s *p; int *q; int x; bool t;\n'
+            f'int main(void) {{\n{body}\n}}\n')
+
+
+# as deep as they may be, and one deeper
+DEEP = [body for n in (31, 32, 33) for body in (
+    f'x = {"(" * n}1{")" * n};', f'x = {"g[" * n}x{"].a" * n};',
+    f'x = {"x ? " * n}1{" : 2" * n};', f'x = {"!" * n}x;',
+    'if (x) {\n' * n + '}' * n)]
+# long, which is not to be slow
+LONGEST = ['x = x + 1;\n' * 4000, 'g[0] = g[1];\n' * 4000,
+           'while (1) {\n' + 'if (x) break;\n' * 4000 + '}',
+           'switch (x) {\n' + ''.join(
+               f'case {n}: x = 1;\n' for n in range(1000)) + '}',
+           'if (x) x = 1;\n' + 'else if (x) x = 2;\n' * 130,
+           'x = ' + ' + '.join(['x'] * 130) + ';']
+SPACES = [f'say("a{chr(at)}b", 1, 2, 3);' for at in range(0x3100)
+          if chr(at).isspace() or 0x1c <= at < 0x21 or 0x2000 <= at < 0x2010]
+
+COMPILED = WHOLE + [
+    _in_main(body) for body in BODIES + DEEP + LONGEST + SPACES]

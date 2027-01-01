@@ -262,10 +262,37 @@ priv fn unexpected(bytes: [u8], at: u64) -> str {
 /// them cannot be seen.
 priv fn shown(bytes: [u8], at: u64) -> str {
     let (code, size) = character(bytes, at)
-    if code == 92 { return "'\\\\'" }
-    if code >= 32 && code < 127 { return "'${written(bytes[at..at + size])}'" }
-    if code < 0xA0 { return "'\\x${hex(code, 2, upper: false)}'" }
-    "'${written(bytes[at..at + size])}' (U+${hex(code, 4, upper: true)})"
+    let says = quoted(bytes[at..at + size])
+    if code >= 0xA0 { says.push(" (U+${hex(code, 4, upper: true)})") }
+    says
+}
+
+/// A spelling as a refusal shows it, which is how Python writes a string.
+priv fn quoted(text: [u8]) -> str {
+    let quote: u8 = if std.bytes.count_byte(text, '\'') > 0 && std.bytes.count_byte(text, '"') == 0 { '"' } else { '\'' }
+    let out = std.bytes.Bytes.new()
+    out.push_byte(quote)
+    let at: u64 = 0
+    while at < text.len {
+        let (code, size) = character(text, at)
+        if code == quote.to_u64() || code == 92 {
+            out.push_str("\\")
+            out.push_byte(text[at])
+        } else if code == 9 {
+            out.push_str("\\t")
+        } else if code == 10 {
+            out.push_str("\\n")
+        } else if code == 13 {
+            out.push_str("\\r")
+        } else if code < 32 || (code >= 127 && code < 0xA0) {
+            out.push_str("\\x${hex(code, 2, upper: false)}")
+        } else {
+            out.push_bytes(text[at..at + size])
+        }
+        at += size
+    }
+    out.push_byte(quote)
+    out.to_str() ?? ""
 }
 
 @derive(Copy)

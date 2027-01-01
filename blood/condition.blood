@@ -147,10 +147,6 @@ priv fn primary(names: Names, mut c: Condition) -> i64 fails { Refusal } {
     }
     match tok.kind {
         .Number => {
-            // past the range by its length alone, and that is said before that it is octal
-            if run(text, 0, .Digit) == text.len() && without_noughts(text).len > 19 {
-                return held(c, .None)?
-            }
             held(c, number_value(text, c.line)?)?
         },
         .Char => char_value(text, c.line)?,

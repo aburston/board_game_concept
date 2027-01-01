@@ -27,12 +27,6 @@ SEEDS = range(600)
 # quicker to compare, and more of them are refused early
 DIRECTIVES = range(2000)
 
-# until the compiler is written. Strict, so that the day it passes this fails
-# and has to go
-UNWRITTEN = pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='task 6 of compile-programs-in-blood')
-
 
 @pytest.fixture(scope='module')
 def library():
@@ -74,8 +68,6 @@ def compare(ask, answer, programs, record_property):
     compared, differing = 0, []
     for source in programs:
         wanted = answer(source)
-        if wanted is None:
-            continue
         compared += 1
         if ask(source) != wanted:
             differing.append(source)
@@ -98,9 +90,9 @@ def test_the_repository_has_programs():
 
 def test_the_tests_have_programs_both_taken_and_refused(in_the_tests):
     answers = [expected(source) for source in in_the_tests]
-    assert sum(answer is not None and 'machine' in answer
+    assert sum('machine' in answer
                for answer in answers) > 100
-    assert sum(answer is not None and 'message' in answer
+    assert sum('message' in answer
                for answer in answers) > 100
 
 
@@ -119,10 +111,10 @@ def test_a_seed_is_always_the_same_program():
 
 def test_made_up_programs_are_of_both_kinds():
     taken = [expected(program_maker.valid(seed)) for seed in range(150)]
-    assert sum('machine' in answer for answer in taken if answer) > 75
+    assert sum('machine' in answer for answer in taken) > 75
     spoiled = [expected(program_maker.broken(seed)) for seed in range(150)]
     refusals = {answer['message'] for answer in spoiled
-                if answer and 'message' in answer}
+                if 'message' in answer}
     assert len(refusals) > 40
 
 
@@ -173,17 +165,20 @@ def test_tokens_made_up(library, made, seeds, record_property):
 # --- and of the whole compiler
 
 
-@UNWRITTEN
 def test_programs_in_the_repository(library, record_property):
     compare(library.compile, expected, in_the_repository(), record_property)
 
 
-@UNWRITTEN
+def test_programs_at_the_edges(library, record_property):
+    compare(library.compile, expected, program_edges.COMPILED,
+            record_property)
+
+
 def test_programs_in_the_tests(library, in_the_tests, record_property):
     compare(library.compile, expected, in_the_tests, record_property)
 
 
-@UNWRITTEN
-@pytest.mark.parametrize('made', [program_maker.valid, program_maker.broken])
+@pytest.mark.parametrize('made', [
+    program_maker.valid, program_maker.broken, program_maker.mistaken])
 def test_programs_made_up(library, made, record_property):
     compare(library.compile, expected, map(made, SEEDS), record_property)

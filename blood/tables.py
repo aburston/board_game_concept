@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'src'))
 
-from board_game_concept.domain import preprocessor, program  # noqa: E402
+from board_game_concept.domain import compiler, preprocessor, program  # noqa: E402
 
 WRITTEN = HERE / 'tables.blood'
 
@@ -33,12 +33,26 @@ LIMITS = [
     ('u64', 'MAX_LINE_WORK', preprocessor.MAX_LINE_WORK),
     ('u64', 'MAX_WORK', preprocessor.MAX_WORK),
     ('u64', 'MAX_IF_DEPTH', preprocessor.MAX_IF_DEPTH),
+    ('u64', 'MAX_NEST', compiler.MAX_NEST),
+    ('u64', 'MAX_TALL', compiler.MAX_TALL),
+    ('u64', 'MAX_ELSE_IFS', compiler.MAX_ELSE_IFS),
+    ('u64', 'MAX_CELLS', compiler.MAX_CELLS),
+    ('u64', 'MAX_WORDS', compiler.MAX_WORDS),
+    ('u64', 'WIDTH', compiler._WIDTH),
 ]
 
 
 def text(value):
     """A string as Blood spells it. `$` begins an interpolation there."""
     return json.dumps(value).replace('$', '$$')
+
+
+def chosen(about, name, answers, otherwise, kind):
+    """A function from a name to what is held for it."""
+    return ['', f'/// {about}', f'priv fn {name}(name: str) -> {kind} {{',
+            '    match name {',
+            *(f'        {text(key)} => {answer},' for key, answer in answers),
+            f'        _ => {otherwise},', '    }', '}']
 
 
 def tables():
@@ -60,6 +74,23 @@ def tables():
               f'{name.upper().replace(".", "_")}.clone()) }}'
               for name in preprocessor.HEADERS]
     lines += ['    .None', '}']
+    lines += chosen(
+        'The word of the machine a function of `unit.h` is.', 'builtin',
+        [(name, f'.Some({text(word)})')
+         for name, word in compiler.BUILTINS.items()], '.None', 'Option<str>')
+    lines += chosen(
+        'How many cells a word of the machine takes, and how many it leaves.',
+        'effect', [(word, f'({takes}, {leaves})') for word, (takes, leaves)
+                   in compiler.EFFECTS.items()], '(0, 0)', '(i64, i64)')
+    lines += chosen(
+        'What is said of a keyword of C that the language does not have.',
+        'unsupported', [(word, f'.Some({text(says)})') for word, says
+                        in compiler.UNSUPPORTED.items()], '.None',
+        'Option<str>')
+    words = sorted(compiler.KEYWORDS - set(compiler.UNSUPPORTED))
+    lines += chosen(
+        'Whether a name is a keyword the language has.', 'supported',
+        [(word, 'true') for word in words], 'false', 'bool')
     return '\n'.join(lines + [''])
 
 

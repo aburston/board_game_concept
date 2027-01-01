@@ -1,0 +1,808 @@
+/// What a program is made of: its structs, variables and functions, and where each is kept.
+namespace bgc
+
+@derive(Copy)
+priv struct FieldAt { name: u32, type_: u32, offset: u64 }
+
+/// A struct. `depth` is how many structs deep it goes.
+priv struct Shape { name: u32, fields: Vec<FieldAt>, size: u64, line: u64, depth: u64 }
+
+/// A variable: a global, a parameter, a local, a static, or a const that stands for a number.
+/// `forth` is the machine's name for its cell or block, and `leaves` has the cell of each field
+/// of a struct, by the field's path.
+priv struct Var { name: u32, type_: u32, forth: u32, leaves: Map<u32, u32>, line: u64, number: Option<i64> }
+
+priv struct Func {
+    name: u32
+    ret: u32
+    params: Vec<Named>
+    line: u64
+    noreturn: bool
+    /// Its definition, among the tree's functions.
+    defined: Option<u64>
+    forth: u32 = 0
+    word: Option<str>
+    /// The deepest the data stack gets in it, and the line that is on.
+    need: i64 = 0
+    need_line: u64 = 0
+    /// The functions it calls, in the order it first does.
+    callees: Vec<u32>
+}
+
+/// A word of machine code, and the line of the program it came from.
+@derive(Copy)
+priv struct Word { text: u32, line: u64 }
+
+/// A line of machine code. `line` is 0 for a blank one.
+priv struct Row { text: str, line: u64 }
+
+/// A value stored the first time the program runs.
+@derive(Copy)
+priv struct First { forth: u32, offset: u64, value: i64, line: u64 }
+
+/// A loop or a switch being lowered: what `break` and `continue` leave, through a cell when they
+/// must.
+@derive(Copy)
+priv struct Construct { loops: bool, flag: u32 = 0 }
+
+/// The depth of the stack at an `if`, and at the end of its first branch if it has an `else`.
+@derive(Copy)
+priv struct Branch { before: i64, after: Option<i64> }
+
+priv struct Compiler {
+    names: Names
+    tree: Tree
+    shapes: Vec<Shape>
+    structs: Map<u32, u64>
+    vars: Vec<Var>
+    globals: Map<u32, u64>
+    funcs: Vec<Func>
+    functions: Map<u32, u64>
+    /// The machine names taken, and the number last put after each.
+    used: Set<u32>
+    tries: Map<u32, u64>
+    counters: Map<str, u64>
+    address: u64 = 0
+    overflow: Option<u64>
+    symbols: Vec<(u32, u64)>
+    firsts: Vec<First>
+    rows: Vec<Row>
+    emitted: u64 = 0
+    // the function being lowered
+    func: Option<u64>
+    scopes: Vec<Map<u32, u64>>
+    constructs: Vec<Construct>
+    words: Vec<Word>
+    cells: Vec<Row>
+    depth: i64 = 0
+    branches: Vec<Branch>
+    /// The line an address was last kept in a cell on.
+    kept_line: u64 = 0
+}
+
+/// What a program compiles to.
+pub struct Compiled {
+    pub machine: str
+    /// The line of the program each line of the machine code came from, or 0.
+    pub line_map: Vec<u64>
+    pub symbols: Vec<(str, u64)>
+    /// Each function's name, the machine's name for it, and the line it is on.
+    pub functions: Vec<(str, str, u64)>
+    pub cells: u64
+}
+
+pub fn compile(source: str) -> Compiled fails { Refusal } {
+    let Parsed { names, tree } = parse(preprocess(source)?)?
+    if tree.items.is_empty() {
+        return Compiled { machine: "", line_map: Vec.new<u64>(), symbols: Vec.new<(str, u64)>(), functions: Vec.new<(str, str, u64)>(), cells: 0 }
+    }
+    let c = Compiler {
+        names, tree,
+        shapes: Vec.new<Shape>(),
+        structs: Map.new<u32, u64>(),
+        vars: Vec.new<Var>(),
+        globals: Map.new<u32, u64>(),
+        funcs: Vec.new<Func>(),
+        functions: Map.new<u32, u64>(),
+        used: Set.new<u32>(),
+        tries: Map.new<u32, u64>(),
+        counters: Map.new<str, u64>(),
+        overflow: .None,
+        symbols: Vec.new<(u32, u64)>(),
+        firsts: Vec.new<First>(),
+        rows: Vec.new<Row>(),
+        func: .None,
+        scopes: Vec.new<Map<u32, u64>>(),
+        constructs: Vec.new<Construct>(),
+        words: Vec.new<Word>(),
+        cells: Vec.new<Row>(),
+        branches: Vec.new<Branch>(),
+    }
+    for word in WORDS { let _ = c.used.insert(c.names.id(word)) }
+    register(mut c)?
+    let main = c.names.id("main")
+    let .Some(main_at) = c.functions.get_cloned(main) else {
+        fail Refusal { line: 1, message: "a program needs int main(void): it is what runs every turn" }
+    }
+    let order = call_order(c)?
+    for at in order {
+        if at != main_at { lower_function(mut c, at)? }
+    }
+    lower_function(mut c, main_at)?
+    check_chains(c, order, main_at)?
+    if c.overflow is .Some(line) {
+        fail Refusal { line, message: "the program needs ${c.address} cells of memory; the machine has $MEMORY_CELLS" }
+    }
+    let (machine, line_map) = assembled(source, c.rows)
+    let symbols = [(c.names.text(s.0).to_owned(), s.1) for s in c.symbols]
+    let functions = Vec.new<(str, str, u64)>()
+    for f in c.funcs {
+        if f.defined is .Some(_) && f.name != main {
+            functions.push((c.names.text(f.name).to_owned(), c.names.text(f.forth).to_owned(), f.line))
+        }
+    }
+    Compiled { machine, line_map, symbols, functions, cells: c.address }
+}
+
+priv fn wrong_at(c: Compiler, at: At, says: str) -> Refusal { refusal(c.names, at, says) }
+
+priv fn named(c: Compiler, id: u32) -> view str { c.names.text(id) }
+
+priv fn spelled(c: Compiler, type_: u32) -> str { spell(c.tree.types, c.names, type_) }
+
+priv fn type_is(c: Compiler, type_: u32) -> Type { c.tree.types.of(type_) }
+
+priv fn is_ptr(c: Compiler, type_: u32) -> bool { type_is(c, type_) is .Ptr(_) }
+
+priv fn is_struct(c: Compiler, type_: u32) -> bool { type_is(c, type_) is .Struct(_) }
+
+priv fn is_array(c: Compiler, type_: u32) -> bool { type_is(c, type_) is .Array { .. } }
+
+priv fn is_number(type_: u32) -> bool { type_ == INT || type_ == BOOL }
+
+// -- types
+
+priv fn size_of(c: Compiler, type_: u32) -> u64 fails { Refusal } {
+    match type_is(c, type_) {
+        .Int | .Bool | .Ptr(_) => 1,
+        .Void | .Text => 0,
+        .Struct { name } => c.shapes[shape(c, name, 0)?].size,
+        .Array { of, count } => count * size_of(c, of)?,
+    }
+}
+
+/// Where a struct is among the shapes, or a refusal at `line`.
+priv fn shape(c: Compiler, name: u32, line: u64) -> u64 fails { Refusal } {
+    let .Some(at) = c.structs.get_cloned(name) else {
+        fail Refusal { line, message: "struct ${named(c, name)} is not defined" }
+    }
+    at
+}
+
+/// Refuses a struct that is not defined, if the type is one.
+priv fn known(c: Compiler, type_: u32, line: u64) fails { Refusal } {
+    if type_is(c, type_) is .Struct(name) { let _ = shape(c, name, line)? }
+}
+
+/// The paths of the cells of a type, in order: one that is empty for a cell, and `x` and `y` for
+/// a point.
+priv fn leaves_of(c: Compiler, type_: u32) -> Vec<str> fails { Refusal } {
+    let .Struct(name) = type_is(c, type_) else { return [""].to_vec() }
+    let out = Vec.new<str>()
+    for field in c.shapes[shape(c, name, 0)?].fields {
+        for suffix in leaves_of(c, field.type_)? { out.push(joined_path(named(c, field.name), suffix)) }
+    }
+    out
+}
+
+priv fn joined_path(path: str, suffix: str) -> str {
+    if path.is_empty() || suffix.is_empty() { "$path$suffix" } else { "$path.$suffix" }
+}
+
+// -- names and cells
+
+/// A name the machine will take for `base`, unique after the machine lowercases it and clear of
+/// its own words.
+priv fn machine_name(mut c: Compiler, base: str) -> u32 {
+    let name = std.text.ascii_lower_str(base)
+    let key = c.names.id(name)
+    // a number once passed over is never free again
+    let n = c.tries.get_cloned(key) ?? 1
+    let made = if n > 1 { c.names.id("$name.$n") } else { key }
+    while c.used.contains(made) {
+        n += 1
+        made = c.names.id("$name.$n")
+    }
+    c.tries.insert(key, n)
+    let _ = c.used.insert(made)
+    made
+}
+
+/// Cells for a machine name, declared among the globals or with the function being lowered, in
+/// the order the machine will give them addresses.
+priv fn new_cells(mut c: Compiler, forth: u32, size: u64, line: u64) -> u64 fails { Refusal } {
+    let address = c.address
+    c.address += size
+    if c.address > MAX_CELLS {
+        fail Refusal { line, message: "the program needs more than $MAX_CELLS cells of memory; the machine has $MEMORY_CELLS" }
+    }
+    if c.address > MEMORY_CELLS && c.overflow is .None { c.overflow = .Some(line) }
+    c.symbols.push((forth, address))
+    let name = named(c, forth)
+    let text = if size == 1 { "variable $name" } else { "create $name $size allot" }
+    if c.func is .Some(_) { c.cells.push(Row { text, line }) } else { c.rows.push(Row { text, line }) }
+    address
+}
+
+/// A variable's cells: one named cell for each leaf of a struct, one block for an array, one cell
+/// otherwise.
+priv fn declare_var(mut c: Compiler, name: u32, type_: u32, line: u64, qualified: str) -> u64 fails { Refusal } {
+    let forth = machine_name(mut c, qualified)
+    let leaves = Map.new<u32, u32>()
+    if is_struct(c, type_) {
+        let first: Option<u64> = .None
+        for suffix in leaves_of(c, type_)? {
+            let full = "${named(c, forth)}.$suffix"
+            let cell = machine_name(mut c, full)
+            let address = new_cells(mut c, cell, 1, line)?
+            leaves.insert(c.names.id(suffix), cell)
+            if first is .None { first = .Some(address) }
+        }
+        c.symbols.push((forth, first ?? 0))
+    } else {
+        let size = size_of(c, type_)?
+        let _ = new_cells(mut c, forth, size, line)?
+    }
+    c.vars.push(Var { name, type_, forth, leaves, line, number: .None })
+    c.vars.len() - 1
+}
+
+/// A cell of the compiler's own, for a flag or an address.
+priv fn temp(mut c: Compiler, kind: str) -> u32 fails { Refusal } {
+    let n = (c.counters.get_cloned_str(kind) ?? 0) + 1
+    c.counters.insert(kind.clone(), n)
+    let forth = machine_name(mut c, "$kind.$n")
+    let line = if c.func is .Some(at) { c.funcs[at].line } else { 0 }
+    let _ = new_cells(mut c, forth, 1, line)?
+    forth
+}
+
+// -- scopes
+
+priv fn lookup(c: Compiler, name: u32, at: At) -> Option<u64> fails { Refusal } {
+    if in_scope(c, name) is .Some(found) { return .Some(found) }
+    if c.globals.get_cloned(name) is .Some(found) {
+        let line = c.vars[found].line
+        if line > at.line {
+            fail wrong_at(c, at, "${named(c, name)} is declared on line $line, after it is used; declare it first")
+        }
+        return .Some(found)
+    }
+    .None
+}
+
+/// A parameter or a local of that name.
+priv fn in_scope(c: Compiler, name: u32) -> Option<u64> {
+    let i = c.scopes.len()
+    while i > 0 {
+        i -= 1
+        if c.scopes[i].get_cloned(name) is .Some(found) { return .Some(found) }
+    }
+    .None
+}
+
+priv fn open_scope(mut c: Compiler) { c.scopes.push(Map.new<u32, u64>()) }
+
+priv fn close_scope(mut c: Compiler) { c.scopes.truncate(c.scopes.len() - 1) }
+
+priv fn declare(mut c: Compiler, found: u64, at: At) fails { Refusal } {
+    let name = c.vars[found].name
+    let last = c.scopes.len() - 1
+    if c.scopes[last].get_cloned(name) is .Some(held) {
+        fail wrong_at(c, at, "${named(c, name)} is already declared on line ${c.vars[held].line}")
+    }
+    c.scopes[last].insert(name, found)
+}
+
+// -- constants
+
+/// A number as a cell: wrapped into 32 bits.
+priv fn wrap(value: i64) -> i64 { value.to_i32().to_i64() }
+
+/// The value of a constant expression, or `None` if it is not one. `strict` is C's integer
+/// constant expression: a const variable does not count, so that what is taken as an array's size
+/// or a case label a C compiler takes too.
+priv fn fold(c: Compiler, id: u32, strict: bool) -> Option<i64> fails { Refusal } {
+    let node = c.tree.expr(id)
+    match node.kind {
+        .Num { value } => .Some(value),
+        .Name { name } => {
+            if strict { return .None }
+            let .Some(found) = lookup(c, name, node.at)? else { return .None }
+            c.vars[found].number
+        },
+        .Unary { op, operand } => {
+            let .Some(inner) = fold(c, operand, strict)? else { return .None }
+            match op {
+                .Sub => .Some(wrap(-inner)),
+                .Add => .Some(inner),
+                .Not => .Some(truth(inner == 0)),
+                .Invert => .Some(wrap(inner ^ -1)),
+                _ => .None,
+            }
+        },
+        .Binary { op, left, right } => {
+            if op == .And || op == .Or {
+                let .Some(first) = fold(c, left, strict)? else { return .None }
+                if (op == .And) == (first == 0) { return .Some(truth(op == .Or)) }
+                let .Some(second) = fold(c, right, strict)? else { return .None }
+                return .Some(truth(second != 0))
+            }
+            let first = fold(c, left, strict)?
+            let second = fold(c, right, strict)?
+            let .Some(a) = first else { return .None }
+            let .Some(b) = second else { return .None }
+            .Some(worked_out(c, op, a, b, node.at)?)
+        },
+        .Cond { asks, yes, no } => {
+            let .Some(value) = fold(c, asks, strict)? else { return .None }
+            fold(c, if value != 0 { yes } else { no }, strict)?
+        },
+        _ => .None,
+    }
+}
+
+/// C's arithmetic on two cells, wrapped as the machine wraps.
+@overflow(wrap)
+priv fn worked_out(c: Compiler, op: Op, a: i64, b: i64, at: At) -> i64 fails { Refusal } {
+    match op {
+        .Add => wrap(a + b),
+        .Sub => wrap(a - b),
+        .Mul => wrap(a * b),
+        .Div | .Mod => {
+            if b == 0 { fail wrong_at(c, at, "division by zero") }
+            wrap(if op == .Div { a / b } else { a % b })
+        },
+        .BitAnd => wrap(a & b),
+        .BitOr => wrap(a | b),
+        .BitXor => wrap(a ^ b),
+        .Shl => {
+            shift_amount(c, b, at)?
+            wrap(a << b)
+        },
+        .Shr => {
+            shift_amount(c, b, at)?
+            wrap(a >> b)
+        },
+        .Eq => truth(a == b),
+        .Ne => truth(a != b),
+        .Lt => truth(a < b),
+        .Gt => truth(a > b),
+        .Le => truth(a <= b),
+        .Ge => truth(a >= b),
+        _ => 0,
+    }
+}
+
+priv fn shift_amount(c: Compiler, n: i64, at: At) fails { Refusal } {
+    if n < 0 || n > 31 { fail wrong_at(c, at, "a shift by $n is not defined; shift by 0 to 31") }
+}
+
+// -- the top of the program
+
+/// Structs, globals and functions, in the order they stand.
+priv fn register(mut c: Compiler) fails { Refusal } {
+    for i in 0..c.tree.items.len() {
+        match c.tree.items[i] {
+            .Struct { at } => define_struct(mut c, at)?,
+            .Variable { decl } => global(mut c, c.tree.decl(decl))?,
+            .Function { at } => declare_function(mut c, at)?,
+        }
+    }
+}
+
+priv fn define_struct(mut c: Compiler, at: u64) fails { Refusal } {
+    let StructDef { name, fields, line } = c.tree.structs[at].clone()
+    let text = named(c, name).to_owned()
+    if c.structs.get_cloned(name) is .Some(held) {
+        fail Refusal { line, message: "struct $text is already defined on line ${c.shapes[held].line}" }
+    }
+    let made = Shape { name, fields: Vec.new<FieldAt>(), size: 0, line, depth: 1 }
+    for field in fields {
+        if field_of(made, field.name) is .Some(_) {
+            fail Refusal { line: field.line, message: "struct $text has two fields named ${named(c, field.name)}" }
+        }
+        if type_is(c, field.type_) is .Struct(inner) {
+            if inner == name { fail Refusal { line: field.line, message: "struct $text cannot hold itself" } }
+            made.depth = std.num.max(made.depth, c.shapes[shape(c, inner, field.line)?].depth + 1)
+            if made.depth > MAX_NEST {
+                fail Refusal { line: field.line, message: "struct $text nests more than $MAX_NEST deep" }
+            }
+        }
+        made.fields.push(FieldAt { name: field.name, type_: field.type_, offset: made.size })
+        made.size += size_of(c, field.type_)?
+        if made.size > MEMORY_CELLS {
+            fail Refusal { line: field.line, message: "struct $text is larger than the machine's $MEMORY_CELLS cells" }
+        }
+    }
+    c.structs.insert(name, c.shapes.len())
+    c.shapes.push(made)
+}
+
+priv fn field_of(shape: Shape, name: u32) -> Option<FieldAt> {
+    for field in shape.fields {
+        if field.name == name { return .Some(field) }
+    }
+    .None
+}
+
+/// A declaration's type, an array's size worked out and checked.
+priv fn sized(mut c: Compiler, decl: Decl) -> u32 fails { Refusal } {
+    let .Some(size) = decl.size else { return decl.type_ }
+    let name = named(c, decl.name).to_owned()
+    let .Some(count) = fold(c, size, true)? else {
+        fail wrong_at(c, decl.at, "the size of $name[] must be a constant number; a const int is not one in C")
+    }
+    if count < 1 { fail wrong_at(c, decl.at, "$name[$count]: an array has at least one element") }
+    if count.to_u64() > MEMORY_CELLS {
+        fail wrong_at(c, decl.at, "$name[$count] is larger than the machine's $MEMORY_CELLS cells")
+    }
+    known(c, decl.type_, decl.at.line)?
+    c.tree.types.array(decl.type_, count.to_u64())
+}
+
+/// The number a const stands for. Python's compiler takes a global's strictly and a local's not.
+priv fn const_value(c: Compiler, decl: Decl, type_: u32, strict: bool) -> i64 fails { Refusal } {
+    if !is_number(type_) { fail wrong_at(c, decl.at, "const names a number: a const int or a const bool") }
+    let value: Option<i64> = if decl.init is .Some(init) { fold(c, init, strict)? } else { .None }
+    let .Some(number) = value else {
+        fail wrong_at(c, decl.at, "const ${named(c, decl.name)} needs a constant initialiser")
+    }
+    number
+}
+
+priv fn add_const(mut c: Compiler, decl: Decl, type_: u32, number: i64) -> u64 {
+    c.vars.push(Var { name: decl.name, type_, forth: 0, leaves: Map.new<u32, u32>(), line: decl.at.line, number: .Some(number) })
+    c.vars.len() - 1
+}
+
+priv fn global(mut c: Compiler, decl: Decl) fails { Refusal } {
+    let name = named(c, decl.name).to_owned()
+    if c.globals.get_cloned(decl.name) is .Some(held) {
+        fail wrong_at(c, decl.at, "$name is already declared on line ${c.vars[held].line}")
+    }
+    if c.functions.get_cloned(decl.name) is .Some(held) {
+        fail wrong_at(c, decl.at, "$name is already a function, declared on line ${c.funcs[held].line}")
+    }
+    if decl.size is .None { known(c, decl.type_, decl.at.line)? }
+    let type_ = sized(mut c, decl)?
+    if decl.fixed {
+        let number = const_value(c, decl, type_, true)?
+        let made = add_const(mut c, decl, type_, number)
+        c.globals.insert(decl.name, made)
+        return
+    }
+    let made = declare_var(mut c, decl.name, type_, decl.at.line, name)?
+    c.globals.insert(decl.name, made)
+    if decl.init is .Some(init) { once(mut c, made, init, decl.at.line)? }
+}
+
+priv fn declare_function(mut c: Compiler, at: u64) fails { Refusal } {
+    let FuncDef { ret, name, params, body, noreturn, at: stands } = c.tree.functions[at].clone()
+    let text = named(c, name).to_owned()
+    let defines = body is .Some(_)
+    if c.globals.get_cloned(name) is .Some(held) {
+        fail wrong_at(c, stands, "$text is already a variable, declared on line ${c.vars[held].line}")
+    }
+    let word = builtin(text)
+    if word is .Some(_) && defines { fail wrong_at(c, stands, "$text is a function of unit.h and cannot be defined") }
+    if text == "main" {
+        if ret != INT || !params.is_empty() { fail wrong_at(c, stands, "main must be declared int main(void)") }
+        if !defines { fail wrong_at(c, stands, "main needs a body: it is run every turn") }
+    }
+    for param in params {
+        if param.type_ == STRING && text != "say" { fail only_say(param.line) }
+        known(c, param.type_, param.line)?
+    }
+    known(c, ret, stands.line)?
+    for i in 0..params.len() {
+        for j in 0..i {
+            if params[i].name == params[j].name { fail wrong_at(c, stands, "$text names a parameter twice") }
+        }
+    }
+    let .Some(index) = c.functions.get_cloned(name) else {
+        c.functions.insert(name, c.funcs.len())
+        c.funcs.push(Func { name, ret, params, line: stands.line, noreturn, defined: if defines { .Some(at) } else { .None }, word, callees: Vec.new<u32>() })
+        return
+    }
+    let held = c.funcs[index]
+    if held.defined is .Some(_) && defines { fail wrong_at(c, stands, "$text is already defined on line ${held.line}") }
+    if held.ret != ret || [p.type_ for p in held.params] != [p.type_ for p in params] {
+        fail wrong_at(c, stands, "$text is declared differently on line ${held.line}")
+    }
+    if defines {
+        c.funcs[index].defined = .Some(at)
+        c.funcs[index].params = params
+        c.funcs[index].noreturn = c.funcs[index].noreturn || noreturn
+    }
+}
+
+priv fn only_say(line: u64) -> Refusal {
+    Refusal { line, message: "const char * belongs to say alone; the language has no strings" }
+}
+
+// -- what calls what
+
+/// Where a function's body first calls another.
+@derive(Copy)
+priv struct CallAt { func: u64, line: u64 }
+
+/// The defined functions, each after those it calls. Refuses a cycle, naming it.
+priv fn call_order(c: Compiler) -> Vec<u64> fails { Refusal } {
+    let order = Vec.new<u64>()
+    let calls = [Vec.new<CallAt>() for _ in c.funcs]
+    for def in c.tree.functions {
+        if def.body is .Some(body) {
+            let found = Vec.new<CallAt>()
+            calls_in_stmt(c, body, mut found)
+            calls[c.functions.get_cloned(def.name) ?? 0] = found
+        }
+    }
+    // 0 is not met, 1 is on the path, and 2 is in the order
+    let state = [0u8 for _ in c.funcs]
+    for def in c.tree.functions {
+        let start = c.functions.get_cloned(def.name) ?? 0
+        if def.body is .None || state[start] != 0 { continue }
+        let path: Vec<u64> = [start].to_vec()
+        let left: Vec<u64> = [0u64].to_vec()
+        state[start] = 1
+        while !path.is_empty() {
+            let last = path.len() - 1
+            let here = path[last]
+            if left[last] == calls[here].len() {
+                path.truncate(last)
+                left.truncate(last)
+                order.push(here)
+                state[here] = 2
+                continue
+            }
+            let call = calls[here][left[last]]
+            left[last] = left[last] + 1
+            if state[call.func] == 1 {
+                let says = ""
+                for at in path {
+                    if !says.is_empty() || at == call.func { says.push("${named(c, c.funcs[at].name)} calls ") }
+                }
+                says.push(named(c, c.funcs[call.func].name))
+                fail Refusal { line: call.line, message: says }
+            }
+            if state[call.func] == 0 {
+                state[call.func] = 1
+                path.push(call.func)
+                left.push(0)
+            }
+        }
+    }
+    order
+}
+
+priv fn calls_in_stmts(c: Compiler, list: u32, mut found: Vec<CallAt>) {
+    for id in c.tree.list(list) { calls_in_stmt(c, id, mut found) }
+}
+
+priv fn calls_in_decl(c: Compiler, decl: Decl, mut found: Vec<CallAt>) {
+    calls_in_any(c, decl.size, mut found)
+    calls_in_any(c, decl.init, mut found)
+}
+
+priv fn calls_in_stmt(c: Compiler, id: u32, mut found: Vec<CallAt>) {
+    match c.tree.stmt(id).kind {
+        .Block { items, .. } => calls_in_stmts(c, items, mut found),
+        .Decl { decl } => calls_in_decl(c, c.tree.decl(decl), mut found),
+        .Value { expr } => calls_in(c, expr, mut found),
+        .If { asks, then, otherwise } => {
+            calls_in(c, asks, mut found)
+            calls_in_stmt(c, then, mut found)
+            if otherwise is .Some(other) { calls_in_stmt(c, other, mut found) }
+        },
+        .While { asks, body } => {
+            calls_in(c, asks, mut found)
+            calls_in_stmt(c, body, mut found)
+        },
+        .DoWhile { body, asks } => {
+            calls_in_stmt(c, body, mut found)
+            calls_in(c, asks, mut found)
+        },
+        .For { decls, init, asks, step, body } => {
+            for decl in c.tree.list(decls) { calls_in_decl(c, c.tree.decl(decl), mut found) }
+            calls_in_any(c, init, mut found)
+            calls_in_any(c, asks, mut found)
+            calls_in_any(c, step, mut found)
+            calls_in_stmt(c, body, mut found)
+        },
+        .Switch { value, groups } => {
+            calls_in(c, value, mut found)
+            for group in c.tree.list(groups) {
+                for label in c.tree.groups[group.to_u64()].labels { calls_in_any(c, label, mut found) }
+                calls_in_stmts(c, c.tree.groups[group.to_u64()].items, mut found)
+            }
+        },
+        .Return { value } => calls_in_any(c, value, mut found),
+        .Break | .Continue | .Empty => {},
+    }
+}
+
+priv fn calls_in_any(c: Compiler, id: Option<u32>, mut found: Vec<CallAt>) {
+    if id is .Some(expr) { calls_in(c, expr, mut found) }
+}
+
+priv fn calls_in(c: Compiler, id: u32, mut found: Vec<CallAt>) {
+    let node = c.tree.expr(id)
+    match node.kind {
+        .Num(_) | .Text(_) | .Name(_) => {},
+        .Unary { operand, .. } => calls_in(c, operand, mut found),
+        .Binary { left, right, .. } | .Comma { left, right } => {
+            calls_in(c, left, mut found)
+            calls_in(c, right, mut found)
+        },
+        .Assign { target, value, .. } => {
+            calls_in(c, target, mut found)
+            calls_in(c, value, mut found)
+        },
+        .Cond { asks, yes, no } => {
+            calls_in(c, asks, mut found)
+            calls_in(c, yes, mut found)
+            calls_in(c, no, mut found)
+        },
+        .Call { name, args } => {
+            if c.functions.get_cloned(name) is .Some(func) {
+                if c.funcs[func].defined is .Some(_) && !any_call(found, func) {
+                    found.push(CallAt { func, line: node.at.line })
+                }
+            }
+            for arg in c.tree.list(args) { calls_in(c, arg, mut found) }
+        },
+        .Index { base, index } => {
+            calls_in(c, base, mut found)
+            calls_in(c, index, mut found)
+        },
+        .Field { base, .. } => calls_in(c, base, mut found),
+        .Braces { items } => {
+            for item in c.tree.list(items) { calls_in(c, item, mut found) }
+        },
+    }
+}
+
+priv fn any_call(found: [CallAt], func: u64) -> bool {
+    for call in found {
+        if call.func == func { return true }
+    }
+    false
+}
+
+/// Refuses calls nested deeper than the return stack along any path from main.
+priv fn check_chains(c: Compiler, order: [u64], main: u64) fails { Refusal } {
+    // for each function, how long the longest chain beneath it is, and the first call of it
+    let long = [0u64 for _ in c.funcs]
+    let first = [0u64 for _ in c.funcs]
+    for at in order {
+        for callee in c.funcs[at].callees {
+            let func = c.functions.get_cloned(callee) ?? 0
+            if long[func] >= long[at] {
+                long[at] = long[func] + 1
+                first[at] = func
+            }
+        }
+    }
+    if long[main] <= CALL_DEPTH { return }
+    let says = "main"
+    let at = main
+    while long[at] > 0 {
+        at = first[at]
+        says.push(" -> ${named(c, c.funcs[at].name)}")
+    }
+    fail Refusal { line: c.funcs[main].line, message: "calls nest ${long[main]} deep along $says; the machine allows $CALL_DEPTH" }
+}
+
+// -- the machine code's text
+
+/// The lines of a text as Python parts them.
+priv fn split_lines(source: [u8]) -> Vec<(u64, u64)> {
+    let out = Vec.new<(u64, u64)>()
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < source.len {
+        let size = line_end(source, at)
+        if size == 0 {
+            at += 1
+            continue
+        }
+        out.push((from, at))
+        at += size
+        from = at
+    }
+    if from < source.len { out.push((from, source.len)) }
+    out
+}
+
+/// How many bytes the end of a line at `at` takes, or 0 if there is none.
+priv fn line_end(source: [u8], at: u64) -> u64 {
+    let a = source[at]
+    if a == '\r' { return if at + 1 < source.len && source[at + 1] == '\n' { 2 } else { 1 } }
+    if (a >= 10 && a <= 12) || (a >= 28 && a <= 30) { return 1 }
+    if a == 0xC2 && source[at + 1] == 0x85 { return 2 }
+    if a == 0xE2 && source[at + 1] == 0x80 && (source[at + 2] == 0xA8 || source[at + 2] == 0xA9) { return 3 }
+    0
+}
+
+/// The machine code and the line each of its lines came from, with each line of the program above
+/// what it became.
+priv fn assembled(source: [u8], rows: [Row]) -> (str, Vec<u64>) {
+    let lines = split_lines(source)
+    let out = std.bytes.Bytes.new()
+    let line_map = Vec.new<u64>()
+    let commented: u64 = 0
+    let blank = true
+    for row in rows {
+        if row.line == 0 {
+            if !blank {
+                out.push_str("\n")
+                line_map.push(0)
+                blank = true
+            }
+            commented = 0
+            continue
+        }
+        if row.line != commented && row.line <= lines.len() {
+            let (from, to) = lines[row.line - 1]
+            out.push_str("\\ ${row.line}: ")
+            out.push_bytes(ended(source[from..to]))
+            out.push_str("\n")
+            line_map.push(row.line)
+            commented = row.line
+        }
+        out.push_str(row.text)
+        out.push_str("\n")
+        line_map.push(row.line)
+        blank = false
+    }
+    (out.to_str() ?? "", line_map)
+}
+
+/// A line without the whitespace at its end.
+priv fn ended(bytes: [u8]) -> [u8] from { bytes } {
+    // what `trimmed` leaves ends where this is to, and lies within the line
+    let from: u64 = 0
+    while space_at(bytes, from) > 0 { from += space_at(bytes, from) }
+    bytes[0..if from == bytes.len { 0 } else { from + trimmed(bytes).len }]
+}
+
+/// Words as rows: one source line's words on one machine line, run over onto the next when it
+/// gets long.
+priv fn rows_of(mut c: Compiler, words: [Word]) {
+    let row = ""
+    let wide: u64 = 0
+    let line: u64 = 0
+    for word in words {
+        let text = named(c, word.text).to_owned()
+        let size = characters(text)
+        if !row.is_empty() && (word.line != line || wide + size > WIDTH) {
+            c.rows.push(Row { text: row, line })
+            row = ""
+            wide = 0
+        }
+        line = word.line
+        if !row.is_empty() { row.push(" ") }
+        row.push(text)
+        wide += size + 1
+    }
+    if !row.is_empty() { c.rows.push(Row { text: row, line }) }
+}
+
+priv fn characters(text: [u8]) -> u64 {
+    let count: u64 = 0
+    for byte in text {
+        if !continues(byte) { count += 1 }
+    }
+    count
+}

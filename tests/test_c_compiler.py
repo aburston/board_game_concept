@@ -1321,3 +1321,151 @@ class TestTheCostTable:
         text = json.dumps(cost_table())
         for word in ('2drop', ' @ ', ' ! ', 'dup', '( --'):
             assert word not in text, word
+
+
+# --- refused, naming the line, rather than failing or going on and on
+
+
+def _doubled(times):
+    """A struct of twice as many cells with every line, from line 1."""
+    return 'struct a0 { int x; };\n' + ''.join(
+        f'struct a{n} {{ struct a{n - 1} a, b; }};\n'
+        for n in range(1, times + 1))
+
+
+def _calls(deep):
+    return 'void f0(void) {}\n' + ''.join(
+        f'void f{n}(void) {{ f{n - 1}(); }}\n' for n in range(1, deep + 1))
+
+
+NESTS = 'this nests more than 32 deep'
+OPERATIONS = 'this expression is more than 128 operations deep; split it'
+
+
+@pytest.mark.parametrize('body,says', [
+    ('x = ' + '(' * 33 + 'x' + ')' * 33 + ';', NESTS),
+    ('x = ' + '(\n' * 3000, NESTS),
+    ('x = ' + '- ' * 33 + 'x;', NESTS),
+    ('x = ' * 34 + '1;', NESTS),
+    ('x = ' + 'x ? 1 : ' * 33 + '1;', NESTS),
+    ('x = ' + 'abs(' * 33 + 'x' + ')' * 33 + ';', NESTS),
+    ('x = ' + 'seen[' * 33 + 'x' + ']' * 33 + ';', NESTS),
+    ('if (x) ' * 33 + 'x = 1;', NESTS),
+    ('{' * 33 + '}' * 33, NESTS),
+    ('while (x) {' * 33 + '}' * 33, NESTS),
+    ('do ' * 33 + 'x = 1;' + 'while (x);' * 33, NESTS),
+    ('switch (x) { case 1: ' * 33 + '}' * 33, NESTS),
+    ('if (x) ' * 17 + 'x = ' + '(' * 16 + 'x' + ')' * 16 + ';', NESTS),
+    ('int a[2] = ' + '{' * 34 + '}' * 34 + ';', NESTS),
+    ('x = x' + ' + x' * 128 + ';', OPERATIONS),
+    ('x = x' + ' || x' * 2000 + ';', OPERATIONS),
+    ('x' + ', x' * 128 + ';', OPERATIONS),
+    ('x = x' + '.x' * 128 + ';', OPERATIONS),
+    ('if (x) x = 1;' + ' else if (x) x = 1;' * 129,
+     'more than 128 else ifs in a row'),
+    (''.join(f'int a{n}[1000];\n' for n in range(70)),
+     'the program needs more than 65536 cells of memory; the machine has 1024'),
+    ('say("(", 1, 2, 3);', "the recipient must be a unit's name, or \"all\", "
+                            "with no spaces"),
+])
+def test_what_would_go_on_and_on_is_refused(body, says):
+    source = ('#include <unit.h>\nint x; int seen[4];\nint main(void) {\n'
+              + body + '\n}\n')
+    with pytest.raises(ProgramError) as caught:
+        compile(source)
+    assert caught.value.message == says
+    assert caught.value.line >= 4
+
+
+@pytest.mark.parametrize('body', [
+    'x = ' + '(' * 31 + 'x' + ')' * 31 + ';',
+    'x = ' * 32 + '1;',
+    'x = x' + ' + x' * 126 + ';',
+    'if (x) ' * 31 + 'x = 1;',
+    'if (x) x = 1;' + ' else if (x) x = 1;' * 128,
+    'if (x) ' * 16 + 'x = ' + '(' * 15 + 'x' + ')' * 15 + ';',
+    'while (x) {\n' + 'if (x) break;\n' * 3000 + '}',
+    'while (x) {\n' + 'if (x) continue;\n' * 1000 + 'x = 2; }',
+    'while (x) { switch (x) {\n' + ''.join(
+        f'case {n}: x = 2; if (x) continue;\n' for n in range(400)) + '} }',
+    # everything at its deepest at once
+    'if (x) x = 1;' + ' else if (x) x = 1;' * 128 + ' else '
+    + 'while (x) { switch (x) { case 1: ' * 8
+    + 'x = ' + 'seen[' * 14 + 'x' + ' + x' * 110 + ']' * 14 + ';'
+    + '} }' * 8,
+])
+def test_what_is_deep_but_not_too_deep_is_taken(body):
+    compile('#include <unit.h>\nint x; int seen[4];\nint main(void) {\n'
+            + body + '\n}\n')
+
+
+@pytest.mark.parametrize('source,line,says', [
+    (_doubled(60) + 'struct a60 v;\nint main(void) {}\n', 12,
+     "struct a11 is larger than the machine's 1024 cells"),
+    ('struct a0 { int x; };\n' + ''.join(
+        f'struct a{n} {{ struct a{n - 1} a; }};\n' for n in range(1, 2000)),
+     33, 'struct a32 nests more than 32 deep'),
+    (_doubled(9) + 'struct a9 v, w;\nint main(void) {\n' + 'v = w;\n' * 1000
+     + '}\n', 77,
+     'the program comes to more than 131072 words of machine code'),
+])
+def test_what_grows_without_end_is_refused(source, line, says):
+    with pytest.raises(ProgramError) as caught:
+        compile(source)
+    assert (caught.value.line, caught.value.message) == (line, says)
+
+
+@pytest.mark.parametrize('number', [
+    '9223372036854775808', '9' * 40, '9' * 6000, '0x' + 'f' * 17])
+def test_a_number_past_64_bits_is_refused_as_it_is_written(number):
+    with pytest.raises(ProgramError) as caught:
+        compile(f'int x;\nint main(void) {{ x = {number}; }}\n')
+    assert (caught.value.line, caught.value.message) == (
+        2, f'{number} does not fit a cell (-2147483648 to 2147483647)')
+
+
+@pytest.mark.parametrize('body,says', [
+    ('p[1073741824].x = 1;', 'index 1073741824 is further than the machine '
+                             'can count'),
+    ('p[-1073741825].y = 1;', 'index -1073741825 is further than the machine '
+                              'can count'),
+    ('switch (p->x) { case 4294967296: ; }',
+     '4294967296 does not fit a cell (-2147483648 to 2147483647)'),
+])
+def test_a_number_the_machine_cannot_hold_is_refused_where_it_is(body, says):
+    error = refusal(H + 'struct point *p;\nint main(void) {\n' + body
+                    + '\nnothing; }\n')
+    assert (error.line, error.message) == (4, says)
+
+
+@pytest.mark.parametrize('forward', [False, True])
+def test_a_chain_of_calls_of_any_length_is_named(forward):
+    # declared first, main reaches the last before any has been looked at
+    ahead = ''.join(f'void f{n}(void);' for n in range(1501)).replace(
+        ';', ';\n')
+    calls = _calls(1500)
+    if forward:
+        calls = ahead + ''.join(reversed(calls.splitlines(True)))
+    error = refusal(calls + 'int main(void) { f1500(); }\n')
+    assert error.message.startswith(
+        'calls nest 1501 deep along main -> f1500 -> f1499 ->')
+
+
+def test_a_cycle_found_at_the_end_of_a_chain_is_named():
+    error = refusal('void a(void); void b(void); void c(void);\n'
+                    'void a(void) { b(); }\nvoid b(void) {\nc(); }\n'
+                    'void c(void) { int x;\nb(); }\nint main(void) { a(); }\n')
+    assert (error.line, error.message) == (6, 'b calls c calls b')
+
+
+@pytest.mark.parametrize('body,says', [
+    ('x = f() == f();', '== needs an int, not void'),
+    ('if (f() < 1) ;', '< needs an int, not void'),
+    ('x = x ? 1 : f();', 'the two sides have different types, int and void'),
+    ('x = x ? p : 1;', 'the two sides have different types, struct point and '
+                       'int'),
+])
+def test_a_side_that_is_not_a_number_is_refused(body, says):
+    error = refusal(H + 'int x; struct point p;\nvoid f(void) {}\n'
+                    'int main(void) {\n' + body + '\n}\n')
+    assert (error.line, error.message) == (5, says)

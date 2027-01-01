@@ -72,15 +72,12 @@ def expected_tokens(source):
 
 
 def expected(source):
-    """What the Blood compiler is to answer, taken from the Python one. None
-    for a program the Python one fails on rather than answers."""
+    """What the Blood compiler is to answer, taken from the Python one."""
     compiler = _Compiler(source)
     try:
         made = compiler.compile()
     except ProgramError as refusal:
         return {'line': refusal.line, 'message': refusal.message}
-    except (RecursionError, ValueError):
-        return None
     return {
         'machine': made.machine,
         'line_map': list(made.line_map),

@@ -2,7 +2,7 @@
 
 `valid` makes programs of the language's every construct, most of which
 compile; `broken` spoils one; `directives` makes text for the preprocessor
-alone. The same seed gives the same program.
+alone; `mistaken` uses what a program has in the wrong places. The same seed gives the same program.
 """
 
 import random
@@ -199,6 +199,75 @@ def broken(seed):
             parts.insert(at, draw.choice(ODD))
         text = ''.join(parts) or ' '
     return text
+
+
+# values, types and statements of every kind, to stand where others are wanted
+PARTS = ('at', 'cell', 'here', 'grid', 'row', 'grid[0]', '&here', '&grid[1]',
+         '*at', '&row[3]', '&row', 'pos()', 'contact()', 'move', 'hold()',
+         'halt()', 'main()', '(here, seen)', 'at + 1', 'at - at', '1 + cell',
+         '(seen ? here : pos())', '(seen ? at : 0)', '(seen ? hold() : 1)',
+         '(seen = 2)', '(here = pos())', '(at++)', '(*at++).x', 'at++->y',
+         '(--cell)[1]', 'grid[seen++]', 'grid[seen++].x', 'row[count--]',
+         '(pos().y)', 'map(1, 2).flag', 'has_flag()', '!has_flag()',
+         '(seen == here)', '(at == &here)', '(cell < at)', '(1 << 31)',
+         '(seen >> 31)', '(seen << 32)', '(seen << count)', '(-7 / 2)',
+         '(-7 >> 1)', '(seen % 0)', '"all"', 'true', 'LIMIT', 'nothing',
+         'row[-1]', 'row[4]', 'cell[9]', '(&here)->x', '(*&seen)', '-here',
+         '~at', '!here', '!at', '(seen, count)', 'health', 'recv().a')
+ITEMS = ('struct point p = pos();', 'struct point q = {1};', 'return;',
+         'struct spot two[3] = {{1, 2}, {3}};', 'int few[3] = {seen, 2};',
+         'int *to = &seen;', 'static int kept = 4;', 'static int twice[2] = {5};',
+         'static struct spot s = {1, 2};', 'bool sure = seen;', 'sure = 7;',
+         'const int K = 3 + 4;', 'const int J = seen;', 'return 1;', 'break;',
+         'int seen = seen;', 'bool b = true, *pb = &b;', '*at = pos();',
+         'grid[seen++] = grid[0];', 'grid[seen++].x += 2;', '(*at).x++;',
+         'row[seen++] <<= 2;', 'at += 1;', 'at *= 2;', 'cell -= seen;',
+         'here += 1;', 'row = cell;', 'continue;', 'for (;;) hold();',
+         'while (1) { if (seen) break; }', 'do hold(); while (0);',
+         'switch (seen) { case 1: case 2: hold(); break; default: halt(); }',
+         'switch (seen) { default: hold(); case 3: count = 1; }',
+         'switch (seen) { case 1: case 1: ; }', 'switch (at) { }', '{ }',
+         'switch (seen) { }', 'for (int i = 0, j = 2; i < j; i++) { continue; }',
+         'int big[2000];', 'struct none n;', 'void v;', 'int f(void);',
+         'say("nobody at all", 1, 2, 3);', 'say("", 1, 2, 3);', 'say(1, 2, 3, 4);',
+         'seen = pos().x + extent().h;', 'move(1, 2);', 'move(here);')
+TOPS = ('struct deep { struct spot a; int b; struct point c; };',
+        'struct deep far = {{1, 2}, 3, {4, 5}};', 'struct deep fars[2] = {{{1}}};',
+        'struct deep { int a; int a; };', 'struct self { struct self s; };',
+        'bool flags[3] = {2, 0, 1};', 'int later(int a);', 'int *gp = 0;',
+        'struct point twist(struct point p) { p.x = p.y; return p; }',
+        'void turned(struct point *p, int by) { p->x += by; if (by) return; by = 1; }',
+        'int *where(int a[], bool b) { if (b) return &a[1]; return a; }',
+        '_Noreturn void stop(void) { hold(); halt(); }',
+        '_Noreturn void on(void) { hold(); }', 'int early(int a) { if (a) return 1; }',
+        'int round(int a) { return round(a); }', 'int move(int d) { return d; }',
+        'int over(int a) { switch (a) { case 1: return 2; default: return 3; } }',
+        'int seen;', 'int say;', 'int huge[1000], more[1000];', 'int n[NEED];')
+
+
+def mistaken(seed):
+    """A program with parts of every kind where they may not belong."""
+    draw = random.Random(f'mistaken {seed}')
+    lines = valid(seed).split('\n')
+    for _ in range(draw.randint(1, 3)):
+        kind = draw.randrange(4)
+        starts = [at for at, line in enumerate(lines) if line.startswith('int ')
+                  and line.endswith('{')] or [0]
+        if kind == 0:
+            lines.insert(draw.choice(starts), draw.choice(TOPS))
+        elif kind == 1:
+            inside = [at for at in range(starts[0] + 1, len(lines))
+                      if lines[at].startswith('    ')]
+            at = draw.choice(inside)
+            lines.insert(at, '    ' + draw.choice(ITEMS))
+        else:
+            at = draw.randrange(starts[0], len(lines))
+            words = re.findall(r'\s+|\w+|.', lines[at])
+            names = [i for i, word in enumerate(words) if word.isalnum()]
+            if names:
+                words[draw.choice(names)] = draw.choice(PARTS)
+                lines[at] = ''.join(words)
+    return '\n'.join(lines)
 
 
 WORDS = ('A', 'B', 'C', 'F', 'G', 'H', 'x', 'y', 'defined', '__LINE__')

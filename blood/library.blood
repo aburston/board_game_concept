@@ -5,7 +5,7 @@ namespace bgc
 /// fits. Returns the whole length, so a caller whose buffer was too small can ask again.
 @export("bgc_compile")
 pub fn compile_to(source: [u8], mut out: [u8]) -> u64 {
-    answered(compile(source), mut out)
+    answered(compiled(source), mut out)
 }
 
 /// Writes the tokens `source` comes to once preprocessed to `out`, as JSON, in the way `compile_to`
@@ -53,7 +53,34 @@ priv fn refused(line: u64, message: str) -> std.bytes.Bytes {
     out
 }
 
-/// The answer before there is a compiler: a refusal of every program.
-priv fn compile(_source: [u8]) -> std.bytes.Bytes {
-    refused(0, "the compiler is not written yet")
+priv fn compiled(source: [u8]) -> std.bytes.Bytes {
+    try { machine_of(source)? } catch { Refusal { line, message } => refused(line, message) }
+}
+
+priv fn machine_of(source: [u8]) -> std.bytes.Bytes fails { Refusal } {
+    let made = compile(text_of(source)?)?
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"machine\":")
+    std.json.push_str(mut out, made.machine)
+    out.push_str(",\"line_map\":[")
+    for i in 0..made.line_map.len() {
+        if i > 0 { out.push_str(",") }
+        if made.line_map[i] == 0 { out.push_str("null") } else { out.push_u64(made.line_map[i]) }
+    }
+    out.push_str("],\"symbols\":{")
+    for i in 0..made.symbols.len() {
+        if i > 0 { out.push_str(",") }
+        std.json.push_str(mut out, made.symbols[i].0)
+        out.push_str(":${made.symbols[i].1}")
+    }
+    out.push_str("},\"functions\":{")
+    for i in 0..made.functions.len() {
+        if i > 0 { out.push_str(",") }
+        std.json.push_str(mut out, made.functions[i].0)
+        out.push_str(":[")
+        std.json.push_str(mut out, made.functions[i].1)
+        out.push_str(",${made.functions[i].2}]")
+    }
+    out.push_str("},\"cells\":${made.cells}}")
+    out
 }

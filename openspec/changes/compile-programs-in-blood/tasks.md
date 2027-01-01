@@ -30,11 +30,11 @@
 
 ## 6. The compiler in Blood
 
-- [ ] 6.0 Agree what both compilers say of a program the Python one now fails on instead of refusing: brackets nested about a thousand deep, and a number of more than 4,300 digits outside an `#if`. Verified by: both are refused by the Python compiler, naming the line, and the comparison no longer leaves any program out.
-- [ ] 6.1 The parser, with its refusals. Verified by: every program the Python parser refuses is refused with the same line and message.
-- [ ] 6.2 Types, names, memory, the order of calls and the checks on them. Verified by: matching symbols and cell counts, and matching refusals.
-- [ ] 6.3 Expressions, statements and functions to machine code. Verified by: the comparison over 4.2 passes in full.
-- [ ] 6.4 Run the generated programs of 4.3, and keep each one that differed as a test. Verified by: the comparison passes on ten seeds.
+- [x] 6.0 Agree what both compilers say of a program the Python one used to fail on, or take seconds over, instead of refusing: nesting, tall expressions, long `else if` and call chains, structs that double, numbers past 64 bits, and void compared. Verified by: each is refused or compiled by the Python compiler, naming the line, and the comparison no longer leaves any program out.
+- [x] 6.1 The parser, with its refusals. Verified by: every program the Python parser refuses is refused with the same line and message.
+- [x] 6.2 Types, names, memory, the order of calls and the checks on them. Verified by: matching symbols and cell counts, and matching refusals.
+- [x] 6.3 Expressions, statements and functions to machine code. Verified by: the comparison over 4.2 passes in full.
+- [x] 6.4 Run the generated programs of 4.3, and keep each one that differed as a test. Verified by: the comparison passes on ten seeds.
 
 ## 7. Using it
 

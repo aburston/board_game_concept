@@ -186,6 +186,11 @@ the line and saying what is wrong in the language's own terms:
   stack, an array index the compiler can see is out of range, a global
   pointer initialised at its declaration, a global initialised with anything
   but a constant, more memory than the 1024 cells there are;
+- what no program needs, so that checking one is always quick: brackets,
+  signs, `?:` branches, loops and `if`s nested more than 32 deep between them,
+  an expression more than 128 operations deep, more than 128 `else if`s in a
+  row, structs more than 32 deep in structs, or more than 131072 words of
+  machine code;
 - a `say` whose recipient is not a name in quotes, a number that does not fit
   a cell, and a `#` line that is not a directive.
 
@@ -541,8 +546,9 @@ int main(void) {
   expansion runs past 4096 tokens or takes sixteen times that many to work
   out, macros that come to more than 262144 tokens over a whole program, or
   macros nested more than 64 deep in macros is refused, naming the line. So
-  is an `#if` whose brackets, signs and `?:` nest more than 32 deep. Nothing outside the program and the
-  built-in headers is read: no file, no environment, no clock.
+  is an `#if` whose brackets, signs and `?:` nest more than 32 deep. Nothing
+  outside the program and the built-in headers is read: no file, no
+  environment, no clock.
 
 A macro and a function do the same job at different prices. A function-like
 macro pastes its body in wherever it is used, costing the body's ticks there

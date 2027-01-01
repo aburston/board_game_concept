@@ -130,15 +130,20 @@ HEADERS = {'unit.h': UNIT_H, 'stdbool.h': STDBOOL_H, 'stdint.h': ''}
 # ---------------------------------------------------------------- tokens
 
 def number_value(text, line):
-    """The value of an integer literal's spelling, or a refusal.
+    """The value of an integer literal's spelling, or a refusal. None for one
+    past what 64 bits hold, which the caller is to refuse.
 
     Decimal and `0x` hex; no suffix, no octal (a leading zero is a surprise
     waiting to happen) and no fraction or exponent, because every number in
     the language is an int.
     """
     if re.match(r'^0[xX][0-9a-fA-F]+$', text):
-        return int(text[2:], 16)
+        value = int(text[2:], 16)
+        return value if value <= IF_MAX else None
     if re.match(r'^[1-9][0-9]*$|^0$', text):
+        # by its length first: Python will not make a number of a very long one
+        if len(text) > 19 or int(text) > IF_MAX:
+            return None
         return int(text)
     if re.match(r'^0[0-9]+$', text):
         digits = text.lstrip('0') or '0'
@@ -170,13 +175,22 @@ def char_value(text, line):
     return ord(body)
 
 
+def quoted(text):
+    """A spelling as a refusal shows it: `repr`, but for leaving what is
+    outside ASCII as it is, where `repr` asks a table that Python's versions
+    do not agree on."""
+    quote = '"' if "'" in text and '"' not in text else "'"
+    return quote + ''.join(
+        '\\' + c if c in (quote, '\\') else
+        c if ord(c) >= 0xa0 or c in '\'"' else repr(c)[1:-1]
+        for c in text) + quote
+
+
 def _shown(character):
     """A character as a refusal shows it. One outside ASCII is also named by
     its code, because many of them cannot be seen."""
     code = ord(character)
-    if code < 0xa0:
-        return repr(character)
-    return f"'{character}' (U+{code:04X})"
+    return quoted(character) + (f' (U+{code:04X})' if code >= 0xa0 else '')
 
 
 def _spliced(text):
@@ -455,11 +469,8 @@ class _Evaluator:
             self.expect(')')
             return value
         if tok.kind == 'number':
-            if tok.text.isdecimal() and len(tok.text.lstrip('0')) > 19:
-                # past the range by its length alone, and perhaps longer
-                # than Python will turn into a number
-                return self.held(IF_MAX + 1)
-            return self.held(number_value(tok.text, self.line))
+            value = number_value(tok.text, self.line)
+            return self.held(IF_MAX + 1 if value is None else value)
         if tok.kind == 'char':
             return char_value(tok.text, self.line)
         if tok.kind == 'name':

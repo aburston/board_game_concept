@@ -1,0 +1,26 @@
+namespace bgc
+
+priv fn machine(source: str) -> str {
+    try { compile(source)?.machine } catch { Refusal { line, message } => "$line: $message" }
+}
+
+test "a program is the machine's words, each line of it above what it became" {
+    assert machine("int x;\nint main(void) {\n    x = 1 + 2;\n}\n")
+        == "\\ 1: int x;\nvariable x\n\n\\ 3:     x = 1 + 2;\n3 x !\n"
+}
+
+test "every line of the machine code has the line it came from" {
+    let source = "int x;\nint main(void) {\n    x = 1;\n}\n"
+    let lines = try { compile(source)?.line_map } catch { Refusal { line, .. } => [line].to_vec() }
+    assert lines == [1u64, 1, 0, 3, 3].to_vec()
+}
+
+test "nothing compiles to nothing" {
+    assert machine("") == ""
+}
+
+test "a mistake is refused on its line" {
+    assert machine("int main(void) {\n    x = 1;\n}\n") == "2: x is not declared"
+    assert machine("int f(int a) { return f(a); }\nint main(void) {}\n") == "1: f calls f"
+    assert machine("int main(void) { float x; }\n").starts_with("1: ")
+}

@@ -495,20 +495,21 @@ vocabulary it unlocks, its opponent and a reference army that wins it.
 `matches/arena.py` plays one doctrine against another and names a shipped
 one by its file's name.
 
-## The Blood compiler, being written
+## The Blood compiler
 
 `blood/` holds a second compiler for the units' C, in
-[Blood](https://github.com/anomalyco/blood), which is to give the same answer
-as `domain/compiler.py` for every program. It is not finished and nothing in
-the game uses it: what there is so far is the library, which refuses every
-program, and the tests it will be held to. The plan is
-`openspec/changes/compile-programs-in-blood`.
+[Blood](https://github.com/anomalyco/blood), which gives the same answer as
+`domain/compiler.py` for every program. Nothing in the game uses it yet: the
+plan is `openspec/changes/compile-programs-in-blood`.
 
   * `tokens.blood`, `condition.blood` and `preprocessor.blood` -
     `domain/preprocessor.py` over again. A change to one is a change to the
     other, and `tests/test_blood_compiler.py` fails until it is made.
-  * `library.blood` - the functions the library offers: to compile, which it
-    does not do yet, and to preprocess, for the tests to compare.
+  * `tree.blood`, `parser.blood`, `compiler.blood` and `lower.blood` -
+    `domain/compiler.py` over again, held to it in the same way: what a program
+    is once parsed, the parser, its names and memory, and its machine code.
+  * `library.blood` - the functions the library offers: to compile, and to
+    preprocess, for the tests to compare.
   * `tables.blood` - the machine's words and limits and the headers, written
     from the Python by `python blood/tables.py`. Run it after changing any of
     them; a test fails until it has been.

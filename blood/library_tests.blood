@@ -6,5 +6,5 @@ test "the length is the whole answer's, whatever the buffer" {
     let whole = compile_to([], mut none)
     assert whole > 8
     assert compile_to([], mut few) == whole
-    assert few == b"{\"line\":"
+    assert few == b"{\"machin"
 }

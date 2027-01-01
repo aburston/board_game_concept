@@ -1,0 +1,1558 @@
+/// Functions into the words of the machine.
+namespace bgc
+
+// -- emission
+
+priv fn emit_id(mut c: Compiler, text: u32, line: u64, pops: i64, pushes: i64) fails { Refusal } {
+    c.depth = c.depth - pops + pushes
+    let func = c.func ?? 0
+    if c.depth > c.funcs[func].need {
+        c.funcs[func].need = c.depth
+        c.funcs[func].need_line = line
+    }
+    c.emitted += 1
+    if c.emitted > MAX_WORDS {
+        fail Refusal { line, message: "the program comes to more than $MAX_WORDS words of machine code" }
+    }
+    c.words.push(Word { text, line })
+}
+
+/// A word of the machine.
+priv fn word(mut c: Compiler, text: str, line: u64) fails { Refusal } {
+    let (pops, pushes) = effect(text)
+    let id = c.names.id(text)
+    emit_id(mut c, id, line, pops, pushes)?
+}
+
+priv fn number(mut c: Compiler, value: i64, line: u64) fails { Refusal } {
+    let id = c.names.id("$value")
+    emit_id(mut c, id, line, 0, 1)?
+}
+
+/// A cell's name, which stands for its address.
+priv fn cell(mut c: Compiler, forth: u32, line: u64) fails { Refusal } { emit_id(mut c, forth, line, 0, 1)? }
+
+/// `true` or `false`, the machine's own.
+priv fn flag(mut c: Compiler, value: bool, line: u64) fails { Refusal } {
+    let id = c.names.id(if value { "true" } else { "false" })
+    emit_id(mut c, id, line, 0, 1)?
+}
+
+priv fn fetch(mut c: Compiler, forth: u32, line: u64) fails { Refusal } {
+    cell(mut c, forth, line)?
+    word(mut c, "@", line)?
+}
+
+priv fn store(mut c: Compiler, forth: u32, line: u64) fails { Refusal } {
+    cell(mut c, forth, line)?
+    word(mut c, "!", line)?
+}
+
+/// Adds a constant to the address on the stack.
+priv fn offset(mut c: Compiler, by: i64, line: u64) fails { Refusal } {
+    if by == 0 { return }
+    if by == 1 { return word(mut c, "1+", line)? }
+    number(mut c, by, line)?
+    word(mut c, "+", line)?
+}
+
+priv fn begin_if(mut c: Compiler, line: u64) fails { Refusal } {
+    word(mut c, "if", line)?
+    c.branches.push(Branch { before: c.depth, after: .None })
+}
+
+priv fn begin_else(mut c: Compiler, line: u64) fails { Refusal } {
+    let last = c.branches.len() - 1
+    c.branches[last].after = .Some(c.depth)
+    c.depth = c.branches[last].before
+    word(mut c, "else", line)?
+}
+
+priv fn end_if(mut c: Compiler, line: u64) fails { Refusal } {
+    let last = c.branches.len() - 1
+    let branch = c.branches[last]
+    c.branches.truncate(last)
+    assert c.depth == (branch.after ?? branch.before)
+    word(mut c, "then", line)?
+}
+
+// -- places
+
+@derive(Copy)
+priv enum Where {
+    /// A number a const stands for.
+    Const { value: i64 }
+    /// A variable or a field of one, whose cells the machine knows by name. `path` is the field's.
+    Static { found: u64, path: u32 }
+    /// An address the code works out, by the expression it is of.
+    Worked { expr: u32 }
+    /// An address the code has worked out and kept in a cell.
+    Kept { forth: u32 }
+}
+
+/// Where a value lives, for reading and writing it. `pure` says an address may be worked out
+/// again without a side effect showing.
+@derive(Copy)
+priv struct Place { at: Where, type_: u32, pure: bool = true }
+
+priv fn undeclared(c: Compiler, name: u32, at: At) -> Refusal {
+    let text = named(c, name)
+    if builtin(text) is .Some(_) { return wrong_at(c, at, "$text is not declared; did you forget #include <unit.h>?") }
+    wrong_at(c, at, "$text is not declared")
+}
+
+/// The variable a name is, or a refusal.
+priv fn variable(c: Compiler, name: u32, at: At) -> u64 fails { Refusal } {
+    let .Some(found) = lookup(c, name, at)? else {
+        if c.functions.contains(name) { fail wrong_at(c, at, "${named(c, name)} is a function; call it with ()") }
+        fail undeclared(c, name, at)
+    }
+    found
+}
+
+priv fn field_in(c: Compiler, struct_name: u32, name: u32, at: At) -> FieldAt fails { Refusal } {
+    let held = shape(c, struct_name, at.line)?
+    let .Some(field) = field_of(c.shapes[held], name) else {
+        fail wrong_at(c, at, "struct ${named(c, struct_name)} has no field ${named(c, name)}")
+    }
+    field
+}
+
+/// The struct that `->` finds on its left.
+priv fn pointed_struct(mut c: Compiler, base: u32, at: At) -> u32 fails { Refusal } {
+    let type_ = type_of(mut c, base)?
+    if type_is(c, type_) is .Ptr(to) {
+        if type_is(c, to) is .Struct(name) { return name }
+    }
+    fail wrong_at(c, at, "-> needs a pointer to a struct on its left, not ${spelled(c, type_)}")
+}
+
+priv fn dotted_struct(c: Compiler, type_: u32, at: At) -> u32 fails { Refusal } {
+    let .Struct(name) = type_is(c, type_) else {
+        fail wrong_at(c, at, ". needs a struct on its left, not ${spelled(c, type_)}")
+    }
+    name
+}
+
+@derive(Copy)
+priv struct Elements { type_: u32, count: Option<u64> }
+
+/// What `[]` finds on its left.
+priv fn elements(mut c: Compiler, base: u32, at: At) -> Elements fails { Refusal } {
+    let type_ = type_of(mut c, base)?
+    let node = c.tree.expr(base)
+    if node.kind is .Name(name) {
+        if lookup(c, name, node.at)? is .Some(found) {
+            if type_is(c, c.vars[found].type_) is .Array { of, count } { return Elements { type_: of, count: .Some(count) } }
+        }
+    }
+    match type_is(c, type_) {
+        .Ptr { to } => Elements { type_: to, count: .None },
+        _ => { fail wrong_at(c, at, "[] needs an array or a pointer on its left, not ${spelled(c, type_)}") },
+    }
+}
+
+/// Where an expression's value lives, or a refusal.
+priv fn place(mut c: Compiler, id: u32) -> Place fails { Refusal } {
+    let node = c.tree.expr(id)
+    match node.kind {
+        .Name { name } => {
+            let found = variable(c, name, node.at)?
+            let type_ = c.vars[found].type_
+            if c.vars[found].number is .Some(value) { return Place { at: .Const { value }, type_ } }
+            return Place { at: .Static { found, path: 0 }, type_ }
+        },
+        .Field { base, field, arrow } => {
+            if arrow {
+                let held = pointed_struct(mut c, base, node.at)?
+                let type_ = field_in(c, held, field, node.at)?.type_
+                return Place { at: .Worked { expr: id }, type_, pure: pure(c, base) }
+            }
+            let inside = place(mut c, base)?
+            let held = dotted_struct(c, inside.type_, node.at)?
+            let type_ = field_in(c, held, field, node.at)?.type_
+            return match inside.at {
+                .Static { found, path } => {
+                    let full = joined_path(named(c, path), named(c, field))
+                    Place { at: .Static { found, path: c.names.id(full) }, type_ }
+                },
+                _ => Place { at: .Worked { expr: id }, type_, pure: inside.pure },
+            }
+        },
+        .Index { base, index } => {
+            let held = elements(mut c, base, node.at)?
+            if held.type_ == STRING { fail wrong_at(c, node.at, "a string cannot be indexed") }
+            let size = size_of(c, held.type_)?.to_i64()
+            if fold(c, index, false)? is .Some(value) {
+                if held.count is .Some(count) {
+                    if value < 0 || value >= count.to_i64() {
+                        let name = if c.tree.expr(base).kind is .Name(name) { named(c, name).to_owned() } else { "the array" }
+                        fail wrong_at(c, node.at, "index $value is out of range for $name[$count]")
+                    }
+                }
+                let held = value >= CELL_MIN && value <= CELL_MAX
+                if !held || value * size < CELL_MIN || value * size > CELL_MAX {
+                    fail wrong_at(c, node.at, "index $value is further than the machine can count")
+                }
+            }
+            return Place { at: .Worked { expr: id }, type_: held.type_, pure: pure(c, base) && pure(c, index) }
+        },
+        .Unary { op, operand } => {
+            if op == .Deref {
+                let type_ = type_of(mut c, operand)?
+                let .Ptr(to) = type_is(c, type_) else {
+                    fail wrong_at(c, node.at, "* needs a pointer, not ${spelled(c, type_)}")
+                }
+                if to == STRING { fail wrong_at(c, node.at, "a string cannot be read") }
+                return Place { at: .Worked { expr: id }, type_: to, pure: pure(c, operand) }
+            }
+        },
+        _ => {},
+    }
+    fail wrong_at(c, node.at, "this is a value, not a variable: it cannot be assigned to or have its address taken")
+}
+
+/// Puts the address of a place that is not a variable on the stack.
+priv fn put_address(mut c: Compiler, at: Where) fails { Refusal } {
+    match at {
+        .Kept { forth } => fetch(mut c, forth, c.kept_line)?,
+        .Worked { expr } => put_worked(mut c, expr)?,
+        _ => {},
+    }
+}
+
+priv fn put_worked(mut c: Compiler, id: u32) fails { Refusal } {
+    let node = c.tree.expr(id)
+    let line = node.at.line
+    match node.kind {
+        .Field { base, field, arrow } => {
+            let held = if arrow { pointed_struct(mut c, base, node.at)? } else {
+                let inside = place(mut c, base)?
+                dotted_struct(c, inside.type_, node.at)?
+            }
+            let by = field_in(c, held, field, node.at)?.offset
+            if arrow { let _ = value(mut c, base)? } else { put_worked(mut c, base)? }
+            offset(mut c, by.to_i64(), line)?
+        },
+        .Index { base, index } => {
+            let size = size_of(c, elements(mut c, base, node.at)?.type_)?.to_i64()
+            let fixed = fold(c, index, false)?
+            // an array gives its address
+            let _ = value(mut c, base)?
+            if fixed is .Some(at) { return offset(mut c, at * size, line)? }
+            value_as(mut c, index, INT, "an index")?
+            scale(mut c, size, line)?
+            word(mut c, "+", line)?
+        },
+        .Unary { operand, .. } => { let _ = value(mut c, operand)? },
+        _ => {},
+    }
+}
+
+priv fn scale(mut c: Compiler, size: i64, line: u64) fails { Refusal } {
+    if size > 1 {
+        number(mut c, size, line)?
+        word(mut c, "*", line)?
+    }
+}
+
+/// A place whose address has a side effect, worked out once into a cell of the compiler's.
+priv fn settle(mut c: Compiler, place: Place, line: u64) -> Place fails { Refusal } {
+    if place.pure { return place }
+    put_address(mut c, place.at)?
+    let forth = temp(mut c, "addr")?
+    store(mut c, forth, line)?
+    c.kept_line = line
+    Place { at: .Kept { forth }, type_: place.type_ }
+}
+
+/// The machine's names for the cells of a variable, or of a field of one.
+priv fn static_cells(mut c: Compiler, found: u64, path: u32, type_: u32) -> Vec<u32> fails { Refusal } {
+    if !is_struct(c, c.vars[found].type_) { return [c.vars[found].forth].to_vec() }
+    let out = Vec.new<u32>()
+    for suffix in leaves_of(c, type_)? {
+        let id = c.names.id(joined_path(named(c, path), suffix))
+        out.push(c.vars[found].leaves.get_cloned(id) ?? 0)
+    }
+    out
+}
+
+/// Pushes a place's value: its cells in order, the last on top. Returns the type it then has.
+priv fn read_place(mut c: Compiler, place: Place, line: u64) -> u32 fails { Refusal } {
+    let array = type_is(c, place.type_)
+    match place.at {
+        .Const { value } => number(mut c, value, line)?,
+        .Static { found, path } => {
+            if array is .Array { of, .. } {
+                cell(mut c, c.vars[found].forth, line)?
+                return c.tree.types.ptr(of)
+            }
+            for forth in static_cells(mut c, found, path, place.type_)? { fetch(mut c, forth, line)? }
+        },
+        _ => {
+            if array is .Array { of, .. } {
+                put_address(mut c, place.at)?
+                return c.tree.types.ptr(of)
+            }
+            let cells = size_of(c, place.type_)?
+            let settled = if cells == 1 { place } else { settle(mut c, place, line)? }
+            for k in 0..cells {
+                put_address(mut c, settled.at)?
+                offset(mut c, k.to_i64(), line)?
+                word(mut c, "@", line)?
+            }
+        },
+    }
+    place.type_
+}
+
+/// Pops a value of the place's type into it.
+priv fn write_place(mut c: Compiler, place: Place, line: u64) fails { Refusal } {
+    if place.at is .Const(_) { fail Refusal { line, message: "a const cannot be assigned to" } }
+    if is_array(c, place.type_) {
+        fail Refusal { line, message: "an array cannot be assigned to whole; assign its elements" }
+    }
+    if place.at is .Static { found, path } {
+        let cells = static_cells(mut c, found, path, place.type_)?
+        let k = cells.len()
+        while k > 0 {
+            k -= 1
+            store(mut c, cells[k], line)?
+        }
+        return
+    }
+    let k = size_of(c, place.type_)?
+    let settled = if k == 1 { place } else { settle(mut c, place, line)? }
+    while k > 0 {
+        k -= 1
+        put_address(mut c, settled.at)?
+        offset(mut c, k.to_i64(), line)?
+        word(mut c, "!", line)?
+    }
+}
+
+/// Pushes the address of a place, for `&`.
+priv fn address_of(mut c: Compiler, id: u32) -> u32 fails { Refusal } {
+    let place = place(mut c, id)?
+    let at = c.tree.expr(id).at
+    if place.at is .Const(_) { fail wrong_at(c, at, "a const is a number and has no address") }
+    if is_array(c, place.type_) {
+        fail wrong_at(c, at, "take the address of an element, as &a[0], or use the array's name, which is its address")
+    }
+    if place.at is .Static { found, path } {
+        let cells = static_cells(mut c, found, path, place.type_)?
+        cell(mut c, cells[0], at.line)?
+    } else {
+        put_address(mut c, place.at)?
+    }
+    c.tree.types.ptr(place.type_)
+}
+
+/// Whether evaluating an expression twice does not show: it has no call, no assignment and no
+/// `++` or `--`.
+priv fn pure(c: Compiler, id: u32) -> bool {
+    match c.tree.expr(id).kind {
+        .Num(_) | .Text(_) | .Name(_) => true,
+        .Unary { op, operand } => !(op is .PreUp | .PreDown | .PostUp | .PostDown) && pure(c, operand),
+        .Binary { left, right, .. } => pure(c, left) && pure(c, right),
+        .Cond { asks, yes, no } => pure(c, asks) && pure(c, yes) && pure(c, no),
+        .Index { base, index } => pure(c, base) && pure(c, index),
+        .Field { base, .. } => pure(c, base),
+        _ => false,
+    }
+}
+
+// -- types of
+
+/// The type of an expression, without emitting it.
+priv fn type_of(mut c: Compiler, id: u32) -> u32 fails { Refusal } {
+    let node = c.tree.expr(id)
+    match node.kind {
+        .Num(_) => INT,
+        .Text(_) => STRING,
+        .Name { name } => {
+            let type_ = c.vars[variable(c, name, node.at)?].type_
+            decayed(mut c, type_)
+        },
+        .Unary { op, operand } => match op {
+            .Sub | .Add | .Invert => INT,
+            .Not => BOOL,
+            .Deref => {
+                let type_ = type_of(mut c, operand)?
+                let .Ptr(to) = type_is(c, type_) else {
+                    fail wrong_at(c, node.at, "* needs a pointer, not ${spelled(c, type_)}")
+                }
+                to
+            },
+            .Address => {
+                let type_ = place(mut c, operand)?.type_
+                c.tree.types.ptr(type_)
+            },
+            _ => place(mut c, operand)?.type_,
+        },
+        .Binary { op, left, right } => {
+            if op.decides() { return BOOL }
+            let a = type_of(mut c, left)?
+            let b = type_of(mut c, right)?
+            if (op == .Add || op == .Sub) && is_ptr(c, a) { return if is_ptr(c, b) { INT } else { a } }
+            if op == .Add && is_ptr(c, b) { b } else { INT }
+        },
+        .Assign { target, .. } => place(mut c, target)?.type_,
+        .Cond { yes, no, .. } => {
+            let a = type_of(mut c, yes)?
+            let b = type_of(mut c, no)?
+            unify(c, a, b, node.at)?
+        },
+        .Call { name, .. } => c.funcs[callee(c, name, node.at)?].ret,
+        .Index { .. } => {
+            let type_ = place(mut c, id)?.type_
+            decayed(mut c, type_)
+        },
+        .Field { base, field, arrow } => {
+            if !arrow && !is_place(c, base) {
+                let type_ = type_of(mut c, base)?
+                let held = dotted_struct(c, type_, node.at)?
+                return field_in(c, held, field, node.at)?.type_
+            }
+            place(mut c, id)?.type_
+        },
+        .Comma { right, .. } => type_of(mut c, right)?,
+        .Braces(_) => { fail wrong_at(c, node.at, "an initialiser list belongs in a declaration") },
+    }
+}
+
+/// An array's type where a value is wanted, which is a pointer to its first.
+priv fn decayed(mut c: Compiler, type_: u32) -> u32 {
+    if type_is(c, type_) is .Array { of, .. } { c.tree.types.ptr(of) } else { type_ }
+}
+
+priv fn is_place(c: Compiler, id: u32) -> bool {
+    match c.tree.expr(id).kind {
+        .Name(_) => true,
+        .Index { .. } | .Field { .. } => true,
+        .Unary { op, .. } => op == .Deref,
+        _ => false,
+    }
+}
+
+priv fn unify(c: Compiler, a: u32, b: u32, at: At) -> u32 fails { Refusal } {
+    if a == b { return a }
+    if is_number(a) && is_number(b) { return INT }
+    fail wrong_at(c, at, "the two sides have different types, ${spelled(c, a)} and ${spelled(c, b)}")
+}
+
+priv fn callee(c: Compiler, name: u32, at: At) -> u64 fails { Refusal } {
+    if in_scope(c, name) is .Some(_) {
+        fail wrong_at(c, at, "${named(c, name)} is a variable here, not a function")
+    }
+    let .Some(func) = c.functions.get_cloned(name) else { fail undeclared(c, name, at) }
+    let line = c.funcs[func].line
+    if line > at.line && c.funcs[func].word is .None {
+        fail wrong_at(c, at, "${named(c, name)} is declared on line $line, after it is called; declare it first")
+    }
+    func
+}
+
+// -- expressions
+
+/// Makes a value of type `have` on the stack one of type `want`, or refuses. The one conversion is
+/// an int to a bool, which C makes 0 or 1.
+priv fn coerce(mut c: Compiler, have: u32, want: u32, at: At, what: str) fails { Refusal } {
+    if have == want || (want == INT && have == BOOL) { return }
+    if want == BOOL && have == INT { return to_bool(mut c, at.line)? }
+    fail wrong_at(c, at, "$what needs ${spelled(c, want)}, not ${spelled(c, have)}")
+}
+
+priv fn to_bool(mut c: Compiler, line: u64) fails { Refusal } {
+    word(mut c, "0=", line)?
+    word(mut c, "1+", line)?
+}
+
+priv fn value_as(mut c: Compiler, id: u32, want: u32, what: str) fails { Refusal } {
+    let have = value(mut c, id)?
+    coerce(mut c, have, want, c.tree.expr(id).at, what)?
+}
+
+/// Emits an expression, leaving its value on the stack: one cell for an int, a bool or a pointer,
+/// a struct's cells in order. Returns its type.
+priv fn value(mut c: Compiler, id: u32) -> u32 fails { Refusal } { value_kept(mut c, id, true)? }
+
+/// `value`, where `kept` is false for an expression statement, whose assignment or `++` need not
+/// keep a copy of the value.
+priv fn value_kept(mut c: Compiler, id: u32, kept: bool) -> u32 fails { Refusal } {
+    let node = c.tree.expr(id)
+    let line = node.at.line
+    if fold(c, id, false)? is .Some(known) {
+        check_cell(c, known, node.at)?
+        number(mut c, known, line)?
+        let decides = match node.kind {
+            .Binary { op, .. } | .Unary { op, .. } => op.decides(),
+            _ => false,
+        }
+        return if decides { BOOL } else { INT }
+    }
+    match node.kind {
+        .Num(_) => INT,
+        .Text(_) => { fail wrong_at(c, node.at, "a string can only be the recipient of say") },
+        .Name(_) => {
+            let from = place(mut c, id)?
+            read_place(mut c, from, line)?
+        },
+        .Unary { op, operand } => put_unary(mut c, id, op, operand, kept)?,
+        .Binary { op, left, right } => put_binary(mut c, op, left, right, node.at)?,
+        .Assign { op, target, value } => assign(mut c, op, target, value, node.at, kept)?,
+        .Cond { asks, yes, no } => {
+            put_test(mut c, asks)?
+            begin_if(mut c, line)?
+            let a = value(mut c, yes)?
+            if a == VOID { fail wrong_at(c, node.at, "the branches of ?: need values") }
+            begin_else(mut c, line)?
+            let b = value(mut c, no)?
+            let both = unify(c, a, b, node.at)?
+            end_if(mut c, line)?
+            both
+        },
+        .Call { name, args } => call(mut c, name, args, node.at, false)?,
+        .Field { base, field, arrow } => {
+            if !arrow && !is_place(c, base) { return field_of_value(mut c, base, field, node.at)? }
+            let from = place(mut c, id)?
+            read_place(mut c, from, line)?
+        },
+        .Index { .. } => {
+            let from = place(mut c, id)?
+            read_place(mut c, from, line)?
+        },
+        .Comma { left, right } => {
+            discard(mut c, left, line)?
+            value_kept(mut c, right, kept)?
+        },
+        .Braces(_) => { fail wrong_at(c, node.at, "an initialiser list belongs in a declaration") },
+    }
+}
+
+/// A field of a struct that is a value, such as a sensor's answer: the other fields are dropped
+/// around it.
+priv fn field_of_value(mut c: Compiler, base: u32, name: u32, at: At) -> u32 fails { Refusal } {
+    let type_ = value(mut c, base)?
+    let held = dotted_struct(c, type_, at)?
+    let field = field_in(c, held, name, at)?
+    let size = size_of(c, field.type_)?
+    for _ in 0..size_of(c, type_)? - field.offset - size { word(mut c, "drop", at.line)? }
+    if size != 1 {
+        fail wrong_at(c, at, "a struct field of a value that is not a variable must be an int or a bool; put the value in a variable first")
+    }
+    for _ in 0..field.offset { word(mut c, "nip", at.line)? }
+    field.type_
+}
+
+priv fn check_cell(c: Compiler, value: i64, at: At) fails { Refusal } {
+    if value < CELL_MIN || value > CELL_MAX {
+        fail wrong_at(c, at, "$value does not fit a cell ($CELL_MIN to $CELL_MAX)")
+    }
+}
+
+priv fn need_number(c: Compiler, type_: u32, at: At, what: str) fails { Refusal } {
+    if !is_number(type_) { fail wrong_at(c, at, "$what needs an int, not ${spelled(c, type_)}") }
+}
+
+priv fn put_unary(mut c: Compiler, id: u32, op: Op, operand: u32, kept: bool) -> u32 fails { Refusal } {
+    let at = c.tree.expr(id).at
+    let line = at.line
+    match op {
+        .Sub | .Add | .Invert => {
+            let type_ = value(mut c, operand)?
+            need_number(c, type_, at, op.spelled())?
+            if op == .Sub { word(mut c, "negate", line)? }
+            if op == .Invert { word(mut c, "invert", line)? }
+            return INT
+        },
+        .Not => {
+            put_test(mut c, operand)?
+            word(mut c, "0=", line)?
+            word(mut c, "negate", line)?
+            return BOOL
+        },
+        .Deref => {
+            let from = place(mut c, id)?
+            return read_place(mut c, from, line)?
+        },
+        .Address => { return address_of(mut c, operand)? },
+        _ => {},
+    }
+    // ++ and --
+    let found = place(mut c, operand)?
+    if found.at is .Const(_) { fail wrong_at(c, at, "a const cannot be changed") }
+    let type_ = found.type_
+    if type_ != INT && !is_ptr(c, type_) {
+        fail wrong_at(c, at, "${op.spelled()} needs an int or a pointer, not ${spelled(c, type_)}")
+    }
+    let step = if type_is(c, type_) is .Ptr(to) { size_of(c, to)? } else { 1 }
+    let up = op == .PreUp || op == .PostUp
+    let before = op == .PreUp || op == .PreDown
+    let settled = settle(mut c, found, line)?
+    let _ = read_place(mut c, settled, line)?
+    if kept && !before { word(mut c, "dup", line)? }
+    if step == 1 {
+        word(mut c, if up { "1+" } else { "1-" }, line)?
+    } else {
+        number(mut c, step.to_i64(), line)?
+        word(mut c, if up { "+" } else { "-" }, line)?
+    }
+    if kept && before { word(mut c, "dup", line)? }
+    write_place(mut c, settled, line)?
+    type_
+}
+
+/// The machine's word for an operation on two numbers.
+priv fn arithmetic(op: Op) -> str {
+    match op {
+        .Mod => "mod",
+        .BitAnd => "and",
+        .BitOr => "or",
+        .BitXor => "xor",
+        _ => op.spelled(),
+    }
+}
+
+priv fn put_binary(mut c: Compiler, op: Op, left: u32, right: u32, at: At) -> u32 fails { Refusal } {
+    let line = at.line
+    if op.compares() {
+        compare(mut c, op, left, right, at)?
+        word(mut c, "negate", line)?
+        return BOOL
+    }
+    if op == .And || op == .Or {
+        put_test(mut c, left)?
+        begin_if(mut c, line)?
+        if op == .And { as_bool(mut c, right)? } else { number(mut c, 1, line)? }
+        begin_else(mut c, line)?
+        if op == .And { number(mut c, 0, line)? } else { as_bool(mut c, right)? }
+        end_if(mut c, line)?
+        return BOOL
+    }
+    if op == .Shl || op == .Shr {
+        let .Some(n) = fold(c, right, false)? else {
+            fail wrong_at(c, at, "a shift must be by a constant amount; ${op.spelled()} by a variable is not supported")
+        }
+        shift_amount(c, n, at)?
+        let type_ = value(mut c, left)?
+        need_number(c, type_, at, op.spelled())?
+        shift(mut c, op, n, line)?
+        return INT
+    }
+    if op == .Div || op == .Mod { no_nought(c, right, at)? }
+    let a = value(mut c, left)?
+    if is_ptr(c, a) && (op == .Add || op == .Sub) { return pointer_arithmetic(mut c, op, right, at, a)? }
+    if op == .Add {
+        let other = type_of(mut c, right)?
+        if is_ptr(c, other) {
+            need_number(c, a, at, op.spelled())?
+            let b = value(mut c, right)?
+            let size = if type_is(c, b) is .Ptr(to) { size_of(c, to)? } else { 1 }
+            if size > 1 {
+                word(mut c, "swap", line)?
+                scale(mut c, size.to_i64(), line)?
+            }
+            word(mut c, "+", line)?
+            return b
+        }
+    }
+    need_number(c, a, at, op.spelled())?
+    let b = value(mut c, right)?
+    need_number(c, b, at, op.spelled())?
+    word(mut c, arithmetic(op), line)?
+    INT
+}
+
+priv fn no_nought(c: Compiler, divisor: u32, at: At) fails { Refusal } {
+    if fold(c, divisor, false)? is .Some(n) {
+        if n == 0 { fail wrong_at(c, at, "division by zero") }
+    }
+}
+
+/// Shifts the number on the stack.
+priv fn shift(mut c: Compiler, op: Op, n: i64, line: u64) fails { Refusal } {
+    if n == 0 { return }
+    if op == .Shl {
+        number(mut c, wrap(1i64 << n), line)?
+        return word(mut c, "*", line)?
+    }
+    if n == 31 { return word(mut c, "0<", line)? }
+    // exact for negative numbers: (x - (2^n - 1)) / 2^n rounds toward zero to floor(x / 2^n)
+    word(mut c, "dup", line)?
+    word(mut c, "0<", line)?
+    begin_if(mut c, line)?
+    number(mut c, (1i64 << n) - 1, line)?
+    word(mut c, "-", line)?
+    end_if(mut c, line)?
+    number(mut c, 1i64 << n, line)?
+    word(mut c, "/", line)?
+}
+
+/// `p + n` and `p - n` count cells of what p points at, and `p - q` is how many lie between. The
+/// pointer on the left is on the stack already, and is a `left`.
+priv fn pointer_arithmetic(mut c: Compiler, op: Op, right: u32, at: At, left: u32) -> u32 fails { Refusal } {
+    let size = if type_is(c, left) is .Ptr(to) { size_of(c, to)?.to_i64() } else { 1 }
+    let type_ = value(mut c, right)?
+    if is_ptr(c, type_) {
+        if op != .Sub || type_ != left {
+            fail wrong_at(c, at, "two pointers can only be subtracted, and must point at the same type")
+        }
+        word(mut c, "-", at.line)?
+        if size > 1 {
+            number(mut c, size, at.line)?
+            word(mut c, "/", at.line)?
+        }
+        return INT
+    }
+    need_number(c, type_, at, op.spelled())?
+    scale(mut c, size, at.line)?
+    word(mut c, arithmetic(op), at.line)?
+    left
+}
+
+/// Emits a comparison, leaving the machine's flag, which is -1 or 0.
+priv fn compare(mut c: Compiler, op: Op, left: u32, right: u32, at: At) fails { Refusal } {
+    let a = value(mut c, left)?
+    let b = value(mut c, right)?
+    if is_struct(c, a) || is_struct(c, b) {
+        fail wrong_at(c, at, "structs cannot be compared; compare their fields")
+    }
+    if a == VOID || b == VOID { fail wrong_at(c, at, "${op.spelled()} needs an int, not void") }
+    if is_ptr(c, a) != is_ptr(c, b) { fail wrong_at(c, at, "a pointer can only be compared with a pointer") }
+    word(mut c, match op { .Eq => "=", .Ne => "<>", .Lt | .Ge => "<", _ => ">" }, at.line)?
+    if op == .Le || op == .Ge { word(mut c, "0=", at.line)? }
+}
+
+/// Emits an expression as a bool: 1 or 0.
+priv fn as_bool(mut c: Compiler, id: u32) fails { Refusal } {
+    let type_ = value(mut c, id)?
+    if type_ == BOOL { return }
+    let at = c.tree.expr(id).at
+    need_test(c, type_, at)?
+    to_bool(mut c, at.line)?
+}
+
+priv fn need_test(c: Compiler, type_: u32, at: At) fails { Refusal } {
+    if !is_number(type_) && !is_ptr(c, type_) {
+        fail wrong_at(c, at, "a condition needs an int, not ${spelled(c, type_)}")
+    }
+}
+
+/// Emits an expression as the machine tests it: one cell, not 0 for true. Nothing is spent making
+/// it 1 where C does not need one.
+priv fn put_test(mut c: Compiler, id: u32) fails { Refusal } {
+    let node = c.tree.expr(id)
+    let line = node.at.line
+    if fold(c, id, false)? is .Some(known) { return flag(mut c, known != 0, line)? }
+    match node.kind {
+        .Binary { op, left, right } => {
+            if op.compares() { return compare(mut c, op, left, right, node.at)? }
+            if op == .And || op == .Or {
+                put_test(mut c, left)?
+                begin_if(mut c, line)?
+                if op == .And { put_test(mut c, right)? } else { flag(mut c, true, line)? }
+                begin_else(mut c, line)?
+                if op == .And { number(mut c, 0, line)? } else { put_test(mut c, right)? }
+                return end_if(mut c, line)?
+            }
+        },
+        .Unary { op, operand } => {
+            if op == .Not {
+                put_test(mut c, operand)?
+                return word(mut c, "0=", line)?
+            }
+        },
+        .Call { name, args } => {
+            if named(c, name) == "has_flag" {
+                let _ = call(mut c, name, args, node.at, true)?
+                return
+            }
+        },
+        _ => {},
+    }
+    let type_ = value(mut c, id)?
+    need_test(c, type_, node.at)?
+}
+
+priv fn assign(mut c: Compiler, op: Option<Op>, target: u32, from: u32, at: At, kept: bool) -> u32 fails { Refusal } {
+    let found = place(mut c, target)?
+    let type_ = found.type_
+    if found.at is .Const(_) { fail wrong_at(c, at, "a const cannot be assigned to") }
+    if is_array(c, type_) { fail wrong_at(c, at, "an array cannot be assigned to whole; assign its elements") }
+    let .Some(does) = op else {
+        if is_struct(c, type_) && kept { fail wrong_at(c, at, "a struct assignment is a statement, not a value") }
+        let have = value(mut c, from)?
+        if is_struct(c, type_) {
+            if have != type_ { fail wrong_at(c, at, "cannot assign ${spelled(c, have)} to ${spelled(c, type_)}") }
+        } else {
+            coerce(mut c, have, type_, at, "the assignment")?
+            if kept { word(mut c, "dup", at.line)? }
+        }
+        write_place(mut c, found, at.line)?
+        return type_
+    }
+    // read, do, write
+    let says = "${does.spelled()}="
+    if is_struct(c, type_) { fail wrong_at(c, at, "$says needs an int, not ${spelled(c, type_)}") }
+    let settled = settle(mut c, found, at.line)?
+    let _ = read_place(mut c, settled, at.line)?
+    if is_ptr(c, type_) {
+        if does != .Add && does != .Sub { fail wrong_at(c, at, "$says does not apply to a pointer") }
+        let _ = pointer_arithmetic(mut c, does, from, at, type_)?
+    } else {
+        if does == .Shl || does == .Shr {
+            let .Some(n) = fold(c, from, false)? else { fail wrong_at(c, at, "a shift must be by a constant amount") }
+            shift_amount(c, n, at)?
+            shift(mut c, does, n, at.line)?
+        } else {
+            if does == .Div || does == .Mod { no_nought(c, from, at)? }
+            let have = value(mut c, from)?
+            need_number(c, have, at, says)?
+            word(mut c, arithmetic(does), at.line)?
+        }
+        coerce(mut c, INT, type_, at, "the assignment")?
+    }
+    if kept { word(mut c, "dup", at.line)? }
+    write_place(mut c, settled, at.line)?
+    type_
+}
+
+/// `tested` says the call is a condition, where the machine's own flag will do.
+priv fn call(mut c: Compiler, name: u32, args: u32, at: At, tested: bool) -> u32 fails { Refusal } {
+    let func = callee(c, name, at)?
+    let text = named(c, name).to_owned()
+    if text == "main" { fail wrong_at(c, at, "main cannot be called; it runs every turn") }
+    let given = c.tree.list(args).to_vec()
+    let wanted = c.funcs[func].params.clone()
+    if given.len() != wanted.len() {
+        fail wrong_at(c, at, "$text takes ${wanted.len()} argument(s), not ${given.len()}")
+    }
+    let word_of = c.funcs[func].word.clone()
+    if c.funcs[func].defined is .None && word_of is .None {
+        fail wrong_at(c, at, "$text is declared on line ${c.funcs[func].line} but never defined")
+    }
+    let recipient: u32 = 0
+    for i in 0..given.len() {
+        let arg = c.tree.expr(given[i])
+        let want = wanted[i].type_
+        if want == STRING {
+            recipient = recipient_of(c, arg, text)?
+            continue
+        }
+        if arg.kind is .Text(_) { fail wrong_at(c, arg.at, "a string can only be the recipient of say") }
+        let have = value(mut c, given[i])?
+        if is_ptr(c, want) && is_ptr(c, have) {
+            if have != want { fail wrong_at(c, arg.at, "$text wants ${spelled(c, want)}, not ${spelled(c, have)}") }
+            continue
+        }
+        let what = "the argument ${named(c, wanted[i].name)} of $text"
+        coerce(mut c, have, want, arg.at, what)?
+    }
+    let ret = c.funcs[func].ret
+    if word_of is .Some(machine) {
+        let (pops, pushes) = effect(machine)
+        let full = if machine == "say" { c.names.id("say ${named(c, recipient)}") } else { c.names.id(machine) }
+        emit_id(mut c, full, at.line, pops, pushes)?
+        if (text == "has_flag" && !tested) || text == "recv" { word(mut c, "negate", at.line)? }
+        return ret
+    }
+    let arity: u64 = 0
+    for param in wanted { arity += size_of(c, param.type_)? }
+    let pushes = size_of(c, ret)?
+    let base = c.depth - arity.to_i64()
+    let here = c.func ?? 0
+    if base + c.funcs[func].need > c.funcs[here].need {
+        c.funcs[here].need = base + c.funcs[func].need
+        c.funcs[here].need_line = at.line
+    }
+    emit_id(mut c, c.funcs[func].forth, at.line, arity.to_i64(), pushes.to_i64())?
+    if !c.funcs[here].callees.contains(name) { c.funcs[here].callees.push(name) }
+    ret
+}
+
+priv fn recipient_of(c: Compiler, arg: ExprNode, func: str) -> u32 fails { Refusal } {
+    let .Text(text) = arg.kind else {
+        fail wrong_at(c, arg.at, "the recipient of $func must be a name in quotes: a unit's name, or \"all\"")
+    }
+    let bytes: [u8] = named(c, text)
+    // a ( would open a comment in the machine code
+    let fits = bytes.len > 0 && named(c, text) != "("
+    for i in 0..bytes.len {
+        if space_at(bytes, i) > 0 { fits = false }
+    }
+    if !fits { fail wrong_at(c, arg.at, "the recipient must be a unit's name, or \"all\", with no spaces") }
+    text
+}
+
+// -- statements
+
+/// The breaks and continues in a statement that leave it. An inner loop keeps both, and an inner
+/// switch keeps its breaks and lets a continue through.
+@derive(Copy)
+priv struct Jumps { breaks: bool = false, continues: bool = false }
+
+priv fn Jumps.any(j: Jumps) -> bool { j.breaks || j.continues }
+
+priv fn Jumps.with(a: Jumps, b: Jumps) -> Jumps {
+    Jumps { breaks: a.breaks || b.breaks, continues: a.continues || b.continues }
+}
+
+priv fn jumps_of(c: Compiler, id: u32) -> Jumps {
+    match c.tree.stmt(id).kind {
+        .Break => Jumps { breaks: true },
+        .Continue => Jumps { continues: true },
+        .Block { items, .. } => jumps_in(c, c.tree.list(items)),
+        .If { then, otherwise, .. } => {
+            let found = jumps_of(c, then)
+            if otherwise is .Some(other) { found.with(jumps_of(c, other)) } else { found }
+        },
+        .Switch { groups, .. } => {
+            let found = Jumps {}
+            for group in c.tree.list(groups) { found = found.with(jumps_in(c, items_of(c, group))) }
+            Jumps { continues: found.continues }
+        },
+        _ => Jumps {},
+    }
+}
+
+priv fn jumps_in(c: Compiler, items: [u32]) -> Jumps {
+    let found = Jumps {}
+    for item in items { found = found.with(jumps_of(c, item)) }
+    found
+}
+
+/// The statements under a switch's labels.
+priv fn items_of(c: Compiler, group: u32) -> [u32] { c.tree.list(c.tree.groups[group.to_u64()].items) }
+
+priv fn is_break(c: Compiler, items: [u32]) -> bool {
+    items.len > 0 && c.tree.stmt(items[items.len - 1]).kind is .Break
+}
+
+priv fn lower(mut c: Compiler, id: u32) fails { Refusal } {
+    let node = c.tree.stmt(id)
+    let line = node.at.line
+    match node.kind {
+        .Block { items, .. } => lower_scope(mut c, c.tree.list(items).to_vec(), false)?,
+        .Empty => {},
+        .Value { expr } => discard(mut c, expr, line)?,
+        .If { asks, then, otherwise } => {
+            put_test(mut c, asks)?
+            begin_if(mut c, line)?
+            lower(mut c, then)?
+            if otherwise is .Some(other) {
+                begin_else(mut c, c.tree.stmt(other).at.line)?
+                lower(mut c, other)?
+            }
+            end_if(mut c, line)?
+        },
+        .While { asks, body } => lower_loop(mut c, .Some(asks), body, .None, true, line)?,
+        .DoWhile { body, asks } => lower_loop(mut c, .Some(asks), body, .None, false, line)?,
+        .For { decls, init, asks, step, body } => {
+            open_scope(mut c)
+            for decl in c.tree.list(decls).to_vec() { local(mut c, c.tree.decl(decl))? }
+            if init is .Some(expr) { discard(mut c, expr, line)? }
+            lower_loop(mut c, asks, body, step, true, line)?
+            close_scope(mut c)
+        },
+        .Switch { value, groups } => lower_switch(mut c, value, c.tree.list(groups).to_vec(), line)?,
+        .Break | .Continue => {
+            let breaks = node.kind is .Break
+            let to = target(c, breaks, node.at)?
+            number(mut c, if breaks { 2 } else { 1 }, line)?
+            store(mut c, c.constructs[to].flag, line)?
+        },
+        .Return { value } => lower_return(mut c, value, node.at, false)?,
+        .Decl { decl } => local(mut c, c.tree.decl(decl))?,
+    }
+}
+
+/// An expression evaluated for its effect: whatever it leaves on the stack is dropped.
+priv fn discard(mut c: Compiler, expr: u32, line: u64) fails { Refusal } {
+    let before = c.depth
+    let _ = value_kept(mut c, expr, false)?
+    while c.depth - before >= 2 { word(mut c, "2drop", line)? }
+    if c.depth > before { word(mut c, "drop", line)? }
+}
+
+/// The items of a block, in a scope of their own. After a statement a break or a continue may
+/// leave, the rest is wrapped in a test that it did not. `is_body` is for a function's whole body.
+priv fn lower_scope(mut c: Compiler, items: [u32], is_body: bool) fails { Refusal } {
+    open_scope(mut c)
+    let opened = Vec.new<u64>()
+    for i in 0..items.len {
+        let node = c.tree.stmt(items[i])
+        if is_body && i + 1 == items.len && node.kind is .Return(returned) {
+            lower_return(mut c, returned, node.at, true)?
+            continue
+        }
+        lower(mut c, items[i])?
+        let jumps = jumps_of(c, items[i])
+        if jumps.any() && i + 1 < items.len {
+            guard(mut c, jumps, node.at)?
+            begin_if(mut c, node.at.line)?
+            opened.push(node.at.line)
+        }
+    }
+    close_ifs(mut c, opened)?
+    close_scope(mut c)
+}
+
+priv fn close_ifs(mut c: Compiler, opened: [u64]) fails { Refusal } {
+    let i = opened.len
+    while i > 0 {
+        i -= 1
+        end_if(mut c, opened[i])?
+    }
+}
+
+/// The construct a break or a continue leaves.
+priv fn target(c: Compiler, breaks: bool, at: At) -> u64 fails { Refusal } {
+    let i = c.constructs.len()
+    while i > 0 {
+        i -= 1
+        if breaks || c.constructs[i].loops { return i }
+    }
+    fail wrong_at(c, at, if breaks { "break outside a loop or a switch" } else { "continue outside a loop" })
+}
+
+/// Pushes a flag: true while none of what the jumps leave has been left.
+priv fn guard(mut c: Compiler, jumps: Jumps, at: At) fails { Refusal } {
+    let targets = Vec.new<u64>()
+    if jumps.breaks { targets.push(target(c, true, at)?) }
+    if jumps.continues {
+        let to = target(c, false, at)?
+        if !targets.contains(to) { targets.push(to) }
+    }
+    for i in 0..targets.len() {
+        let construct = c.constructs[targets[i]]
+        fetch(mut c, construct.flag, at.line)?
+        if construct.loops {
+            word(mut c, "0=", at.line)?
+        } else {
+            number(mut c, 1, at.line)?
+            word(mut c, "=", at.line)?
+        }
+        if i > 0 { word(mut c, "and", at.line)? }
+    }
+}
+
+/// A while, a do or a for: the machine's own loop, with a cell where a break or a continue inside
+/// has to leave early.
+priv fn lower_loop(mut c: Compiler, asks: Option<u32>, body: u32, step: Option<u32>, first: bool, line: u64) fails { Refusal } {
+    let jumps = jumps_of(c, body)
+    let known: Option<i64> = if asks is .Some(expr) { fold(c, expr, false)? } else { .Some(1) }
+    let construct = Construct { loops: true }
+    if jumps.any() {
+        construct.flag = temp(mut c, "loop")?
+        number(mut c, 0, line)?
+        store(mut c, construct.flag, line)?
+    }
+    c.constructs.push(construct)
+    word(mut c, "begin", line)?
+    if !jumps.any() && (known ?? 0) != 0 {
+        // `while (true)`: round for ever, until the cap or a halt
+        lower(mut c, body)?
+        if step is .Some(expr) { discard(mut c, expr, line)? }
+        word(mut c, "again", line)?
+    } else {
+        if !first { lower(mut c, body)? }
+        loop_test(mut c, construct.flag, asks, known, jumps, line)?
+        word(mut c, "while", line)?
+        if first { lower(mut c, body)? }
+        if step is .Some(expr) {
+            if jumps.breaks {
+                fetch(mut c, construct.flag, line)?
+                number(mut c, 2, line)?
+                word(mut c, "<", line)?
+                begin_if(mut c, line)?
+            }
+            discard(mut c, expr, line)?
+            if jumps.breaks { end_if(mut c, line)? }
+        }
+        word(mut c, "repeat", line)?
+    }
+    c.constructs.truncate(c.constructs.len() - 1)
+}
+
+/// Pushes a loop's condition, false once a break has been asked for, with a continue's mark
+/// cleared on the way.
+priv fn loop_test(mut c: Compiler, mark: u32, asks: Option<u32>, known: Option<i64>, jumps: Jumps, line: u64) fails { Refusal } {
+    if jumps.any() {
+        fetch(mut c, mark, line)?
+        if jumps.continues {
+            number(mut c, 2, line)?
+            word(mut c, "<", line)?
+        } else {
+            word(mut c, "0=", line)?
+        }
+        begin_if(mut c, line)?
+        if jumps.continues {
+            number(mut c, 0, line)?
+            store(mut c, mark, line)?
+        }
+    }
+    if known is .Some(value) { flag(mut c, value != 0, line)? } else if asks is .Some(expr) { put_test(mut c, expr)? }
+    if jumps.any() {
+        begin_else(mut c, line)?
+        flag(mut c, false, line)?
+        end_if(mut c, line)?
+    }
+}
+
+/// The labels of a switch: each case's value, in order, and which group has the default.
+priv struct Labels { values: Vec<i64>, otherwise: Option<u64> }
+
+priv fn case_value(c: Compiler, label: u32) -> i64 fails { Refusal } {
+    let .Some(value) = fold(c, label, true)? else {
+        fail wrong_at(c, c.tree.expr(label).at, "a case label must be a constant number; a const int is not one in C")
+    }
+    check_cell(c, value, c.tree.expr(label).at)?
+    value
+}
+
+priv fn labels_of(c: Compiler, groups: [u32]) -> Labels fails { Refusal } {
+    let found = Labels { values: Vec.new<i64>(), otherwise: .None }
+    let seen = Set.new<i64>()
+    for i in 0..groups.len {
+        let group = c.tree.groups[groups[i].to_u64()]
+        for label in group.labels {
+            let .Some(expr) = label else {
+                if found.otherwise is .Some(_) { fail Refusal { line: group.line, message: "a switch has one default" } }
+                found.otherwise = .Some(i)
+                continue
+            }
+            let value = case_value(c, expr)?
+            if !seen.insert(value) { fail wrong_at(c, c.tree.expr(expr).at, "case $value appears twice") }
+            found.values.push(value)
+        }
+    }
+    found
+}
+
+priv fn lower_switch(mut c: Compiler, over: u32, groups: [u32], line: u64) fails { Refusal } {
+    let type_ = type_of(mut c, over)?
+    if !is_number(type_) { fail wrong_at(c, c.tree.expr(over).at, "switch needs an int, not ${spelled(c, type_)}") }
+    let labels = labels_of(c, groups)?
+    let held = temp(mut c, "switch")?
+    value_as(mut c, over, INT, "switch")?
+    store(mut c, held, line)?
+    if is_simple(c, groups)? { return simple_groups(mut c, groups, held, line)? }
+    // the general form: a cell says whether the switch has matched yet (0), is running its
+    // statements (1) or has been left (2)
+    let mark = temp(mut c, "matched")?
+    number(mut c, 0, line)?
+    store(mut c, mark, line)?
+    c.constructs.push(Construct { loops: false, flag: mark })
+    let opened = Vec.new<u64>()
+    for i in 0..groups.len {
+        let at = At { line: c.tree.groups[groups[i].to_u64()].line }
+        // has this group's label come up? only while nothing has yet
+        if i > 0 {
+            fetch(mut c, mark, line)?
+            word(mut c, "0=", line)?
+            begin_if(mut c, at.line)?
+        }
+        // one is bound to match if it has the default and is last, or there are no cases
+        let bound = labels.otherwise == .Some(i) && (i + 1 == groups.len || labels.values.is_empty())
+        if !bound {
+            group_test(mut c, groups[i], held, labels.values, at.line)?
+            begin_if(mut c, at.line)?
+        }
+        number(mut c, 1, line)?
+        store(mut c, mark, line)?
+        if !bound { end_if(mut c, at.line)? }
+        if i > 0 { end_if(mut c, at.line)? }
+        // run it while the switch is running
+        fetch(mut c, mark, line)?
+        number(mut c, 1, line)?
+        word(mut c, "=", line)?
+        begin_if(mut c, at.line)?
+        lower_scope(mut c, items_of(c, groups[i]).to_vec(), false)?
+        end_if(mut c, at.line)?
+        let jumps = jumps_in(c, items_of(c, groups[i]))
+        if jumps.continues && i + 1 < groups.len {
+            guard(mut c, Jumps { continues: true }, at)?
+            begin_if(mut c, at.line)?
+            opened.push(at.line)
+        }
+    }
+    close_ifs(mut c, opened)?
+    c.constructs.truncate(c.constructs.len() - 1)
+}
+
+/// Whether no group falls into the next, each but the last ending in a break, a return or a call
+/// that does not come back, so that the switch is a chain of ifs.
+priv fn is_simple(c: Compiler, groups: [u32]) -> bool fails { Refusal } {
+    for i in 0..groups.len {
+        let items = items_of(c, groups[i])
+        let trailing = is_break(c, items)
+        let body = if trailing { items[0..items.len - 1] } else { items }
+        if jumps_in(c, body).breaks { return false }
+        if i + 1 < groups.len && !trailing && !any_ends(c, body)? { return false }
+    }
+    true
+}
+
+/// The chain of ifs of a switch nobody falls through.
+priv fn simple_groups(mut c: Compiler, groups: [u32], held: u32, line: u64) fails { Refusal } {
+    let ordered = Vec.new<u32>()
+    let otherwise: Option<u32> = .None
+    for group in groups {
+        let labels = c.tree.groups[group.to_u64()].labels
+        if [l for l in labels if l is .None].is_empty() { ordered.push(group) } else { otherwise = .Some(group) }
+    }
+    for i in 0..ordered.len() {
+        let at = c.tree.groups[ordered[i].to_u64()].line
+        group_test(mut c, ordered[i], held, [], line)?
+        begin_if(mut c, at)?
+        group_items(mut c, ordered[i])?
+        if otherwise is .Some(_) || i + 1 < ordered.len() { begin_else(mut c, at)? }
+    }
+    if otherwise is .Some(group) { group_items(mut c, group)? }
+    for _ in ordered { end_if(mut c, line)? }
+}
+
+priv fn group_items(mut c: Compiler, group: u32) fails { Refusal } {
+    let items = items_of(c, group).to_vec()
+    if is_break(c, items) { items.truncate(items.len() - 1) }
+    lower_scope(mut c, items, false)?
+}
+
+/// Pushes whether a group's labels name the switch's value. The default does when no case of the
+/// whole switch does, and those are `cases`.
+priv fn group_test(mut c: Compiler, group: u32, held: u32, cases: [i64], line: u64) fails { Refusal } {
+    let pushed = false
+    for label in c.tree.groups[group.to_u64()].labels.clone() {
+        if label is .Some(expr) {
+            fetch(mut c, held, line)?
+            number(mut c, case_value(c, expr)?, line)?
+            word(mut c, "=", line)?
+        } else {
+            for i in 0..cases.len {
+                fetch(mut c, held, line)?
+                number(mut c, cases[i], line)?
+                word(mut c, "<>", line)?
+                if i > 0 { word(mut c, "and", line)? }
+            }
+        }
+        if pushed { word(mut c, "or", line)? }
+        pushed = true
+    }
+}
+
+priv fn lower_return(mut c: Compiler, returned: Option<u32>, at: At, last: bool) fails { Refusal } {
+    let func = c.func ?? 0
+    let ret = c.funcs[func].ret
+    let name = named(c, c.funcs[func].name).to_owned()
+    if name == "main" {
+        // main's value means nothing to the machine: only its effects are kept, and the turn's
+        // thinking ends here
+        if returned is .Some(expr) {
+            if !pure(c, expr) { discard(mut c, expr, at.line)? }
+        }
+        if !last { word(mut c, "halt", at.line)? }
+        return
+    }
+    if ret == VOID {
+        if returned is .Some(_) { fail wrong_at(c, at, "$name returns nothing; return without a value") }
+        if !last { word(mut c, "exit", at.line)? }
+        return
+    }
+    let .Some(expr) = returned else { fail wrong_at(c, at, "$name returns ${spelled(c, ret)}; return a value") }
+    let have = value(mut c, expr)?
+    if is_number(ret) {
+        coerce(mut c, have, ret, at, "$name's return")?
+    } else if have != ret {
+        fail wrong_at(c, at, "$name returns ${spelled(c, ret)}, not ${spelled(c, have)}")
+    }
+    if !last { word(mut c, "exit", at.line)? }
+    // the value leaves with the return: the stack is as the function found it
+    c.depth -= size_of(c, ret)?.to_i64()
+}
+
+// -- declarations
+
+/// A variable inside a function: a cell of the function's own. A const stands for its number, and
+/// a static lives like a global.
+priv fn local(mut c: Compiler, decl: Decl) fails { Refusal } {
+    let line = decl.at.line
+    if decl.size is .None { known(c, decl.type_, line)? }
+    let type_ = sized(mut c, decl)?
+    if decl.fixed {
+        let number = const_value(c, decl, type_, false)?
+        let made = add_const(mut c, decl, type_, number)
+        return declare(mut c, made, decl.at)?
+    }
+    let qualified = "${named(c, c.funcs[c.func ?? 0].name)}.${named(c, decl.name)}"
+    let made = declare_var(mut c, decl.name, type_, line, qualified)?
+    declare(mut c, made, decl.at)?
+    if decl.init is .Some(init) {
+        if decl.lasting { once(mut c, made, init, line)? } else { initialise(mut c, made, init, line)? }
+    }
+}
+
+priv fn braces(c: Compiler, init: u32) -> Option<Vec<u32>> {
+    if c.tree.expr(init).kind is .Braces(items) { .Some(c.tree.list(items).to_vec()) } else { .None }
+}
+
+priv fn not_braces(c: Compiler, at: At) -> Refusal { wrong_at(c, at, "braces belong to a struct or array initialiser") }
+
+/// The items of an array's initialiser, which is to be a list and not too long.
+priv fn array_items(c: Compiler, name: u32, init: u32, count: u64) -> Vec<u32> fails { Refusal } {
+    let at = c.tree.expr(init).at
+    let .Some(items) = braces(c, init) else {
+        fail wrong_at(c, at, "${named(c, name)} is an array; initialise it with {...}")
+    }
+    if items.len() > count { fail wrong_at(c, at, "too many initialisers for ${named(c, name)}[$count]") }
+    items
+}
+
+priv fn too_many_fields(c: Compiler, struct_name: u32, at: At) -> Refusal {
+    wrong_at(c, at, "too many initialisers for struct ${named(c, struct_name)}")
+}
+
+/// A local's initialiser, run each time the declaration is reached.
+priv fn initialise(mut c: Compiler, found: u64, init: u32, line: u64) fails { Refusal } {
+    let type_ = c.vars[found].type_
+    let forth = c.vars[found].forth
+    let .Array { of, count } = type_is(c, type_) else {
+        init_value(mut c, init, type_, line)?
+        return write_place(mut c, Place { at: .Static { found, path: 0 }, type_ }, line)?
+    }
+    let items = array_items(c, c.vars[found].name, init, count)?
+    let size = size_of(c, of)?
+    for k in 0..count {
+        if k < items.len() {
+            init_value(mut c, items[k], of, line)?
+            let at = size
+            while at > 0 {
+                at -= 1
+                store_at(mut c, forth, k * size + at, line)?
+            }
+        } else {
+            for at in 0..size {
+                number(mut c, 0, line)?
+                store_at(mut c, forth, k * size + at, line)?
+            }
+        }
+    }
+}
+
+priv fn store_at(mut c: Compiler, forth: u32, at: u64, line: u64) fails { Refusal } {
+    cell(mut c, forth, line)?
+    offset(mut c, at.to_i64(), line)?
+    word(mut c, "!", line)?
+}
+
+/// Pushes an initialiser's value as a type: a struct's fields in order, and 0 for those missing,
+/// as C fills them.
+priv fn init_value(mut c: Compiler, init: u32, type_: u32, line: u64) fails { Refusal } {
+    let at = c.tree.expr(init).at
+    let list = braces(c, init)
+    if type_is(c, type_) is .Struct(name) {
+        let held = shape(c, name, at.line)?
+        if list is .Some(items) {
+            let fields = c.shapes[held].fields.clone()
+            if items.len() > fields.len() { fail too_many_fields(c, name, at) }
+            for i in 0..fields.len() {
+                if i < items.len() {
+                    init_value(mut c, items[i], fields[i].type_, line)?
+                } else {
+                    for _ in 0..size_of(c, fields[i].type_)? { number(mut c, 0, line)? }
+                }
+            }
+            return
+        }
+    } else if list is .Some(_) {
+        fail not_braces(c, at)
+    }
+    if is_number(type_) { return value_as(mut c, init, type_, "the initialiser")? }
+    let have = value(mut c, init)?
+    if have != type_ { fail wrong_at(c, at, "cannot initialise ${spelled(c, type_)} with ${spelled(c, have)}") }
+}
+
+/// A global's or a static's initialiser: constants, stored the first time the program runs. A zero
+/// is the memory's own starting value and costs nothing.
+priv fn once(mut c: Compiler, found: u64, init: u32, line: u64) fails { Refusal } {
+    let values = Vec.new<i64>()
+    let type_ = c.vars[found].type_
+    constant_values(c, type_, init, c.vars[found].name, mut values)?
+    let cells = if is_struct(c, type_) { static_cells(mut c, found, 0, type_)? } else { Vec.new<u32>() }
+    for k in 0..values.len() {
+        if values[k] != 0 {
+            let first = if cells.is_empty() { First { forth: c.vars[found].forth, offset: k, value: values[k], line } } else { First { forth: cells[k], offset: 0, value: values[k], line } }
+            c.firsts.push(first)
+        }
+    }
+}
+
+/// The cells of a constant initialiser, in order.
+priv fn constant_values(c: Compiler, type_: u32, init: u32, name: u32, mut out: Vec<i64>) fails { Refusal } {
+    let at = c.tree.expr(init).at
+    match type_is(c, type_) {
+        .Array { of, count } => {
+            let items = array_items(c, name, init, count)?
+            let size = size_of(c, of)?
+            for k in 0..count {
+                if k < items.len() { constant_values(c, of, items[k], name, mut out)? } else { noughts(mut out, size) }
+            }
+        },
+        .Struct { name: struct_name } => {
+            let held = shape(c, struct_name, at.line)?
+            let .Some(items) = braces(c, init) else {
+                fail wrong_at(c, at, "initialise struct ${named(c, struct_name)} with {...}")
+            }
+            let fields = c.shapes[held].fields.clone()
+            if items.len() > fields.len() { fail too_many_fields(c, struct_name, at) }
+            for i in 0..fields.len() {
+                if i < items.len() {
+                    constant_values(c, fields[i].type_, items[i], name, mut out)?
+                } else {
+                    noughts(mut out, size_of(c, fields[i].type_)?)
+                }
+            }
+        },
+        _ => {
+            if braces(c, init) is .Some(_) { fail not_braces(c, at) }
+            if is_ptr(c, type_) {
+                fail wrong_at(c, at, "${named(c, name)} is a pointer; a global pointer cannot be initialised")
+            }
+            let .Some(value) = fold(c, init, true)? else {
+                fail wrong_at(c, at, "the initialiser of ${named(c, name)} must be a constant: a global is initialised before anything runs")
+            }
+            check_cell(c, value, at)?
+            out.push(if type_ == BOOL { truth(value != 0) } else { value })
+        },
+    }
+}
+
+priv fn noughts(mut out: Vec<i64>, count: u64) {
+    for _ in 0..count { out.push(0) }
+}
+
+// -- functions
+
+/// Whether control cannot run off the end of a statement: it returns, halts, or loops for ever.
+priv fn ends(c: Compiler, id: u32) -> bool fails { Refusal } {
+    match c.tree.stmt(id).kind {
+        .Return(_) => true,
+        .Value { expr } => {
+            if c.tree.expr(expr).kind is .Call { name, .. } {
+                if c.functions.get_cloned(name) is .Some(func) { return c.funcs[func].noreturn }
+            }
+            false
+        },
+        .Block { items, .. } => any_ends(c, c.tree.list(items))?,
+        .If { then, otherwise, .. } => {
+            let .Some(other) = otherwise else { return false }
+            ends(c, then)? && ends(c, other)?
+        },
+        .While { asks, body } => for_ever(c, .Some(asks), body)?,
+        .For { asks, body, .. } => for_ever(c, asks, body)?,
+        .DoWhile { body, asks } => {
+            let round = for_ever(c, .Some(asks), body)?
+            ends(c, body)? || round
+        },
+        .Switch { groups, .. } => {
+            let list = c.tree.list(groups)
+            let defaults = [g for g in list if !([l for l in c.tree.groups[g.to_u64()].labels if l is .None].is_empty())]
+            if defaults.is_empty() { return false }
+            for group in list {
+                let items = items_of(c, group)
+                if !any_ends(c, items)? || jumps_in(c, items).breaks { return false }
+            }
+            true
+        },
+        _ => false,
+    }
+}
+
+priv fn any_ends(c: Compiler, items: [u32]) -> bool fails { Refusal } {
+    for item in items {
+        if ends(c, item)? { return true }
+    }
+    false
+}
+
+priv fn for_ever(c: Compiler, asks: Option<u32>, body: u32) -> bool fails { Refusal } {
+    let known: Option<i64> = if asks is .Some(expr) { fold(c, expr, false)? } else { .Some(1) }
+    (known ?? 0) != 0 && !jumps_of(c, body).breaks
+}
+
+/// One function as one definition of the machine: its parameters stored from the stack, its body,
+/// its return.
+priv fn lower_function(mut c: Compiler, at: u64) fails { Refusal } {
+    let .Some(defined) = c.funcs[at].defined else { return }
+    let FuncDef { ret, name, params, body, at: stands, .. } = c.tree.functions[defined].clone()
+    let text = named(c, name).to_owned()
+    let is_main = text == "main"
+    c.func = .Some(at)
+    c.scopes = Vec.new<Map<u32, u64>>()
+    open_scope(mut c)
+    c.words = Vec.new<Word>()
+    c.cells = Vec.new<Row>()
+    c.depth = 0
+    c.funcs[at].need = 0
+    c.funcs[at].need_line = c.funcs[at].line
+    if !is_main { c.funcs[at].forth = machine_name(mut c, text) }
+    let made = Vec.new<u64>()
+    for param in params {
+        if param.type_ == STRING { fail only_say(param.line) }
+        known(c, param.type_, stands.line)?
+        let found = declare_var(mut c, param.name, param.type_, param.line, "$text.${named(c, param.name)}")?
+        declare(mut c, found, stands)?
+        made.push(found)
+    }
+    let line = c.funcs[at].line
+    if !is_main {
+        // the arguments come in on the stack, the last on top
+        for param in params { c.depth += size_of(c, param.type_)?.to_i64() }
+        c.funcs[at].need = c.depth
+        let opens = ": ${named(c, c.funcs[at].forth)}"
+        c.words.push(Word { text: c.names.id(opens), line })
+        let i = made.len()
+        while i > 0 {
+            i -= 1
+            write_place(mut c, Place { at: .Static { found: made[i], path: 0 }, type_: params[i].type_ }, line)?
+        }
+    }
+    let .Some(block) = body else { return }
+    let .Block { items, end } = c.tree.stmt(block).kind else { return }
+    lower_scope(mut c, c.tree.list(items).to_vec(), true)?
+    if ret != VOID && !is_main && !ends(c, block)? {
+        fail Refusal { line: end, message: "$text returns ${spelled(c, ret)} but may reach its end without a return" }
+    }
+    if c.funcs[at].noreturn && !ends(c, block)? {
+        fail Refusal { line: end, message: "$text is _Noreturn but may reach its end" }
+    }
+    if c.funcs[at].need > DATA_DEPTH.to_i64() {
+        fail Refusal { line: c.funcs[at].need_line, message: "this expression is too deep for the machine; split it" }
+    }
+    if is_main { once_block(mut c, line)? } else { word(mut c, ";", end)? }
+    c.rows.push(Row { text: "", line: 0 })
+    c.rows.append_move(std.mem.take(mut c.cells))
+    let words = std.mem.take(mut c.words)
+    rows_of(mut c, words)
+    c.func = .None
+}
+
+/// The initialisers of the globals and statics, run the first time the program runs and never
+/// again, ahead of main's body.
+priv fn once_block(mut c: Compiler, line: u64) fails { Refusal } {
+    if c.firsts.is_empty() { return }
+    let body = std.mem.take(mut c.words)
+    let done = machine_name(mut c, "init.done")
+    let _ = new_cells(mut c, done, 1, line)?
+    fetch(mut c, done, line)?
+    word(mut c, "0=", line)?
+    begin_if(mut c, line)?
+    for first in std.mem.take(mut c.firsts) {
+        number(mut c, first.value, first.line)?
+        store_at(mut c, first.forth, first.offset, first.line)?
+    }
+    flag(mut c, true, line)?
+    store(mut c, done, line)?
+    end_if(mut c, line)?
+    for each in body { c.words.push(each) }
+}

@@ -1,0 +1,215 @@
+/// What a program is once parsed.
+///
+/// Every expression, statement, declaration and type is held in one of the lists of a `Tree` and
+/// named by its place there, so that a node is a few plain numbers and nothing is copied.
+namespace bgc
+
+/// A type: one of the four below, or one made in `Types`.
+pub const INT: u32 = 0
+pub const BOOL: u32 = 1
+pub const VOID: u32 = 2
+/// The recipient `say` takes, the one place C needs a string.
+pub const STRING: u32 = 3
+
+@derive(Copy, Eq)
+pub enum Type {
+    Int
+    Bool
+    Void
+    Text
+    Struct { name: u32 }
+    Ptr { to: u32 }
+    Array { of: u32, count: u64 }
+}
+
+/// Every type met, each held once, so that two are the same type if they are the same number.
+pub struct Types { priv all: Vec<Type>, priv ids: Map<u64, u32> }
+
+pub fn Types.new() -> Types {
+    Types { all: [Type.Int, Type.Bool, Type.Void, Type.Text], ids: Map.new<u64, u32>() }
+}
+
+pub fn Types.of(t: Types, id: u32) -> Type { t.all[id.to_u64()] }
+
+pub fn Types.struct_of(mut t: Types, name: u32) -> u32 {
+    t.held(.Struct { name }, (1u64 << 60) | name.to_u64())
+}
+
+pub fn Types.ptr(mut t: Types, to: u32) -> u32 {
+    t.held(.Ptr { to }, (2u64 << 60) | to.to_u64())
+}
+
+/// An array of no more elements than the machine has cells.
+pub fn Types.array(mut t: Types, of: u32, count: u64) -> u32 {
+    t.held(.Array { of, count }, (3u64 << 60) | (of.to_u64() << 16) | count)
+}
+
+priv fn Types.held(mut t: Types, kind: Type, key: u64) -> u32 {
+    if t.ids.get_cloned(key) is .Some(id) { return id }
+    let id = t.all.len().to_u32()
+    t.all.push(kind)
+    t.ids.insert(key, id)
+    id
+}
+
+/// A type as a player writes it, for a message.
+pub fn spell(types: Types, names: Names, id: u32) -> str {
+    match types.of(id) {
+        .Int => "int",
+        .Bool => "bool",
+        .Void => "void",
+        .Text => "const char *",
+        .Struct { name } => "struct ${names.text(name)}",
+        .Ptr { to } => "${spell(types, names, to)} *",
+        .Array { of, count } => "${spell(types, names, of)}[$count]",
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Op {
+    Or, And, BitOr, BitXor, BitAnd, Eq, Ne, Lt, Gt, Le, Ge, Shl, Shr, Add, Sub, Mul, Div, Mod
+    Not, Invert, Deref, Address, PreUp, PreDown, PostUp, PostDown
+}
+
+pub fn Op.spelled(op: Op) -> str {
+    match op {
+        .Or => "||", .And => "&&", .BitOr => "|", .BitXor => "^", .BitAnd => "&", .Eq => "==", .Ne => "!=",
+        .Lt => "<", .Gt => ">", .Le => "<=", .Ge => ">=", .Shl => "<<", .Shr => ">>", .Add => "+", .Sub => "-",
+        .Mul => "*", .Div => "/", .Mod => "%", .Not => "!", .Invert => "~", .Deref => "*", .Address => "&",
+        .PreUp | .PostUp => "++",
+        .PreDown | .PostDown => "--",
+    }
+}
+
+/// Whether an operation's answer is a bool.
+pub fn Op.decides(op: Op) -> bool {
+    op.compares() || op == .Or || op == .And || op == .Not
+}
+
+pub fn Op.compares(op: Op) -> bool { op is .Eq | .Ne | .Lt | .Gt | .Le | .Ge }
+
+/// An expression. The plain numbers are others' places in the tree, and `args` and `items` are
+/// lists of them.
+@derive(Copy)
+pub enum Expr {
+    Num { value: i64 }
+    Text { text: u32 }
+    Name { name: u32 }
+    Unary { op: Op, operand: u32 }
+    Binary { op: Op, left: u32, right: u32 }
+    /// `op` is what stands before the `=`.
+    Assign { op: Option<Op>, target: u32, value: u32 }
+    Cond { asks: u32, yes: u32, no: u32 }
+    Call { name: u32, args: u32 }
+    Index { base: u32, index: u32 }
+    Field { base: u32, field: u32, arrow: bool }
+    Comma { left: u32, right: u32 }
+    /// A list in braces, which only an initialiser is.
+    Braces { items: u32 }
+}
+
+@derive(Copy)
+pub enum Stmt {
+    Block { items: u32, end: u64 }
+    Decl { decl: u32 }
+    Value { expr: u32 }
+    If { asks: u32, then: u32, otherwise: Option<u32> }
+    While { asks: u32, body: u32 }
+    DoWhile { body: u32, asks: u32 }
+    /// `decls` are declarations and `init` an expression, no more than one of which there is.
+    For { decls: u32, init: Option<u32>, asks: Option<u32>, step: Option<u32>, body: u32 }
+    Switch { value: u32, groups: u32 }
+    Break
+    Continue
+    Return { value: Option<u32> }
+    Empty
+}
+
+/// Where a node stands: its line, and the macro it came from, or 0.
+@derive(Copy)
+pub struct At { pub line: u64, pub macro: u32 = 0 }
+
+/// `tall` is how many operations deep the expression goes.
+@derive(Copy)
+pub struct ExprNode { pub kind: Expr, pub at: At, pub tall: u64 = 1 }
+
+@derive(Copy)
+pub struct StmtNode { pub kind: Stmt, pub at: At }
+
+/// The declaration of one variable. `size` is the expression in an array's brackets.
+@derive(Copy)
+pub struct Decl {
+    pub type_: u32
+    pub size: Option<u32>
+    pub name: u32
+    pub init: Option<u32>
+    pub fixed: bool
+    pub lasting: bool
+    pub at: At
+}
+
+/// Statements of a switch under one or more labels, of which `None` is `default`.
+pub struct Cases { pub labels: Vec<Option<u32>>, pub items: u32, pub line: u64 }
+
+/// A field of a struct, or a parameter.
+@derive(Copy)
+pub struct Named { pub type_: u32, pub name: u32, pub line: u64 }
+
+pub struct StructDef { pub name: u32, pub fields: Vec<Named>, pub line: u64 }
+
+pub struct FuncDef {
+    pub ret: u32
+    pub name: u32
+    pub params: Vec<Named>
+    pub body: Option<u32>
+    pub noreturn: bool
+    pub at: At
+}
+
+/// What stands at the top of a program, in order.
+@derive(Copy)
+pub enum Item { Struct { at: u64 }, Variable { decl: u32 }, Function { at: u64 } }
+
+pub struct Tree {
+    pub types: Types
+    pub exprs: Vec<ExprNode>
+    pub stmts: Vec<StmtNode>
+    pub decls: Vec<Decl>
+    pub groups: Vec<Cases>
+    pub lists: Vec<Vec<u32>>
+    pub structs: Vec<StructDef>
+    pub functions: Vec<FuncDef>
+    pub items: Vec<Item>
+}
+
+pub fn Tree.new() -> Tree {
+    Tree {
+        types: Types.new(),
+        exprs: Vec.new<ExprNode>(),
+        stmts: Vec.new<StmtNode>(),
+        decls: Vec.new<Decl>(),
+        groups: Vec.new<Cases>(),
+        lists: Vec.new<Vec<u32>>(),
+        structs: Vec.new<StructDef>(),
+        functions: Vec.new<FuncDef>(),
+        items: Vec.new<Item>(),
+    }
+}
+
+pub fn Tree.expr(t: Tree, id: u32) -> ExprNode { t.exprs[id.to_u64()] }
+
+pub fn Tree.stmt(t: Tree, id: u32) -> StmtNode { t.stmts[id.to_u64()] }
+
+pub fn Tree.decl(t: Tree, id: u32) -> Decl { t.decls[id.to_u64()] }
+
+pub fn Tree.list(t: Tree, id: u32) -> [u32] { t.lists[id.to_u64()].view_of() }
+
+pub fn Tree.add_list(mut t: Tree, move list: Vec<u32>) -> u32 {
+    t.lists.push(move list)
+    (t.lists.len() - 1).to_u32()
+}
+
+/// A refusal at a place in the program, naming the macro it came from.
+pub fn refusal(names: Names, at: At, says: str) -> Refusal {
+    Refusal { line: at.line, message: if at.macro == 0 { says.clone() } else { "$says (from the macro ${names.text(at.macro)})" } }
+}
