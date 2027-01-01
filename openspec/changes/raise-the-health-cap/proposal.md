@@ -163,10 +163,12 @@ lost of their pairings with it.
   no unit above ten health, so no run was held to the plain armies of the cap. Under
   today's rules the best army in no band stands 16th and 24th of 111.
 - **Defence pays no better.** `matches/RESULTS-DEPTH.md` names three signs of a rule that
-  makes defence pay. The Bulwark, the doctrine that defends, stays at the bottom: 108th
-  and 111th of 111, where it was 109th and 110th. Of the flags that fell, 76 and 98 in
-  100 fell on the square they began on, against 88 and 94. And the fights with a winner
-  held, as above.
+  makes defence pay. The Bulwark, the one doctrine built to defend, stays at the bottom:
+  108th and 111th of 111, where it was 109th and 110th. Of the flags that fell, 76 and 98
+  in 100 fell on the square they began on, against 88 and 94. On seeds 1 to 4 that is
+  fewer, and it is not defence: every flag that had moved was carried by a unit that
+  strikes, and 14 in 100 of the flags that fell did so in the other army's half, where 1
+  in 100 did. And the fights with a winner held, as above.
 - **One point still decides.** The nine soldiers stand 9th and 59th with 11 health, and
   46th and 87th with 10.
 - **A line that stands still does not win.** `tanks` won 9 and 14 of its 117 pairings
