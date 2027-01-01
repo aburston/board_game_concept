@@ -504,7 +504,11 @@ the game uses it: what there is so far is the library, which refuses every
 program, and the tests it will be held to. The plan is
 `openspec/changes/compile-programs-in-blood`.
 
-  * `library.blood` - the one function the library offers.
+  * `tokens.blood`, `condition.blood` and `preprocessor.blood` -
+    `domain/preprocessor.py` over again. A change to one is a change to the
+    other, and `tests/test_blood_compiler.py` fails until it is made.
+  * `library.blood` - the functions the library offers: to compile, which it
+    does not do yet, and to preprocess, for the tests to compare.
   * `tables.blood` - the machine's words and limits and the headers, written
     from the Python by `python blood/tables.py`. Run it after changing any of
     them; a test fails until it has been.

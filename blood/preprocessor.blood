@@ -1,0 +1,533 @@
+/// The C preprocessor: directives carried out and macros expanded, on tokens and with C's rules.
+namespace bgc
+
+/// A macro: its parameters, `None` for one used without brackets, its body, and the line it was
+/// defined on.
+priv struct Macro { name: u32, params: Option<Vec<u32>>, body: Vec<Tok>, line: u64 }
+
+/// What has become of an `#if` and its `#elif`s so far.
+@derive(Copy, Eq)
+priv enum Group {
+    /// This part of it is kept.
+    Taking
+    /// No part has been kept yet.
+    Skipping
+    /// A part before this one was kept.
+    Taken
+    /// It stands inside a part that is not kept.
+    Dead
+}
+
+@derive(Copy)
+priv struct Open { line: u64, group: Group, otherwise: bool = false }
+
+/// Sets of macro names, each held once, in order, and known by its number. 0 is the empty one.
+priv struct HideSets { sets: Vec<Vec<u32>>, ids: Map<Vec<u32>, u32>, joined: Map<u64, u32> }
+
+priv struct Preprocessor {
+    names: Names
+    /// Every macro there has been, and which of them a name now stands for.
+    all: Vec<Macro>
+    macros: Map<u32, u64>
+    hides: HideSets
+    included: Set<str>
+    out: Vec<Tok>
+    /// How many tokens each source line has come to.
+    per_line: Map<u64, u64>
+    /// The tokens macros have been replaced by, for each line and in all.
+    work_on: Map<u64, u64>
+    work: u64 = 0
+    open: Vec<Open>
+    /// Lines waiting to be expanded together, so that a macro's arguments may run over several.
+    pending: Vec<Tok>
+}
+
+/// A program's tokens as the compiler reads them, and the spellings they are numbers of.
+pub struct Preprocessed { pub names: Names, pub tokens: Vec<Tok> }
+
+/// A program with its comments gone, its directives carried out and its macros expanded, every
+/// token knowing its source line and the macro it came from, and an `End` last.
+pub fn preprocess(source: str) -> Preprocessed fails { Refusal } {
+    let p = Preprocessor {
+        names: Names.new(),
+        all: Vec.new<Macro>(),
+        macros: Map.new<u32, u64>(),
+        hides: HideSets { sets: [Vec.new<u32>()], ids: Map.new<Vec<u32>, u32>(), joined: Map.new<u64, u32>() },
+        included: Set.new<str>(),
+        out: Vec.new<Tok>(),
+        per_line: Map.new<u64, u64>(),
+        work_on: Map.new<u64, u64>(),
+        open: Vec.new<Open>(),
+        pending: Vec.new<Tok>(),
+    }
+    read(mut p, source, .None)?
+    if !p.open.is_empty() {
+        fail Refusal { line: p.open[0].line, message: "#if is never closed with #endif" }
+    }
+    let last = if p.out.is_empty() { 0u64 } else { p.out[p.out.len() - 1].line }
+    p.out.push(Tok { kind: .End, text: 0, line: last + 1 })
+    let Preprocessor { names, out, .. } = move p
+    Preprocessed { names, tokens: out }
+}
+
+/// Carries out a text's directives and queues its other lines. `header` is the line of the
+/// `#include` a header's lines all count as being on.
+priv fn read(mut p: Preprocessor, source: str, header: Option<u64>) fails { Refusal } {
+    let text = spliced(source)?
+    let bytes = text.bytes.view_of()
+    let lines = text.lines.view_of()
+    let count: u64 = 0
+    let from: u64 = 0
+    while from < bytes.len {
+        let to = std.bytes.find_byte(bytes, from, bytes.len, '\n')
+        count += 1
+        if header is .None && count > MAX_LINES {
+            fail Refusal { line: count, message: "a program may hold $MAX_LINES lines" }
+        }
+        let tokens = tokenise(mut p.names, bytes[from..to], lines[from..to])?
+        if header is .Some(line) {
+            for tok in mut tokens { tok.line = line }
+        }
+        if !tokens.is_empty() && p.names.text(tokens[0].text) == "#" {
+            flush(mut p)?
+            directive(mut p, tokens, bytes[from..to])?
+        } else if keeping(p) {
+            for tok in tokens { p.pending.push(tok) }
+        }
+        from = to + 1
+    }
+    flush(mut p)?
+}
+
+priv fn flush(mut p: Preprocessor) fails { Refusal } {
+    let waiting = std.mem.take(mut p.pending)
+    for tok in expand(mut p, waiting)? {
+        let count = (p.per_line.get_cloned(tok.line) ?? 0) + 1
+        if count > MAX_LINE_TOKENS { fail too_many(tok.line) }
+        p.per_line.insert(tok.line, count)
+        p.out.push(tok)
+    }
+}
+
+priv fn too_many(line: u64) -> Refusal {
+    Refusal { line, message: "the line expands to more than $MAX_LINE_TOKENS tokens" }
+}
+
+// -- the directives
+
+priv fn keeping(p: Preprocessor) -> bool {
+    p.open.is_empty() || p.open[p.open.len() - 1].group == .Taking
+}
+
+priv fn directive(mut p: Preprocessor, tokens: [Tok], bytes: [u8]) fails { Refusal } {
+    let line = tokens[0].line
+    if tokens.len == 1 { return }
+    let word = p.names.text(tokens[1].text).to_owned()
+    let rest = tokens[2..]
+    match word {
+        "if" | "ifdef" | "ifndef" => {
+            let group: Group = if !keeping(p) { .Dead } else if opens(mut p, word, rest, line)? { .Taking } else { .Skipping }
+            p.open.push(Open { line, group })
+            return
+        },
+        "elif" => {
+            let top = innermost(p, word, line)?
+            if top.group == .Taking {
+                top.group = .Taken
+            } else if top.group == .Skipping && evaluate(mut p, rest, line)? {
+                top.group = .Taking
+            }
+            change(mut p, top)
+            return
+        },
+        "else" => {
+            let top = innermost(p, word, line)?
+            top.otherwise = true
+            if top.group == .Taking {
+                top.group = .Taken
+            } else if top.group == .Skipping {
+                top.group = .Taking
+            }
+            change(mut p, top)
+            return
+        },
+        "endif" => {
+            if p.open.is_empty() { fail Refusal { line, message: "#endif without #if" } }
+            p.open.truncate(p.open.len() - 1)
+            return
+        },
+        _ => {},
+    }
+    if !keeping(p) { return }
+    match word {
+        "define" => define(mut p, rest, line)?,
+        "undef" => {
+            if rest.len != 1 || rest[0].kind != .Name { fail Refusal { line, message: "#undef takes one name" } }
+            let _ = p.macros.remove(rest[0].text)
+        },
+        "error" => {
+            let says = written(after(bytes, word))
+            fail Refusal { line, message: if says.is_empty() { "#error" } else { says } }
+        },
+        "include" => include(mut p, after(bytes, word), line)?,
+        "pragma" => {},
+        _ => { fail Refusal { line, message: "#$word is not a directive" } },
+    }
+}
+
+/// What follows a directive's word on its line.
+priv fn after(bytes: [u8], word: str) -> [u8] from { bytes } {
+    let hashed = trimmed(bytes)
+    let named = trimmed(hashed[1..])
+    trimmed(named[word.len()..])
+}
+
+priv fn innermost(p: Preprocessor, word: str, line: u64) -> Open fails { Refusal } {
+    if p.open.is_empty() { fail Refusal { line, message: "#$word without #if" } }
+    let top = p.open[p.open.len() - 1]
+    if top.otherwise { fail Refusal { line, message: "#$word after #else" } }
+    top
+}
+
+priv fn change(mut p: Preprocessor, top: Open) {
+    let last = p.open.len() - 1
+    p.open[last] = top
+}
+
+/// Whether the lines an `#if`, `#ifdef` or `#ifndef` opens are to be kept.
+priv fn opens(mut p: Preprocessor, word: str, rest: [Tok], line: u64) -> bool fails { Refusal } {
+    if word == "if" { return evaluate(mut p, rest, line)? }
+    if rest.len != 1 || rest[0].kind != .Name { fail Refusal { line, message: "#$word takes one name" } }
+    p.macros.contains(rest[0].text) == (word == "ifdef")
+}
+
+/// The truth of an `#if` expression: `defined` settled, macros expanded, and the maths done.
+priv fn evaluate(mut p: Preprocessor, tokens: [Tok], line: u64) -> bool fails { Refusal } {
+    let settled = Vec.new<Tok>()
+    let at: u64 = 0
+    while at < tokens.len {
+        let tok = tokens[at]
+        at += 1
+        if tok.kind != .Name || p.names.text(tok.text) != "defined" {
+            settled.push(tok)
+            continue
+        }
+        let bracketed = at < tokens.len && p.names.text(tokens[at].text) == "("
+        if bracketed { at += 1 }
+        let named = at < tokens.len && tokens[at].kind == .Name
+        if bracketed && !(named && at + 1 < tokens.len && p.names.text(tokens[at + 1].text) == ")") {
+            fail Refusal { line, message: "defined takes a name in parentheses" }
+        }
+        if !named { fail Refusal { line, message: "defined takes a name" } }
+        let is = if p.macros.contains(tokens[at].text) { "1" } else { "0" }
+        at += if bracketed { 2u64 } else { 1u64 }
+        settled.push(Tok { kind: .Number, text: p.names.id(is), line })
+    }
+    let expanded = expand(mut p, settled)?
+    condition_value(p.names, move expanded, line)? != 0
+}
+
+priv fn define(mut p: Preprocessor, rest: [Tok], line: u64) fails { Refusal } {
+    if rest.is_empty() || rest[0].kind != .Name { fail Refusal { line, message: "#define takes a name" } }
+    let id = rest[0].text
+    let name = p.names.text(id).to_owned()
+    if name == "defined" || name.starts_with("__") {
+        fail Refusal { line, message: "$name cannot be defined" }
+    }
+    let params: Option<Vec<u32>> = .None
+    let from: u64 = 1
+    if rest.len > 1 && !rest[1].space && p.names.text(rest[1].text) == "(" {
+        let (named, end) = parameters(p.names, name, rest, line)?
+        params = .Some(named)
+        from = end
+        for tok in rest[from..] {
+            if p.names.text(tok.text) == "#" {
+                fail Refusal { line, message: "# in a macro body makes a string, and the language has no strings" }
+            }
+        }
+    }
+    let body = rest[from..].to_vec()
+    if !body.is_empty() && (is_paste(p.names, body[0]) || is_paste(p.names, body[body.len() - 1])) {
+        fail Refusal { line, message: "## needs a token on each side" }
+    }
+    let macro = Macro { name: id, params, body, line }
+    if p.macros.get_cloned(id) is .Some(index) {
+        let held = p.all[index]
+        if !same(held, macro) {
+            fail Refusal { line, message: "$name is already defined, on line ${held.line}; #undef it first" }
+        }
+    }
+    p.macros.insert(id, p.all.len())
+    p.all.push(macro)
+}
+
+priv fn is_paste(names: Names, tok: Tok) -> bool { names.text(tok.text) == "##" }
+
+/// The parameter names of the macro being defined, and where its body begins.
+priv fn parameters(names: Names, name: str, rest: [Tok], line: u64) -> (Vec<u32>, u64) fails { Refusal } {
+    let params = Vec.new<u32>()
+    // the bracket is the second token
+    let at: u64 = 2
+    while at < rest.len {
+        let tok = rest[at]
+        let text = names.text(tok.text)
+        at += 1
+        if text == ")" && params.is_empty() { return (params, at) }
+        if tok.kind != .Name { fail Refusal { line, message: "#define $name: $text is not a parameter name" } }
+        if params.contains(tok.text) { fail Refusal { line, message: "#define $name: $text is named twice" } }
+        params.push(tok.text)
+        if at >= rest.len { break }
+        let next = names.text(rest[at].text)
+        at += 1
+        if next == ")" { return (params, at) }
+        if next != "," { fail Refusal { line, message: "#define $name: expected , or ) after $text" } }
+    }
+    fail Refusal { line, message: "#define $name( is never closed" }
+}
+
+/// Whether two definitions are the same, spacing and all, which C lets a program repeat.
+priv fn same(a: Macro, b: Macro) -> bool {
+    if a.params != b.params || a.body.len() != b.body.len() { return false }
+    for i in 0..a.body.len() {
+        let x = a.body[i]
+        let y = b.body[i]
+        if x.kind != y.kind || x.text != y.text || (i > 0 && x.space != y.space) { return false }
+    }
+    true
+}
+
+priv fn include(mut p: Preprocessor, target: [u8], line: u64) fails { Refusal } {
+    let n = target.len
+    let formed = n > 2 && target[0] == '<' && target[n - 1] == '>'
+    if formed {
+        for c in target[1..n - 1] {
+            if !in_name(c) && c != '.' { formed = false }
+        }
+    }
+    if !formed {
+        fail Refusal { line, message: "#include takes a header the game holds, as <unit.h>; only the built-in headers can be included" }
+    }
+    let name = written(target[1..n - 1])
+    let .Some(text) = header(name) else {
+        fail Refusal { line, message: "there is no header <$name>; only the built-in headers can be included" }
+    }
+    if p.included.insert(name) { read(mut p, text, .Some(line))? }
+}
+
+// -- macro expansion
+
+/// The tokens with every macro expanded, each expansion read again as C does. The hide sets stop a
+/// macro being expanded inside its own expansion.
+priv fn expand(mut p: Preprocessor, tokens: [Tok]) -> Vec<Tok> fails { Refusal } {
+    let out = Vec.with_capacity<Tok>(tokens.len)
+    // what is still to be read, the next last
+    let left = reversed(tokens)
+    while !left.is_empty() {
+        let tok = take_next(mut left)
+        if tok.kind != .Name {
+            out.push(tok)
+            continue
+        }
+        if p.names.text(tok.text) == "__LINE__" {
+            tok.kind = .Number
+            tok.text = p.names.id("${tok.line}")
+            out.push(tok)
+            continue
+        }
+        let index = p.macros.get_cloned(tok.text) ?? std.u64.MAX
+        if index == std.u64.MAX || p.hides.sets[tok.hidden.to_u64()].contains(tok.text) {
+            out.push(tok)
+            continue
+        }
+        let args = Vec.new<Vec<Tok>>()
+        if p.all[index].params is .Some(params) {
+            // without its bracket such a macro's name is only a word, as in C
+            if left.is_empty() || p.names.text(left[left.len() - 1].text) != "(" {
+                out.push(tok)
+                continue
+            }
+            args = arguments(p.names, mut left, p.all[index].name, params.len(), tok.line)?
+        }
+        let replacement = substitute(mut p, index, args, tok)?
+        let i = replacement.len()
+        while i > 0 {
+            i -= 1
+            left.push(replacement[i])
+        }
+    }
+    out
+}
+
+priv fn reversed(tokens: [Tok]) -> Vec<Tok> {
+    let out = Vec.with_capacity<Tok>(tokens.len)
+    let i = tokens.len
+    while i > 0 {
+        i -= 1
+        out.push(tokens[i])
+    }
+    out
+}
+
+priv fn take_next(mut left: Vec<Tok>) -> Tok {
+    let last = left.len() - 1
+    let tok = left[last]
+    left.truncate(last)
+    tok
+}
+
+/// Takes the arguments of a use of a macro, from its opening bracket to its closing one.
+priv fn arguments(names: Names, mut left: Vec<Tok>, name: u32, wanted: u64, line: u64) -> Vec<Vec<Tok>> fails { Refusal } {
+    let args = Vec.new<Vec<Tok>>()
+    let arg = Vec.new<Tok>()
+    let depth: u64 = 0
+    let _ = take_next(mut left)
+    while !left.is_empty() {
+        let tok = take_next(mut left)
+        let text = names.text(tok.text)
+        if text == "(" {
+            depth += 1
+        } else if text == ")" {
+            if depth == 0 {
+                if !(wanted == 0 && args.is_empty() && arg.is_empty()) { args.push(move arg) }
+                if args.len() != wanted {
+                    fail Refusal { line, message: "${names.text(name)} takes $wanted argument(s), not ${args.len()}" }
+                }
+                return args
+            }
+            depth -= 1
+        } else if text == "," && depth == 0 {
+            args.push(std.mem.take(mut arg))
+            continue
+        }
+        arg.push(tok)
+    }
+    fail Refusal { line, message: "${names.text(name)}( is never closed" }
+}
+
+/// Counts tokens a macro is replaced by, refusing what would go on and on. Counted as they are
+/// made, before there are too many to hold.
+priv fn worked(mut p: Preprocessor, count: u64, line: u64) fails { Refusal } {
+    let on_line = (p.work_on.get_cloned(line) ?? 0) + count
+    if on_line > MAX_LINE_WORK { fail too_many(line) }
+    p.work_on.insert(line, on_line)
+    p.work += count
+    if p.work > MAX_WORK {
+        fail Refusal { line, message: "the program's macros expand to more than $MAX_WORK tokens by here" }
+    }
+}
+
+/// The body of a macro for one use of it: arguments put in, `##` pasted, and every token on the
+/// use's line and hidden from the macro's own name.
+priv fn substitute(mut p: Preprocessor, index: u64, args: [Vec<Tok>], used: Tok) -> Vec<Tok> fails { Refusal } {
+    let depth = used.depth + 1
+    if depth > MAX_DEPTH {
+        fail Refusal { line: used.line, message: "macros nest more than $MAX_DEPTH deep" }
+    }
+    let name = p.all[index].name
+    let outer = if used.macro != 0 { used.macro } else { name }
+    let size = p.all[index].body.len()
+    // the arguments expanded, each the first time it is wanted so
+    let expanded: Vec<Option<Vec<Tok>>> = [Option.None for _ in args]
+    let pieces = Vec.with_capacity<Vec<Tok>>(size)
+    for at in 0..size {
+        let tok = p.all[index].body[at]
+        let piece = if parameter(p.all[index], tok) is .Some(param) {
+            let beside = (at > 0 && is_paste(p.names, p.all[index].body[at - 1]))
+                || (at + 1 < size && is_paste(p.names, p.all[index].body[at + 1]))
+            // an argument's tokens keep their own origin: they are what the player wrote, not
+            // what the macro says
+            let given = if beside {
+                args[param].clone()
+            } else {
+                if expanded[param] is .None {
+                    let deeper = [Tok { depth: std.num.max(t.depth, depth), ..t } for t in args[param]]
+                    expanded[param] = .Some(expand(mut p, deeper)?)
+                }
+                expanded[param].clone().unwrap_or([])
+            }
+            if !given.is_empty() { given[0].space = tok.space }
+            given
+        } else {
+            [Tok { macro: outer, ..tok }].to_vec()
+        }
+        worked(mut p, piece.len(), used.line)?
+        pieces.push(piece)
+    }
+    let out = Vec.new<Tok>()
+    let at: u64 = 0
+    while at < pieces.len() {
+        if !is_paste(p.names, p.all[index].body[at]) {
+            for tok in pieces[at] { out.push(tok) }
+            at += 1
+            continue
+        }
+        let right: [Tok] = if at + 1 < pieces.len() { pieces[at + 1] } else { [] }
+        if !right.is_empty() {
+            if out.is_empty() {
+                out.push(right[0])
+            } else {
+                let left = take_next(mut out)
+                out.push(Tok { space: left.space, macro: outer, ..pasted(mut p.names, left, right[0], used.line)? })
+            }
+            for tok in right[1..] { out.push(tok) }
+        }
+        at += 2
+    }
+    let hidden = hides_with(mut p.hides, used.hidden, name)
+    for tok in mut out {
+        tok.line = used.line
+        tok.hidden = hides_joined(mut p.hides, tok.hidden, hidden)
+        tok.depth = std.num.max(tok.depth, depth)
+    }
+    if !out.is_empty() { out[0].space = used.space }
+    out
+}
+
+/// Which of a macro's parameters a token of its body is.
+priv fn parameter(macro: Macro, tok: Tok) -> Option<u64> {
+    if macro.params is .Some(params) {
+        for i in 0..params.len() {
+            if params[i] == tok.text { return .Some(i) }
+        }
+    }
+    .None
+}
+
+/// The one token two make when written together.
+priv fn pasted(mut names: Names, left: Tok, right: Tok, line: u64) -> Tok fails { Refusal } {
+    let a = names.text(left.text).to_owned()
+    let b = names.text(right.text).to_owned()
+    let both = "$a$b"
+    let lines = Vec.filled<u64>(both.len(), line)
+    let made = tokenise(mut names, both, lines)?
+    if made.len() != 1 { fail Refusal { line, message: "pasting $a and $b does not make a token" } }
+    made[0]
+}
+
+priv fn hides_with(mut h: HideSets, set: u32, name: u32) -> u32 {
+    let one = hides_id(mut h, [name])
+    hides_joined(mut h, set, one)
+}
+
+priv fn hides_joined(mut h: HideSets, a: u32, b: u32) -> u32 {
+    if a == b || b == 0 { return a }
+    if a == 0 { return b }
+    let pair = (a.to_u64() << 32) | b.to_u64()
+    if h.joined.get_cloned(pair) is .Some(id) { return id }
+    let both = h.sets[a.to_u64()].clone()
+    for name in h.sets[b.to_u64()] {
+        if !both.contains(name) { both.push(name) }
+    }
+    both.sort()
+    let id = hides_id(mut h, both)
+    h.joined.insert(pair, id)
+    id
+}
+
+priv fn hides_id(mut h: HideSets, set: Vec<u32>) -> u32 {
+    if h.ids.get_cloned(set) is .Some(id) { return id }
+    let id = h.sets.len().to_u32()
+    h.sets.push(set.clone())
+    h.ids.insert(set.clone(), id)
+    id
+}

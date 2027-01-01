@@ -1,0 +1,161 @@
+/// The arithmetic of `#if`: signed 64-bit integers, as in C.
+namespace bgc
+
+priv struct Condition { tokens: Vec<Tok>, line: u64, at: u64 = 0, depth: u64 = 0 }
+
+/// The value of an expression whose macros have been expanded.
+priv fn condition_value(names: Names, move tokens: Vec<Tok>, line: u64) -> i64 fails { Refusal } {
+    if tokens.is_empty() { fail Refusal { line, message: "#if needs an expression" } }
+    let c = Condition { tokens, line }
+    let value = conditional(names, mut c)?
+    if c.at < c.tokens.len() { fail wrong(c, "unexpected ${peek(names, c)}") }
+    value
+}
+
+priv fn wrong(c: Condition, says: str) -> Refusal {
+    Refusal { line: c.line, message: "#if: $says" }
+}
+
+/// The next token's spelling, which is empty at the end.
+priv fn peek(names: Names, c: Condition) -> view str from { names } {
+    names.text(if c.at < c.tokens.len() { c.tokens[c.at].text } else { 0 })
+}
+
+priv fn deeper(mut c: Condition) fails { Refusal } {
+    if c.depth == MAX_IF_DEPTH { fail wrong(c, "this nests more than $MAX_IF_DEPTH deep") }
+    c.depth += 1
+}
+
+priv fn held(c: Condition, value: Option<i64>) -> i64 fails { Refusal } {
+    let .Some(fits) = value else { fail wrong(c, "a number here does not fit in 64 bits") }
+    fits
+}
+
+priv fn conditional(names: Names, mut c: Condition) -> i64 fails { Refusal } {
+    let value = binary(names, mut c, 0)?
+    if peek(names, c) != "?" { return value }
+    c.at += 1
+    let yes = nested(names, mut c)?
+    if peek(names, c) != ":" { fail wrong(c, "expected :") }
+    c.at += 1
+    let no = nested(names, mut c)?
+    if value != 0 { yes } else { no }
+}
+
+priv fn nested(names: Names, mut c: Condition) -> i64 fails { Refusal } {
+    deeper(mut c)?
+    let value = conditional(names, mut c)?
+    c.depth -= 1
+    value
+}
+
+/// How tightly an operator binds, `||` the least, or 10 for what is not one.
+priv fn level_of(op: str) -> u64 {
+    match op {
+        "||" => 0,
+        "&&" => 1,
+        "|" => 2,
+        "^" => 3,
+        "&" => 4,
+        "==" | "!=" => 5,
+        "<" | ">" | "<=" | ">=" => 6,
+        "<<" | ">>" => 7,
+        "+" | "-" => 8,
+        "*" | "/" | "%" => 9,
+        _ => 10,
+    }
+}
+
+priv fn binary(names: Names, mut c: Condition, level: u64) -> i64 fails { Refusal } {
+    if level == 10 { return unary(names, mut c)? }
+    let value = binary(names, mut c, level + 1)?
+    while level_of(peek(names, c)) == level {
+        let op = peek(names, c)
+        c.at += 1
+        let right = binary(names, mut c, level + 1)?
+        value = apply(c, op, value, right)?
+    }
+    value
+}
+
+priv fn truth(is: bool) -> i64 { if is { 1 } else { 0 } }
+
+priv fn apply(c: Condition, op: str, a: i64, b: i64) -> i64 fails { Refusal } {
+    match op {
+        "||" => truth(a != 0 || b != 0),
+        "&&" => truth(a != 0 && b != 0),
+        "|" => a | b,
+        "^" => a ^ b,
+        "&" => a & b,
+        "==" => truth(a == b),
+        "!=" => truth(a != b),
+        "<" => truth(a < b),
+        ">" => truth(a > b),
+        "<=" => truth(a <= b),
+        ">=" => truth(a >= b),
+        "<<" => held(c, shifted(a, b))?,
+        ">>" => if b >= 0 && b < 64 { a >> b } else { 0 },
+        "+" => held(c, try std.i64.checked_add(a, b))?,
+        "-" => held(c, try std.i64.checked_sub(a, b))?,
+        "*" => held(c, try std.i64.checked_mul(a, b))?,
+        _ => {
+            if b == 0 { fail wrong(c, "division by zero") }
+            // the one pair whose quotient does not fit, though its remainder does
+            if b == -1 { if op == "%" { 0 } else { negated(c, a)? } }
+            else if op == "/" { a / b }
+            else { a % b }
+        },
+    }
+}
+
+priv fn negated(c: Condition, a: i64) -> i64 fails { Refusal } {
+    held(c, try std.i64.checked_sub(0, a))?
+}
+
+/// `a << b`, or `None` if it does not fit. Shifting by what is not 0 to 63 leaves nothing.
+priv fn shifted(a: i64, b: i64) -> Option<i64> {
+    if b < 0 || b > 63 || a == 0 { return .Some(0) }
+    if b == 63 { return if a == -1 { .Some(std.i64.MIN) } else { .None } }
+    try std.i64.checked_mul(a, 1i64 << b)
+}
+
+priv fn unary(names: Names, mut c: Condition) -> i64 fails { Refusal } {
+    let op = peek(names, c)
+    if op != "-" && op != "+" && op != "!" && op != "~" { return primary(names, mut c)? }
+    c.at += 1
+    deeper(mut c)?
+    let value = unary(names, mut c)?
+    c.depth -= 1
+    match op {
+        "-" => negated(c, value)?,
+        "!" => truth(value == 0),
+        "~" => value ^ -1,
+        _ => value,
+    }
+}
+
+priv fn primary(names: Names, mut c: Condition) -> i64 fails { Refusal } {
+    if c.at >= c.tokens.len() { fail wrong(c, "the expression ends early") }
+    let tok = c.tokens[c.at]
+    let text = names.text(tok.text)
+    c.at += 1
+    if text == "(" {
+        let value = nested(names, mut c)?
+        if peek(names, c) != ")" { fail wrong(c, "expected )") }
+        c.at += 1
+        return value
+    }
+    match tok.kind {
+        .Number => {
+            // past the range by its length alone, and that is said before that it is octal
+            if run(text, 0, .Digit) == text.len() && without_noughts(text).len > 19 {
+                return held(c, .None)?
+            }
+            held(c, number_value(text, c.line)?)?
+        },
+        .Char => char_value(text, c.line)?,
+        // a name that is no macro is 0 in #if, as in C
+        .Name => 0,
+        _ => { fail wrong(c, "unexpected $text") },
+    }
+}

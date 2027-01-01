@@ -1,7 +1,8 @@
 """Programs made up from a seed, for two compilers to be compared on.
 
 `valid` makes programs of the language's every construct, most of which
-compile; `broken` spoils one. The same seed gives the same program.
+compile; `broken` spoils one; `directives` makes text for the preprocessor
+alone. The same seed gives the same program.
 """
 
 import random
@@ -198,3 +199,116 @@ def broken(seed):
             parts.insert(at, draw.choice(ODD))
         text = ''.join(parts) or ' '
     return text
+
+
+WORDS = ('A', 'B', 'C', 'F', 'G', 'H', 'x', 'y', 'defined', '__LINE__')
+MATHS = (*BINARY, '<<', '>>')
+NUMBERS = ('0', '1', '2', '3', '63', '64', '0x10', "'a'", "'\\n'", '08', '017',
+           '1.5', '10u', '0x', '9223372036854775807', '9223372036854775808',
+           '(-9223372036854775807 - 1)', "'ab'", "'\\q'", "'\u00e9'")
+PIECES = ('(', ')', ',', '(', ')', ',', '+', '-', '<', '=', '.', '1', '2e',
+          '#', '##', '##', "'a'", '"s"', '/**/', '/* \n */', '\\\n', '  ')
+
+
+def _condition(draw, depth=3):
+    """An expression for `#if`."""
+    if depth == 0 or draw.random() < .3:
+        kind = draw.randrange(6)
+        if kind < 3:
+            return draw.choice(NUMBERS[:7] if kind else NUMBERS)
+        if kind == 3:
+            return draw.choice(('defined {}', 'defined({})')).format(
+                draw.choice(WORDS[:6]))
+        return draw.choice(('A', 'B', 'C', 'F(1, 2)', 'G(3)', 'x'))
+    lower = depth - 1
+    kind = draw.randrange(8)
+    if kind == 0:
+        return draw.choice('-+!~') + ' ' + _condition(draw, lower)
+    if kind == 1:
+        return ' '.join((_condition(draw, lower), '?', _condition(draw, lower),
+                         ':', _condition(draw, lower)))
+    made = ' '.join((_condition(draw, lower), draw.choice(MATHS),
+                     _condition(draw, lower)))
+    return f'({made})' if kind < 5 else made
+
+
+def _words(draw, most):
+    return ''.join(draw.choice((draw.choice(WORDS), draw.choice(PIECES)))
+                   + draw.choice(('', ' ')) for _ in range(draw.randint(0, most)))
+
+
+def _use(draw, depth=2):
+    """Words, some of them macros used with arguments."""
+    if depth == 0 or draw.random() < .3:
+        return draw.choice((*WORDS, '1', '+', '', '"s"'))
+    name = draw.choice('FGHABC')
+    args = ', '.join(_use(draw, depth - 1) + draw.choice((' ', ' x '))
+                     + _use(draw, depth - 1)
+                     for _ in range(draw.choice((0, 1, 1, 2, 2, 3))))
+    return f'{name}{draw.choice(("", " "))}({args})'
+
+
+def _define(draw):
+    """A macro with nothing wrong with it."""
+    name, takes = draw.choice((('F', 'pq'), ('F', 'pq'), ('G', 'p'), ('H', ''),
+                               ('A', None), ('B', None), ('C', None)))
+    parts = ['A', 'B', 'x', '1', '+', 'F(x, 1)', 'G(B)', 'G', '__LINE__',
+             'x ## 1', '/* */', '( A )']
+    for each in takes or '':
+        parts += [each, each, f'x ## {each}', f'{each} ## 1',
+                  f'{each}##{draw.choice(takes)}', f'G({each})', f'({each})']
+    body = draw.choice((' ', '  ')).join(
+        draw.choice(parts) for _ in range(draw.randint(0, 4)))
+    brackets = '' if takes is None else f'({", ".join(takes)})'
+    return [f'#undef {name}', f'#define {name}{brackets} {body}']
+
+
+def _group(draw, depth):
+    """Lines, with a whole `#if` among them now and then."""
+    lines = []
+    for _ in range(draw.randint(1, 4)):
+        kind = draw.randrange(20)
+        if kind < 5:
+            lines += _define(draw)
+        elif kind < 9 and depth:
+            lines.append(draw.choice((f'#if {_condition(draw, 2)}', '#ifdef A',
+                                      '#ifndef x', f'#if {_use(draw)}')))
+            lines += _group(draw, depth - 1)
+            while draw.random() < .3:
+                lines += [f'#elif {_condition(draw, 1)}',
+                          *_group(draw, depth - 1)]
+            if draw.random() < .5:
+                lines += ['#else', *_group(draw, depth - 1)]
+            lines.append('#endif')
+        elif kind < 18:
+            lines.append(_use(draw, 3))
+        elif kind == 18:
+            lines.append(_words(draw, 5))
+        else:
+            lines.append(_directive(draw))
+    return lines
+
+
+def _directive(draw):
+    """One that may well be wrong, or out of place."""
+    kind = draw.randrange(7)
+    if kind == 0:
+        return f'#define {draw.choice("ABCFGH")} {_condition(draw, 1)}'
+    if kind == 1:
+        return f'#define {draw.choice(WORDS)}{_words(draw, 6)}'
+    if kind == 2:
+        return f'#undef {_words(draw, 1)}'
+    if kind == 3:
+        return draw.choice(('#endif', '#else', '#elif 1', '#if 1'))
+    return draw.choice((*LINES, ' # /* x */ error  no \u00e9\u2003', '#error',
+                        '#include <stdbool.h>', '#include <unit.h> x',
+                        ' #error "\u00e9" \u2003', '#if', '#ifdef',
+                        '#undef A B', '#define', '#12'))
+
+
+def directives(seed):
+    """Text that is mostly directives and uses of the macros they define."""
+    draw = random.Random(f'directives {seed}')
+    lines = [line for _ in range(3) for line in _define(draw)]
+    lines += _group(draw, 2) + _group(draw, 2)
+    return draw.choice(('\n', '\n', '\n', '\r\n')).join(lines) + '\n'

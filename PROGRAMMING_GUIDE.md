@@ -538,8 +538,10 @@ int main(void) {
   a line using a macro is priced at what its expansion compiled to; a
   directive line costs nothing of its own.
 - **Expansion is bounded.** A program longer than 4096 lines, a line whose
-  expansion runs past 4096 tokens, or macros nested more than 64 deep in
-  macros is refused, naming the line. Nothing outside the program and the
+  expansion runs past 4096 tokens or takes sixteen times that many to work
+  out, macros that come to more than 262144 tokens over a whole program, or
+  macros nested more than 64 deep in macros is refused, naming the line. So
+  is an `#if` whose brackets, signs and `?:` nest more than 32 deep. Nothing outside the program and the
   built-in headers is read: no file, no environment, no clock.
 
 A macro and a function do the same job at different prices. A function-like

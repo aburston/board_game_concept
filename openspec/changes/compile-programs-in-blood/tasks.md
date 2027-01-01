@@ -23,9 +23,10 @@
 
 ## 5. The preprocessor in Blood
 
-- [ ] 5.1 Tokens, comments, joined lines and `__LINE__`. Verified by: Blood tests, and token-by-token comparison with the Python one.
-- [ ] 5.2 Macros, with pasting and the bounds on lines, tokens and depth. Verified by: the same comparison over the macro tests' programs.
-- [ ] 5.3 Conditionals, `#include` and `#error`. Verified by: the same comparison over every program in 4.2.
+- [x] 5.1 Tokens, comments, joined lines and `__LINE__`. Verified by: Blood tests, and token-by-token comparison with the Python one.
+- [x] 5.2 Macros, with pasting and the bounds on lines, tokens and depth. Verified by: the same comparison over the macro tests' programs.
+- [x] 5.3 Conditionals, `#include` and `#error`. Verified by: the same comparison over every program in 4.2.
+- [x] 5.4 Mend what the Python preprocessor failed on or never finished, so that there is one answer to match: macros that double, an `#if` nested too deep, and `08`. Verified by: each is refused, naming the line.
 
 ## 6. The compiler in Blood
 

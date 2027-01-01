@@ -30,6 +30,9 @@ LIMITS = [
     ('u64', 'MAX_LINES', preprocessor.MAX_LINES),
     ('u64', 'MAX_LINE_TOKENS', preprocessor.MAX_LINE_TOKENS),
     ('u64', 'MAX_DEPTH', preprocessor.MAX_DEPTH),
+    ('u64', 'MAX_LINE_WORK', preprocessor.MAX_LINE_WORK),
+    ('u64', 'MAX_WORK', preprocessor.MAX_WORK),
+    ('u64', 'MAX_IF_DEPTH', preprocessor.MAX_IF_DEPTH),
 ]
 
 
@@ -51,6 +54,12 @@ def tables():
     lines += [']', '', '/// The headers `#include` may name.']
     lines += [f'pub const {name.upper().replace(".", "_")}: str = {text(held)}'
               for name, held in preprocessor.HEADERS.items()]
+    lines += ['', '/// The text of a header, by the name `#include` gives it.',
+              'priv fn header(name: str) -> Option<str> {']
+    lines += [f'    if name == {text(name)} {{ return .Some('
+              f'{name.upper().replace(".", "_")}.clone()) }}'
+              for name in preprocessor.HEADERS]
+    lines += ['    .None', '}']
     return '\n'.join(lines + [''])
 
 

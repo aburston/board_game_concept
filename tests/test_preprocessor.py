@@ -455,3 +455,95 @@ def test_the_header_is_valid_c_for_a_system_compiler(tmp_path):
          f'-I{tmp_path}', str(tmp_path / 'program.c')],
         capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+# --- refused, naming the line, rather than failing or going on and on
+
+
+def doubling(times):
+    """A macro that stands for twice as many tokens with every line."""
+    return '#define A0 x\n' + ''.join(
+        f'#define A{n} A{n - 1} A{n - 1}\n' for n in range(1, times + 1))
+
+
+def test_macros_that_double_are_given_up_on_early(monkeypatch):
+    # sixty doublings would never be finished, so what is counted is the
+    # work done and not the time it took
+    made = []
+    held = preprocessor._Preprocessor.substitute
+
+    def counted(self, *args):
+        made.append(len(result := held(self, *args)))
+        return result
+    monkeypatch.setattr(preprocessor._Preprocessor, 'substitute', counted)
+    error = refusal(doubling(60) + 'int a;\nA60\n')
+    assert error.line == 63
+    assert str(MAX_LINE_TOKENS) in error.message
+    assert sum(made) <= preprocessor.MAX_LINE_WORK
+
+
+def test_what_a_macro_drops_is_work_too():
+    # the argument is expanded and then pasted to nothing, so that the line
+    # comes to very little
+    source = doubling(40) + '#define NONE(x)\n#define DROP(x) NONE(x)\n'
+    error = refusal(source + 'DROP(A40)\n')
+    assert error.line == 44
+    assert str(MAX_LINE_TOKENS) in error.message
+
+
+def test_a_program_of_lines_that_all_balloon_is_refused():
+    lines = preprocessor.MAX_WORK // 2048
+    error = refusal(doubling(10) + 'A10\n' * (lines + 1))
+    assert str(preprocessor.MAX_WORK) in error.message
+    assert 12 < error.line <= 12 + lines
+
+
+def test_a_long_plain_program_is_not_work():
+    source = '#define GO(x) move(x);\n' + 'GO(1) GO(2) GO(3)\n' * 4000
+    assert len(preprocess(source)) == 4000 * 15 + 1
+
+
+@pytest.mark.parametrize('deep', [
+    '(' * 33 + '1' + ')' * 33, '(' * 5000, '- ' * 33 + '1',
+    '!' * 5000 + '1', '1 ? 1 : ' * 33 + '1', '1 ? ' * 5000,
+    '(-' * 17 + '1' + ')' * 17])
+def test_an_expression_nested_too_deep_is_refused(deep):
+    error = refusal(f'int a;\n#if {deep}\n#endif\n')
+    assert (error.line, error.message) == (
+        2, '#if: this nests more than 32 deep')
+
+
+@pytest.mark.parametrize('deep', [
+    '(' * 32 + '1' + ')' * 32, '!' * 32 + '1', '1 ? 1 : ' * 32 + '1',
+    '(1) + ' * 100 + '(1)', '!0 + ' * 100 + '!0'])
+def test_an_expression_nested_deep_enough_is_taken(deep):
+    assert text_of(f'#if {deep}\nkept\n#endif\n') == 'kept'
+
+
+@pytest.mark.parametrize('number,says', [
+    ('017', 'octal numbers are not supported; write 15'),
+    ('08', 'octal numbers are not supported; write 8'),
+    ('0019', 'octal numbers are not supported; write 19'),
+    ('0' + '7' * 19, f'octal numbers are not supported; write {8 ** 19 - 1}'),
+    ('00', 'octal numbers are not supported; write 0')])
+def test_a_number_that_begins_with_nought_is_refused(number, says):
+    error = refusal(f'int a;\n#if {number}\n#endif\n')
+    assert (error.line, error.message) == (2, f'{number}: {says}')
+
+
+def test_a_very_long_octal_number_is_refused_without_working_it_out():
+    number = '0' + '7' * 6000
+    with pytest.raises(ProgramError) as caught:
+        preprocessor.number_value(number, 3)
+    assert caught.value.line == 3
+    assert caught.value.message == f'{number}: octal numbers are not supported'
+
+
+@pytest.mark.parametrize('character,shown', [
+    ('@', "'@'"), ('\\', "'\\\\'"), ('\0', "'\\x00'"), ('\x9b', "'\\x9b'"),
+    ('\u00e9', "'\u00e9' (U+00E9)"), ('\u200b', "'\u200b' (U+200B)"),
+    ('\U0001f409', "'\U0001f409' (U+1F409)")])
+def test_a_character_the_language_has_no_use_for_is_shown(character, shown):
+    error = refusal(f'int a;\nint {character};\n')
+    assert (error.line, error.message) == (
+        2, f'unexpected character {shown}')

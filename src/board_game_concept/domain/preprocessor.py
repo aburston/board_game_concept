@@ -35,6 +35,15 @@ from .program import ProgramError
 MAX_LINES = 4096
 MAX_LINE_TOKENS = 4096
 MAX_DEPTH = 64
+# the most tokens macros may be replaced by, counting every step on the way, for
+# one source line and for a whole program. The limit on a line's tokens is on
+# what is left at the end, and a macro that doubles sixty times would never
+# get there
+MAX_LINE_WORK = 16 * MAX_LINE_TOKENS
+MAX_WORK = 64 * MAX_LINE_TOKENS
+# how deep an `#if` expression's brackets, signs and `?:` may nest, which is
+# well short of how deep Python may call itself
+MAX_IF_DEPTH = 32
 
 # one preprocessing token as the compiler reads it. `kind` is name, number,
 # char, string, punct or end; `text` its spelling; `line` the source line the
@@ -132,9 +141,13 @@ def number_value(text, line):
     if re.match(r'^[1-9][0-9]*$|^0$', text):
         return int(text)
     if re.match(r'^0[0-9]+$', text):
-        raise ProgramError(
-            line, f"{text}: octal numbers are not supported; write "
-                  f"{int(text, 8)}")
+        digits = text.lstrip('0') or '0'
+        says = f"{text}: octal numbers are not supported"
+        if len(digits) <= 19:
+            # one with an 8 or a 9 in it was never meant as octal
+            meant = int(digits, 10 if re.search('[89]', digits) else 8)
+            says += f"; write {meant}"
+        raise ProgramError(line, says)
     if re.match(r'^[0-9]*\.[0-9]*([eE][+-]?[0-9]+)?$|^[0-9]+[eE][+-]?[0-9]+$',
                 text):
         raise ProgramError(
@@ -155,6 +168,15 @@ def char_value(text, line):
         raise ProgramError(line, f"{text}: a character literal holds one "
                                  f"character")
     return ord(body)
+
+
+def _shown(character):
+    """A character as a refusal shows it. One outside ASCII is also named by
+    its code, because many of them cannot be seen."""
+    code = ord(character)
+    if code < 0xa0:
+        return repr(character)
+    return f"'{character}' (U+{code:04X})"
 
 
 def _spliced(text):
@@ -242,7 +264,7 @@ def _tokenise_line(chars, directive_ok=True):
         if kind == 'other':
             if word in ('"', "'"):
                 raise ProgramError(line, f"a {word} is never closed")
-            raise ProgramError(line, f"unexpected character {word!r}")
+            raise ProgramError(line, f"unexpected character {_shown(word)}")
         tokens.append(_Tok(kind, word, line, None, space))
         space = False
     return tokens
@@ -303,6 +325,17 @@ class _Evaluator:
         self.tokens = tokens
         self.line = line
         self.at = 0
+        self.depth = 0
+
+    def nested(self, part):
+        """A part's value, one deeper in."""
+        if self.depth == MAX_IF_DEPTH:
+            raise ProgramError(
+                self.line, f"#if: this nests more than {MAX_IF_DEPTH} deep")
+        self.depth += 1
+        value = part()
+        self.depth -= 1
+        return value
 
     def peek(self):
         return self.tokens[self.at].text if self.at < len(self.tokens) else None
@@ -337,9 +370,9 @@ class _Evaluator:
         value = self.binary(0)
         if self.peek() == '?':
             self.take()
-            yes = self.conditional()
+            yes = self.nested(self.conditional)
             self.expect(':')
-            no = self.conditional()
+            no = self.nested(self.conditional)
             return yes if value else no
         return value
 
@@ -401,16 +434,16 @@ class _Evaluator:
         text = self.peek()
         if text == '-':
             self.take()
-            return self.held(-self.unary())
+            return self.held(-self.nested(self.unary))
         if text == '+':
             self.take()
-            return self.unary()
+            return self.nested(self.unary)
         if text == '!':
             self.take()
-            return 0 if self.unary() else 1
+            return 0 if self.nested(self.unary) else 1
         if text == '~':
             self.take()
-            return ~self.unary()
+            return ~self.nested(self.unary)
         return self.primary()
 
     def primary(self):
@@ -418,7 +451,7 @@ class _Evaluator:
             raise ProgramError(self.line, "#if: the expression ends early")
         tok = self.take()
         if tok.text == '(':
-            value = self.conditional()
+            value = self.nested(self.conditional)
             self.expect(')')
             return value
         if tok.kind == 'number':
@@ -446,6 +479,9 @@ class _Preprocessor:
         self.included = set()
         self.out = []
         self.per_line = {}
+        # the tokens macros have been replaced by, for each line and in all
+        self.work_on = {}
+        self.work = 0
         # the open conditionals: [line of the opener, state, seen #else];
         # state is 'taking' (this group is kept), 'skipping' (no group of
         # the chain kept yet), 'taken' (a group of the chain was kept
@@ -753,6 +789,19 @@ class _Preprocessor:
             at += 1
         raise ProgramError(use.line, f"{macro.name}( is never closed")
 
+    def worked(self, tokens, line):
+        """Count tokens a macro is replaced by, refusing what would go on and
+        on. Counted as they are made, before there are too many to hold."""
+        on_line = self.work_on.get(line, 0) + len(tokens)
+        if on_line > MAX_LINE_WORK:
+            raise ProgramError(line, f"the line expands to more than "
+                                     f"{MAX_LINE_TOKENS} tokens")
+        self.work_on[line] = on_line
+        self.work += len(tokens)
+        if self.work > MAX_WORK:
+            raise ProgramError(line, f"the program's macros expand to more "
+                                     f"than {MAX_WORK} tokens by here")
+
     def substitute(self, macro, args, use):
         """The body of a macro for one use of it: parameters replaced, `##`
         pasted, every token attributed to the use's line and hidden from the
@@ -791,6 +840,7 @@ class _Preprocessor:
                 pieces.append(param(tok, raw=beside))
             else:
                 pieces.append([tok.copy(macro=outer)])
+            self.worked(pieces[-1], use.line)
         # paste
         out = []
         index = 0

@@ -10,6 +10,7 @@ import pathlib
 import sys
 
 from board_game_concept.domain.compiler import _Compiler
+from board_game_concept.domain.preprocessor import preprocess
 from board_game_concept.domain.program import ProgramError
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -32,27 +33,42 @@ class Library:
     def __init__(self, where):
         self._held = ctypes.CDLL(str(where))
         size = ctypes.c_size_t
-        self._compile = self._held.bgc_compile
-        self._compile.argtypes = [ctypes.c_char_p, size, ctypes.c_char_p, size]
-        self._compile.restype = ctypes.c_uint64
+        for asked in (self._held.bgc_compile, self._held.bgc_preprocess):
+            asked.argtypes = [ctypes.c_char_p, size, ctypes.c_char_p, size]
+            asked.restype = ctypes.c_uint64
         self._held.blood_last_trap_msg.restype = ctypes.c_char_p
 
-    def _asked(self, text, out, size):
-        length = self._compile(text, len(text), out, size)
+    def _asked(self, function, text, out, size):
+        length = function(text, len(text), out, size)
         if self._held.blood_last_trap_code():
             raise AssertionError(
                 self._held.blood_last_trap_msg().decode('utf-8', 'replace'))
         return length
 
-    def compile(self, source, room=1 << 16):
-        """The answer for a program: what it compiled to, or its refusal."""
+    def _answer(self, function, source, room):
         text = source.encode('utf-8')
         out = ctypes.create_string_buffer(room)
-        length = self._asked(text, out, room)
+        length = self._asked(function, text, out, room)
         if length > room:
             out = ctypes.create_string_buffer(length)
-            assert self._asked(text, out, length) == length
+            assert self._asked(function, text, out, length) == length
         return json.loads(out.raw[:length])
+
+    def compile(self, source, room=1 << 16):
+        """The answer for a program: what it compiled to, or its refusal."""
+        return self._answer(self._held.bgc_compile, source, room)
+
+    def preprocess(self, source, room=1 << 16):
+        """A program's tokens as the compiler reads them, or its refusal."""
+        return self._answer(self._held.bgc_preprocess, source, room)
+
+
+def expected_tokens(source):
+    """What the Blood preprocessor is to answer, taken from the Python one."""
+    try:
+        return [list(token) for token in preprocess(source)]
+    except ProgramError as refusal:
+        return {'line': refusal.line, 'message': refusal.message}
 
 
 def expected(source):

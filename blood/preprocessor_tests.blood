@@ -1,0 +1,54 @@
+namespace bgc
+
+/// What a program comes to, spaced by single blanks, or the line and words of its refusal.
+priv fn comes_to(source: str) -> str {
+    try {
+        let read = preprocess(source)?
+        std.text.join([read.names.text(t.text).to_owned() for t in read.tokens if t.kind != .End], " ")
+    } catch { Refusal { line, message } => "$line: $message" }
+}
+
+test "comments go and lines are joined" {
+    assert comes_to("a/* b\n */c // d\ne\\\nf") == "a c ef"
+    assert comes_to("a\n/* b") == "2: a /* comment is never closed with */"
+}
+
+test "a token knows its line after a joined one" {
+    let read = preprocess("a \\\n b /*\n*/ c")?
+    assert [t.line for t in read.tokens] == [1, 2, 3, 4]
+}
+
+test "macros are expanded as C does" {
+    assert comes_to("#define F(a, b) a ## b + a\nF(x, 1)") == "x1 + x"
+    assert comes_to("#define A B\n#define B A\nA B") == "A B"
+    // C leaves it open whether this goes on to 2 * 9 * g
+    assert comes_to("#define f(a) a*g\n#define g(a) f(a)\nf(2)(9)") == "2 * f ( 9 )"
+}
+
+test "what a macro made names it, and what was given to it does not" {
+    let read = preprocess("#define F(a) a + 1\nF(x)")?
+    assert [read.names.text(t.macro).to_owned() for t in read.tokens] == ["", "F", "F", ""]
+}
+
+test "the kept part of a condition is kept" {
+    assert comes_to("#if 0\na\n#elif 1 << 3 == 8\nb\n#else\nc\n#endif") == "b"
+    assert comes_to("#if 1") == "1: #if is never closed with #endif"
+}
+
+test "the arithmetic of a condition has a range" {
+    assert comes_to("#if 9223372036854775807 > 0\na\n#endif") == "a"
+    assert comes_to("\n#if 9223372036854775807 + 1") == "2: #if: a number here does not fit in 64 bits"
+    assert comes_to("#if (-9223372036854775807 - 1) % -1 == 0\na\n#endif") == "a"
+}
+
+test "the game's own headers are there, and no others" {
+    assert comes_to("#include <stdbool.h>\ntrue") == "1"
+    assert comes_to("#include <math.h>") == "1: there is no header <math.h>; only the built-in headers can be included"
+}
+
+test "a macro that doubles for ever is given up on" {
+    let source = "#define A0 x\n"
+    for n in 1..61u64 { source.push("#define A$n A${n - 1} A${n - 1}\n") }
+    source.push("A60")
+    assert comes_to(source) == "62: the line expands to more than 4096 tokens"
+}

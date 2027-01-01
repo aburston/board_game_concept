@@ -1,6 +1,6 @@
 """The Blood compiler gives the Python compiler's answer for every program.
 
-The machine code, the line each of its lines came from, where every name
+The tokens the preprocessor leaves, the machine code, the line each of its lines came from, where every name
 lives, and the line and words of a refusal, all alike: a price or a message
 that differed would be a different game on a different machine.
 
@@ -10,6 +10,7 @@ which `python blood/build.py` builds; that there are programs to compare does
 not.
 """
 
+import ctypes
 import json
 import os
 import subprocess
@@ -18,16 +19,19 @@ import sys
 import pytest
 
 import blood_library
+import program_edges
 import program_maker
-from blood_library import ROOT, expected
+from blood_library import ROOT, expected, expected_tokens
 
 SEEDS = range(600)
+# quicker to compare, and more of them are refused early
+DIRECTIVES = range(2000)
 
 # until the compiler is written. Strict, so that the day it passes this fails
 # and has to go
 UNWRITTEN = pytest.mark.xfail(
     strict=True, raises=AssertionError,
-    reason='tasks 5 and 6 of compile-programs-in-blood')
+    reason='task 6 of compile-programs-in-blood')
 
 
 @pytest.fixture(scope='module')
@@ -64,16 +68,16 @@ def in_the_tests(tmp_path_factory):
     return json.loads(found.read_text(encoding='utf-8'))
 
 
-def compare(library, programs, record_property):
-    """Hold the two to one answer for each program, naming the first that
-    differs and how many did."""
+def compare(ask, answer, programs, record_property):
+    """Hold what the library says, `ask`, to what the Python does, `answer`,
+    for each program, naming the shortest that differs and how many did."""
     compared, differing = 0, []
     for source in programs:
-        wanted = expected(source)
+        wanted = answer(source)
         if wanted is None:
             continue
         compared += 1
-        if library.compile(source) != wanted:
+        if ask(source) != wanted:
             differing.append(source)
     record_property('programs compared', compared)
     print(f'{compared} programs compared')
@@ -82,7 +86,7 @@ def compare(library, programs, record_property):
         source = min(differing, key=len)
         raise AssertionError(
             f'{len(differing)} of {compared} differ. The shortest:\n{source}\n'
-            f'Python: {expected(source)}\nBlood:  {library.compile(source)}')
+            f'Python: {answer(source)}\nBlood:  {ask(source)}')
 
 
 # --- that there is something to compare
@@ -122,20 +126,64 @@ def test_made_up_programs_are_of_both_kinds():
     assert len(refusals) > 40
 
 
-# --- the comparison
+def test_made_up_directives_are_of_both_kinds():
+    answers = [expected_tokens(program_maker.directives(seed))
+               for seed in DIRECTIVES]
+    taken = [answer for answer in answers if isinstance(answer, list)]
+    assert len(taken) > 100
+    assert sum(any(token[3] for token in answer) for answer in taken) > 50
+    refusals = {answer['message'] for answer in answers
+                if isinstance(answer, dict)}
+    assert len(refusals) > 60
+
+
+# --- the comparison, of the preprocessor
+
+
+def test_tokens_in_the_repository(library, record_property):
+    compare(library.preprocess, expected_tokens, in_the_repository(),
+            record_property)
+
+
+def test_tokens_in_the_tests(library, in_the_tests, record_property):
+    compare(library.preprocess, expected_tokens, in_the_tests,
+            record_property)
+
+
+def test_tokens_at_the_edges(library, record_property):
+    compare(library.preprocess, expected_tokens, program_edges.EDGES,
+            record_property)
+
+
+def test_text_that_is_not_utf_8_is_refused(library):
+    out = ctypes.create_string_buffer(99)
+    length = library._held.bgc_preprocess(b'int \xff;', 6, out, 99)
+    assert json.loads(out.raw[:length]) == {
+        'line': 0, 'message': 'a program is UTF-8 text'}
+
+
+@pytest.mark.parametrize('made,seeds', [
+    (program_maker.valid, SEEDS), (program_maker.broken, SEEDS),
+    (program_maker.directives, DIRECTIVES)])
+def test_tokens_made_up(library, made, seeds, record_property):
+    compare(library.preprocess, expected_tokens, map(made, seeds),
+            record_property)
+
+
+# --- and of the whole compiler
 
 
 @UNWRITTEN
 def test_programs_in_the_repository(library, record_property):
-    compare(library, in_the_repository(), record_property)
+    compare(library.compile, expected, in_the_repository(), record_property)
 
 
 @UNWRITTEN
 def test_programs_in_the_tests(library, in_the_tests, record_property):
-    compare(library, in_the_tests, record_property)
+    compare(library.compile, expected, in_the_tests, record_property)
 
 
 @UNWRITTEN
 @pytest.mark.parametrize('made', [program_maker.valid, program_maker.broken])
 def test_programs_made_up(library, made, record_property):
-    compare(library, map(made, SEEDS), record_property)
+    compare(library.compile, expected, map(made, SEEDS), record_property)
