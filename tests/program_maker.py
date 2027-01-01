@@ -97,7 +97,10 @@ class _Maker:
             return [f'{pad}{draw.choice(self.written)}'
                     f'{draw.choice(("++", "--"))};']
         if kind == 5:
-            return [f'{pad}{draw.choice(("here = pos()", "at = &here", "cell = &row[1]", "cell = &seen", "grid[0] = grid[1]"))};']
+            change = draw.choice((
+                'here = pos()', 'at = &here', 'cell = &row[1]', 'cell = &seen',
+                'grid[0] = grid[1]'))
+            return [f'{pad}{change};']
         if kind == 6:
             return [pad + draw.choice((
                 f'move({draw.choice(DIRECTIONS)});', 'hold();', 'flush();',

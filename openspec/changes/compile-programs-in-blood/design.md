@@ -96,6 +96,10 @@ Blood app set it, so that a missing library cannot pass as a working one.
 limits stay where they are. A script writes them into a Blood file, and a test
 fails if that file is out of date.
 
+**The package is allowed nothing of its host.** `caps: []` has Blood refuse any
+use of a clock, a file or a random number, which is the game's invariant kept by
+the compiler.
+
 **`#if` is limited to 64 bits in both compilers.** Python's integers have no
 limit, and matching that would mean big-number arithmetic in Blood for programs
 nobody has reason to write. The Python compiler changes first, on its own.
@@ -140,6 +144,9 @@ API 28.
 - [The two compilers differ on a program nobody tried] → Compare them on every
   C program in the repository, every program in the compiler's tests, and
   generated ones, both valid and broken.
+- [The Python compiler fails outright on very deep brackets and very long
+  numbers, so there is no answer to match] → Task 6.0 gives both a refusal
+  first. Until then the comparison leaves such programs out.
 - [Text is treated differently: Python's `\s` and `splitlines` know Unicode, and
   a source may hold characters UTF-8 cannot carry] → Include such text in the
   comparison. Give what cannot be encoded to the Python compiler.

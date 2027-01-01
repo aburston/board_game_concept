@@ -10,16 +10,16 @@
 
 ## 3. Somewhere to build it
 
-- [ ] 3.1 Add `blood/` with a package pinned to Blood 0.0.30 and one exported function that returns a fixed answer. Verified by: `blood test` passes, and Python reads the answer.
-- [ ] 3.2 Add a script that downloads Blood, checks its SHA-256, and builds the library with `BLOOD_CPU=generic`. Verified by: it works in a clean checkout, and stops if the checksum is wrong.
-- [ ] 3.3 Write `unit.h`, the word list and the limits into a Blood file from the Python ones. Verified by: a test that fails when either side is changed alone.
-- [ ] 3.4 Describe `blood/` and how to build it in MODULE_DESCRIPTION.md. Verified by: the commands run as written.
+- [x] 3.1 Add `blood/` with a package pinned to Blood 0.0.30 and one exported function that returns a fixed answer. Verified by: `blood test` passes, and Python reads the answer.
+- [x] 3.2 Add a script that downloads Blood, checks its SHA-256, and builds the library with `BLOOD_CPU=generic`. Verified by: it works in a clean checkout, and stops if the checksum is wrong.
+- [x] 3.3 Write `unit.h`, the word list and the limits into a Blood file from the Python ones. Verified by: a test that fails when either side is changed alone.
+- [x] 3.4 Describe `blood/` and how to build it in MODULE_DESCRIPTION.md. Verified by: the commands run as written.
 
 ## 4. The comparison
 
-- [ ] 4.1 Add a test that gives both compilers the same program and compares everything they return, or their refusals. Verified by: it fails against the fixed answer from 3.1.
-- [ ] 4.2 Feed it every `.c` file in the repository and every program the compiler and preprocessor tests use. Verified by: the number of programs compared is reported, and is not zero.
-- [ ] 4.3 Feed it generated programs from a fixed seed: valid ones, broken ones, and ones with Unicode, odd line endings and very large numbers. Verified by: the same seed gives the same programs, and the run takes under a minute.
+- [x] 4.1 Add a test that gives both compilers the same program and compares everything they return, or their refusals. Verified by: it fails against the fixed answer from 3.1.
+- [x] 4.2 Feed it every `.c` file in the repository and every program the compiler and preprocessor tests use. Verified by: the number of programs compared is reported, and is not zero.
+- [x] 4.3 Feed it generated programs from a fixed seed: valid ones, broken ones, and ones with Unicode, odd line endings and very large numbers. Verified by: the same seed gives the same programs, and the run takes under a minute.
 
 ## 5. The preprocessor in Blood
 
@@ -29,6 +29,7 @@
 
 ## 6. The compiler in Blood
 
+- [ ] 6.0 Agree what both compilers say of a program the Python one now fails on instead of refusing: brackets nested about a thousand deep, and a number of more than 4,300 digits outside an `#if`. Verified by: both are refused by the Python compiler, naming the line, and the comparison no longer leaves any program out.
 - [ ] 6.1 The parser, with its refusals. Verified by: every program the Python parser refuses is refused with the same line and message.
 - [ ] 6.2 Types, names, memory, the order of calls and the checks on them. Verified by: matching symbols and cell counts, and matching refusals.
 - [ ] 6.3 Expressions, statements and functions to machine code. Verified by: the comparison over 4.2 passes in full.
