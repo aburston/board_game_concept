@@ -82,10 +82,11 @@ the round robin under `armies`, and every fight of it in `results.csv`. Where on
 
 | Folder or file | What it is |
 |---|---|
-| `as-proposed/usual-1-2-3-4`, `as-proposed/usual-5-6-7-8` | Sight as proposed, the usual size from seeds 1 to 4 and from seeds 5 to 8, at commit `7e3611f` |
+| `as-proposed/usual-1-2-3-4`, `as-proposed/usual-5-6-7-8`, `as-proposed/usual-9-10-11-12` | Sight as proposed, the usual size from seeds 1 to 4, from seeds 5 to 8 and from seeds 9 to 12, at commit `7e3611f` |
+| `today/usual-9-10-11-12` | Today's game from seeds 9 to 12, at commit `bc8aa06`, the last before sight. The judging asks for both rules from a third set of seeds, and `matches/depth` keeps today's game from the first two only |
 | `as-proposed/usual-1-2-3-4-with-6-entered`, `as-proposed/usual-5-6-7-8-with-6-entered` | The same again with the six armies under `../armies` entered. Neither was bred a second time: a fight the first had fought was given the result it had there |
-| `blindfolded/usual-1-2-3-4`, `blindfolded/usual-5-6-7-8` | The round robin of each reading as proposed, fought again by the same armies with nobody seeing. Only the `reading.yaml` is kept |
-| `blindfolded/worth-usual-1-2-3-4.txt`, `blindfolded/worth-usual-5-6-7-8.txt` | Every champion that sees, fought again blindfolded against every other army of its round robin: its record seeing, its record blindfolded, and how many of its fights ended otherwise |
+| `blindfolded/usual-1-2-3-4`, `blindfolded/usual-5-6-7-8`, `blindfolded/usual-9-10-11-12` | The round robin of each reading as proposed, fought again by the same armies with nobody seeing. Only the `reading.yaml` is kept |
+| `blindfolded/worth-usual-1-2-3-4.txt`, `blindfolded/worth-usual-5-6-7-8.txt`, `blindfolded/worth-usual-9-10-11-12.txt` | Every champion that sees, fought again blindfolded against every other army of its round robin: its record seeing, its record blindfolded, and how many of its fights ended otherwise |
 | `blindfolded/worth-usual-1-2-3-4-with-6-entered.txt`, `blindfolded/worth-usual-5-6-7-8-with-6-entered.txt` | The same for the three armies written by hand that see, and for the last band, in the round robin of 117 |
 | `free/usual-1-2-3-4` | Two steps for every unit, for nothing: the usual size from seeds 1 to 4, at commit `7e3611f` with `patches/free.py` run on it |
 | `free/usual-1-2-3-4-with-nobody-seeing` | The round robin of that reading fought again by the same armies at commit `7e3611f`, where none of them sees. Only the `reading.yaml` is kept |

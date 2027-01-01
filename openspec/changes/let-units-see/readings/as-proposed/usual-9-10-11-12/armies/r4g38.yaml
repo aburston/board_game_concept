@@ -1,0 +1,37 @@
+# r4g38: the champion of generation 38 of run 4, from seed 12
+# 7 Hunter 4/10/11/4, 4 TurretB 5/7/10/1 sees 1; the flag on hunter5
+types:
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 10
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 8}
+- name: TurretB
+  symbol: '2'
+  attack: 5
+  health: 7
+  energy: 10
+  compute: 1
+  sight: 1
+  rules: []
+units:
+- [Hunter, hunter2, 0, 2]
+- [Hunter, hunter3, 3, 3]
+- [Hunter, hunter5, 0, 0]
+- [Hunter, hunter6, 5, 3]
+- [Hunter, hunter8, 6, 3]
+- [Hunter, hunter9, 0, 1]
+- [TurretB, turretb2, 7, 0]
+- [TurretB, turretb3, 1, 1]
+- [Hunter, hunter1, 2, 0]
+- [TurretB, turretb1, 3, 0]
+- [TurretB, turretb4, 0, 3]
+flag: hunter5

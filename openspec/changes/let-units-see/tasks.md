@@ -55,8 +55,8 @@
 - [x] 7.1 Make the armies `matches/depth.py` breeds reach a scout that sees, a watch post and a sentry at every sight, and have a reading give the champions that see, the points they spent on sight and the share of the mix that sees; verify the scenarios of `depth-meter`
 - [ ] 7.2 Take a Usual and a Long reading on this change, on the seeds of the first reading in `matches/RESULTS-DEPTH.md`
 - [ ] 7.3 Take the same two readings on a branch with the sentry's dropped order taken out, and on one with every type read as seeing two steps for nothing; do not merge either
-- [ ] 7.4 If every army of the mix sees, or none does, take the readings of 7.2 again with the price at half and at double
-- [ ] 7.5 Write the readings side by side in `matches/RESULTS-SIGHT.md`: tiers, counters, the best all-rounder and what the mix holds, under each rule, with the commit of each; say which rule is kept by the table of the proposal, and if one of the plainer rules read deeper, say so beside it
+- [x] 7.4 If every army of the mix sees, or none does, take the readings of 7.2 again with the price at half and at double
+- [x] 7.5 Write the readings side by side in `matches/RESULTS-SIGHT.md`: tiers, counters, the best all-rounder and what the mix holds, under each rule, with the commit of each; say which rule is kept by the table of the proposal, and if one of the plainer rules read deeper, say so beside it
 - [ ] 7.6 If sight is not kept, close this change with the readings kept and the branch not merged; if it is kept at another price, change `SIGHT_PRICE` and the scenarios of `point-budget` that name it, and verify the suite again
 
 ## 8. Documents

@@ -1,0 +1,46 @@
+# r2g32: the champion of generation 32 of run 2, from seed 10
+# 4 Lance 10/2/17/8, 5 Turret 5/10/15/0, 1 Post 3/5/8/3; the flag on turret2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 2
+  energy: 17
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 10
+  energy: 15
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 3
+  health: 5
+  energy: 8
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 4, 0]
+- [Turret, turret1, 2, 2]
+- [Post, post1, 0, 2]
+- [Turret, turret2, 0, 0]
+- [Lance, lance2, 6, 2]
+- [Lance, lance3, 6, 1]
+- [Lance, lance4, 2, 1]
+- [Turret, turret4, 1, 1]
+- [Turret, turret3, 0, 1]
+- [Turret, turret5, 2, 3]
+flag: turret2

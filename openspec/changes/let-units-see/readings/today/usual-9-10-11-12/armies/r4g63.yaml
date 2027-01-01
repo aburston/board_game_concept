@@ -1,0 +1,67 @@
+# r4g63: the champion of generation 63 of run 4, from seed 12
+# 6 Hunter 4/5/7/2, 4 Vanguard 10/4/13/4, 1 Turret 10/7/14/2, 3 Post 2/7/6/1; the flag on turret4
+types:
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 5
+  energy: 7
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 4
+  energy: 13
+  compute: 4
+  rules:
+  - when: {id: health_below, value: 4}
+    do:
+      id: order
+      squad: Vanguard
+      value: goto
+      place: [6, 2]
+  - when: {id: turn, value: 78}
+    do: {id: left}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 10
+  health: 7
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: turn, value: 75}
+    do: {id: force_from_enemy}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 7
+  energy: 6
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Hunter, value: flag}
+units:
+- [Vanguard, vanguard1, 5, 3]
+- [Post, post1, 5, 1]
+- [Vanguard, vanguard2, 0, 0]
+- [Hunter, hunter2, 6, 3]
+- [Hunter, hunter3, 1, 2]
+- [Turret, turret4, 5, 0]
+- [Hunter, hunter6, 1, 3]
+- [Hunter, hunter4, 0, 3]
+- [Post, post2, 6, 1]
+- [Vanguard, vanguard3, 3, 3]
+- [Hunter, hunter1, 4, 3]
+- [Hunter, hunter5, 2, 0]
+- [Vanguard, vanguard6, 2, 3]
+- [Post, post3, 3, 2]
+flag: turret4

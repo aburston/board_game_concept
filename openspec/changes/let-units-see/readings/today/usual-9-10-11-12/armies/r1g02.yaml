@@ -1,0 +1,54 @@
+# r1g02: the champion of generation 2 of run 1, from seed 9
+# 3 Turret 4/2/12/0, 5 Hunter 5/5/13/4, 6 Vanguard 2/8/7/2; the flag on turret2
+types:
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 2
+  energy: 12
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 5
+  energy: 13
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 2
+  health: 8
+  energy: 7
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Turret, turret1, 2, 2]
+- [Hunter, hunter1, 3, 2]
+- [Vanguard, vanguard1, 0, 0]
+- [Turret, turret2, 1, 3]
+- [Turret, turret3, 4, 1]
+- [Vanguard, vanguard2, 7, 0]
+- [Hunter, hunter2, 4, 3]
+- [Vanguard, vanguard3, 0, 3]
+- [Hunter, hunter3, 1, 0]
+- [Vanguard, vanguard4, 7, 3]
+- [Hunter, hunter4, 1, 2]
+- [Hunter, hunter5, 6, 3]
+- [Vanguard, vanguard5, 3, 0]
+- [Vanguard, vanguard6, 4, 2]
+flag: turret2

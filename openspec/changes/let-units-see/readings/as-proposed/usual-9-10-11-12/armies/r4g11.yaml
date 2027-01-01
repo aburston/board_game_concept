@@ -1,0 +1,37 @@
+# r4g11: the champion of generation 11 of run 4, from seed 12
+# 9 Hunter 4/9/11/4, 3 Turret 3/7/10/0; the flag on turret1
+types:
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 9
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 3
+  health: 7
+  energy: 10
+  compute: 0
+  rules: []
+units:
+- [Hunter, hunter1, 2, 2]
+- [Turret, turret1, 3, 1]
+- [Hunter, hunter2, 5, 0]
+- [Hunter, hunter3, 3, 3]
+- [Hunter, hunter4, 1, 3]
+- [Hunter, hunter5, 0, 0]
+- [Hunter, hunter6, 5, 3]
+- [Hunter, hunter7, 0, 2]
+- [Hunter, hunter8, 7, 2]
+- [Hunter, hunter9, 0, 1]
+- [Turret, turret2, 6, 3]
+- [Turret, turret3, 3, 0]
+flag: turret1

@@ -1,0 +1,43 @@
+# r3g38: the champion of generation 38 of run 3, from seed 11
+# 7 Lance 5/6/16/11, 3 Post 2/4/10/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 6
+  energy: 16
+  compute: 11
+  rules:
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: fewer_left, squad: Lance, value: 14}
+    do: {id: to_enemy}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 4
+  energy: 10
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: number_of_type, value: 14}
+    do: {id: order, squad: Post, value: meet}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 5, 2]
+- [Post, post1, 4, 0]
+- [Lance, lance3, 7, 2]
+- [Lance, lance4, 0, 2]
+- [Lance, lance5, 3, 1]
+- [Lance, lance6, 7, 1]
+- [Lance, lance7, 0, 0]
+- [Lance, lance8, 1, 0]
+- [Post, post2, 4, 1]
+- [Post, post3, 4, 3]
+flag: post1

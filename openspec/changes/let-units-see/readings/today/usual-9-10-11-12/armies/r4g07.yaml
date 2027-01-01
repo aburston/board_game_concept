@@ -1,0 +1,43 @@
+# r4g07: the champion of generation 7 of run 4, from seed 12
+# 5 Vanguard 6/9/15/4, 7 Post 4/7/8/1; the flag on vanguard1
+types:
+- name: Vanguard
+  symbol: v
+  attack: 6
+  health: 9
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 7
+  energy: 8
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Vanguard, vanguard1, 0, 0]
+- [Post, post1, 6, 1]
+- [Vanguard, vanguard3, 2, 0]
+- [Vanguard, vanguard4, 3, 0]
+- [Post, post2, 0, 2]
+- [Vanguard, vanguard5, 0, 1]
+- [Vanguard, vanguard6, 0, 3]
+- [Post, post3, 6, 2]
+- [Post, post4, 5, 0]
+- [Post, post5, 3, 1]
+- [Post, post6, 2, 2]
+- [Post, post7, 2, 3]
+flag: vanguard1

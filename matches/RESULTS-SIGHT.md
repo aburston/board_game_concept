@@ -7,19 +7,24 @@ within that many steps, and not what they are unless its army has fought
 their type. A type that sees gives up moving, fighting or thinking: one that
 sees, strikes and thinks is a sentry, and is never moved. The readings are set
 beside the two of today's rules that `matches/RESULTS-DEPTH.md` keeps, from
-the same seeds.
+the same seeds, and beside a third of each taken for this.
 
 What they say, in short. By the table of the proposal, sight as proposed is
-not adopted. Nothing in the readings says it makes the game deeper, and what
-was measured directly says it does not: seeing changed no fight for over
-half of the armies that bought it, and cost the rest more pairings than it
-won them. The figures of the meter could not have said either way. On one
-set of seeds the game with sight reads a tier deeper than today's, and on
-the other it reads the same with champions that lose to plain play; and
-when each round robin was fought again by the same armies with nobody
-seeing, its ladder was the same. Three armies written by hand to use sight
-did no better than themselves blindfolded, and none did better than a twin
-that sees nothing.
+not adopted. From three sets of seeds the game with sight reads a tier
+deeper than today's once, the same once and a tier shallower once. The
+ladders could not have said more than that. A sight that costs what sight
+costs and does nothing reads a tier deeper too, each round robin fought
+again with nobody seeing has the ladder it had, and today's game read three
+times finds one tier, one and two.
+
+What was measured directly is plainer. Seeing changed no fight for half of
+the armies that bought it, and of the rest nearly twice as many were worse
+for it as better. Three armies written by hand to use sight did no better
+than themselves blindfolded, and none did better than a twin that sees
+nothing. Neither of the two plainer rules reads deeper. Giving nothing up
+for sight bred the same armies, and two steps of sight for every unit
+changed one fight in six of today's champions and left the ladder where it
+was.
 
 The reason is in the rules as they stand. Every flag is shown to everybody
 from the first turn, so an attacker has nothing to look for. A sighting says
@@ -42,12 +47,14 @@ sight was kept.
 other work beside it. Each was then taken again with
 `--enter openspec/changes/let-units-see/armies/*.yaml`, without breeding its
 champions a second time: a fight the first reading had fought was given the
-result it had there.
+result it had there. A third reading, with `--seeds 9 10 11 12`, took 46
+minutes, and today's game was read from those seeds too, at commit `bc8aa06`,
+the last before sight.
 
 | | |
 |---|---|
 | board, budget, breeding, bench, held back, size | as the readings of today's rules: 8 x 8, 320 points a side, breeding 4, the five armies of `matches/bench/`, the six doctrines held back, and the usual size of 4 runs of 63 generations of 16 new armies |
-| seeds | 1, 2, 3, 4 for the first reading, and 5, 6, 7, 8 for the second |
+| seeds | 1, 2, 3, 4 for the first reading, 5, 6, 7, 8 for the second, and 9, 10, 11, 12 for the third, which the judging came to ask for |
 | fights | 112,562 a reading, and 113,924 with the six armies entered |
 | kept | `openspec/changes/let-units-see/readings/`, with a README that says what each folder is |
 
@@ -152,8 +159,8 @@ from seeds 1 to 4, and won 138 and lost 389 from seeds 5 to 8. So one
 breeding with sight in it bred armies that beat today's two pairings to one,
 and the other bred armies that lost to today's nearly three to one.
 
-What follows is why neither the tier gained nor the strength lost is sight's
-doing.
+What follows is what was done to find out whether the tier gained and the
+strength lost are sight's doing. Neither is shown to be.
 
 ## The same armies with nobody seeing
 
@@ -175,61 +182,75 @@ blindfolded.
 | The share of the mix that is armies that field a unit that sees | 42.8 in 100 | 40.6 in 100 | 37.2 in 100 | 37.2 in 100 |
 
 The ladder is the same ladder. The two tiers from seeds 1 to 4 are there
-with nobody seeing, cell for cell within a pairing or two. The champions
-from seeds 5 to 8 lose to plain play and to today's champions by the same
-margins with nobody seeing. And the armies that field a unit that sees hold
-the same share of the mix when it sees nothing: they are in the mix for what
-else they are.
+with nobody seeing, and no cell of the ladder moved by more than 8
+pairings. From seeds 5 to 8 no cell moved by more than 13, and the one tier
+is found a band earlier, on a cell that stood at the edge: the fifth band
+won 44 pairings of the first and lost 23 seeing, and won 43 and lost 20
+blindfolded, which is twice as many. The champions from seeds 5 to 8 lose
+to plain play and to today's champions by the same margins with nobody
+seeing. And the armies that field a unit that sees hold the same share of
+the mix when it sees nothing: they are in the mix for what else they are.
 
 So the judging written down beforehand would pass a statistic that does
 nothing. That was then tried outright, and it did: see *A sight that does
-nothing* below.
+nothing* below. The third reading was fought again in the same way, and is
+under *A third set of seeds*.
 
 ## What seeing was worth to the armies that see
 
-Each of the 72 champions that field a unit that sees fought its 110 pairings
-again blindfolded.
+Each of the 106 champions of the three readings that field a unit that sees
+fought its 110 pairings again blindfolded.
 
-| | Seeds 1-4 | Seeds 5-8 |
-|---|---|---|
-| Champions that see | 25 | 47 |
-| Of them, those with no fight that ended otherwise blindfolded | 17 | 22 |
-| Their fights that ended otherwise blindfolded | 434 of 5,500 | 733 of 10,340 |
-| Of those, with another winner | 148 | 328 |
-| Champions for which seeing won more pairings, net, than it lost | 3 | 2 |
-| Champions for which it lost more | 2 | 19 |
-| What seeing was worth in all, in pairings won less pairings lost | 0 | 131 fewer |
+| | Seeds 1-4 | Seeds 5-8 | Seeds 9-12 |
+|---|---|---|---|
+| Champions that see | 25 | 47 | 34 |
+| Of them, those with no fight that ended otherwise blindfolded | 17 | 22 | 15 |
+| Their fights that ended otherwise blindfolded | 434 of 5,500 | 733 of 10,340 | 1,290 of 7,480 |
+| Of those, with another winner | 148 | 328 | 408 |
+| Champions for which seeing won more pairings, net, than it lost | 3 | 2 | 10 |
+| Champions for which it lost more | 2 | 19 | 8 |
+| What seeing was worth in all, in pairings won less pairings lost | 0 | 131 fewer | 47 more |
+
+Over the three, 54 of the 106 had no fight end otherwise, 15 were better for
+seeing and 29 worse, and seeing was worth 84 pairings fewer in all.
 
 What a champion did with what it saw depends on its cards, and the armies
 sort into four kinds by them:
 
 | What its cards do with what the army knows | Champions | Worth in all | Better for seeing | Worse |
 |---|---|---|---|---|
-| Nothing: no card asks after an enemy, and none explores | 22 | 0 | 0 | 0 |
-| A card explores, and none asks after an enemy | 22 | 7 fewer | 3 | 4 |
-| A card asks whether an enemy is near, or steps towards or away from one | 6 | 2 fewer | 0 | 2 |
+| Nothing: no card asks after an enemy, and none explores | 33 | 0 | 0 | 0 |
+| A card explores, and none asks after an enemy | 44 | 38 more | 12 | 12 |
+| A card asks whether an enemy is near, or steps towards or away from one | 7 | 0 | 1 | 2 |
 | The alarm: a card orders a squad to meet the nearest enemy | 22 | 122 fewer | 2 | 15 |
 
-- **For many it is weight.** Twenty-two champions carry a unit that sees and
-  have no card that reads what it sees. Their sight cost them 4 to 72 points
-  and changed no fight. Half of them are one run from seeds 1 to 4, which
-  had a watch post by its ninth generation and kept one to its last.
+- **For many it is weight.** Thirty-three champions carry a unit that sees
+  and have no card that reads what it sees. Their sight cost them 4 to 72
+  points and changed no fight. A third of them are one run from seeds 1 to
+  4, which had a watch post by its ninth generation and kept one to its
+  last.
 - **Where a card explores, seeing moves the explorer about.** A square that
   has been seen is no longer unknown, so a unit that walks at what is
   unknown walks somewhere else. In five later champions of that same run
   the explorer carries the flag, so seeing moves the flag. It was worth 14,
   13 and 1 pairings to three of them, cost a fourth 25, and left the fifth
-  level. That is no use of a sighting.
+  level. From seeds 9 to 12 it came out ahead, by 45 pairings over 22
+  champions, and all 45 are three armies: the first three champions of one
+  run, which won 4, 4 and 8 of their 110 pairings blindfolded and 10, 10
+  and 15 seeing. The other nineteen come to nothing between them, six
+  better and eight worse. Over the three readings as many champions of
+  this kind were worse for seeing as better. That is no use of a sighting.
 - **The alarm makes its army worse.** The sentry the breeding is given has
   the card Command 7 teaches: when an enemy is near my flag, everyone is to
   meet it. All 22 champions that have it are from seeds 5 to 8, sixteen of
-  them one run that carried it from its first generation to its last, and
-  15 of the 22 won fewer pairings for seeing, by 122 in all. With sight the
-  alarm rings for an enemy that has only been seen, and the army turns
-  round. Against the Heavies, one of these champions had its last lance a
-  step from the enemy flag on turn 10. Its sentry had seen a heavy two
-  squares off, the alarm called the lance home, and its own flag fell on
-  turn 13. Blindfolded, the lance took the enemy flag on turn 11.
+  them one run that carried it from its first generation to its last. Of
+  the 22, 15 were worse for seeing and two better, by 122 pairings fewer
+  in all. With sight the alarm rings for an enemy that has only been seen,
+  and the army turns round. Against the Heavies, one of these champions
+  had its last lance a step from the enemy flag on turn 10. Its sentry had
+  seen a heavy two squares off, the alarm called the lance home, and its
+  own flag fell on turn 13. Blindfolded, the lance took the enemy flag on
+  turn 11.
 
 The alarm is not why that reading's champions are weak. They are as weak
 with nobody seeing, as the table above has it. Against the last band of
@@ -498,23 +519,127 @@ put whether or not a rule holds them there.
 So the swap is no cost and no defence. It does not make sight dear, and
 taking it away does not make sight useful.
 
-## Still being read
+## A third set of seeds
 
-These are being taken as this is written, and this section will be replaced
-by what they found:
+Two sets of seeds settled nothing by the judging, which then asks for both
+rules from a third. Today's game was read from seeds 9 to 12 in 57 minutes,
+with other work beside it, and sight as proposed in 46.
 
-- A third set of seeds, 9 to 12, under today's rules and under sight as
-  proposed, which the judging asks for.
+| Figure | Today, seeds 9-12 | Sight, seeds 9-12 | Those armies, nobody seeing |
+|---|---|---|---|
+| **Fair** | 20 of 6,105 | 40 of 6,105 | 45 of 6,105 |
+| **Decided** | 8,983 of 12,210 (73.6 in 100) | 10,756 of 12,210 (88.1 in 100) | 10,794 of 12,210 (88.4 in 100) |
+| **Tiers** | 2 of 5: bands 3 and 4 | 1 of 5: band 6 | 2 of 5: bands 5 and 6 |
+| **Climb** | 69.7 in 100 (1,552-675) | 64.2 in 100 (1,691-944) | 65.5 in 100 (1,738-916) |
+| **Counters**, all champions | 5,689 of 70,030 threes (8.1 in 100) | 16,741 of 114,300 threes (14.6 in 100) | 16,403 of 115,440 threes (14.2 in 100) |
+| **Counters**, the last band | 84 of 689 threes (12.2 in 100) | 132 of 947 threes (13.9 in 100) | 123 of 934 threes (13.2 in 100) |
+| **Best all-rounder** | `held-executioner`, 94 and 10 | `r4g57`, 89 and 16 | `r4g57`, 92 and 13 |
+| **Mix** | 8 armies, the largest 32.1 in 100 | 9 armies, the largest 18.9 in 100 | 8 armies, the largest 16.2 in 100 |
+| **Bench**: the last band against the bench | 79 and 19 | 73 and 14 | 70 and 20 |
+| **Bench**: against the armies held back | 63 and 59 | 82 and 42 | 84 and 42 |
+| Champions that see | none to buy | 34 of 100, and 760 points | |
+| The share of the mix that is armies that see | none to buy | 2.5 in 100 | none |
+| The last band against today's last band, of 576 pairings | | 221 and 238 | |
+
+The ladder of today's game from these seeds:
+
+| Band | Generations | Armies | against band 1 | against band 2 | against band 3 | against band 4 | against band 5 |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 4 | | | | | |
+| 2 | 2 to 3 | 8 | 7-9 | | | | |
+| 3 | 4 to 7 | 16 | **31-5** | 56-19 | | | |
+| 4 | 8 to 15 | 24 | 37-11 | 101-12 | **146-71** | | |
+| 5 | 16 to 31 | 24 | 42-13 | 107-13 | 183-67 | 186-115 | |
+| 6 | 32 to 63 | 24 | 62-4 | 109-5 | 164-68 | 185-124 | 136-139 |
+
+And with sight:
+
+| Band | Generations | Armies | against band 1 | against band 2 | against band 3 | against band 4 | against band 5 |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 4 | | | | | |
+| 2 | 2 to 3 | 8 | 12-11 | | | | |
+| 3 | 4 to 7 | 16 | 19-24 | 33-53 | | | |
+| 4 | 8 to 15 | 24 | 38-31 | 69-66 | 162-106 | | |
+| 5 | 16 to 31 | 24 | 44-25 | 87-46 | 149-102 | 218-178 | |
+| 6 | 32 to 63 | 24 | **58-7** | 111-28 | 171-61 | 266-98 | 254-108 |
+
+From these seeds it is today's game that reads two tiers, and sight reads
+one, with a climb 5.5 points lower. That is shallower. So over three sets of
+seeds sight as proposed reads deeper once, the same once and shallower
+once, which by the judging is no more of a ladder. Armies that see hold 2.5
+parts in 100 of this mix, under the 10 the judging asks, where they held 43
+and 37. The last band bred with sight and the last band of today's game are
+level, 221 pairings to 238.
+
+The count of tiers turns on a few pairings here as well. A tier is a band
+that beat the tier below it twice as often as it lost. With nobody seeing,
+the fifth band of these armies won 45 pairings of the first and lost 22,
+which is twice; seeing, it won 44 and lost 25, which is not. No cell of the
+ladder moved by more than 10. So the same armies read one tier seeing and
+two blindfolded.
+
+And three readings of today's game, one rule read three times, found one
+tier, one and two. Their fights had a winner 86, 85 and 74 times in 100,
+the last of them under the four in five that a new rule is asked to keep.
+The best all-rounder of the third is a doctrine the game ships. The figures
+of one rule move that far with the seeds.
+
+## What was not read
+
+- **A reading at the long size.** The tasks of the change ask for one of
+  each rule, and the judging asks for one where a reading is short of plain
+  play, as the second was. None was taken. A long reading is four times the
+  breeding, three to five hours a rule on this machine, and it would be one
+  more breeding to set beside another, which is the comparison these
+  readings found cannot tell two rules apart. What it is for, whether a
+  better player than 63 generations of breeding finds a use for what is
+  seen, was asked of the armies written by hand and of the guard's
+  program.
+- **The price at half and at double.** The table of the proposal asks for it
+  where every army of the mix sees or none does, and the judging where
+  armies that see hold less than 10 or more than 90 parts in 100 of the mix
+  on both sets of seeds. They hold 43 and 37, and 2.5 on the third. And
+  the price is not what decides: an army blindfolded has paid for its
+  sight and has no use of it, and the armies that see did no better than
+  that.
+- **The plainer rules and the sight that does nothing from a second set of
+  seeds.** Each was bred from seeds 1 to 4 alone. What was read on both
+  sets instead is the same armies under both rules, which costs a tenth as
+  much and says what a breeding cannot.
+- **The workshop, the board, the campaign level and the documents** the
+  change describes. They were to be built if sight was kept.
 
 ## The verdict
 
 By the table of the proposal, sight as proposed shows no more of a ladder
-than no sight, and is not adopted. The table's other row - every army of
-the mix sees, or none does, so the price is wrong - does not apply by its
-words, since about four parts in ten of the mix are armies that see. But it
-is not a matter of price. Those armies hold the same share blindfolded, so
-they would hold it at any price, and an army that is no better for seeing
-would be no better for seeing cheaply.
+than no sight, and is not adopted. From three sets of seeds it reads deeper
+once, the same once and shallower once, and what those three say is how far
+a breeding moves, not what sight does. A sight that does nothing reads a
+tier deeper than today's game on the seeds where the sight that works does.
+Fought again with nobody seeing, the same armies have the ladders they had
+but for a few pairings in a cell. Today's game reads one tier or two as the
+seeds fall.
+
+What seeing is worth was measured directly, and it is nothing or less. Of
+106 champions that bought sight, 54 had no fight end otherwise for it, 15
+were better for seeing and 29 worse, by 84 pairings in all. Three armies
+written to use it did no better than themselves blindfolded. A guard whose
+program goes to stand where a seen enemy will step is better for seeing,
+and no better than a guard that stands still and sees nothing.
+
+Neither plainer rule reads deeper. The swap takes next to nothing from an
+army, and giving it up buys nothing. Two steps of sight for every unit
+changes a fight in six and leaves the ladder where it was.
+
+It is not a matter of price. The table's other row - every army of the mix
+sees, or none does, so the price is wrong - does not apply by its words.
+And an army that is no better for seeing than for having paid and seen
+nothing would be no better for seeing cheaply.
+
+What would give sight something to do is in the reasons it has nothing to
+do now: a flag that had to be found, a unit that could stop an enemy
+without standing on its very square, or more than one thing to defend.
+None of those is this change.
 
 The change is not closed by this document. Closing it, and taking the rule
 of sight out of the game again, is the decision it is written for.

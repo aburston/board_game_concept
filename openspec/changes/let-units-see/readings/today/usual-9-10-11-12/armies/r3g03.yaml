@@ -1,0 +1,40 @@
+# r3g03: the champion of generation 3 of run 3, from seed 11
+# 7 Lance 8/1/21/9, 2 Post 2/2/10/6; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 8
+  health: 1
+  energy: 21
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 2
+  energy: 10
+  compute: 6
+  rules:
+  - when: {id: friend_ahead}
+    do: {id: report}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 0, 2]
+- [Post, post1, 1, 0]
+- [Lance, lance2, 3, 2]
+- [Lance, lance3, 2, 1]
+- [Lance, lance4, 2, 2]
+- [Lance, lance5, 0, 3]
+- [Lance, lance6, 0, 0]
+- [Lance, lance7, 3, 0]
+- [Post, post2, 5, 3]
+flag: post1

@@ -1,0 +1,32 @@
+# r4g57: the champion of generation 57 of run 4, from seed 12
+# 10 Hunter 6/10/12/4; the flag on hunter5
+types:
+- name: Hunter
+  symbol: h
+  attack: 6
+  health: 10
+  energy: 12
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: flag_within, value: 6}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: nothing_unknown}
+    do: {id: order, squad: Hunter, value: flag}
+  - when: {id: always}
+    do: {id: sleep, value: 8}
+units:
+- [Hunter, hunter2, 0, 2]
+- [Hunter, hunter3, 3, 3]
+- [Hunter, hunter5, 0, 0]
+- [Hunter, hunter8, 2, 2]
+- [Hunter, hunter9, 0, 1]
+- [Hunter, hunter1, 2, 0]
+- [Hunter, hunter7, 2, 1]
+- [Hunter, hunter11, 7, 3]
+- [Hunter, hunter10, 0, 3]
+- [Hunter, hunter4, 5, 1]
+flag: hunter5

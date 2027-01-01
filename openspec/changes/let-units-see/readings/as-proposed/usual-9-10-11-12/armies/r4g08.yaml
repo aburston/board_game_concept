@@ -1,0 +1,43 @@
+# r4g08: the champion of generation 8 of run 4, from seed 12
+# 13 Lance 3/5/5/8, 1 Post 4/10/18/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 3
+  health: 5
+  energy: 5
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 10
+  energy: 18
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 1, 2]
+- [Post, post1, 0, 0]
+- [Lance, lance2, 5, 3]
+- [Lance, lance3, 3, 1]
+- [Lance, lance4, 2, 0]
+- [Lance, lance5, 5, 1]
+- [Lance, lance6, 6, 0]
+- [Lance, lance7, 4, 2]
+- [Lance, lance8, 0, 2]
+- [Lance, lance9, 2, 1]
+- [Lance, lance10, 3, 2]
+- [Lance, lance11, 7, 1]
+- [Lance, lance12, 1, 0]
+- [Lance, lance13, 0, 3]
+flag: post1

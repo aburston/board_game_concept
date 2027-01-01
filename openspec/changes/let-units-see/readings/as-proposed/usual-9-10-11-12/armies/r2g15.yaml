@@ -1,0 +1,59 @@
+# r2g15: the champion of generation 15 of run 2, from seed 10
+# 6 Wall 0/5/0/0, 3 Turret 4/8/6/0, 4 Hunter 9/5/22/4, 2 Lookout 0/5/14/5 sees 2; the flag on turret2
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 5
+  energy: 0
+  compute: 0
+  rules: []
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 8
+  energy: 6
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 9
+  health: 5
+  energy: 22
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Lookout
+  symbol: O
+  attack: 0
+  health: 5
+  energy: 14
+  compute: 5
+  sight: 2
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 4, 1]
+- [Lookout, lookout2, 6, 3]
+- [Hunter, hunter1, 1, 2]
+- [Lookout, lookout1, 5, 2]
+- [Turret, turret2, 4, 0]
+- [Hunter, hunter4, 7, 2]
+- [Turret, turret3, 1, 3]
+- [Hunter, hunter5, 2, 3]
+- [Turret, turret4, 7, 3]
+- [Wall, wall3, 1, 0]
+- [Wall, wall4, 5, 0]
+- [Wall, wall2, 4, 3]
+- [Wall, wall5, 2, 1]
+- [Wall, wall6, 0, 1]
+- [Hunter, hunter2, 3, 3]
+flag: turret2

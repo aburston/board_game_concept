@@ -1,0 +1,55 @@
+# r3g16: the champion of generation 16 of run 3, from seed 11
+# 2 Lance 5/7/19/8, 7 Hunter 5/1/16/3, 2 Post 4/8/17/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 7
+  energy: 19
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: silence, value: 47}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 1
+  energy: 16
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 8
+  energy: 17
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter6, 0, 1]
+- [Lance, lance5, 7, 0]
+- [Post, post1, 4, 1]
+- [Lance, lance2, 5, 0]
+- [Post, post2, 3, 3]
+- [Hunter, hunter2, 3, 1]
+- [Hunter, hunter3, 3, 2]
+- [Hunter, hunter4, 6, 3]
+- [Hunter, hunter5, 0, 3]
+- [Hunter, hunter1, 6, 1]
+- [Hunter, hunter7, 5, 1]
+flag: post1

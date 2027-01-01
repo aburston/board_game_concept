@@ -1,0 +1,29 @@
+# r1g01: the champion of generation 1 of run 1, from seed 9
+# 15 Warden 4/2/12/3; the flag on warden2
+types:
+- name: Warden
+  symbol: w
+  attack: 4
+  health: 2
+  energy: 12
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Warden, warden1, 6, 0]
+- [Warden, warden2, 4, 0]
+- [Warden, warden3, 4, 1]
+- [Warden, warden4, 4, 2]
+- [Warden, warden5, 4, 3]
+- [Warden, warden6, 7, 0]
+- [Warden, warden7, 3, 1]
+- [Warden, warden8, 2, 2]
+- [Warden, warden9, 3, 3]
+- [Warden, warden10, 2, 3]
+- [Warden, warden11, 2, 0]
+- [Warden, warden12, 1, 1]
+- [Warden, warden13, 1, 0]
+- [Warden, warden14, 6, 3]
+- [Warden, warden15, 5, 0]
+flag: warden2
