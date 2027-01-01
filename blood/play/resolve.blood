@@ -1,0 +1,400 @@
+/// Resolving turns: what each player committed is put on the board, the turn is played, and what
+/// came of it is written down for each seat.
+///
+/// Once every player has committed, a game is played to its end in one go: to a winner, or until it
+/// repeats itself, nothing has happened for a while, or it has gone on too long.
+namespace bgc.play
+
+/// The last turn a game may come to, and how many quiet ones it may have on end.
+pub const TURN_CAP: i64 = 500
+pub const QUIET_CAP: i64 = 50
+
+/// An order a turn did not carry out.
+pub struct Rejection { pub player: i64, pub unit: str, pub kind: str, pub at: bgc.rules.At, pub reason: str }
+
+/// What a resolved turn has to be written down.
+pub struct Resolved {
+    pub turn: i64
+    /// Everything that happened.
+    pub feed: Vec<bgc.rules.Entry>
+    pub rejected: Vec<Rejection>
+    /// The whole of the turn as a replay reads it.
+    pub record: str
+}
+
+/// Where a player's flag is, or that it has fallen.
+pub struct Flag { pub player: i64, pub at: Option<bgc.rules.At> }
+
+/// An enemy's type as a player has come to know it.
+pub struct Known {
+    pub owner: i64
+    pub name: str
+    pub symbol: str
+    pub sprite: str
+    pub attack: i64
+    pub health: i64
+    pub energy: i64
+    pub first_seen: i64
+    pub last_seen: i64
+}
+
+/// Why this seat's setup may not be committed.
+pub fn Match.setup_refusal(m: Match) -> Option<str> {
+    if !m.setting_up || !is_player(m.viewer) { return .None }
+    let .Some(board) = m.board else { return .None }
+    if board.flag_of(m.viewer) is .None {
+        return .Some("one of your units must carry your flag before this setup can be committed - `set flag <unit>` designates it")
+    }
+    .None
+}
+
+/// Why this seat's setup clashes with what others have committed, which `taken` are the squares of.
+pub fn Match.clash_refusal(m: Match, taken: [bgc.rules.At]) -> Option<str> {
+    if !m.setting_up || !is_player(m.viewer) { return .None }
+    let .Some(board) = m.board else { return .None }
+    for unit in board.units {
+        if unit.player != m.viewer || unit.destroyed { continue }
+        for square in taken {
+            if square == unit.at {
+                return .Some("${unit.name} is deployed at (${unit.at.x}, ${unit.at.y}), which another player has already committed a unit to - deploy it somewhere else and commit again")
+            }
+        }
+    }
+    .None
+}
+
+/// Why each deployment that cannot stand may not, by its player and its name. They are judged
+/// together, so that nothing hangs on the order they came in.
+priv fn refused(m: Match, board: bgc.rules.Board, orders: [(i64, Deployment)]) -> Vec<(i64, str, str)> {
+    let all: Vec<(i64, str, str)> = []
+    let numbers = m.players()
+    let new: Vec<u64> = []
+    for i in 0..orders.len { if board.find(orders[i].0, orders[i].1.name) is .None { new.push(i) } }
+    let standing: Vec<u64> = []
+    for i in new {
+        let (player, name, at) = (orders[i].0, orders[i].1.name.clone(), orders[i].1.at)
+        let claims: u64 = 0
+        for j in new { if orders[j].1.at == at { claims += 1 } }
+        if bgc.rules.placement_refusal(player, numbers, at, board.size) is .Some(why) {
+            all.push((player, name, why))
+        } else if claims > 1 {
+            all.push((player, name, "two units were deployed at (${at.x}, ${at.y}), so both were refused"))
+        } else {
+            standing.push(i)
+        }
+    }
+    // what a budget can no longer pay for is refused in the order of the units' names
+    standing.sort_by { x, y => orders[x].1.name.cmp(orders[y].1.name) }
+    for at in 0..m.seats.len() {
+        let number = m.seats[at].number
+        let budget = m.seats[at].budget ?? 0
+        let left = budget - spent(board, number)
+        for i in standing {
+            if orders[i].0 != number { continue }
+            let .Some(design) = m.type_in(board, at, orders[i].1.kind) else { continue }
+            let cost = board.designs[design].cost()
+            if cost <= left { left -= cost } else { all.push((number, orders[i].1.name.clone(), too_dear(board, design, number, left, budget))) }
+        }
+    }
+    all
+}
+
+priv fn Match.type_in(m: Match, board: bgc.rules.Board, seat: u64, name: str) -> Option<u64> {
+    for at in m.seats[seat].types { if board.designs[at].name == name { return .Some(at) } }
+    .None
+}
+
+/// Puts what was committed on the board.
+priv fn Match.deploy(m: Match, mut board: bgc.rules.Board, mut rejected: Vec<Rejection>) {
+    let orders: Vec<(i64, Deployment)> = []
+    for seat in m.seats { if seat.orders is .Some(given) { for each in given { orders.push((seat.number, each.clone())) } } }
+    let refusals = refused(m, board, orders)
+    for order in orders {
+        let (player, name, kind, at) = (order.0, order.1.name.clone(), order.1.kind.clone(), order.1.at)
+        let reason = ""
+        let known = board.find(player, name)
+        if known is .Some(unit) {
+            if !board.units[unit].destroyed { continue }
+            reason = "unit $name has been destroyed"
+        } else {
+            for each in refusals { if each.0 == player && each.1 == name { reason = each.2.clone() } }
+            if reason.is_empty() && m.seat(player) is .Some(seat) && m.type_in(board, seat, kind) is .Some(design) {
+                let placed = board.deploy(player, design, name.clone(), at) catch { e => {
+                    reason = e.message
+                    0
+                } }
+                if reason.is_empty() && order.1.flag { board.units[placed].flag = true }
+            }
+        }
+        if !reason.is_empty() { rejected.push(Rejection { player, unit: name, kind, at, reason }) }
+    }
+}
+
+/// The players out of the game: those whose flag has fallen, and those with nothing left that can
+/// act. `started` says whether anybody has committed yet.
+priv fn Match.out(m: Match, board: bgc.rules.Board, started: bool) -> Vec<i64> {
+    let all: Vec<i64> = []
+    if !started { return all }
+    for seat in m.seats {
+        let alive = false
+        for unit in board.units { if unit.player == seat.number && unit.stands() && board.designs[unit.design].energy > 0 { alive = true } }
+        if !alive || board.flag_of(seat.number) is .None || board.flag_fallen(seat.number) { all.push(seat.number) }
+    }
+    all.sort()
+    all
+}
+
+/// Resolves one turn. `committed` says whether any player has committed.
+pub fn Match.resolve(mut m: Match, committed: bool) -> Option<Resolved> {
+    if m.outcome is .Some(_) { return .None }
+    let .Some(board) = m.board.take() else { return .None }
+    let rejected: Vec<Rejection> = []
+    m.deploy(mut board, mut rejected)
+    let started = committed || !board.units.is_empty()
+    let turn = if started { m.turn + 1 } else { 0 }
+    let events = board.play(turn)
+    for event in events {
+        if event is .Refused { unit, reason, .. } { rejected.push(rejection(board, unit, reason.clone())) }
+        if event is .Undecided { at, units } {
+            let left = units.clone()
+            left.sort_by { x, y => "${board.units[x].player}:${board.units[x].name}".cmp("${board.units[y].player}:${board.units[y].name}") }
+            for unit in left { rejected.push(rejection(board, unit, "the contest at (${at.x}, ${at.y}) was undecided")) }
+        }
+    }
+    m.turn = turn
+    m.eliminated = m.out(board, started)
+    if started && m.seats.len() > 1 {
+        let standing: Vec<i64> = []
+        for seat in m.seats { if !m.eliminated.contains(seat.number) { standing.push(seat.number) } }
+        if standing.len() < 2 {
+            m.outcome = .Some(Outcome { decided: true, turn, winner: if standing.is_empty() { .None } else { .Some(standing[0]) } })
+        }
+    }
+    let feed = board.entries(events)
+    m.board = .Some(board)
+    .Some(Resolved { turn, rejected, record: m.record(feed, started), feed })
+}
+
+priv fn rejection(board: bgc.rules.Board, unit: u64, move reason: str) -> Rejection {
+    Rejection { player: board.units[unit].player, unit: board.units[unit].name.clone(), kind: board.design(unit).name.clone(), at: board.units[unit].at, reason }
+}
+
+/// Every player's flag, in the order of their numbers.
+pub fn Match.flags(m: Match, started: bool) -> Vec<Flag> {
+    let all: Vec<Flag> = []
+    let .Some(board) = m.board else { return all }
+    let numbers = m.players()
+    numbers.sort()
+    for player in numbers {
+        let carrier = board.flag_of(player)
+        if carrier is .None && !started { continue }
+        let at: Option<bgc.rules.At> = .None
+        if carrier is .Some(unit) && board.units[unit].stands() { at = .Some(board.units[unit].at) }
+        all.push(Flag { player, at })
+    }
+    all
+}
+
+pub fn write_flags(flags: [Flag], mut j: bgc.rules.Json) {
+    j.open("[")
+    for flag in flags {
+        j.open("{")
+        j.key_num("player", flag.player)
+        for (name, which) in [("x", true), ("y", false)] {
+            j.key(name)
+            if flag.at is .Some(at) { j.num(if which { at.x } else { at.y }) } else { j.null() }
+        }
+        j.key_bool("standing", flag.at is .Some(_))
+        j.close("}")
+    }
+    j.close("]")
+}
+
+pub fn Outcome.write(o: Outcome, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_bool("decided", o.decided)
+    j.key("winner")
+    if o.winner is .Some(player) { j.num(player) } else { j.null() }
+    j.key_num("turn", o.turn)
+    if o.reason is .Some(why) { j.key_str("reason", why) }
+    if o.since is .Some(turn) { j.key_num("since", turn) }
+    j.close("}")
+}
+
+/// An outcome as it was written, if that is what this is.
+pub fn Outcome.read(v: std.json.Value) -> Option<Outcome> {
+    if !v.is_object() { return .None }
+    .Some(Outcome { decided: if v.get_view("decided") is .Some(d) { d.as_bool() ?? true } else { true }, winner: number(v, "winner"), turn: number(v, "turn") ?? 0, reason: words(v, "reason"), since: number(v, "since") })
+}
+
+pub fn Match.write_progress(m: Match, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_num("turn", m.turn)
+    j.key("eliminated")
+    j.open("[")
+    for player in m.eliminated { j.num(player) }
+    j.close("]")
+    if m.outcome is .Some(outcome) {
+        j.key("outcome")
+        outcome.write(mut j)
+    }
+    j.close("}")
+}
+
+priv fn Match.record(m: Match, feed: [bgc.rules.Entry], started: bool) -> str {
+    let j = bgc.rules.Json.new()
+    let .Some(board) = m.board else { return "{}" }
+    j.open("{")
+    j.key_num("turn", m.turn)
+    j.key("board")
+    j.open("{")
+    j.key_num("size_x", board.size.x)
+    j.key_num("size_y", board.size.y)
+    j.close("}")
+    j.key("units")
+    board.write_units(mut j, .None)
+    j.key("flags")
+    write_flags(m.flags(started), mut j)
+    j.key("events")
+    j.open("[")
+    for entry in feed { entry.write(mut j) }
+    j.close("]")
+    j.key("maps")
+    board.write_maps(mut j)
+    j.key("traces")
+    board.write_traces(mut j)
+    j.key("contacts")
+    board.write_contacts(mut j)
+    j.key("progress")
+    m.write_progress(mut j)
+    j.close("}")
+    j.text()
+}
+
+// ------------------------------------------------------------ to the end
+
+/// What decides the next turn, written down. Two turns that leave the same thing here will go on
+/// alike, so what a turn leaves out, as the turn a square was last seen, is what nobody can read.
+priv fn state_of(board: bgc.rules.Board, eliminated: [i64]) -> str {
+    let j = bgc.rules.Json.new()
+    j.open("[")
+    board.write_units(mut j, .None)
+    for (player, known) in board.maps.entries_cloned() {
+        let fought: Vec<bgc.rules.At> = []
+        let sighted: Vec<bgc.rules.At> = []
+        for unit in board.units {
+            if unit.player != player || !unit.stands() { continue }
+            for id in unit.fought { fought.push(board.units[id].at) }
+            for id in unit.sighted { sighted.push(board.units[id].at) }
+        }
+        j.num(player)
+        for x in 0..board.size.x {
+            for y in 0..board.size.y {
+                let at = bgc.rules.At { x, y }
+                // a square in sight is seen again next turn, whenever it was seen before
+                if known.seen(at) is .Some(turn) && !board.sees(player, at) { j.num(turn) } else { j.null() }
+                if known.met(at) is .Some(met) {
+                    j.num(if sighted.contains(at) && !fought.contains(at) { -1 } else { met.turn })
+                    j.num(met.attack)
+                    j.num(met.health)
+                }
+            }
+        }
+    }
+    for player in eliminated { j.num(player) }
+    j.close("]")
+    j.text()
+}
+
+/// Whether anything happened on a turn that a watcher would call something.
+priv fn eventful(feed: [bgc.rules.Entry]) -> bool {
+    for entry in feed {
+        if entry.kind == "moved" || entry.kind == "attacked" || entry.kind == "destroyed" || entry.kind == "flag_fallen" { return true }
+    }
+    false
+}
+
+/// Plays a game to its end, handing over each turn as it is resolved. The last is handed over with
+/// how the game ended in it. Setting up, which is turn 0, is all that is done if nobody has
+/// committed.
+pub fn Match.finish(mut m: Match, committed: bool, keep: |Match, Resolved| -> ()) {
+    let seen: Map<str, i64> = Map.new()
+    let last_eventful: Option<i64> = .None
+    loop {
+        let .Some(made) = m.resolve(committed) else { return }
+        if m.outcome is .Some(_) || made.turn == 0 {
+            keep(m, made)
+            return
+        }
+        let turn = made.turn
+        let state = if m.board is .Some(board) { state_of(board, m.eliminated) } else { "" }
+        let stopped: Option<(str, Option<i64>)> = .None
+        if seen.get_cloned(state) is .Some(since) {
+            stopped = .Some(("repeated", .Some(since)))
+        } else {
+            seen.insert(state, turn)
+            let since = last_eventful ?? turn
+            if last_eventful is .None || eventful(made.feed) {
+                last_eventful = .Some(turn)
+            } else if turn - since >= QUIET_CAP {
+                stopped = .Some(("quiet", .Some(since)))
+            }
+            if stopped is .None && turn >= TURN_CAP { stopped = .Some(("cap", .None)) }
+        }
+        if stopped is .Some((reason, since)) {
+            m.outcome = .Some(Outcome { decided: false, turn, reason: .Some(reason), since })
+            made.record = m.record(made.feed, true)
+            keep(m, made)
+            return
+        }
+        keep(m, made)
+        if !committed || m.seats.is_empty() { return }
+    }
+}
+
+// ------------------------------------------------------------ what a seat is told
+
+/// The events of a turn a player is told of: those that name one of theirs, and then what came of
+/// the squares those were on. Answers their places in the feed.
+pub fn for_seat(feed: [bgc.rules.Entry], player: i64) -> Vec<u64> {
+    let told: Vec<bool> = Vec.filled(feed.len, false)
+    let squares: Vec<bgc.rules.At> = []
+    for i in 0..feed.len {
+        if !feed[i].named || is_loss(feed[i].kind) || !feed[i].players.contains(player) { continue }
+        told[i] = true
+        if feed[i].at is .Some(at) { squares.push(at) }
+    }
+    for i in 0..feed.len {
+        if feed[i].named && !is_loss(feed[i].kind) { continue }
+        if feed[i].at is .Some(at) && squares.contains(at) { told[i] = true }
+    }
+    let all: Vec<u64> = []
+    for i in 0..feed.len { if told[i] { all.push(i) } }
+    all
+}
+
+/// Whether a kind of event says what became of a unit, which only those who were there know.
+pub fn is_loss(kind: str) -> bool { kind == "destroyed" || kind == "removed" }
+
+/// Brings what a player knows of the enemy's types up to the turn.
+pub fn remember(board: bgc.rules.Board, player: i64, turn: i64, mut known: Vec<Known>) {
+    for id in board.seen_by(player) {
+        let unit = board.units[id].clone()
+        if unit.player == player { continue }
+        let design = board.design(id).clone()
+        let found = false
+        for each in mut known {
+            if each.owner != unit.player || each.name != design.name { continue }
+            each.last_seen = turn
+            found = true
+        }
+        if found { continue }
+        known.push(Known {
+            owner: unit.player, name: design.name.clone(), symbol: design.symbol.clone(), sprite: design.sprite.clone(),
+            attack: design.attack, health: design.health, energy: design.energy, first_seen: turn, last_seen: turn,
+        })
+    }
+    known.sort_by { x, y =>
+        if x.first_seen != y.first_seen { x.first_seen.cmp(y.first_seen) } else if x.owner != y.owner { x.owner.cmp(y.owner) } else { x.name.cmp(y.name) }
+    }
+}

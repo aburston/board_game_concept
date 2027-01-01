@@ -1,0 +1,206 @@
+namespace checks
+
+/// JSON with the members of every object in order, for two writers that order them differently.
+priv fn in_order(v: std.json.Value, mut j: bgc.rules.Json) {
+    match v {
+        .Object { keys, values } => {
+            let order: Vec<u64> = []
+            for i in 0..keys.len() { order.push(i) }
+            order.sort_by { x, y => keys[x].cmp(keys[y]) }
+            j.open("{")
+            for i in order {
+                j.key(keys[i])
+                in_order(values[i], mut j)
+            }
+            j.close("}")
+        },
+        .List { items } => {
+            j.open("[")
+            for i in 0..items.len() { in_order(items[i], mut j) }
+            j.close("]")
+        },
+        _ => j.raw(v.encode()),
+    }
+}
+
+priv fn sorted(text: str) -> str fails { std.json.Bad } {
+    let j = bgc.rules.Json.new()
+    in_order(std.json.Value.parse(text)?, mut j)
+    j.text()
+}
+
+priv fn write_known(known: [bgc.play.Known], mut j: bgc.rules.Json) {
+    j.open("[")
+    for each in known {
+        j.open("{")
+        j.key_num("owner", each.owner)
+        j.key_str("name", each.name)
+        j.key_str("symbol", each.symbol)
+        j.key_num("attack", each.attack)
+        j.key_num("health", each.health)
+        j.key_num("energy", each.energy)
+        j.key_str("sprite", each.sprite)
+        j.key_num("first_seen", each.first_seen)
+        j.key_num("last_seen", each.last_seen)
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// A turn as `record.py` has it.
+priv fn turn_row(m: bgc.play.Match, made: bgc.play.Resolved, known: [Vec<bgc.play.Known>]) -> str {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key("record")
+    j.raw(made.record)
+    j.key("rejected")
+    j.open("{")
+    for seat in m.seats {
+        j.key("${seat.number}")
+        j.open("[")
+        for each in made.rejected {
+            if each.player != seat.number { continue }
+            j.open("{")
+            j.key_str("unit", each.unit)
+            j.key_str("type", each.kind)
+            j.key_num("x", each.at.x)
+            j.key_num("y", each.at.y)
+            j.key_str("reason", each.reason)
+            j.close("}")
+        }
+        j.close("]")
+    }
+    j.close("}")
+    j.key("events")
+    j.open("{")
+    for seat in m.seats {
+        j.key("${seat.number}")
+        j.open("[")
+        for i in bgc.play.for_seat(made.feed, seat.number) { made.feed[i].write(mut j) }
+        j.close("]")
+    }
+    j.close("}")
+    j.key("known")
+    j.open("{")
+    for i in 0..m.seats.len() {
+        j.key("${m.seats[i].number}")
+        write_known(known[i], mut j)
+    }
+    j.close("}")
+    j.close("}")
+    j.text()
+}
+
+/// The seat of a player who opens a game the administrator has set up.
+priv fn seated(server: bgc.play.Match, number: i64) -> bgc.play.Match fails { bgc.Refusal } {
+    let m = bgc.play.Match.new(number)
+    let size = server.size()
+    let board = bgc.rules.Board.new(size.x, size.y)?
+    for seat in server.seats {
+        let types: Vec<u64> = []
+        if seat.number == number && server.board is .Some(theirs) {
+            for at in seat.types {
+                types.push(board.designs.len())
+                board.designs.push(theirs.designs[at].clone())
+            }
+        }
+        m.seats.push(bgc.play.Seat { number: seat.number, budget: if seat.number == number { seat.budget } else { .None }, types, given: [] })
+    }
+    m.board = .Some(board)
+    m.campaign = server.campaign
+    let _ = m.seed()
+    m
+}
+
+/// Hands the administrator what a player commits.
+priv fn commit(mut server: bgc.play.Match, m: bgc.play.Match) {
+    let .Some(at) = server.seat(m.viewer) else { return }
+    let .Some(mine) = m.seat(m.viewer) else { return }
+    let .Some(theirs) = m.board else { return }
+    let types: Vec<u64> = []
+    if server.board.take() is .Some(board) {
+        for each in m.seats[mine].types {
+            types.push(board.designs.len())
+            board.designs.push(theirs.designs[each].clone())
+        }
+        server.board = .Some(board)
+    }
+    let orders: Vec<bgc.play.Deployment> = []
+    for unit in theirs.units {
+        orders.push(bgc.play.Deployment { name: unit.name.clone(), kind: theirs.designs[unit.design].name.clone(), at: unit.at, flag: unit.flag })
+    }
+    server.seats[at].types = types
+    server.seats[at].orders = .Some(orders)
+}
+
+/// What is put in place of the game's own words for a word of the language no one wrote.
+priv fn said_in(step: std.json.Value, key: str) -> str {
+    let .Some(found) = step.get_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+priv fn play_recorded(lines: [str], start: u64, size: bgc.rules.At) -> u64 fails { std.json.Bad, bgc.Refusal, bgc.play.No, NotFound } {
+    let header = std.json.Value.parse(lines[start])?
+    let server = bgc.play.Match.new(0)
+    server.campaign = header.get("campaign")?.as_bool() ?? false
+    server.board = .Some(bgc.rules.Board.new(size.x, size.y)?)
+    let player = bgc.play.Match.new(0)
+    let done = header.get("done")?
+    let drafted: Vec<bgc.play.Change> = []
+    for i in 0..done.len() {
+        let step = done.at(i)?
+        let seat = bgc.play.number(step, "seat") ?? 0
+        if seat > 0 && player.viewer != seat {
+            player = seated(server, seat)?
+            drafted.clear()
+        }
+        if step.get_view("command") is .Some(command) {
+            let change = bgc.play.Change.read(command)?
+            let said = ""
+            if seat == 0 {
+                server.change(change) catch { e => { said = e.message } }
+            } else {
+                player.change(change) catch { e => { said = e.message } }
+            }
+            same("game at $start, step $i", said, said_in(step, "said"))
+            if said.is_empty() { drafted.push(change) }
+        } else {
+            same("game at $start, commit $i", player.setup_refusal() ?? "", said_in(step, "commit"))
+            let (commands, sprites) = bgc.play.write_draft(drafted)
+            assert bgc.play.read_draft(std.json.Value.parse(commands)?, std.json.Value.parse(sprites ?? "null")?)? == drafted
+            commit(mut server, player)
+        }
+    }
+    // a game that is opened has its players in order, however they were added
+    server.seats.sort_by { x, y => x.number.cmp(y.number) }
+    let known: Vec<Vec<bgc.play.Known>> = []
+    for _ in server.seats { known.push([]) }
+    let at = start + 1
+    let bad = false
+    server.finish(true) { m, made =>
+        if m.board is .Some(board) {
+            for i in 0..m.seats.len() { bgc.play.remember(board, m.seats[i].number, made.turn, mut known[i]) }
+        }
+        if at < lines.len {
+            let (here, there) = (sorted(turn_row(m, made, known)) ?? "", sorted(lines[at]) ?? "")
+            if here != there { same("game at $start, turn ${made.turn}", here, there) }
+        } else {
+            bad = true
+        }
+        at += 1
+    }
+    assert !bad
+    at
+}
+
+test "games are set up, refused and played to the same end" {
+    provide { std.sys.Host } {
+        let lines = lines_of("matches.jsonl")?
+        let at: u64 = 0
+        while at < lines.len() {
+            at = play_recorded(lines, at, bgc.rules.At { x: 16, y: 16 })?
+            assert at == lines.len() || lines[at].starts_with("{\"campaign\"")
+        }
+        assert at > 0
+    }
+}

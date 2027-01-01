@@ -389,19 +389,25 @@ pub fn Board.write_unit(b: Board, mut j: Json, id: u64, own: bool) {
     j.close("}")
 }
 
-/// The units a player may be told of, or all of them: a player's own, and those its units met.
+/// The units a player may be told of: their own, and those their units met this turn.
+pub fn Board.seen_by(b: Board, player: i64) -> Vec<u64> {
+    let all: Vec<u64> = []
+    for i in 0..b.units.len() {
+        let met = b.units[i].player == player
+        for other in b.units[i].fought { if b.units[other].player == player { met = true } }
+        for other in b.units[i].sighted { if b.units[other].player == player { met = true } }
+        if met { all.push(i) }
+    }
+    all
+}
+
+/// The units a player may be told of, or all of them.
 pub fn Board.write_units(b: Board, mut j: Json, player: Option<i64>) {
     j.open("[")
-    for i in 0..b.units.len() {
-        let own = true
-        if player is .Some(seat) {
-            own = b.units[i].player == seat
-            let met = own
-            for other in b.units[i].fought { if b.units[other].player == seat { met = true } }
-            for other in b.units[i].sighted { if b.units[other].player == seat { met = true } }
-            if !met { continue }
-        }
-        b.write_unit(mut j, i, own)
+    if player is .Some(seat) {
+        for i in b.seen_by(seat) { b.write_unit(mut j, i, b.units[i].player == seat) }
+    } else {
+        for i in 0..b.units.len() { b.write_unit(mut j, i, true) }
     }
     j.close("]")
 }

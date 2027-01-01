@@ -1,0 +1,435 @@
+/// A game as one seat has it in front of it, and what may be done to it before it begins.
+///
+/// The administrator and the observer see everything. A player sees their own types and units, and
+/// of anybody else's only what their units have met.
+namespace bgc.play
+
+pub const ADMINISTRATOR: i64 = 0
+pub const OBSERVER: i64 = 1000
+pub const LAST_PLAYER: i64 = 999
+pub const DEFAULT_BUDGET: i64 = 320
+pub const MAX_BUDGET: i64 = 1000
+
+/// Something the game will not do, and why.
+pub struct No { pub message: str, pub kind: Kind = .Refused }
+
+/// What kind of refusal it is, for those who treat them differently.
+@derive(Copy, Eq)
+pub enum Kind {
+    Refused
+    /// A game or a save that is not there, or cannot be read.
+    Missing, Unreadable
+    /// Somebody else is using it.
+    Busy
+    /// A save changed since the page read it.
+    Changed
+    /// Not signed in, not allowed, or a password that must be changed first.
+    Nobody, NotAllowed, PasswordDue
+}
+
+pub fn no(move message: str) -> No { No { message } }
+
+pub fn unreadable(move message: str) -> No { No { message, kind: .Unreadable } }
+
+pub struct Seat {
+    pub number: i64
+    /// The points it has to spend. Another player's is not known to a player.
+    pub budget: Option<i64>
+    /// Its types, by their places among the board's.
+    pub types: Vec<u64>
+    /// What it has committed and the turn has yet to take.
+    pub orders: Option<Vec<Deployment>> = .None
+    /// The units it was given with its file, to start its setup from.
+    pub given: Vec<Deployment>
+}
+
+/// A unit a player commits. It is a deployment if the board has no such unit yet.
+pub struct Deployment { pub name: str, pub kind: str, pub at: bgc.rules.At, pub flag: bool = false }
+
+/// How a game ended.
+@derive(Eq)
+pub struct Outcome {
+    pub decided: bool
+    pub winner: Option<i64> = .None
+    pub turn: i64
+    /// Why it was stopped, if it was undecided, and the turn from which.
+    pub reason: Option<str> = .None
+    pub since: Option<i64> = .None
+}
+
+pub struct Match {
+    /// Whose seat this is: a player, the administrator or the observer.
+    pub viewer: i64
+    /// Nothing until a size is set.
+    pub board: Option<bgc.rules.Board>
+    pub seats: Vec<Seat>
+    pub turn: i64 = 0
+    pub eliminated: Vec<i64>
+    pub outcome: Option<Outcome> = .None
+    /// Whether setup is still open to this seat.
+    pub setting_up: bool = true
+    /// A campaign's fight, in which nobody is given stock types or an army.
+    pub campaign: bool = false
+}
+
+pub fn Match.new(viewer: i64) -> Match { Match { viewer, board: .None, seats: [], eliminated: [] } }
+
+pub fn is_player(number: i64) -> bool { number >= 1 && number <= LAST_PLAYER }
+
+pub fn sees_everything(number: i64) -> bool { number == ADMINISTRATOR || number == OBSERVER }
+
+pub fn describe(number: i64) -> str {
+    if number == ADMINISTRATOR { return "the administrator" }
+    if number == OBSERVER { return "the observer" }
+    if is_player(number) { "player $number" } else { "$number" }
+}
+
+pub fn out_of_range(number: i64) -> str {
+    if sees_everything(number) { return "$number is reserved for ${describe(number)} and cannot be a player" }
+    "a player's number must be from 1 to $LAST_PLAYER"
+}
+
+pub fn Match.seat(m: Match, number: i64) -> Option<u64> {
+    for i in 0..m.seats.len() { if m.seats[i].number == number { return .Some(i) } }
+    .None
+}
+
+pub fn Match.players(m: Match) -> Vec<i64> {
+    let all: Vec<i64> = []
+    for seat in m.seats { all.push(seat.number) }
+    all
+}
+
+/// The place among the board's types of a seat's type.
+pub fn Match.type_of(m: Match, seat: u64, name: str) -> Option<u64> {
+    let .Some(board) = m.board else { return .None }
+    for at in m.seats[seat].types { if board.designs[at].name == name { return .Some(at) } }
+    .None
+}
+
+pub fn Match.size(m: Match) -> bgc.rules.At {
+    if m.board is .Some(board) { board.size } else { bgc.rules.At { x: 0, y: 0 } }
+}
+
+priv fn Match.bounds(m: Match) -> Option<bgc.rules.At> { if m.board is .Some(board) { .Some(board.size) } else { .None } }
+
+// ------------------------------------------------------------ what may be done
+
+/// Something done to a game before it begins. A seat's draft is the list of them.
+@derive(Eq)
+pub enum Change {
+    SetBoard { x: i64, y: i64 }
+    AddPlayer { number: i64, budget: i64 }
+    RemovePlayer { number: i64 }
+    SetFlag { unit: str }
+    AddType { name: str, symbol: str, stats: [i64; 4], program: Option<str>, sprite: Option<str> }
+    SetProgram { kind: str, program: str }
+    AddUnit { kind: str, name: str, at: bgc.rules.At }
+    RemoveUnit { name: str }
+    /// A board or a player written in a file, which is read when it is done.
+    Load { what: str, path: str, text: str }
+    SetNewGame { open: bool }
+}
+
+pub fn Match.change(mut m: Match, change: Change) fails { No } {
+    match change {
+        .SetBoard { x, y } => m.set_board(x, y)?,
+        .AddPlayer { number, budget } => m.add_player(number, budget)?,
+        .RemovePlayer { number } => m.remove_player(number)?,
+        .SetFlag { unit } => m.set_flag(unit)?,
+        .AddType { name, symbol, stats, program, sprite } => m.add_type(name, symbol, stats, program, sprite)?,
+        .SetProgram { kind, program } => m.set_program(kind, program)?,
+        .AddUnit { kind, name, at } => m.add_unit(kind, name, at)?,
+        .RemoveUnit { name } => m.remove_unit(name)?,
+        .Load { what, text, path } => m.load(what, path, text)?,
+        .SetNewGame { open } => { m.setting_up = open },
+    }
+}
+
+/// A refusal of the rules, in the words of the game.
+pub fn said(what: str, e: bgc.Refusal) -> No {
+    no(if e.line > 0 { "${what}the program is refused at line ${e.line}: ${e.message}" } else { "$what${e.message}" })
+}
+
+priv fn Match.set_board(mut m: Match, x: i64, y: i64) fails { No } {
+    if !m.setting_up { fail no("can't resize the board once setup is committed") }
+    if x < 2 { fail no("x must be greater than 1") }
+    if y < 2 { fail no("y must be greater than 1") }
+    let board = bgc.rules.Board.new(x, y) catch { e => fail said("", e) }
+    let outside: Vec<str> = []
+    if m.board is .Some(old) { for unit in old.units { if unit.stands() && !board.holds(unit.at) { outside.push(unit.name.clone()) } } }
+    for seat in m.seats { for unit in seat.given { if !board.holds(unit.at) { outside.push(unit.name.clone()) } } }
+    if !outside.is_empty() {
+        outside.sort()
+        fail no("a ${x}x$y board has no square for ${std.text.join(outside, ", ")}: move or remove ${if outside.len() == 1 { "it" } else { "them" }} first")
+    }
+    if m.board.take() is .Some(old) {
+        board.designs = old.designs
+        for unit in move old.units {
+            unit.state = .Still
+            let _ = board.add(unit)
+        }
+    }
+    m.board = .Some(board)
+}
+
+priv fn Match.add_player(mut m: Match, number: i64, budget: i64) fails { No } {
+    if !m.setting_up { fail no("can't add players to an existing game") }
+    check_player(number, budget)?
+    let .Some(board) = m.board.take() else { fail no("board must be loaded in order to add players") }
+    let types: Vec<u64> = []
+    if !m.campaign {
+        for wanted in move stock() {
+            types.push(board.designs.len())
+            board.designs.push(bgc.rules.Design.new(wanted) catch { e => {
+                m.board = .Some(board)
+                fail said("", e)
+            } })
+        }
+    }
+    m.board = .Some(board)
+    m.sit(Seat { number, budget: .Some(budget), types, given: [] })
+}
+
+/// Puts a seat where it was, or last if it is new.
+priv fn Match.sit(mut m: Match, move seat: Seat) {
+    if m.seat(seat.number) is .Some(at) { m.seats[at] = seat } else { m.seats.push(seat) }
+}
+
+priv fn check_player(number: i64, budget: i64) fails { No } {
+    if !is_player(number) { fail no(out_of_range(number)) }
+    if budget < 1 || budget > MAX_BUDGET { fail no("a player's budget must be from 1 to $MAX_BUDGET") }
+}
+
+priv fn Match.remove_player(mut m: Match, number: i64) fails { No } {
+    if !m.setting_up { fail no("can't remove players from an existing game") }
+    if !is_player(number) { fail no(out_of_range(number)) }
+    if m.seat(number) is .None { fail no("there is no player $number to remove") }
+    if m.board.take() is .Some(board) {
+        let i: u64 = 0
+        while i < board.units.len() { if board.units[i].player == number { board.take_back(i) } else { i += 1 } }
+        m.board = .Some(board)
+    }
+    m.seats.retain { seat => seat.number != number }
+}
+
+priv fn Match.closed(m: Match, what: str) -> No {
+    no(if m.turn == 0 {
+        "your setup is committed, so no more $what can be added - the game begins when every player has committed"
+    } else {
+        "can't add $what after first turn"
+    })
+}
+
+/// The seat this is, which a command that is a player's needs.
+priv fn Match.mine(m: Match) -> u64 fails { No } {
+    let .Some(seat) = m.seat(m.viewer) else { fail no("only a player can do that") }
+    seat
+}
+
+priv fn Match.add_type(mut m: Match, name: str, symbol: str, stats: [i64; 4], program: Option<str>, sprite: Option<str>) fails { No } {
+    if !m.setting_up { fail m.closed("types") }
+    let seat = m.mine()?
+    let wanted = bgc.rules.Wanted { name: name.clone(), symbol: symbol.clone(), attack: stats[0], health: stats[1], energy: stats[2], compute: stats[3], source: program.clone(), sprite: sprite.clone() }
+    let made = bgc.rules.Design.new(wanted) catch { e => fail said("error adding unit type: ", e) }
+    let known = m.type_of(seat, name)
+    let .Some(board) = m.board.take() else { fail no("board must be loaded in order to add types") }
+    let id = board.designs.len()
+    board.designs.push(made)
+    m.board = .Some(board)
+    if known is .Some(old) {
+        for at in mut m.seats[seat].types { if at == old { at = id } }
+    } else {
+        m.seats[seat].types.push(id)
+    }
+}
+
+priv fn Match.set_program(mut m: Match, kind: str, program: str) fails { No } {
+    if !m.setting_up { fail no("your setup is committed, so a program can no longer be set - a type's program is fixed for the game") }
+    let seat = m.mine()?
+    let .Some(old) = m.type_of(seat, kind) else { fail no("there is no type of yours called $kind") }
+    let .Some(board) = m.board.take() else { fail no("there is no type of yours called $kind") }
+    let remade: Vec<(u64, u64)> = []
+    let fault: Option<No> = .None
+    if board.designs[old].compute <= 0 {
+        fault = .Some(no("$kind has compute 0, so it has no controller to run a program"))
+    } else {
+        // every unit of the type runs the new program, those made from it before it was last changed
+        // with what they were made with
+        let used: Vec<u64> = [old]
+        for unit in board.units {
+            if unit.player == m.viewer && board.designs[unit.design].name == kind && !used.contains(unit.design) { used.push(unit.design) }
+        }
+        for from in used {
+            let d = board.designs[from].clone()
+            let wanted = bgc.rules.Wanted { name: d.name, symbol: d.symbol, attack: d.attack, health: d.health, energy: d.energy, compute: d.compute, source: .Some(program.clone()), sprite: .Some(d.sprite) }
+            let made = bgc.rules.Design.new(wanted) catch { e => {
+                fault = .Some(no(if e.line > 0 { "the program is refused at line ${e.line}: ${e.message}" } else { "error setting program: ${e.message}" }))
+                break
+            } }
+            remade.push((from, board.designs.len()))
+            board.designs.push(made)
+        }
+    }
+    if fault is .None {
+        for unit in mut board.units {
+            if unit.player != m.viewer { continue }
+            for pair in remade { if unit.design == pair.0 {
+                unit.design = pair.1
+                break
+            } }
+        }
+        for at in mut m.seats[seat].types { if at == old { at = remade[0].1 } }
+    }
+    m.board = .Some(board)
+    if fault is .Some(e) { fail e }
+}
+
+/// What a player has laid out on the units the board holds. A unit that fell is paid for.
+pub fn spent(board: bgc.rules.Board, player: i64) -> i64 {
+    let total: i64 = 0
+    for unit in board.units { if unit.player == player { total += board.designs[unit.design].cost() } }
+    total
+}
+
+priv fn too_dear(board: bgc.rules.Board, design: u64, player: i64, left: i64, budget: i64) -> str {
+    "deploying a ${board.designs[design].name} costs ${board.designs[design].cost()} points, and only $left of player $player's $budget-point budget are left"
+}
+
+priv fn Match.add_unit(mut m: Match, kind: str, name: str, at: bgc.rules.At) fails { No } {
+    let .Some(size) = m.bounds() else { fail no("board must be loaded in order to place units") }
+    if !m.setting_up { fail m.closed("units") }
+    let seat = m.mine()?
+    let .Some(design) = m.type_of(seat, kind) else { fail no("error creating new unit '$kind'") }
+    if bgc.rules.placement_refusal(m.viewer, m.players(), at, size) is .Some(why) { fail no(why) }
+    let budget = m.seats[seat].budget ?? 0
+    if m.board.take() is .Some(board) {
+        let left = budget - spent(board, m.viewer)
+        let why = ""
+        if board.designs[design].cost() > left {
+            why = too_dear(board, design, m.viewer, left, budget)
+        } else {
+            let _: u64 = board.deploy(m.viewer, design, name.clone(), at) catch { e => {
+                why = "error creating new unit ${e.message}"
+                0
+            } }
+            let _ = board.settle()
+        }
+        m.board = .Some(board)
+        if !why.is_empty() { fail no(why) }
+    }
+}
+
+priv fn Match.remove_unit(mut m: Match, name: str) fails { No } {
+    if m.board is .None { fail no("board must be loaded in order to remove units") }
+    if !m.setting_up { fail no("your setup is committed, so its units can no longer be taken back - what is on the board now is what you play with") }
+    if m.board.take() is .Some(board) {
+        let found = board.find(m.viewer, name)
+        if found is .Some(unit) { board.take_back(unit) }
+        m.board = .Some(board)
+        if found is .None { fail no("no unit of yours is called $name") }
+    }
+}
+
+priv fn Match.set_flag(mut m: Match, name: str) fails { No } {
+    if m.board is .None { fail no("board must be loaded in order to carry a flag") }
+    if !m.setting_up { fail no("the flag is fixed for the game: it is designated during setup and cannot be moved once that setup is committed") }
+    if m.board.take() is .Some(board) {
+        let found = board.find(m.viewer, name)
+        if found is .Some(carrier) {
+            for i in 0..board.units.len() { if board.units[i].player == m.viewer { board.units[i].flag = i == carrier } }
+        }
+        m.board = .Some(board)
+        if found is .None { fail no("there is no unit of yours called $name to carry the flag") }
+    }
+}
+
+/// Reads a board or a player from the text of a file, which is JSON.
+priv fn Match.load(mut m: Match, what: str, path: str, text: str) fails { No } {
+    let read = std.json.Value.parse(text) catch { e => fail no("Error loading $what file $path ${e.format()}") }
+    if what == "board" {
+        let .Some(size) = read.get_view("board") else { fail no("Error loading board file $path: it has no board") }
+        let board = bgc.rules.Board.new(number(size, "size_x") ?? 0, number(size, "size_y") ?? 0) catch { e => fail said("", e) }
+        m.board = .Some(board)
+        return
+    }
+    if !m.setting_up { fail no("can't add players to an existing game") }
+    let seat = number(read, "number") ?? 0
+    let budget = if read.get_view("budget") is .Some(given) {
+        bgc.cards.whole(given) ?? fail no("budget must be a number in $path")
+    } else { DEFAULT_BUDGET }
+    check_player(seat, budget)?
+    let .Some(board) = m.board else { fail no("board must be loaded in order to load a player") }
+    let designs: Vec<bgc.rules.Design> = []
+    if read.get_view("types") is .Some(types) && types is .Object { values, .. } {
+        for i in 0..values.len() { designs.push(bgc.rules.Design.new(wanted_of(values[i])) catch { e => fail said("", e) }) }
+    }
+    let given: Vec<Deployment> = []
+    if read.get_view("units") is .Some(units) && units is .List { items } {
+        for i in 0..items.len() {
+            given.push(Deployment {
+                name: words(items[i], "name") ?? "", kind: words(items[i], "type") ?? "", flag: truth(items[i], "flag"),
+                at: bgc.rules.At { x: number(items[i], "x") ?? 0, y: number(items[i], "y") ?? 0 },
+            })
+        }
+    }
+    let types: Vec<u64> = []
+    let first = board.designs.len()
+    for i in 0..designs.len() { types.push(first + i) }
+    if m.board.take() is .Some(held) {
+        held.designs.append_move(designs)
+        m.board = .Some(held)
+    }
+    m.sit(Seat { number: seat, budget: .Some(budget), types, given })
+}
+
+/// A type as it is written in JSON.
+pub fn wanted_of(v: std.json.Value) -> bgc.rules.Wanted {
+    bgc.rules.Wanted {
+        name: words(v, "name") ?? "", symbol: words(v, "symbol") ?? "", sprite: words(v, "sprite"), source: words(v, "program"),
+        attack: number(v, "attack") ?? 0, health: number(v, "health") ?? 0, energy: number(v, "energy") ?? 0, compute: number(v, "compute") ?? 0,
+    }
+}
+
+// ------------------------------------------------------------ reading JSON
+
+pub fn number(v: std.json.Value, key: str) -> Option<i64> {
+    let .Some(found) = v.get_view(key) else { return .None }
+    bgc.cards.whole(found)
+}
+
+pub fn words(v: std.json.Value, key: str) -> Option<str> {
+    let .Some(found) = v.get_view(key) else { return .None }
+    found.as_str()
+}
+
+pub fn truth(v: std.json.Value, key: str) -> bool {
+    let .Some(found) = v.get_view(key) else { return false }
+    found.as_bool() ?? false
+}
+
+/// Gives a player who has just sat down the stock army, if it fits and they can pay for it, and
+/// answers what was done. It is done by changes like any other, so a player takes it apart with the
+/// same commands.
+pub fn Match.seed(mut m: Match) -> Vec<Change> {
+    let none: Vec<Change> = []
+    let .Some(seat) = m.seat(m.viewer) else { return none }
+    let .Some(budget) = m.seats[seat].budget else { return none }
+    let .Some(board) = m.board else { return none }
+    if m.campaign || !m.setting_up { return none }
+    for unit in board.units { if unit.player == m.viewer { return none } }
+    let places = placements(m.viewer, m.players(), board.size)
+    if places.is_empty() || budget - spent(board, m.viewer) < army_cost() { return none }
+    let all: Vec<Change> = []
+    for place in places { all.push(.AddUnit { kind: place.0.clone(), name: place.1.clone(), at: place.2 }) }
+    all.push(.SetFlag { unit: FLAG_UNIT.clone() })
+    for i in 0..all.len() {
+        let failed = false
+        m.change(all[i]) catch { _ => { failed = true } }
+        if !failed { continue }
+        // a player who has changed a type of the army's may not be able to field it: then none of it
+        for place in places { m.remove_unit(place.1) catch { _ => () } }
+        return none
+    }
+    all
+}

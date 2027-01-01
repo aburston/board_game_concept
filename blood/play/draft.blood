@@ -1,0 +1,129 @@
+/// Changes written down. What a seat has done and not committed is kept as the list of them, and
+/// done again when the game is next opened.
+namespace bgc.play
+
+pub fn Change.write(c: Change, mut j: bgc.rules.Json) {
+    j.open("{")
+    match c {
+        .SetBoard { x, y } => {
+            j.key_str("kind", "set_board")
+            j.key_num("size_x", x)
+            j.key_num("size_y", y)
+        },
+        .AddPlayer { number, budget } => {
+            j.key_str("kind", "add_player")
+            j.key_num("number", number)
+            j.key_num("budget", budget)
+        },
+        .RemovePlayer { number } => {
+            j.key_str("kind", "remove_player")
+            j.key_num("number", number)
+        },
+        .SetFlag { unit } => {
+            j.key_str("kind", "set_flag")
+            j.key_str("unit", unit)
+        },
+        .AddType { name, symbol, stats, program, .. } => {
+            // a sprite is kept apart, for a game that knows of none to read the rest
+            j.key_str("kind", "add_type")
+            j.key_str("name", name)
+            j.key_str("symbol", symbol)
+            j.key_num("attack", stats[0])
+            j.key_num("health", stats[1])
+            j.key_num("energy", stats[2])
+            j.key_num("compute", stats[3])
+            j.key("program")
+            if program is .Some(text) { j.str(text) } else { j.null() }
+        },
+        .SetProgram { kind, program } => {
+            j.key_str("kind", "set_program")
+            j.key_str("type_name", kind)
+            j.key_str("program", program)
+        },
+        .AddUnit { kind, name, at } => {
+            j.key_str("kind", "add_unit")
+            j.key_str("type_name", kind)
+            j.key_str("name", name)
+            j.key_num("x", at.x)
+            j.key_num("y", at.y)
+        },
+        .RemoveUnit { name } => {
+            j.key_str("kind", "remove_unit")
+            j.key_str("name", name)
+        },
+        .Load { what, path, .. } => {
+            j.key_str("kind", "load_$what")
+            j.key_str("path", path)
+        },
+        .SetNewGame { open } => {
+            j.key_str("kind", "set_new_game")
+            j.key_bool("new_game", open)
+        },
+    }
+    j.close("}")
+}
+
+/// Reads a change back. What a `Load` names has to be read by whoever can.
+pub fn Change.read(v: std.json.Value) -> Change fails { No } {
+    let .Some(kind) = words(v, "kind") else { fail no("not a command: ${v.encode()}") }
+    let lost = no("command $kind cannot be read back")
+    match kind {
+        "set_board" => .SetBoard { x: number(v, "size_x") ?? fail lost, y: number(v, "size_y") ?? fail lost },
+        "add_player" => .AddPlayer { number: number(v, "number") ?? fail lost, budget: number(v, "budget") ?? DEFAULT_BUDGET },
+        "remove_player" => .RemovePlayer { number: number(v, "number") ?? fail lost },
+        "set_flag" => .SetFlag { unit: words(v, "unit") ?? fail lost },
+        "add_type" => .AddType {
+            name: words(v, "name") ?? fail lost, symbol: words(v, "symbol") ?? fail lost,
+            stats: [number(v, "attack") ?? fail lost, number(v, "health") ?? fail lost, number(v, "energy") ?? fail lost, number(v, "compute") ?? 0],
+            program: words(v, "program"), sprite: words(v, "sprite"),
+        },
+        "set_program" => .SetProgram { kind: words(v, "type_name") ?? fail lost, program: words(v, "program") ?? "" },
+        "add_unit" => .AddUnit {
+            kind: words(v, "type_name") ?? fail lost, name: words(v, "name") ?? fail lost,
+            at: bgc.rules.At { x: number(v, "x") ?? fail lost, y: number(v, "y") ?? fail lost },
+        },
+        "remove_unit" => .RemoveUnit { name: words(v, "name") ?? fail lost },
+        "load_board" | "load_player" => .Load { what: if kind == "load_board" { "board" } else { "player" }, path: words(v, "path") ?? fail lost, text: "" },
+        "set_new_game" => .SetNewGame { open: truth(v, "new_game") },
+        _ => fail no("no such command: $kind"),
+    }
+}
+
+/// A draft's commands, and the sprites chosen in them, or nothing for the second if none were.
+pub fn write_draft(changes: [Change]) -> (str, Option<str>) {
+    let commands = bgc.rules.Json.new()
+    let sprites = bgc.rules.Json.new()
+    let any = false
+    commands.open("[")
+    sprites.open("[")
+    for i in 0..changes.len {
+        changes[i].write(mut commands)
+        if changes[i] is .AddType { name, sprite, .. } && sprite is .Some(chosen) {
+            any = true
+            sprites.open("{")
+            sprites.key_num("command", i.to_i64())
+            sprites.key_str("name", name)
+            sprites.key_str("sprite", chosen)
+            sprites.close("}")
+        }
+    }
+    commands.close("]")
+    sprites.close("]")
+    (commands.text(), if any { .Some(sprites.text()) } else { .None })
+}
+
+pub fn read_draft(commands: std.json.Value, sprites: std.json.Value) -> Vec<Change> fails { No } {
+    let all: Vec<Change> = []
+    if commands is .List { items } { for i in 0..items.len() { all.push(Change.read(items[i])?) } }
+    if sprites is .List { items } {
+        for i in 0..items.len() {
+            let at = (number(items[i], "command") ?? -1)
+            if at < 0 || at >= all.len().to_i64() { continue }
+            if all[at.to_u64()] is .AddType { name, symbol, stats, program, .. } && (words(items[i], "name") ?? "") == name {
+                let chosen: Change = .AddType { name: name.clone(), symbol: symbol.clone(), stats, program: program.clone(), sprite: words(items[i], "sprite") }
+                all[at.to_u64()] = chosen
+            }
+        }
+    }
+    all
+}

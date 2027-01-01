@@ -9,7 +9,9 @@ import glob
 import json
 import pathlib
 import random
+import shutil
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'tests')]
@@ -17,9 +19,14 @@ sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'tests')]
 from board_game_concept.domain import Board, Player, UnitType, army  # noqa: E402
 from board_game_concept.domain import rule_program  # noqa: E402
 from board_game_concept.domain.program import ProgramError  # noqa: E402
-from board_game_concept.service import campaign, turn_feed  # noqa: E402
+from board_game_concept.service import campaign, commands, games  # noqa: E402
+from board_game_concept.service import replay, turn, turn_feed  # noqa: E402
+from board_game_concept.service.errors import GameError  # noqa: E402
+from board_game_concept.service.game import Game  # noqa: E402
 from board_game_concept.service.turn import contacts_on  # noqa: E402
 from board_game_concept.storage.serialise import units_document  # noqa: E402
+from board_game_concept.storage.sqlite_repository import (  # noqa: E402
+    SqliteGameRepository)
 import program_maker  # noqa: E402
 
 
@@ -209,6 +216,120 @@ def cards(seed):
     print(written(answered(asked)))
 
 
+def setup(draw, stock, number, players, size, campaign_):
+    """What one player does to set up, some of it refused."""
+    def made():
+        each, _obj = design(draw, draw.choice(('T1', 'T2', 'T3', 'Wall')), stock)
+        return commands.AddType(**{'sprite': None, 'program': None, **each})
+
+    yield from (made() for _ in range(draw.randint(1, 4)))
+    yield commands.AddType(name='Base', symbol='B', attack=1, health=4, energy=9,
+                           compute=5, program=stock[0], sprite=None)
+    kinds = ['T1', 'T2', 'T3', 'Base'] + ([] if campaign_ else ['Pawn', 'Keep'])
+    for place in range(draw.randint(2, 12)):
+        yield commands.AddUnit(type_name=draw.choice(kinds), name=f'u{place}',
+                               x=draw.randrange(size[0]), y=draw.randrange(size[1]))
+        if draw.random() < .2:
+            yield draw.choice((
+                commands.RemoveUnit(name=f'u{draw.randrange(12)}'),
+                commands.SetFlag(unit=f'u{draw.randrange(12)}'),
+                commands.SetProgram(type_name=draw.choice(kinds),
+                                    program=draw.choice(stock + ['int main(void) { x(); }'])),
+                made(), commands.SetBoard(size_x=5, size_y=5),
+                commands.AddUnit(type_name='Base', name='far', x=size[0], y=3)))
+    # one of them stands for certain, so that there is a flag to carry
+    for x in range(size[0]):
+        yield commands.AddUnit(type_name='Base', name=f'carrier{x}', x=x,
+                               y=0 if number == players[0] else size[1] - 1)
+    for x in range(1, size[0]):
+        yield commands.RemoveUnit(name=f'carrier{x}')
+    yield commands.SetFlag(unit='u1' if draw.random() < .5 else 'u0')
+
+
+def match(seed, stock):
+    """A game from its first command to its end, as storage was given it."""
+    draw = random.Random(f'match {seed}')
+    home = tempfile.mkdtemp()
+    try:
+        campaign_ = draw.random() < .5
+        size = draw.choice(((4, 4), (5, 7), (8, 8), (3, 9), (16, 16)))
+        players = draw.choice(([1, 2], [1, 2], [1, 2], [3, 1, 7], [5]))
+        repository = SqliteGameRepository('1', home)
+        repository.ensure()
+        repository.write_board(16, 16)
+        if campaign_:
+            repository.mark_campaign()
+        done = []
+
+        def perform(game, command):
+            said = None
+            try:
+                games.perform(game, command)
+            except GameError as error:
+                said = error.message
+            done.append({'seat': game.player_number, 'said': said,
+                         'command': commands.as_record(command)})
+
+        server = Game(repository, 0)
+        server.load()
+        perform(server, commands.SetBoard(size_x=size[0], size_y=size[1]))
+        for number in players + [players[0], 1000]:
+            perform(server, commands.AddPlayer(
+                number=number, budget=draw.choice((None, 90, 320, 1000, 0))))
+        for number in players:
+            if number not in server.players:
+                perform(server, commands.AddPlayer(number=number, budget=None))
+        if draw.random() < .2:
+            perform(server, commands.RemovePlayer(number=players[-1]))
+            perform(server, commands.AddPlayer(number=players[-1], budget=200))
+        perform(server, commands.SetBoard(size_x=99, size_y=4))
+        turn.resolve(server)
+        for number in players:
+            seat = Game(repository, number)
+            seat.load()
+            if seat.draft:      # the army the game sets up, which has its own test
+                for _type, name, _x, _y in army.placements(
+                        number, players, *size):
+                    perform(seat, commands.RemoveUnit(name=name))
+            for command in setup(draw, stock, number, sorted(players), size, campaign_):
+                perform(seat, command)
+            if seat.board.flagOf(number) is None:
+                for x in range(size[0]):
+                    perform(seat, commands.SetFlag(unit=f'carrier{x}'))
+            try:
+                seat.clientSave()
+                done.append({'seat': number, 'commit': None})
+            except GameError as error:
+                done.append({'seat': number, 'commit': error.message})
+                return      # nobody can go on without it
+        turns = []
+        write = SqliteGameRepository.write_turn
+
+        def kept(self, number, record):
+            row = {'record': json.loads(json.dumps(record)),
+                   'rejected': {str(n): self.read_rejections(n) for n in players},
+                   'events': {str(n): [
+                       {key: value for key, value in each.items() if key != 'turn'}
+                       for each in self.read_events(n, number)] for n in players},
+                   'known': {str(n): self.read_known_types(n) for n in players}}
+            if turns and turns[-1]['record']['turn'] == number:
+                turns.pop()
+            turns.append(row)
+            return write(self, number, record)
+
+        SqliteGameRepository.write_turn = kept
+        try:
+            server = Game(repository, 0)
+            turn.resolve_when_ready(server)
+        finally:
+            SqliteGameRepository.write_turn = write
+        print(written({'campaign': campaign_, 'done': done}))
+        for row in turns:
+            print(written(row))
+    finally:
+        shutil.rmtree(home)
+
+
 def listings():
     """The cards and doctrines each step unlocks."""
     for step in range(1, 17):
@@ -228,6 +349,10 @@ def main():
     elif kind == 'cards':
         for seed in range(*map(int, rest)):
             cards(seed)
+    elif kind == 'matches':
+        stock = programs()
+        for seed in range(*map(int, rest)):
+            match(seed, stock)
     elif kind == 'listings':
         listings()
 
