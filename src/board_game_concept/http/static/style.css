@@ -908,6 +908,9 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .rule-card.before { box-shadow: 0 -5px 0 var(--focus); }
 .rule-card.after { box-shadow: 0 5px 0 var(--focus); }
 .grip { align-self: stretch; display: grid; place-items: center; width: 1.7rem; margin-left: -0.4rem; color: var(--ink-soft); letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* one above the other, and no higher than what is beside them */
+.card-moves { align-self: stretch; flex: none; width: 1.6rem; margin-block: -0.1rem; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; }
+.card-move { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border-width: 1px; }
 .card-half { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.2rem; border: 2px solid transparent; background: none; }
 .card-half.out { border-color: var(--accent); }
 .rule-value { font-weight: 700; font-variant-numeric: tabular-nums; }

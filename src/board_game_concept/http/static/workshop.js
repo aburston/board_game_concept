@@ -703,7 +703,8 @@ function renderOpenCard(type) {
   const { level } = state.campaign;
   const { head, rows, foot } = rules.renderOpenCard(ui, cardOptions(type));
   return renderOver('changing', head, rows,
-                    { foot, focus: `card/${level.open.index}` });
+                    { foot, says: 'DONE',
+                      focus: `card/${level.open.index}` });
 }
 
 function renderName(type, sizes) {
