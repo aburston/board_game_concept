@@ -1,5 +1,10 @@
 # Proposal
 
+**Closed on 1 January 2027, and not adopted.** The readings its judging asked for were
+taken, and the seat failed on both sets of seeds. Nothing of this change was built: the
+game and its specifications are as they were. What follows is the proposal as it stood,
+with what the readings found. They are kept under `readings/`.
+
 ## Why
 
 Attack reaches 10 and health stops at 10, so every unit there is falls to one blow of 10

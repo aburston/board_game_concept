@@ -24,15 +24,17 @@ what the readings found.
 The patch goes on a checkout of the commit, and the meter is run there:
 
     git worktree add ../health-to-20 44960a9
-    git -C ../health-to-20 apply "$PWD/openspec/changes/raise-the-health-cap/readings/health-to-20.patch"
+    git -C ../health-to-20 apply "$PWD/openspec/changes/archive/2027-01-01-raise-the-health-cap/readings/health-to-20.patch"
     cd ../health-to-20
     python matches/depth.py --seeds 1 2 3 4 --out ../reading
     python matches/depth.py --seeds 1 2 3 4 --out ../reading-with-7-entered \
         --enter openspec/changes/raise-the-health-cap/armies/*.yaml
 
-A reading takes about an hour on four cores. The same seeds give the same folder. Every
-fight of the first two readings was fought again afterwards, to see how it was won, and
-each had the winner and the turn its reading gives.
+The armies entered are read from the checkout of that commit, where this change had not
+been archived, so their path is the one it had then. A reading takes about an hour on
+four cores. The same seeds give the same folder. Every fight of the first two readings
+was fought again afterwards, to see how it was won, and each had the winner and the turn
+its reading gives.
 
 ## How the two with armies entered were taken
 

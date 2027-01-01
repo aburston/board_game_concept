@@ -72,17 +72,19 @@ eight scattered starts each, and then random armies of two squads at 320 points.
   is the room a hard level needs: closed to a plain plan, open to a made one.
 - With walls that took two off every blow, and were charged nothing for it, the two
   closed layouts that cost no more than the player fell from 49 to 10 and from 28 to
-  none. That was armour, which is withdrawn for `raise-the-health-cap`. A wall of 20
+  none. That was armour, which was withdrawn for a cap on health of 20. A wall of 20
   health takes as many blows of 5 or of 10 to break as a wall of 10 that takes two off
-  each, four and two, and costs ten points more. Those layouts have not been fought
-  with walls of 20.
+  each, four and two, and costs ten points more. The cap was read and is not adopted
+  (`raise-the-health-cap`, archived), so no wall takes more than two blows of 5, and
+  those layouts were not fought with walls of 20.
 
 ### Choices made
 
-- **After sight and the health cap are settled.** Opponents that can see, or that field
-  units and walls of more than ten health, are built differently, and sixteen levels
-  should be rebuilt once. If harder levels are wanted sooner, they can be built on
-  today's rules with the extra points, and built again later.
+- **After sight is settled.** Opponents that can see are built differently, and sixteen
+  levels should be rebuilt once. The cap on health is settled: it was read and is not
+  adopted, so no opponent fields more than ten health. If harder levels are wanted
+  sooner, they can be built on today's rules with the extra points, and built again
+  later.
 - **More points, said openly.** The other ways to make an opponent stronger are hidden
   ones: rules the player does not have. Points are the game's own measure, and the
   briefing states them.
@@ -120,5 +122,5 @@ None.
   again and says so at its head.
 - `level.js`: the opponent's points. `README.md` where it describes the levels.
 - Nothing in `domain/`: no rule of the game changes here.
-- Depends on `check-no-one-plan-wins`. Follows `let-units-see` and
-  `raise-the-health-cap`, whichever way each is settled.
+- Depends on `check-no-one-plan-wins`. Follows `let-units-see`, whichever way it is
+  settled. `raise-the-health-cap` is settled: it is not adopted.
