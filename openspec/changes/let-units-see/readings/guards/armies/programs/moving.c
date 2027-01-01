@@ -1,11 +1,11 @@
 #include <unit.h>
 
-/* moving guard: stand where the enemy nearest me will step next on its way to my
- * flag. A unit that walks at a flag takes the longer leg first, and the row
- * when the legs are equal, so its next square can be told from where it
- * stands. I go onto that square when it is beside me, and toward it when it
- * is not; when I stand on it I wait there. With no enemy known I go back
- * to the square I began on. I never step onto one of my own.
+/* moving guard: stand where the enemy nearest me will step next on its way
+ * to my flag. A unit that walks at a flag takes the longer leg first, and
+ * the row when the legs are equal, so its next square can be told from
+ * where it stands. I go onto that square when it is beside me, and toward
+ * it when it is not; when I stand on it I wait there. With no enemy known
+ * I go back to the square I began on. I never step onto one of my own.
  *
  * NEED is my fare plus my attack */
 

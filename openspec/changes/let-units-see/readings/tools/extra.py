@@ -1,6 +1,6 @@
 """Armies that were in no reading, each against every army of one.
 
-    [WORKERS=n] extra.py <blindfold checkout> <reading folder> <army file> ...
+    [WORKERS=n] extra.py <blindfold checkout> <reading> <army file> ...
 
 Each army named fights every army the reading kept, in both seats, and its
 pairings won and lost are counted. One that sees fights them all again
@@ -46,8 +46,9 @@ def record(there, back):
 def main(folder, files):
     folder = Path(folder)
     told = yaml.safe_load((folder / 'reading.yaml').read_text())
-    others = {r['name']: depth.load_army(folder / 'armies' / f"{r['name']}.yaml")
-              for r in told['records']}
+    others = {held['name']: depth.load_army(
+                  folder / 'armies' / f"{held['name']}.yaml")
+              for held in told['records']}
     names = sorted(others)
     print(f'== against the {len(names)} armies of '
           f'{folder.parent.name}/{folder.name}')
@@ -74,8 +75,9 @@ def main(folder, files):
                     seeing_there + seeing_back, blind_there + blind_back))
                 other = sum(a[0] != b[0] for a, b in zip(
                     seeing_there + seeing_back, blind_there + blind_back))
+                worth = (won - lost) - (b_won - b_lost)
                 line += (f'; blindfolded won {b_won:>3} lost {b_lost:>3}; '
-                         f'seeing is worth {(won - lost) - (b_won - b_lost):+d}'
+                         f'seeing is worth {worth:+d}'
                          f'; {differ} of {2 * len(names)} fights ended '
                          f'otherwise, {other} with another winner')
             print(line, flush=True)
