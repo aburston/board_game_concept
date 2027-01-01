@@ -5,8 +5,8 @@
 
 ## 2. The range of `#if`
 
-- [ ] 2.1 Refuse `#if` and `#elif` arithmetic outside signed 64 bits in `preprocessor.py`. Verified by: a test for each scenario of the requirement, and the existing preprocessor tests.
-- [ ] 2.2 State the range in PROGRAMMING_GUIDE.md. Verified by: `tests/test_programming_guide.py` passes.
+- [x] 2.1 Refuse `#if` and `#elif` arithmetic outside signed 64 bits in `preprocessor.py`. Verified by: a test for each scenario of the requirement, and the existing preprocessor tests.
+- [x] 2.2 State the range in PROGRAMMING_GUIDE.md. Verified by: `tests/test_programming_guide.py` passes.
 
 ## 3. Somewhere to build it
 

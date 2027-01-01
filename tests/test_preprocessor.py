@@ -235,6 +235,42 @@ def test_division_by_zero_in_an_if_is_refused():
     assert refusal("#if 1 / 0\n#endif\n").line == 1
 
 
+LARGEST = 2 ** 63 - 1
+
+
+@pytest.mark.parametrize('expression', [
+    f'{LARGEST} > 0',
+    f'0x{LARGEST:x} == {LARGEST}',
+    f'-{LARGEST} - 1 < 0',
+    f'(-{LARGEST} - 1) % -1 == 0',
+    '(1 << 62) > 0',
+    '(1 << 64) == 0',
+])
+def test_if_maths_reach_the_ends_of_64_bits(expression):
+    assert text_of(f"#if {expression}\nyes\n#endif\n") == "yes"
+
+
+@pytest.mark.parametrize('expression', [
+    f'{LARGEST + 1} > 0',
+    f'0x{LARGEST + 1:x} > 0',
+    '9' * 5000,
+    f'{LARGEST} + 1 > 0',
+    f'-{LARGEST} - 2 < 0',
+    f'{LARGEST} * 2 > 0',
+    '1 << 63',
+    f'(-{LARGEST} - 1) / -1',
+    f'-(-{LARGEST} - 1)',
+    f'0 && {LARGEST} + 1',
+])
+@pytest.mark.parametrize('directive', ['#if', '#if 0\n#elif'])
+def test_if_maths_past_64_bits_are_refused_naming_the_line(
+        directive, expression):
+    source = f"int x;\n{directive} {expression}\n#endif\n"
+    error = refusal(source)
+    assert error.line == source[:source.index(expression)].count('\n') + 1
+    assert '64 bits' in error.message
+
+
 def test_elif_takes_the_first_true_group():
     source = ("#define N 2\n#if N == 1\none\n#elif N == 2\ntwo\n#elif N == 2\n"
               "two again\n#else\nmore\n#endif\n")

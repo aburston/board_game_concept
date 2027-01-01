@@ -519,7 +519,8 @@ int main(void) {
   with a different body is refused; **`#undef NAME`** ends a definition
   first. There is no `#` stringising, because there are no strings to make.
 - **`#if`** takes an integer constant expression, with `defined(NAME)`; a
-  name that is no macro is 0 in it, as in C. **`#ifdef`**, **`#ifndef`**,
+  name that is no macro is 0 in it, as in C. Its numbers are signed 64-bit
+  integers, and one that does not fit is refused. **`#ifdef`**, **`#ifndef`**,
   **`#elif`**, **`#else`** and **`#endif`** keep or drop the lines between
   them. An `#if` without its `#endif` is refused naming the line it opened
   on; a stray `#else` or `#endif` naming its own.

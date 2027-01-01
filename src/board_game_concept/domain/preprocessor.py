@@ -290,6 +290,12 @@ def render(tokens):
 
 # ---------------------------------------------------------- the #if maths
 
+# the numbers `#if` works with: signed 64-bit integers, as in C. A number
+# written in an expression, or worked out in one, has to be among them
+IF_MIN = -(1 << 63)
+IF_MAX = (1 << 63) - 1
+
+
 class _Evaluator:
     """An integer constant expression, as `#if` takes one."""
 
@@ -310,6 +316,13 @@ class _Evaluator:
         if self.peek() != text:
             raise ProgramError(self.line, f"#if: expected {text}")
         self.at += 1
+
+    def held(self, value):
+        """The value, or a refusal if it is out of range."""
+        if not IF_MIN <= value <= IF_MAX:
+            raise ProgramError(
+                self.line, "#if: a number here does not fit in 64 bits")
+        return value
 
     def evaluate(self):
         if not self.tokens:
@@ -341,7 +354,7 @@ class _Evaluator:
         while self.peek() in self.LEVELS[level]:
             op = self.take().text
             right = self.binary(level + 1)
-            value = self.apply(op, value, right)
+            value = self.held(self.apply(op, value, right))
         return value
 
     def apply(self, op, a, b):
@@ -388,7 +401,7 @@ class _Evaluator:
         text = self.peek()
         if text == '-':
             self.take()
-            return -self.unary()
+            return self.held(-self.unary())
         if text == '+':
             self.take()
             return self.unary()
@@ -409,7 +422,11 @@ class _Evaluator:
             self.expect(')')
             return value
         if tok.kind == 'number':
-            return number_value(tok.text, self.line)
+            if tok.text.isdecimal() and len(tok.text.lstrip('0')) > 19:
+                # past the range by its length alone, and perhaps longer
+                # than Python will turn into a number
+                return self.held(IF_MAX + 1)
+            return self.held(number_value(tok.text, self.line))
         if tok.kind == 'char':
             return char_value(tok.text, self.line)
         if tok.kind == 'name':
