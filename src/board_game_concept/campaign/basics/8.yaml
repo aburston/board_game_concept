@@ -12,7 +12,7 @@ lesson: >-
   unit ahead, keep something before your flag, let a Scout go first, or trade
   two units for a Lance. One good change can be enough.
 budget: 320
-targets: {points: 312, turns: 15, ticks: 10500}
+targets: {points: 312, turns: 33, ticks: 22800}
 new: {type: Heavy, rules: hunter}
 opponent: flag_hunt
 opens_with:
@@ -40,7 +40,7 @@ reference:
     - [Pawn, pawn2, 1, 1]
     - [Line, line1, 2, 1]
     - [Heavy, heavy1, 3, 1]
-    - [Heavy, heavy2, 3, 3]
+    - [Heavy, heavy2, 5, 2]
     - [Line, line2, 5, 1]
     - [Pawn, pawn3, 6, 1]
     - [Pawn, pawn4, 7, 1]

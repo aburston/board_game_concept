@@ -162,7 +162,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     // back, far off, and dragged across
     await forget(page);
     await step('ArrowLeft', 4);
-    await step('End', 73);
+    await step('End', 78);
     await step('Home', 0);
     await page.locator('.scrubber').evaluate(async (node) => {
       for (let turn = 1; turn < 9; turn += 1) {
@@ -272,7 +272,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     await forget(page);
     // the other half takes no press: it is refused from the keyboard
     await page.locator('.field').focus();
-    for (let up = 0; up < 5; up += 1) await key('ArrowUp');
+    for (let up = 0; up < 8; up += 1) await key('ArrowUp');
     await key('Enter');
     await sounds('the other half', 'refused');
     // by dragging
@@ -300,7 +300,7 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     await page.goto(`${base}/#/setup/open/${seat}`);
     const square = (x, y) => page.locator(
       `.board .square[data-x="${x}"][data-y="${y}"]`);
-    await square(1, 7).waitFor();
+    await square(1, 15).waitFor();
     const sounds = async (what, wanted) => {
       await until(async () => (await names(page)).length
         >= wanted.split(',').length, `${what} being heard`);
@@ -314,12 +314,12 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     await commit.click({ force: true });
     await page.waitForTimeout(150);
     check(!(await names(page)).length, 'a button that is off is heard');
-    await square(1, 7).click();
+    await square(1, 15).click();
     await sounds('a unit deployed', 'drop');
     const unit = page.locator('.board .unit').first();
-    await square(6, 7).scrollIntoViewIfNeeded();
+    await square(6, 15).scrollIntoViewIfNeeded();
     const from = await until(() => unit.boundingBox(), 'a unit to drag');
-    const to = await until(() => square(6, 7).boundingBox(), 'a square');
+    const to = await until(() => square(6, 15).boundingBox(), 'a square');
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2,

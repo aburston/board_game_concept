@@ -12,7 +12,7 @@ lesson: >-
   told. An order is heard on the turn after it is given, and it stands until
   another comes.
 budget: 150
-targets: {points: 114, turns: 11, ticks: 4500}
+targets: {points: 114, turns: 21, ticks: 10600}
 types: 2
 opponent:
   name: The Gate

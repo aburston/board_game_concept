@@ -13,7 +13,7 @@ lesson: >-
   and watch. The one with the flag matters most: destroy theirs and you win,
   lose yours and you lose. Your Pawn's cards are beside the board. It does
   the first one it can, every turn.
-targets: {turns: 7, ticks: 550}
+targets: {turns: 12, ticks: 1000}
 explains: first attack
 new: {type: Pawn, rules: vanguard}
 opponent:

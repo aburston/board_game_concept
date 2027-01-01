@@ -55,29 +55,29 @@ walk(async (page, args) => {
   await until(() => count('.unit.mine'), 'the board drawn');
   check(await count('.unit.theirs') === 0, 'an enemy is drawn');
   check(await count('.flag.theirs') === 1, 'their flag is not drawn');
-  check(await count('.square.unknown') === 32
-    && await count('.unknown-mark') === 31, 'their half is not unknown');
+  check(await count('.square.unknown') === 128
+    && await count('.unknown-mark') === 127, 'their half is not unknown');
   await look('preparing');
   const works = hand(page, keys, finger);
-  await works.square(2, 0);
+  await works.square(6, 0);
   const refused = () => page.locator('#say, .say, #told, [role="status"]')
     .allInnerTexts();
   await until(async () => (await refused()).some(
     (words) => /nothing is known there/.test(words)), 'being told of the unknown');
   // that is a flag, and nothing more
-  await works.square(3, 0);
+  await works.square(7, 0);
   await until(async () => (await refused()).some(
     (words) => /What carries it is not known/.test(words)), 'the flag told of');
-  await works.square(3, 7);
+  await works.square(7, 15);
   if (keys) {
     // what is said of a square, to somebody who is read the page
-    for (let gone = 0; gone < 7; gone += 1) await page.keyboard.press('ArrowUp');
-    await until(async () => /^\(3, 0\): the opponent's flag, unknown, the opponent's half$/.test(
+    for (let gone = 0; gone < 15; gone += 1) await page.keyboard.press('ArrowUp');
+    await until(async () => /^\(7, 0\): the opponent's flag, unknown, the opponent's half$/.test(
       await page.locator('#told').textContent()), 'the unknown said');
-    for (let gone = 0; gone < 7; gone += 1) await page.keyboard.press('ArrowDown');
+    for (let gone = 0; gone < 15; gone += 1) await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
   } else {
-    await works.square(3, 7);
+    await works.square(7, 15);
     if (!finger) {
       const middle = async (x, y) => {
         // a board drawn again while it is measured is measured again
@@ -86,11 +86,11 @@ walk(async (page, args) => {
                                 'the square');
         return [box.x + box.width / 2, box.y + box.height / 2];
       };
-      await page.mouse.move(...await middle(3, 7));
+      await page.mouse.move(...await middle(7, 15));
       await page.mouse.down();
-      await page.mouse.move(...await middle(3, 1), { steps: 5 });
+      await page.mouse.move(...await middle(7, 1), { steps: 5 });
       await page.mouse.up();
-      check(await board.locator('.unit.mine[data-x="3"][data-y="7"]').count(),
+      check(await board.locator('.unit.mine[data-x="7"][data-y="15"]').count(),
             'a unit was dropped on the unknown');
     }
   }
@@ -193,12 +193,21 @@ walk(async (page, args) => {
     `/campaign/steps/${other}/fights/latest`)).fight.turns;
   let marked = 0;
   let seen = null;
+  let remembered = null;
   for (const turn of long.filter((each) => each > 0)) {
     const view = (await kept(page,
       `/campaign/steps/${other}/fights/latest/turns/${turn}`)).turn;
     marked += view.map.enemies.length;
-    if (!seen && view.map.enemies.length
-        && view.units.some((unit) => unit.player === 1)) seen = turn;
+    // one in sight, and another remembered where nobody stands now
+    const memory = view.map.enemies.find(([x, y]) => !view.units.some(
+      (unit) => unit.x === x && unit.y === y) && !view.events.some(
+      ({ fighting, detail }) => fighting && detail.x === x
+        && detail.y === y));
+    if (!seen && memory
+        && view.units.some((unit) => unit.player === 1)) {
+      seen = turn;
+      remembered = memory;
+    }
   }
   check(marked && seen, 'nothing was ever remembered');
   await page.keyboard.press('Home');
@@ -217,7 +226,7 @@ walk(async (page, args) => {
   if (keys) {
     // the arrows go through the turns here
     await tabTo(page, control('board'), 'the board');
-    for (const [key, times] of [['a', 8], ['w', 8], ['d', x], ['s', y]]) {
+    for (const [key, times] of [['a', 16], ['w', 16], ['d', x], ['s', y]]) {
       for (let gone = 0; gone < times; gone += 1) await page.keyboard.press(key);
     }
     await page.keyboard.press('Enter');
@@ -242,15 +251,14 @@ walk(async (page, args) => {
   await until(async () => new RegExp(`\\b${met[0].seen[0].turn}\\b`)
     .test(await shown()), 'the turn it was met on');
   // and so does a mark on the board, whoever it was
-  const [mx, my] = await (async () => {
+  const [mx, my] = remembered;
+  await (async () => {
     await page.keyboard.press('Home');
     for (let turn = 1; turn < seen; turn += 1) {
       await page.keyboard.press('ArrowRight');
     }
     await until(async () => new RegExp(`\\b${seen}\\b`).test(await shown()),
                 `turn ${seen} again`);
-    return (await kept(page, `/campaign/steps/${other}/fights/latest/turns/${
-      seen}`)).turn.map.enemies[0];
   })();
   if (!keys) {
     await works.square(mx, my);

@@ -36,10 +36,10 @@ reference:
       rules:
         - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
         - {when: {id: turn, value: 26}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: turn, value: 16}, do: {id: order, squad: Lance, value: goto, place: [1, 8]}}
+        - {when: {id: turn, value: 16}, do: {id: order, squad: Lance, value: goto, place: [1, 16]}}
         - {when: {id: turn, value: 26}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: turn, value: 16}, do: {id: order, squad: Spear, value: goto, place: [8, 8]}}
-        - {when: {id: always}, do: {id: order, squad: everyone, value: line, place: 2}}
+        - {when: {id: turn, value: 16}, do: {id: order, squad: Spear, value: goto, place: [15, 16]}}
+        - {when: {id: always}, do: {id: order, squad: everyone, value: line, place: 5}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'
@@ -65,12 +65,12 @@ reference:
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 0, 1]
-    - [Lance, lance2, 1, 2]
-    - [Lance, lance3, 2, 2]
-    - [Lance, lance4, 3, 1]
-    - [Spear, spear1, 4, 1]
-    - [Spear, spear2, 5, 2]
-    - [Spear, spear3, 6, 1]
-    - [Spear, spear4, 7, 2]
+    - [Lance, lance1, 5, 2]
+    - [Lance, lance2, 5, 3]
+    - [Lance, lance3, 5, 1]
+    - [Lance, lance4, 2, 3]
+    - [Spear, spear1, 4, 2]
+    - [Spear, spear2, 7, 2]
+    - [Spear, spear3, 0, 3]
+    - [Spear, spear4, 2, 1]
   flag: post1

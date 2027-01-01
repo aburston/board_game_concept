@@ -57,7 +57,7 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   await shown(2);
 
   // --- why the unit did what it did
-  check((await said(page.locator('.type-name'))).startsWith('Runner 1 at (3, 6)'),
+  check((await said(page.locator('.type-name'))).startsWith('Runner 1 at (7, 14)'),
         `the unit reads "${await said(page.locator('.type-name'))}"`);
   check((await does()).join() === '▶ did this',
         `its card says ${JSON.stringify(await does())}`);
@@ -77,11 +77,11 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   await press('close');
 
   // --- an enemy: what can be seen of it
-  await square(3, 0);
+  await square(7, 0);
   const shop = page.locator('.shop');
   await shop.locator('.not-shown').waitFor();
   const enemy = await said(shop);
-  check(enemy.includes('Post 1') && enemy.includes('at (3, 0)')
+  check(enemy.includes('Post 1') && enemy.includes('at (7, 0)')
     && await shop.locator('.statistic').count() === 3
     && await shop.locator('.rule-card, .trace-detail').count() === 0,
         `the enemy reads "${enemy}"`);
@@ -153,7 +153,7 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   await shown(1);
   await page.keyboard.press('ArrowRight');
   await shown(2);
-  await square(3, 7);
+  await square(7, 15);
   await page.locator('.type-name', { hasText: 'Mite 1' }).waitFor();
   check((await does()).join() === '↷ tried,✖ stopped here',
         `a halt reads ${JSON.stringify(await does())}`);

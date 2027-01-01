@@ -12,7 +12,7 @@ lesson: >-
   of their own above their orders: when an enemy is known within 2 squares,
   go to the nearest enemy.
 budget: 260
-targets: {points: 186, turns: 12, ticks: 9000}
+targets: {points: 186, turns: 22, ticks: 20100}
 types: 4
 opponent:
   name: The Raid

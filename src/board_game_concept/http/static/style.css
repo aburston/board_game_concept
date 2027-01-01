@@ -231,7 +231,25 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
   max-width: 100%;
   max-height: calc(100vh - 12rem);
 }
+/* two fingers zoom in on the board, and not on the page */
+.board.pinching { touch-action: pan-x pan-y; }
 .board .square { fill: var(--card); stroke: var(--line); stroke-width: 1; }
+/* the square a finger is on, which the finger covers most of */
+.board .under-finger { fill: none; stroke: var(--focus); stroke-width: 4; pointer-events: none; }
+/* where the page has nothing to scroll, a finger that slides over a board
+   being set up is choosing a square */
+@media (min-width: 360px) and (min-height: 640px), (min-width: 900px) and (min-height: 480px) {
+  .board.choosing { touch-action: none; }
+}
+.board.zoomed, .board.aiming { touch-action: none; }
+.board.zoomed { cursor: grab; }
+.board.aiming, .board.aiming * { cursor: zoom-in !important; }
+.board .aim { fill: var(--accent); fill-opacity: 0.14; stroke: var(--focus); stroke-width: 6; pointer-events: none; }
+.small-map { width: 2.75rem; height: 2.75rem; flex: none; border: 1px solid var(--edge); cursor: pointer; touch-action: manipulation; }
+.small-map .ground { fill: var(--card); }
+.small-map .mine { fill: var(--mine); }
+.small-map .theirs { fill: var(--theirs); }
+.small-map .part-shown { fill: none; stroke: var(--focus); stroke-width: 0.9; }
 .board .square.reachable { fill: var(--accent-soft); }
 /* a square this seat may not deploy in, while it is placing units: greyed and
    not clickable, so the limit guides the hand instead of refusing it after */
@@ -248,6 +266,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
    script puts it below or above the unit's square and its tail at the
    square's middle; it is hidden until it has been put there */
 .board-stage { position: relative; }
+.zoomed-out { margin: 0.4rem 0 0; }
 .speech-bubble {
   position: absolute;
   z-index: 5;
@@ -381,7 +400,7 @@ kbd {
 
 /* --- small screens and fingers -------------------------------------------
    Measured on a 375px phone and on a 280px folded one, against a 10x10
-   board, which is the largest the rules allow. */
+   board, when that was the largest the rules allowed. It is 16x16 now. */
 
 /* Wide content scrolls inside its card rather than pushing the page sideways.
    The orders table is five columns and does not fit a narrow phone; a page
@@ -538,7 +557,7 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 }
 .replay-controls .known-row { margin: 0.3rem 0; }
 
-/* what an army knew: a square it has never stood on or fought on is drawn
+/* what an army knew: a square it has never stood on, fought on or seen is drawn
    hatched and marked `?`, and an enemy it remembers is a glyph with the turn
    it was met - a memory, not a sighting, so it is not drawn as a unit */
 .board.known .square.unknown { fill: var(--line); opacity: 0.55; }
@@ -755,6 +774,12 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 .level-bar button { min-height: 0; white-space: nowrap; }
 .level-bar .fight { font-size: 1.15rem; padding: 0.5rem 1.6rem; }
 .level-bar .scrubber { flex: 1; min-width: 4rem; padding: 0; accent-color: var(--accent); }
+/* beside an editor, which leaves the least for a study's line */
+.level.in-code .level-bar .scrubber { min-width: 2.5rem; }
+.level.in-code:has(.small-map) .level-bar .line .muted { display: none; }
+.level.in-code .small-map { width: 2rem; height: 2rem; }
+.level.in-code .level-bar.studying .zoom { padding-inline: 0.2rem; }
+.level.in-code:has(.small-map) .level-bar .line, .level.in-code:has(.small-map) .board-tools { gap: 0.25rem; }
 .level-bar .turn-now { white-space: nowrap; font-size: 1.05rem; }
 button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 button[aria-disabled="true"] { opacity: 0.45; }
@@ -948,11 +973,12 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .place-numbers { display: grid; gap: 0.5rem; }
 .place-numbers .value-row { max-width: 8.5rem; }
 .place-choice .place-name { flex: 1 0 100%; }
-.place-board { --squares: 8; display: grid; grid-template-columns: repeat(var(--squares), 1.5rem); grid-auto-rows: 1.5rem; border: 1px solid var(--edge); }
+/* as large whatever the number of squares, so that the card fits with it */
+.place-board { --squares: 16; --side: 16rem; display: grid; grid-template-columns: repeat(var(--squares), calc(var(--side) / var(--squares))); grid-auto-rows: calc(var(--side) / var(--squares)); border: 1px solid var(--edge); }
 .place-square { display: grid; place-items: center; border: 1px solid var(--line); background: var(--page); cursor: pointer; }
 .place-square:hover { background: var(--accent-soft); }
 .place-square.on { background: var(--accent); }
-.place-square b { width: 0.6rem; height: 0.6rem; }
+.place-square b { width: 0.5rem; height: 0.5rem; }
 .place-square .own { background: var(--mine); }
 .place-square .theirs { border: 2px solid var(--theirs); }
 .place-square.on b { outline: 2px solid var(--page); }
@@ -1048,7 +1074,8 @@ button[aria-disabled="true"] { opacity: 0.45; }
   .rule-card:has(.card-squad) .sprite-picture { width: 24px; height: 16px; }
   .rule-card:has(.card-squad) { gap: 0.15rem; padding-inline: 0.2rem; }
   .rule-card:has(.card-squad) .card-half { gap: 0.15rem; padding-inline: 0.1rem; }
-  .place-board { grid-template-columns: repeat(var(--squares), 1.35rem); grid-auto-rows: 1.35rem; }
+  .place-board { --side: 10.8rem; }
+  .place-square b { width: 0.35rem; height: 0.35rem; }
   .rule-card:has(.card-squad) .rule-value:not(.word) { white-space: nowrap; }
   .tabs { gap: 4px; }
   .tabs .tab { flex: 0 0 min(3.4rem, (100% - 28px) / 8); padding: 0.3rem 0.15rem; display: grid; place-items: center; }

@@ -13,7 +13,7 @@ lesson: >-
   it. From here on you may also take units back and place others, as many as
   your points allow.
 budget: 160
-targets: {points: 140, turns: 14, ticks: 5200}
+targets: {points: 140, turns: 25, ticks: 9000}
 new: {type: Wall, rules: null}
 opponent:
   name: The March
@@ -35,19 +35,19 @@ opens_with:
     - [Keep, keep1, 5, 1]
     - [Pawn, pawn1, 7, 1]
     - [Wall, wall2, 1, 0]
-    - [Line, line1, 2, 0]
-    - [Line, line2, 4, 0]
+    - [Line, line1, 0, 0]
+    - [Line, line2, 6, 1]
     - [Runner, runner1, 5, 0]
     - [Pawn, pawn2, 6, 0]
   flag: keep1
 reference:
   units:
-    - [Wall, wall1, 5, 2]
+    - [Wall, wall1, 5, 3]
     - [Keep, keep1, 5, 1]
     - [Pawn, pawn1, 7, 1]
     - [Wall, wall2, 1, 0]
-    - [Line, line1, 2, 0]
-    - [Line, line2, 4, 0]
+    - [Line, line1, 0, 0]
+    - [Line, line2, 6, 1]
     - [Runner, runner1, 5, 0]
     - [Pawn, pawn2, 6, 0]
   flag: keep1

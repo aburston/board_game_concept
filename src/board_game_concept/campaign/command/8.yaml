@@ -13,7 +13,7 @@ lesson: >-
   will come. Give your soldiers a card above their orders: when I have heard
   no order for 4 turns, step towards the enemy flag.
 budget: 290
-targets: {points: 234, turns: 14, ticks: 16500}
+targets: {points: 234, turns: 22, ticks: 41200}
 types: 5
 opponent:
   name: The Hunters
@@ -43,9 +43,9 @@ reference:
       compute: 11
       rules:
         - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 8]}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [5, 16]}}
         - {when: {id: formed_up, squad: Spear}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [8, 8]}}
+        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [12, 16]}}
         - {when: {id: always}, do: {id: hold}}
     - name: Bastion
       symbol: B

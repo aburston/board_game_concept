@@ -10,7 +10,7 @@ lesson: >-
   it, out in front, and falls to two blows. The Keep has the most health of
   your units and stays where it is put. Press a unit to give it the flag, and
   leave something between it and the Runners.
-targets: {turns: 10, ticks: 3400}
+targets: {turns: 19, ticks: 5500}
 new: {type: Keep, rules: warden}
 opponent:
   name: Two Raiders
@@ -20,8 +20,8 @@ opponent:
     - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
     - {name: Keep, symbol: K, attack: 1, health: 4, energy: 5, compute: 8, program: programs/warden.c}
   units:
-    - [Runner, runner1, 2, 1]
-    - [Runner, runner2, 5, 1]
+    - [Runner, runner1, 3, 1]
+    - [Runner, runner2, 4, 1]
     - [Keep, keep1, 3, 0]
   flag: keep1
 opens_with:

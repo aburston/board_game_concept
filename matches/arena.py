@@ -20,7 +20,7 @@ nothing can act on what it shows.
 
 **The harness states nothing the game already decides.** It names no board
 size and no budget, so a game plays on what a new two-player game is given:
-the 8 x 8 board (R2.1), 320 points a seat (R2.3.1), the halves the game
+the 16 x 16 board (R2.1), 320 points a seat (R2.3.1), the halves the game
 publishes (R2.6a), and the stock army each seat opens with, flag on `keep1`
 (R2.13). Where a doctrine may deploy, what it may afford, whether a program
 will run and whether its setup carries a flag are the game's to refuse, and
@@ -45,6 +45,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'src'))
 from board_game_concept import campaign  # noqa: E402
+from board_game_concept.domain import army  # noqa: E402
 from board_game_concept.service import registry  # noqa: E402
 LOGS = ROOT / 'matches' / 'logs'
 PACKAGE = 'board_game_concept.cli'
@@ -99,6 +100,12 @@ def depth_row(view, depth):
     return rows[0] + depth if rows[0] == 0 else rows[-1] - depth
 
 
+def first_column(view):
+    """The board's column a doctrine's column 0 stands in: an army is written
+    in eight columns and stands in the middle of the board."""
+    return army.first_column(view['placement']['size_x'])
+
+
 def mine(view):
     """The seat's units that stand on the board."""
     return [unit for unit in view['units']
@@ -148,7 +155,8 @@ class Doctrine:
                 commands.append(f"set program {design['name']} "
                                 f"{self.program_path(design['program'])}")
         for type_name, unit_name, x, depth in self.units:
-            commands.append(f'add unit {type_name} {unit_name} {x} '
+            commands.append(f'add unit {type_name} {unit_name} '
+                            f'{first_column(view) + int(x)} '
                             f'{depth_row(view, depth)}')
         if self.flag:
             commands.append(f'set flag {self.flag}')

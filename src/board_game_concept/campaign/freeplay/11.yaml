@@ -35,7 +35,7 @@ reference:
       rules:
         - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
         - {when: {id: turn, value: 14}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 3}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 5}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'

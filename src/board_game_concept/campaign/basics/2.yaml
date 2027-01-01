@@ -11,7 +11,7 @@ lesson: >-
   own column. Your Runner opens right in front of it, carrying your flag.
   Press the Runner and then another square to move it. From most columns it
   walks at their flag and never meets the Pike.
-targets: {turns: 10, ticks: 1700}
+targets: {turns: 19, ticks: 3500}
 new: {type: Runner, rules: hunter}
 opponent:
   name: The Pike

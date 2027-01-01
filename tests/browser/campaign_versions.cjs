@@ -56,7 +56,7 @@ walk(async (page, { base, username, password }) => {
   check(await figure('health') === was + 3 && await notice.count() === 0,
         'the screen waits for the server to show a change');
   // a unit placed before the server has answered is of the version too
-  await square(0, 7);
+  await square(4, 15);
   await notice.waitFor();
   check(await focused(page) !== 'version/everywhere',
         'the notice took the keyboard');
@@ -81,7 +81,7 @@ walk(async (page, { base, username, password }) => {
   // --- nothing waits for an answer to it
   await press('energy/raise');
   const placed = (await formation(page, 4)).units.length;
-  await square(7, 7);
+  await square(11, 15);
   await until(async () => (await formation(page, 4)).units.length
     === placed + 1, 'a unit placed beside the notice');
   check((await names()).length === 2, 'editing on made another version');
@@ -152,9 +152,9 @@ walk(async (page, { base, username, password }) => {
   check((await tabs()).join() === 'Runner,Runner-II',
         `with one brought in it offers ${await tabs()}`);
   const taken = (await formation(page, 4)).units;
-  const free = [1, 2, 5, 6].find((x) => !taken.some(
-    (unit) => unit.x === x && unit.y === 7));
-  await square(free, 7);
+  const free = [5, 6, 9, 10].find((x) => !taken.some(
+    (unit) => unit.x === x && unit.y === 15));
+  await square(free, 15);
   await until(async () => await stands(4) === 'Runner,Runner-II',
               'the one brought in placed beside the other');
 

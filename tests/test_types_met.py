@@ -15,13 +15,14 @@ from board_game_concept.domain import Player, UnitType, army
 from game_harness import GameHarness
 
 
-def a_meeting(tmp_path, mine=(2, 4, 3), theirs=(1, 6, 3)):
-    """Two units a square apart, each too spent to finish the other."""
+def a_meeting(tmp_path, mine=(2, 4, 3), theirs=(1, 6, 3), row=1):
+    """Two units a square apart, each too spent to finish the other. With
+    `row` 0 the first stands a row further back, out of sight."""
     harness = GameHarness(tmp_path)
     # four rows: player 1 owns rows 0 and 1 and player 2 rows 2 and 3, so the
     # two meet across the line the halves meet on rather than side by side
     harness.create(5, 4, [1, 2], budget=Player.MAX_BUDGET)
-    harness.deploy(1, [('X', 'X', *mine)], [('X', 'x1', 1, 1)])
+    harness.deploy(1, [('X', 'X', *mine)], [('X', 'x1', 1, row)])
     harness.deploy(2, [('O', 'O', *theirs)], [('O', 'o1', 1, 2)])
     harness.resolve()
     return harness
@@ -48,7 +49,7 @@ def types_in_contact(harness, number):
 
 
 def test_nothing_is_known_before_contact(tmp_path):
-    harness = a_meeting(tmp_path)
+    harness = a_meeting(tmp_path, row=0)
     assert met(harness, 1) == []
     assert met(harness, 2) == []
 
@@ -76,11 +77,11 @@ def test_it_is_kept_as_designed_rather_than_as_met(tmp_path):
 
 def test_it_outlives_the_contact(tmp_path):
     """The types in contact go; what has been met stays."""
-    harness = a_meeting(tmp_path)
-    harness.turn({1: [('x1', UnitType.SOUTH)], 2: []})
-    assert types_in_contact(harness, 1) == ['O', 'X']
+    harness = a_meeting(tmp_path, mine=(1, 1, 50))
+    assert types_in_contact(harness, 1) == ['O', 'X'], 'side by side'
 
-    harness.turn({1: [], 2: []})
+    # a step back, and it is out of sight
+    harness.turn({1: [('x1', UnitType.NORTH)], 2: []})
 
     assert types_in_contact(harness, 1) == ['X'], 'contact was not lost'
     assert [entry['name'] for entry in met(harness, 1)] == ['O']

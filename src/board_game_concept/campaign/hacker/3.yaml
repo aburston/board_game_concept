@@ -10,7 +10,7 @@ lesson: >-
   and a y. Take one from the other and you have how far to go; abs() drops the
   sign and sign() keeps nothing else. map(x, y).kind is FRIEND where one of yours
   stands: look before you step, or the two fight each other.
-targets: {ticks: 1300}
+targets: {ticks: 2100}
 solution:
   types:
     - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 0}

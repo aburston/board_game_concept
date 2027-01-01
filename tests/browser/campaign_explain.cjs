@@ -170,7 +170,7 @@ walk(async (page, { base, username, password, part, squares, how }) => {
     await at(1);
     await page.waitForTimeout(900);
     const { fight } = await kept(page, `/campaign/steps/${KEY}/fights/latest`);
-    check(await page.evaluate(() => window.shown.length) === 5,
+    check(await page.evaluate(() => window.shown.length) === 9,
           'the fight did not wait');
     for (let number = 1; number < 5; number += 1) {
       await at(number);
@@ -187,11 +187,11 @@ walk(async (page, { base, username, password, part, squares, how }) => {
       === [...fight.turns.filter((turn) => turn > 0).slice(0, -1),
         'over'].join(),
           `the turns shown were ${shown.map(([turn]) => turn)}`);
-    const gaps = shown.slice(1, 5).map(([, when], index) => when
+    const gaps = shown.slice(1, 9).map(([, when], index) => when
       - shown[index][1]);
     check(gaps.every((gap) => gap > 400 && gap < 900),
           `the turns before it came after ${gaps.map(Math.round)}`);
-    const next = shown[5][1] - pressed;
+    const next = shown[9][1] - pressed;
     check(next < 1300, `the turn after it came ${Math.round(next)} ms late`);
   }
 
@@ -220,7 +220,7 @@ walk(async (page, { base, username, password, part, squares, how }) => {
     check(await bubble.count() === 0, 'a bubble is left after a skip');
     // skipped in the beat before it comes
     await press('again');
-    await page.locator('.turn-now', { hasText: 'Turn 5' }).waitFor();
+    await page.locator('.turn-now', { hasText: 'Turn 9' }).waitFor();
     await press('skip');
     await page.locator('.result').waitFor();
     await page.waitForTimeout(800);
@@ -237,8 +237,8 @@ walk(async (page, { base, username, password, part, squares, how }) => {
     // a fight studied is not explained, though it is the same turn
     await press('study');
     await page.locator('.scrubber').waitFor();
-    for (let turn = 1; turn < 5; turn += 1) await press('study/next');
-    await page.locator('.turn-now', { hasText: 'Turn 5' }).waitFor();
+    for (let turn = 1; turn < 9; turn += 1) await press('study/next');
+    await page.locator('.turn-now', { hasText: 'Turn 9' }).waitFor();
     await page.waitForTimeout(800);
     check(await bubble.count() === 0, 'a studied fight is explained');
     // nor is the next level

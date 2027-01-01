@@ -16,7 +16,7 @@ lesson: >-
   form a line on a row first, and put a card above that one: when it is turn
   N or later, take their flag. Give the last of them time to reach the line.
 budget: 240
-targets: {points: 184, turns: 18, ticks: 12000}
+targets: {points: 184, turns: 28, ticks: 21700}
 types: 3
 opponent:
   name: The Wall

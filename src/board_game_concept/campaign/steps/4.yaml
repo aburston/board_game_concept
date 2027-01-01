@@ -15,7 +15,7 @@ lesson: >-
   others: when I carry the flag, sleep as long as I may - it wakes when it
   is struck, and strikes back.
 budget: 110
-targets: {points: 100, turns: 12, ticks: 2500}
+targets: {points: 100, turns: 22, ticks: 5200}
 types: 4
 unlocks: [carry_flag, fought, sleep_long, to_my_flag, force_to_my_flag]
 opponent:

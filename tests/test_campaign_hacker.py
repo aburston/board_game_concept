@@ -56,7 +56,7 @@ def test_there_are_eight_in_order():
         f'hacker-{number}' for number in range(1, 9)]
 
 
-@pytest.mark.parametrize('targets', [None, {}, {'ticks': 0}, {'ticks': 350}])
+@pytest.mark.parametrize('targets', [None, {}, {'ticks': 0}, {'ticks': 650}])
 def test_a_level_with_no_target_or_too_easy_a_one_is_refused(targets):
     data = dict(content.read_hacker(1), targets=targets)
     with pytest.raises(ValueError, match='level 1 of Hacker needs a target'):
@@ -230,10 +230,10 @@ def test_removing_a_type_takes_its_units(campaign):
     formation = campaign.formation(FIRST)
     assert (formation['units'], formation['flag']) == ([], None)
     with pytest.raises(GameError, match='no type called Runner'):
-        campaign.place(FIRST, 'Runner', 0, 7)
+        campaign.place(FIRST, 'Runner', 4, 15)
     # and a level can be begun again from none
     campaign.add_own_type(FIRST, dict(DESIGN, name='Runner', symbol='r'))
-    campaign.place(FIRST, 'Runner', 0, 7)
+    campaign.place(FIRST, 'Runner', 4, 15)
 
 
 def test_the_army_and_a_levels_types_are_apart(campaign):

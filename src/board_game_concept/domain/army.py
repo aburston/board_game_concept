@@ -18,8 +18,10 @@ assertions a mistake at the prompt is.
 The array is described by **depth from a player's own edge** rather than by
 row. Depth 0 is the row at the player's edge and depth 1 the row in front of
 it, so one table describes both players and neither the board's size nor which
-half a seat holds has to appear in it. Columns are not mirrored, as in chess:
-the two arrays are reflections and each player faces their own layout.
+half a seat holds has to appear in it. Columns are the array's own, from 0 to
+7, and `first_column` stands them in the middle of the board. They are not
+mirrored, as in chess: the two arrays are reflections and each player faces
+their own layout.
 
 Both players hold units of the same names, which the rules allow - a name has
 only to be unique within one player's own units - and which nothing above this
@@ -41,8 +43,8 @@ from .unit import UnitType
 # the board a created game is given. The administrator can resize it, and
 # resize it again, until setup is committed - this is where a board starts,
 # not where it has to stay
-DEFAULT_SIZE_X = 8
-DEFAULT_SIZE_Y = 8
+DEFAULT_SIZE_X = 16
+DEFAULT_SIZE_Y = 16
 
 
 # the eight types every registered player is given, as (name, symbol, attack,
@@ -426,6 +428,16 @@ def _columns():
     return max(x for _depth, x, _type, _name in ARRAY) + 1
 
 
+def first_column(size_x):
+    """The column of the board an army's own column 0 stands in.
+
+    An army is written in eight columns, the default array and every army the
+    campaign ships alike, and stands in the middle of the board. Where an odd
+    column is left over it is on the right.
+    """
+    return max(0, (int(size_x) - _columns()) // 2)
+
+
 def rows_for(player_number, player_numbers, size_y):
     """The rows this player's array stands in, nearest their edge first.
 
@@ -469,5 +481,6 @@ def placements(player_number, player_numbers, size_x, size_y):
     if not fits(player_number, player_numbers, size_x, size_y):
         return []
     rows = rows_for(player_number, player_numbers, size_y)
-    return [(type_name, name, x, rows[depth])
+    first = first_column(size_x)
+    return [(type_name, name, first + x, rows[depth])
             for depth, x, type_name, name in ARRAY]

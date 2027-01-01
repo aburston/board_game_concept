@@ -3,8 +3,9 @@
 ## Purpose
 
 Players do not see the whole board. A player always sees their own units, and
-sees an enemy unit only once their forces have made contact with it. Visibility
-is recomputed every turn, so intelligence gathered by contact is current rather
+sees an enemy unit only while their forces are in contact with it: fighting it,
+or with it in sight on one of the squares around a unit. Visibility is
+recomputed every turn, so intelligence gathered by contact is current rather
 than cumulative.
 
 ## Requirements

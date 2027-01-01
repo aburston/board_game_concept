@@ -9,7 +9,7 @@ lesson: >-
   in d, or -1 when it knows of none. A variable outside main() is a unit's memory
   and is still there next turn. Think about what is worth its ticks: a unit that
   only walks at the flag fights whatever is in its way.
-targets: {ticks: 1800}
+targets: {ticks: 4000}
 solution:
   types:
     - {name: Bastion, symbol: B, attack: 4, health: 10, energy: 10, compute: 1, program: programs/sleep.c}

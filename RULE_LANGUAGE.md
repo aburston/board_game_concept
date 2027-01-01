@@ -249,7 +249,7 @@ headquarters' own among them. A card whose squad has nobody on the board says
 | ![](art/rules/order_goto.svg) | go to column *C*, row *R* | 6 | Go to within a step of that square, and stand there. |
 | ![](art/rules/order_meet.svg) | meet the nearest enemy | 7 | Walk at the nearest enemy your army knows. With none known, there is no way on. |
 
-Rows are counted from your own edge, 1 to 8, and columns from the left. No order
+Rows are counted from your own edge, 1 to 16, and columns from the left. No order
 makes a unit step onto one of its own.
 
 **Hearing.** An order given on one turn is heard on the next, or when the unit

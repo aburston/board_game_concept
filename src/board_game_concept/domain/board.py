@@ -28,6 +28,16 @@ class _Grid:
         self._squares[key] = value
 
 
+# the smallest and the largest a board may be, either way
+MIN_SIZE = 2
+MAX_SIZE = 16
+
+# how far a unit sees, in squares counted diagonals and all: 1 is the eight
+# squares around it. Two units that walk at each other close two squares a
+# turn, so at 1 they can still meet without a sighting first
+SIGHT_RANGE = 1
+
+
 # Board
 #   size_x: board size x
 #   size_y: board size y
@@ -38,14 +48,14 @@ class Board:
         self.size_x = size_x
         assert isinstance(size_x, int), "size_x must be an integer value"
         assert (
-            (size_x >= 2) and (size_x <= 10)
-        ), "size_x must be a value from 2 to 10"
+            MIN_SIZE <= size_x <= MAX_SIZE
+        ), f"size_x must be a value from {MIN_SIZE} to {MAX_SIZE}"
 
         self.size_y = size_y
         assert isinstance(size_y, int), "size_x must be an integer value"
         assert (
-            (size_y >= 2) and (size_y <= 10)
-        ), "size_y must be a value from 2 to 10"
+            MIN_SIZE <= size_y <= MAX_SIZE
+        ), f"size_y must be a value from {MIN_SIZE} to {MAX_SIZE}"
 
         self.board = _Grid(size_x, size_y)
         for x in range(0, size_x):
@@ -142,6 +152,7 @@ class Board:
         unit.state = UnitType.NOP if restoring else UnitType.INITIAL
         unit.direction = UnitType.NONE
         unit.seen_by = []
+        unit.sighted_by = []
         unit.moved_from = None
         # a controller's state of its own: the copy above would share the
         # type's memory and inbox with every other unit of the type
@@ -335,11 +346,12 @@ class Board:
         # reads, so they are cleared after the thinking and not before
         self._think(events, turn)
 
-        # clear the seen_by list and the previous turn's origin square in each
-        # unit on the board
+        # clear who met and who sighted each unit on the board, and the square
+        # it came from on the previous turn
         for unit in self.units:
             if unit.on_board:
                 unit.seen_by = []
+                unit.sighted_by = []
                 unit.moved_from = None
         # who has struck whom, for the whole turn rather than for one square.
         # A unit strikes each other unit once a turn, and a turn holds more
@@ -350,11 +362,13 @@ class Board:
         self._deploy(events)
         pairs, free = self._move(events)
         self._fight(events, pairs, free, struck)
+        self._look()
         # what every army learned this turn, from where its units stand and
-        # what they fought; read by the controllers next turn and never this
+        # what they fought or saw; read by the controllers next turn and never
+        # this
         for number in self._playerNumbers():
             self.maps.setdefault(number, ArmyMap()).observe(
-                self.units, number, turn)
+                self.units, number, turn, self.seenBy(number))
         self._wake(events)
         self._rest(events)
         self._reportFallenFlags(events)
@@ -517,6 +531,35 @@ class Board:
         }
         self.traces.append(trace)
         unit.trace = trace
+
+    def _look(self):
+        """Record which enemies ended the turn in sight of each other.
+
+        Read off where the turn left every unit, so it is the same whatever
+        order they are held in. Kept apart from `seen_by`, which is who was
+        fought: what `CONTACT` answers and what wakes a sleeper is a fight,
+        and seeing is not one.
+        """
+        standing = [unit for unit in self.units
+                    if unit.on_board and not unit.destroyed
+                    and unit.player is not None]
+        for unit in standing:
+            unit.sighted_by = [
+                other for other in standing
+                if other.player.number != unit.player.number
+                and max(abs(other.x - unit.x),
+                        abs(other.y - unit.y)) <= SIGHT_RANGE]
+
+    def seenBy(self, player_number):
+        """Every square this player's units see or stand on, as the board is."""
+        reach = range(-SIGHT_RANGE, SIGHT_RANGE + 1)
+        return {(unit.x + dx, unit.y + dy) for unit in self.units
+                if unit.on_board and not unit.destroyed
+                and unit.player is not None
+                and unit.player.number == player_number
+                for dx in reach for dy in reach
+                if 0 <= unit.x + dx < self.size_x
+                and 0 <= unit.y + dy < self.size_y}
 
     def _wake(self, events):
         """End the sleep of every unit that was in a fight this turn."""

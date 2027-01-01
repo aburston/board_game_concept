@@ -14,7 +14,7 @@ lesson: >-
   gives it, at the full budget. Nothing new is unlocked: every rule you
   have is the answer.
 budget: 320
-targets: {points: 313, turns: 17, ticks: 14000}
+targets: {points: 313, turns: 32, ticks: 18500}
 types: 8
 unlocks: []
 opponent: flag_hunt

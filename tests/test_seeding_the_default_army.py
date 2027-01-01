@@ -138,7 +138,8 @@ def test_the_array_stands_in_the_players_own_half(tmp_path):
     two = {(unit.x, unit.y) for unit in harness.session(2).getBoard().units}
 
     assert all(y in (0, 1) for _x, y in one)
-    assert all(y in (6, 7) for _x, y in two)
+    assert all(y in (14, 15) for _x, y in two)
+    assert {x for x, _y in one} == {x for x, _y in two} == set(range(4, 12))
     assert not (one & two), 'the two armies do not overlap'
 
 

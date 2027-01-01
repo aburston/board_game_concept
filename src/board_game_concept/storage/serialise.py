@@ -14,7 +14,8 @@ def _visible_to(unit, player):
         return True
     # a unit seen by several of the player's units is still one unit, so it
     # is listed once
-    return any(player.number == seen.player.number for seen in unit.seen_by)
+    return any(player.number == seen.player.number
+               for seen in unit.seen_by + unit.sighted_by)
 
 
 def serialise_draft(commands, turn):

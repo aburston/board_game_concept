@@ -265,7 +265,7 @@ def test_a_command_card_starts_with_a_squad_that_is_there(asked):
         {'id': 'order', 'squad': 'Lance', 'value': 'flag'},
         {'id': 'order', 'squad': 'Moth', 'value': 'line', 'place': 7},
         {'id': 'order', 'squad': 'everyone', 'value': 'goto',
-         'place': [4, 4]},
+         'place': [8, 8]},
         {'id': 'formed_up', 'squad': 'Moth'},
         {'id': 'formed_up', 'squad': 'Lance'}]
 

@@ -45,8 +45,8 @@ REBUILT = ('lancers', 'heavies', 'runners', 'bulwark', 'executioner',
 DOCTRINES = STOCK + REBUILT
 
 BUDGET = Player.DEFAULT_BUDGET
-SIZE = 8
-HALF = 4
+SIZE = 16
+HALF = 8
 DESIGNS = {name: (symbol, attack, health, energy, compute)
            for name, symbol, attack, health, energy, compute, _program
            in CATALOGUE}
@@ -170,7 +170,7 @@ class TestTheViewADoctrineIsGiven:
         assert assembled['me'] == 2
         assert assembled['rejected'] == ['a refusal']
         assert assembled['flags'] == view['flags']
-        assert assembled['placement']['rows'] == [4, 5, 6, 7]
+        assert assembled['placement']['rows'] == list(range(8, 16))
 
     def test_a_subject_the_client_did_not_answer_is_an_error(self, arena):
         view = stock_view(1)
@@ -198,7 +198,8 @@ class TestTheViewADoctrineIsGiven:
     def test_depth_is_counted_from_the_seats_own_edge(self, arena):
         north, south = stock_view(1), stock_view(2)
         assert [arena.depth_row(north, d) for d in range(4)] == [0, 1, 2, 3]
-        assert [arena.depth_row(south, d) for d in range(4)] == [7, 6, 5, 4]
+        assert [arena.depth_row(south, d) for d in range(4)] == [15, 14, 13,
+                                                                 12]
 
 
 # ------------------------------------------- the outcome is the record's
@@ -310,12 +311,12 @@ class TestSetup:
 
     def test_deploy_puts_depth_zero_at_the_seat_edge(self, arena):
         south = doctrine(arena, 'lancers').setup(stock_view(2))
-        assert 'add unit Keep keep1 3 7' in south
-        assert 'add unit Lance lance1 0 4' in south
+        assert 'add unit Keep keep1 7 15' in south
+        assert 'add unit Lance lance1 4 12' in south
         assert 'set flag keep1' in south
         north = doctrine(arena, 'lancers').setup(stock_view(1))
-        assert 'add unit Keep keep1 3 0' in north
-        assert 'add unit Lance lance1 0 3' in north
+        assert 'add unit Keep keep1 7 0' in north
+        assert 'add unit Lance lance1 4 3' in north
 
     def test_a_programs_path_is_the_clients_to_read(self, arena):
         """The client reads the file, so it is named absolutely - a session
@@ -379,7 +380,7 @@ class TestTheProgramsRunWithinTheirCaps:
         for player, who in ((1, name), (2, against)):
             session = harness.session(player)
             rows = games_rows(session, player)
-            view = {'me': player, 'placement': {'rows': rows},
+            view = {'me': player, 'placement': {'size_x': SIZE, 'rows': rows},
                     'units': [{'player': player, 'name': u.name, 'x': u.x}
                               for u in session.getBoard().units
                               if u.player is not None
@@ -495,7 +496,8 @@ class TestTheTwoReadersOfADoctrineAgree:
         typed.create(SIZE, SIZE, [1, 2])
         session = typed.session(player)
         view = {'me': player,
-                'placement': {'rows': games_rows(session, player)},
+                'placement': {'size_x': SIZE,
+                              'rows': games_rows(session, player)},
                 'units': [{'player': player, 'name': u.name, 'x': u.x}
                           for u in session.getBoard().units
                           if u.player is not None
@@ -552,8 +554,8 @@ class TestThroughTheRealRoles:
         assert 'its state repeated' in outcome
         assert match.turns == 2
         assert log.count('  -- turn ') == 2
-        assert 'board 8x8, p1: 320 points, rows 0-3, p2: 320 points, ' \
-               'rows 4-7' in log
+        assert 'board 16x16, p1: 320 points, rows 0-7, p2: 320 points, ' \
+               'rows 8-15' in log
         assert log.count('is handed 16 units') == 2
         assert log.count('set program Keep hold.c') == 2
         assert re.search(r'^  -- turn 1\n    p1: places its army', log, re.M)
