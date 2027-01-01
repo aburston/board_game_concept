@@ -74,11 +74,31 @@ unit see two steps and no type buy sight. Neither is merged anywhere.
 
 ## What is kept
 
-Each folder is what the depth meter wrote: `reading.yaml`, every army of the round robin
-under `armies`, and every fight of it in `results.csv`.
+What the readings found, and what is made of it, is in `matches/RESULTS-SIGHT.md`.
 
-| Folder | What it is |
+A folder with a reading in it is what the depth meter wrote: `reading.yaml`, every army of
+the round robin under `armies`, and every fight of it in `results.csv`. Where only a
+`reading.yaml` is kept, the armies are those of the reading it was fought from.
+
+| Folder or file | What it is |
 |---|---|
-| `as-proposed/usual-1-2-3-4` | Sight as proposed, the usual size from seeds 1 to 4, at commit `7e3611f` |
-| `as-proposed/usual-1-2-3-4-with-6-entered` | The same again with the six armies under `../armies` entered. It was not bred a second time: a fight the first had fought was given the result it had there |
-| `blindfolded/usual-1-2-3-4` | The round robin of the first fought again by the same armies with nobody seeing, which is what `patches/blindfold.py` is for. Only its `reading.yaml` is kept: its armies are the first's |
+| `as-proposed/usual-1-2-3-4`, `as-proposed/usual-5-6-7-8` | Sight as proposed, the usual size from seeds 1 to 4 and from seeds 5 to 8, at commit `7e3611f` |
+| `as-proposed/usual-1-2-3-4-with-6-entered`, `as-proposed/usual-5-6-7-8-with-6-entered` | The same again with the six armies under `../armies` entered. Neither was bred a second time: a fight the first had fought was given the result it had there |
+| `blindfolded/usual-1-2-3-4`, `blindfolded/usual-5-6-7-8` | The round robin of each reading as proposed, fought again by the same armies with nobody seeing. Only the `reading.yaml` is kept |
+| `blindfolded/worth-usual-1-2-3-4.txt`, `blindfolded/worth-usual-5-6-7-8.txt` | Every champion that sees, fought again blindfolded against every other army of its round robin: its record seeing, its record blindfolded, and how many of its fights ended otherwise |
+| `blindfolded/worth-usual-1-2-3-4-with-6-entered.txt`, `blindfolded/worth-usual-5-6-7-8-with-6-entered.txt` | The same for the three armies written by hand that see, and for the last band, in the round robin of 117 |
+| `free/todays-armies-1-2-3-4` | The round robin of today's kept reading from seeds 1 to 4, `matches/depth/usual-1-2-3-4`, fought again by the same armies with every unit seeing two steps for nothing. Only the `reading.yaml` is kept |
+
+## What made them
+
+| File | What it does |
+|---|---|
+| `patches/any.py`, `patches/free.py` | Make a checkout of commit `7e3611f` into the game under one of the two plainer rules |
+| `patches/blindfold.py` | Makes a checkout one in which a seat can be blindfolded: with `BLINDFOLD` set to a player's number, or to `12` for both, that player's units see nothing and are otherwise what they were. It is no rule anybody proposes |
+| `tools/trial.py` | Takes a reading with a checkout's own meter and keeps every fight, so that a reading can be taken again with armies entered without breeding its champions a second time |
+| `tools/robin.py` | Fights the round robin of a kept reading again in another checkout, and writes what the meter says of it: the same armies under another rule |
+| `tools/worth.py` | Fights each army of a reading that sees against every other army of it again, blindfolded, and sets its two records side by side |
+| `tools/cross.py` | Fights the last band of one reading against the last band of another |
+
+None of them is part of the game, and none is run by its tests. Each says at its top how
+it is run.

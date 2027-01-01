@@ -1,8 +1,8 @@
 """Make a checkout of the game with sight into one that can blindfold a
 seat: with BLINDFOLD set to a player's number, or to both as 12, the units
-of each player named see nothing, and are in every other way what they were - what they cost, and
-a sentry is still never moved. It is for asking what seeing was worth to
-an army, and is no rule anybody proposes.
+of each player named see nothing, and are in every other way what they
+were - what they cost, and a sentry is still never moved. It is for asking
+what seeing was worth to an army, and is no rule anybody proposes.
 usage: blindfold.py <checkout>"""
 import sys
 from pathlib import Path

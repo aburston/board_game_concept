@@ -1,0 +1,65 @@
+# r3g28: the champion of generation 28 of run 3, from seed 7
+# 3 Lance 5/4/7/9, 6 Hunter 8/2/10/4, 3 Turret 5/8/9/0, 1 Sentry 4/4/12/3 sees 2; the flag on turret1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 4
+  energy: 7
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 2
+  energy: 10
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 8
+  energy: 9
+  compute: 0
+  rules: []
+- name: Sentry
+  symbol: S
+  attack: 4
+  health: 4
+  energy: 12
+  compute: 3
+  sight: 2
+  rules:
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 1, 2]
+- [Hunter, hunter1, 6, 2]
+- [Turret, turret1, 7, 3]
+- [Sentry, sentry1, 1, 3]
+- [Turret, turret2, 7, 1]
+- [Hunter, hunter2, 0, 0]
+- [Hunter, hunter3, 4, 1]
+- [Lance, lance2, 3, 3]
+- [Hunter, hunter4, 5, 2]
+- [Hunter, hunter5, 2, 2]
+- [Hunter, hunter6, 2, 0]
+- [Lance, lance3, 5, 0]
+- [Turret, turret3, 4, 0]
+flag: turret1

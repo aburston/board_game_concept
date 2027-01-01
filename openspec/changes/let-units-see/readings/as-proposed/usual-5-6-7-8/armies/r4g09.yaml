@@ -1,0 +1,42 @@
+# r4g09: the champion of generation 9 of run 4, from seed 8
+# 4 Wall 0/3/0/0, 11 Vanguard 3/10/13/2; the flag on wall1
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 3
+  energy: 0
+  compute: 0
+  rules: []
+- name: Vanguard
+  symbol: v
+  attack: 3
+  health: 10
+  energy: 13
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 5, 0]
+- [Vanguard, vanguard1, 4, 1]
+- [Wall, wall2, 1, 2]
+- [Wall, wall3, 7, 0]
+- [Vanguard, vanguard2, 7, 2]
+- [Vanguard, vanguard3, 6, 0]
+- [Vanguard, vanguard4, 0, 1]
+- [Vanguard, vanguard5, 6, 3]
+- [Vanguard, vanguard6, 2, 1]
+- [Vanguard, vanguard7, 5, 2]
+- [Vanguard, vanguard8, 1, 1]
+- [Vanguard, vanguard9, 3, 2]
+- [Vanguard, vanguard10, 0, 3]
+- [Vanguard, vanguard11, 5, 3]
+- [Wall, wall4, 3, 0]
+flag: wall1

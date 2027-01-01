@@ -1,0 +1,56 @@
+# r2g19: the champion of generation 19 of run 2, from seed 6
+# 6 Lance 4/10/10/7, 2 Vanguard 7/9/14/5, 2 Post 3/10/17/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 4
+  health: 10
+  energy: 10
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 7
+  health: 9
+  energy: 14
+  compute: 5
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: energy_below, value: step}
+    do: {id: left}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 10
+  energy: 17
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: everyone, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 2, 3]
+- [Post, post2, 0, 2]
+- [Post, post1, 7, 2]
+- [Vanguard, vanguard2, 7, 3]
+- [Lance, lance2, 1, 3]
+- [Lance, lance3, 4, 2]
+- [Lance, lance4, 5, 2]
+- [Lance, lance5, 2, 1]
+- [Vanguard, vanguard4, 3, 3]
+- [Lance, lance6, 6, 3]
+flag: post1
