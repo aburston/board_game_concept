@@ -503,7 +503,8 @@ one by its file's name.
 `ctypes`, where its library has been built, and `compiler.compile` asks it
 first; `BOARD_GAME_COMPILER` chooses. A fault in it is a `CompilerFault`, which
 a server answers with a 500, and never a refusal. What is left to do is in
-`openspec/changes/compile-programs-in-blood`.
+`openspec/changes/compile-programs-in-blood`, and `BLOOD_PORT_PLAN.md` is the
+plan for the rest of the game.
 
   * `tokens.blood`, `condition.blood` and `preprocessor.blood` -
     `domain/preprocessor.py` over again. A change to one is a change to the
