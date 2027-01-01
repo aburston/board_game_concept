@@ -87,7 +87,9 @@ the round robin under `armies`, and every fight of it in `results.csv`. Where on
 | `blindfolded/usual-1-2-3-4`, `blindfolded/usual-5-6-7-8` | The round robin of each reading as proposed, fought again by the same armies with nobody seeing. Only the `reading.yaml` is kept |
 | `blindfolded/worth-usual-1-2-3-4.txt`, `blindfolded/worth-usual-5-6-7-8.txt` | Every champion that sees, fought again blindfolded against every other army of its round robin: its record seeing, its record blindfolded, and how many of its fights ended otherwise |
 | `blindfolded/worth-usual-1-2-3-4-with-6-entered.txt`, `blindfolded/worth-usual-5-6-7-8-with-6-entered.txt` | The same for the three armies written by hand that see, and for the last band, in the round robin of 117 |
-| `free/todays-armies-1-2-3-4` | The round robin of today's kept reading from seeds 1 to 4, `matches/depth/usual-1-2-3-4`, fought again by the same armies with every unit seeing two steps for nothing. Only the `reading.yaml` is kept |
+| `free/usual-1-2-3-4` | Two steps for every unit, for nothing: the usual size from seeds 1 to 4, at commit `7e3611f` with `patches/free.py` run on it |
+| `free/usual-1-2-3-4-with-nobody-seeing` | The round robin of that reading fought again by the same armies at commit `7e3611f`, where none of them sees. Only the `reading.yaml` is kept |
+| `free/todays-armies-1-2-3-4`, `free/todays-armies-5-6-7-8` | The round robins of today's two kept readings, `matches/depth/usual-1-2-3-4` and `matches/depth/usual-5-6-7-8`, fought again by the same armies with every unit seeing two steps for nothing. Only the `reading.yaml` is kept |
 | `guards/armies` | Nine armies written after the readings, to ask whether a program can use a sighting where cards cannot: a keep, five lances, walls, and three guards whose program in C goes to stand where the enemy nearest them will step, or stands where it began. They differ in how far the keep sees and in how many walls the points left buy |
 | `guards/usual-1-2-3-4-with-6-entered.txt`, `guards/usual-5-6-7-8-with-6-entered.txt` | Each of the nine against the 117 armies of a round robin in both seats, and those that see again blindfolded |
 

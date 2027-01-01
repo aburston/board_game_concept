@@ -1,0 +1,50 @@
+# r2g31: the champion of generation 31 of run 2, from seed 2
+# 12 Hunter 3/9/7/4, 1 Explorer 3/9/9/3; the flag on hunter12
+types:
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 9
+  energy: 7
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 5}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: flag_threatened, value: 4}
+    do: {id: force_back}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: force_explore}
+- name: Explorer
+  symbol: e
+  attack: 3
+  health: 9
+  energy: 9
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: enemy_within, value: 6}
+    do: {id: force_from_enemy}
+units:
+- [Hunter, hunter1, 4, 3]
+- [Hunter, hunter2, 3, 2]
+- [Hunter, hunter3, 0, 3]
+- [Hunter, hunter4, 1, 1]
+- [Hunter, hunter6, 3, 0]
+- [Hunter, hunter7, 5, 0]
+- [Hunter, hunter8, 0, 2]
+- [Hunter, hunter9, 5, 2]
+- [Hunter, hunter10, 0, 1]
+- [Hunter, hunter12, 1, 0]
+- [Hunter, hunter13, 1, 2]
+- [Explorer, explorer1, 4, 2]
+- [Hunter, hunter14, 3, 3]
+flag: hunter12

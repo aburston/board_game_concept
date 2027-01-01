@@ -365,26 +365,70 @@ readings say the same of two, and of the judging written for them. What did
 tell sight from no sight was fighting the same armies under both, and it
 cost a tenth of a reading.
 
+## The two plainer rules
+
+The proposal sets two plainer kinds of sight beside the one it proposes, so
+that a reading can say what the swap and the price are worth. Neither is a
+branch of the game: each is commit `7e3611f` with a script run on it, kept
+under `readings/patches`.
+
+### Two steps for every unit, for nothing
+
+Every unit sees two steps, no type buys sight, and nothing is given up for
+it. It was bred from seeds 1 to 4 (`patches/free.py`; 83 minutes with other
+work beside it), and its round robin was fought again by the same armies in
+the game where nobody sees. The other way about, the round robins of
+today's two kept readings were fought again by the same armies with every
+unit seeing two steps.
+
+| Figure | Today, seeds 1-4 | Today's armies, all seeing | Bred all seeing, seeds 1-4 | Those armies, nobody seeing | Today, seeds 5-8 | Today's armies, all seeing |
+|---|---|---|---|---|---|---|
+| **Fair** | 25 of 6,105 | 26 of 6,105 | 62 of 6,105 | 49 of 6,105 | 12 of 6,105 | 16 of 6,105 |
+| **Decided** | 10,526 of 12,210 | 10,477 of 12,210 | 10,339 of 12,210 | 10,405 of 12,210 | 10,319 of 12,210 | 10,264 of 12,210 |
+| **Tiers** | 1 of 5: band 5 | 1 of 5: band 5 | 1 of 5: band 6 | 1 of 5: band 6 | 1 of 5: band 6 | 1 of 5: band 6 |
+| **Climb** | 66.7 in 100 (1,723-862) | 66.4 in 100 (1,720-872) | 64.0 in 100 (1,652-929) | 64.5 in 100 (1,679-926) | 68.4 in 100 (1,730-800) | 67.7 in 100 (1,697-810) |
+| **Counters**, the last band | 177 of 1,147 threes (15.4 in 100) | 200 of 1,220 threes (16.4 in 100) | 71 of 1,274 threes (5.6 in 100) | 104 of 1,328 threes (7.8 in 100) | 178 of 1,282 threes (13.9 in 100) | 177 of 1,215 threes (14.6 in 100) |
+| **Best all-rounder** | `r1g38`, 88 and 6 | `r1g38`, 89 and 6 | `r1g28`, 98 and 7 | `r1g28`, 98 and 7 | `r3g63`, 102 and 6 | `r3g63`, 101 and 7 |
+| **Mix** | 14 armies, the largest 10.9 in 100 | 12 armies, the largest 14.6 in 100 | 10 armies, the largest 15.4 in 100 | 10 armies, the largest 20.7 in 100 | 6 armies, the largest 23.0 in 100 | 7 armies, the largest 26.1 in 100 |
+| **Bench**: the last band against the bench | 67 and 36 | 64 and 37 | 50 and 49 | 45 and 54 | 86 and 16 | 86 and 16 |
+| **Bench**: against the armies held back | 72 and 53 | 65 and 59 | 76 and 54 | 83 and 53 | 114 and 26 | 110 and 27 |
+| Fights that ended otherwise than in the column to the left | | 2,078, and 655 with another winner | | 2,530, and 722 with another winner | | 1,290, and 318 with another winner |
+
+It is no deeper. Bred with it, the game has as many tiers as today's and a
+climb 2.7 points lower. By the judging as written it also fails twice: the
+counters at the top are 5.6 in 100 where half of today's is 7.7, and the
+seat changed 62 pairings of 6,105, a hair over 1 in 100. Both are the
+armies and not the seeing. The same armies with nobody seeing have counters
+at 7.8 in 100 and 49 pairings that change with the seat, and the same
+ladder. The last band bred with it won 300 pairings and lost 242 against
+the last band of today's reading when every unit saw, and 306 and 237 when
+none did.
+
+What free sight does is change fights without changing who is better. One
+fight in six of today's champions from seeds 1 to 4 ended otherwise when
+every unit saw two steps, and one in ten from seeds 5 to 8; one in eighteen
+and one in forty had another winner. No army had every fight end as
+before, and the tiers, the climb, the counters and the seat of both
+readings are what they were to within a point or two.
+
+### Sight any type may buy
+
+Still being read: the same prices with nothing given up, so that a type
+that sees, strikes and thinks is moved as it is ordered.
+
 ## Still being read
 
 These are being taken as this is written, and this section will be replaced
 by what they found:
 
-- The two plainer kinds of sight the proposal sets beside the swap: sight
-  any type may buy with nothing given up, and two steps for every unit,
-  free. Each from seeds 1 to 4 and 5 to 8, with its round robin fought again
-  under the rule it is set against.
-- The breeding of sight as proposed from the same seeds with every unit
+- The rule above, bred from seeds 1 to 4, with its champions that see fought
+  again blindfolded, and the champions bred with the swap fought again
+  without it.
+- The breeding of sight as proposed from seeds 1 to 4 with every unit
   blindfolded throughout: a statistic that is bought and does nothing, to say
   how far two breedings drift apart from a small difference.
 - A third set of seeds, 9 to 12, under today's rules and under sight as
   proposed, which the judging asks for.
-
-One thing is already known of the second of them. The round robin of today's
-reading from seeds 1 to 4 was fought again by the same armies with every
-unit seeing two steps for nothing. Of 12,210 fights, 2,078 ended otherwise
-and 655 had another winner; the ladder, the climb, the counters and the seat
-were what they were without it, to within a point.
 
 ## The verdict
 

@@ -1,0 +1,57 @@
+# r3g15: the champion of generation 15 of run 3, from seed 3
+# 4 Lance 7/10/13/7, 4 Vanguard 6/5/14/4, 3 Post 1/6/5/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 7
+  health: 10
+  energy: 13
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 6
+  health: 5
+  energy: 14
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: carry_flag}
+    do: {id: explore}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 1
+  health: 6
+  energy: 5
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 5, 0]
+- [Vanguard, vanguard1, 5, 3]
+- [Post, post1, 6, 1]
+- [Vanguard, vanguard2, 7, 3]
+- [Lance, lance2, 3, 1]
+- [Vanguard, vanguard4, 1, 2]
+- [Lance, lance4, 4, 0]
+- [Vanguard, vanguard5, 6, 3]
+- [Post, post2, 6, 0]
+- [Post, post3, 2, 0]
+- [Lance, lance3, 4, 3]
+flag: post1

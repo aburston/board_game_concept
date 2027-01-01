@@ -1,0 +1,34 @@
+# r2g28: the champion of generation 28 of run 2, from seed 2
+# 14 Hunter 2/9/7/4; the flag on hunter12
+types:
+- name: Hunter
+  symbol: h
+  attack: 2
+  health: 9
+  energy: 7
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 5}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: force_explore}
+units:
+- [Hunter, hunter2, 3, 2]
+- [Hunter, hunter3, 0, 3]
+- [Hunter, hunter4, 1, 1]
+- [Hunter, hunter5, 7, 2]
+- [Hunter, hunter6, 3, 0]
+- [Hunter, hunter7, 5, 0]
+- [Hunter, hunter9, 5, 2]
+- [Hunter, hunter10, 0, 1]
+- [Hunter, hunter12, 1, 0]
+- [Hunter, hunter13, 1, 2]
+- [Hunter, hunter11, 2, 3]
+- [Hunter, hunter1, 6, 0]
+- [Hunter, hunter8, 0, 0]
+- [Hunter, hunter14, 2, 0]
+flag: hunter12

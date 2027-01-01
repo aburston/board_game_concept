@@ -1,0 +1,41 @@
+# r1g14: the champion of generation 14 of run 1, from seed 1
+# 5 Hunter 5/9/19/4, 7 Warden 2/9/4/3; the flag on warden1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 9
+  energy: 19
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 2
+  health: 9
+  energy: 4
+  compute: 3
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: order, squad: Explorer, value: meet}
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Warden, warden1, 1, 0]
+- [Warden, warden4, 7, 0]
+- [Hunter, hunter2, 5, 3]
+- [Hunter, hunter4, 3, 1]
+- [Hunter, hunter5, 2, 0]
+- [Warden, warden8, 7, 1]
+- [Hunter, hunter3, 3, 3]
+- [Warden, warden9, 6, 2]
+- [Warden, warden10, 1, 3]
+- [Warden, warden5, 0, 1]
+- [Warden, warden2, 2, 2]
+- [Hunter, hunter1, 7, 3]
+flag: warden1
