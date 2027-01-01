@@ -1,0 +1,41 @@
+# r3g28: the champion of generation 28 of run 3, from seed 7
+# 10 Wall 0/9/0/0, 6 HunterB 10/2/23/2; the flag on wall1
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 9
+  energy: 0
+  compute: 0
+  rules: []
+- name: HunterB
+  symbol: '2'
+  attack: 10
+  health: 2
+  energy: 23
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+units:
+- [Wall, wall1, 0, 0]
+- [Wall, wall3, 0, 1]
+- [Wall, wall4, 0, 3]
+- [HunterB, hunterb1, 2, 2]
+- [HunterB, hunterb2, 3, 0]
+- [HunterB, hunterb4, 7, 0]
+- [HunterB, hunterb5, 1, 1]
+- [Wall, wall5, 2, 0]
+- [Wall, wall6, 0, 2]
+- [HunterB, hunterb6, 6, 1]
+- [HunterB, hunterb7, 1, 0]
+- [Wall, wall7, 6, 2]
+- [Wall, wall8, 5, 2]
+- [Wall, wall9, 6, 3]
+- [Wall, wall10, 3, 2]
+- [Wall, wall11, 5, 0]
+flag: wall1

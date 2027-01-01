@@ -1,0 +1,72 @@
+# r1g04: the champion of generation 4 of run 1, from seed 1
+# 4 Lance 2/10/15/8, 5 Hunter 3/3/9/3, 7 Explorer 0/3/3/3, 1 Post 2/9/13/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 2
+  health: 10
+  energy: 15
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 3
+  energy: 9
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Explorer
+  symbol: e
+  attack: 0
+  health: 3
+  energy: 3
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 9
+  energy: 13
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 7, 0]
+- [Hunter, hunter1, 0, 1]
+- [Explorer, explorer1, 4, 1]
+- [Post, post1, 4, 3]
+- [Explorer, explorer2, 5, 3]
+- [Hunter, hunter2, 3, 0]
+- [Lance, lance2, 0, 3]
+- [Explorer, explorer3, 1, 2]
+- [Explorer, explorer4, 6, 3]
+- [Explorer, explorer5, 3, 1]
+- [Hunter, hunter3, 2, 1]
+- [Hunter, hunter4, 7, 1]
+- [Lance, lance3, 2, 0]
+- [Lance, lance4, 3, 2]
+- [Explorer, explorer6, 6, 2]
+- [Hunter, hunter5, 6, 1]
+- [Explorer, explorer7, 4, 0]
+flag: post1

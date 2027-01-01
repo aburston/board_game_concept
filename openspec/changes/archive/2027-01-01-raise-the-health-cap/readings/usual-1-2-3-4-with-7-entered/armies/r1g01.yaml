@@ -1,0 +1,69 @@
+# r1g01: the champion of generation 1 of run 1, from seed 1
+# 2 Lance 8/2/21/9, 1 Warden 8/20/23/3, 3 Wall 0/11/0/0, 4 Explorer 1/18/7/5, 1 Post 0/7/12/1; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 8
+  health: 2
+  energy: 21
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 8
+  health: 20
+  energy: 23
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 11
+  energy: 0
+  compute: 0
+  rules: []
+- name: Explorer
+  symbol: e
+  attack: 1
+  health: 18
+  energy: 7
+  compute: 5
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 0
+  health: 7
+  energy: 12
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 5, 0]
+- [Warden, warden1, 2, 1]
+- [Wall, wall1, 5, 3]
+- [Explorer, explorer1, 4, 3]
+- [Post, post1, 3, 3]
+- [Wall, wall2, 4, 0]
+- [Explorer, explorer2, 4, 2]
+- [Lance, lance2, 1, 0]
+- [Explorer, explorer3, 0, 3]
+- [Explorer, explorer4, 0, 2]
+- [Wall, wall3, 3, 1]
+flag: post1

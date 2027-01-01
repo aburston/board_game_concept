@@ -1,0 +1,55 @@
+# r2g16: the champion of generation 16 of run 2, from seed 2
+# 7 Lance 10/7/13/8, 2 Sentry 1/5/3/3 sees 1, 1 Explorer 3/1/14/3; the flag on sentry1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 13
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Sentry
+  symbol: S
+  attack: 1
+  health: 5
+  energy: 3
+  compute: 3
+  sight: 1
+  rules:
+  - when: {id: flag_threatened, value: 1}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Explorer
+  symbol: e
+  attack: 3
+  health: 1
+  energy: 14
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 0, 1]
+- [Sentry, sentry1, 4, 1]
+- [Lance, lance2, 2, 3]
+- [Lance, lance3, 5, 1]
+- [Lance, lance4, 6, 2]
+- [Sentry, sentry2, 4, 3]
+- [Lance, lance6, 5, 2]
+- [Lance, lance7, 4, 0]
+- [Lance, lance8, 2, 0]
+- [Explorer, explorer1, 7, 0]
+flag: sentry1

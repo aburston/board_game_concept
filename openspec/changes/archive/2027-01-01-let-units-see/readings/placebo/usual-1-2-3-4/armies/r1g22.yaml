@@ -1,0 +1,66 @@
+# r1g22: the champion of generation 22 of run 1, from seed 1
+# 5 Hunter 5/8/19/2, 6 Post 2/7/6/3, 1 HunterB 5/8/8/2, 1 PostB 0/3/6/1; the flag on post1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 19
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 7
+  energy: 6
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: HunterB
+  symbol: '2'
+  attack: 5
+  health: 8
+  energy: 8
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: PostB
+  symbol: '3'
+  attack: 0
+  health: 3
+  energy: 6
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Hunter, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 1, 1]
+- [Post, post1, 0, 0]
+- [Hunter, hunter2, 1, 2]
+- [Hunter, hunter3, 4, 3]
+- [Hunter, hunter4, 5, 1]
+- [Post, post6, 0, 1]
+- [Post, post7, 3, 0]
+- [Post, post2, 0, 2]
+- [Hunter, hunter5, 1, 3]
+- [Post, post3, 2, 2]
+- [HunterB, hunterb2, 0, 3]
+- [PostB, postb1, 2, 3]
+- [Post, post4, 7, 2]
+flag: post1

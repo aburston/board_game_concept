@@ -1,0 +1,30 @@
+# r2g25: the champion of generation 25 of run 2, from seed 6
+# 10 Vanguard 4/7/17/3; the flag on vanguard9
+types:
+- name: Vanguard
+  symbol: v
+  attack: 4
+  health: 7
+  energy: 17
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Vanguard, vanguard1, 1, 0]
+- [Vanguard, vanguard2, 3, 1]
+- [Vanguard, vanguard3, 7, 1]
+- [Vanguard, vanguard4, 2, 1]
+- [Vanguard, vanguard5, 0, 0]
+- [Vanguard, vanguard6, 6, 3]
+- [Vanguard, vanguard7, 0, 2]
+- [Vanguard, vanguard8, 0, 1]
+- [Vanguard, vanguard9, 7, 0]
+- [Vanguard, vanguard10, 2, 0]
+flag: vanguard9

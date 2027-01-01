@@ -1,0 +1,173 @@
+commit: bc8aa06523f2aa242614331f3967138e2b82c601
+uncommitted: true
+board: [8, 8]
+budget: 320
+breeding: 4
+size: {name: usual, runs: 2, generations: 63, new: 16}
+seeds: [1, 2]
+fights: {breeding: 0, round robin: 3660, all: 3660}
+armies: 61
+fair: {changed with the seat: 12, pairings: 1830}
+decided: {had a winner: 3201, fights: 3660}
+tiers:
+  found: 0
+  most: 5
+  ladder: [1]
+  bands:
+  - band: 1
+    generations: [1, 1]
+    armies: 2
+  - band: 2
+    generations: [2, 3]
+    armies: 4
+  - band: 3
+    generations: [4, 7]
+    armies: 8
+  - band: 4
+    generations: [8, 15]
+    armies: 12
+  - band: 5
+    generations: [16, 31]
+    armies: 12
+  - band: 6
+    generations: [32, 63]
+    armies: 12
+  against the tier below:
+  - {band: 2, against: 1, won: 3, lost: 1, neither: 0, verdict: too few to say}
+  - {band: 3, against: 1, won: 2, lost: 3, neither: 3, verdict: too few to say}
+  - {band: 4, against: 1, won: 5, lost: 4, neither: 3, verdict: too few to say}
+  - {band: 5, against: 1, won: 3, lost: 6, neither: 3, verdict: too few to say}
+  - {band: 6, against: 1, won: 6, lost: 4, neither: 2, verdict: too few to say}
+  every band against every earlier:
+  - {band: 2, against: 1, won: 3, lost: 1, neither: 0}
+  - {band: 3, against: 1, won: 2, lost: 3, neither: 3}
+  - {band: 3, against: 2, won: 2, lost: 14, neither: 0}
+  - {band: 4, against: 1, won: 5, lost: 4, neither: 3}
+  - {band: 4, against: 2, won: 7, lost: 11, neither: 6}
+  - {band: 4, against: 3, won: 30, lost: 10, neither: 8}
+  - {band: 5, against: 1, won: 3, lost: 6, neither: 3}
+  - {band: 5, against: 2, won: 6, lost: 12, neither: 6}
+  - {band: 5, against: 3, won: 25, lost: 11, neither: 12}
+  - {band: 5, against: 4, won: 29, lost: 32, neither: 11}
+  - {band: 6, against: 1, won: 6, lost: 4, neither: 2}
+  - {band: 6, against: 2, won: 21, lost: 1, neither: 2}
+  - {band: 6, against: 3, won: 46, lost: 0, neither: 2}
+  - {band: 6, against: 4, won: 50, lost: 13, neither: 9}
+  - {band: 6, against: 5, won: 37, lost: 27, neither: 8}
+counters:
+  all champions: {circular: 1527, threes: 13548}
+  the last band: {circular: 2, threes: 72}
+best: {name: r1g38, won: 45, lost: 5, of: 60}
+mix:
+  holding two parts in a hundred: 8
+  largest: 0.2151
+  gain: 0.0081
+  shares:
+  - {name: held-fugitive, share: 0.2151}
+  - {name: bench-fort, share: 0.1952}
+  - {name: held-executioner, share: 0.19265}
+  - {name: r1g57, share: 0.19195}
+  - {name: bench-glass, share: 0.0799}
+  - {name: r2g57, share: 0.06565}
+  - {name: bench-pikes, share: 0.0235}
+  - {name: r2g06, share: 0.0212}
+  - {name: r2g63, share: 0.00905}
+  - {name: r1g44, share: 0.0041}
+  - {name: r1g28, share: 0.0012}
+  - {name: r2g31, share: 0.00035}
+  - {name: r2g09, share: 0.0001}
+  - {name: r1g38, share: 5.0e-05}
+entered: []
+bench:
+  armies: [bench-fort, bench-glass, bench-lances, bench-pikes, bench-turrets]
+  held back: [held-bulwark, held-executioner, held-fugitive, held-heavies, held-lancers, held-runners]
+  the last band:
+    armies: 12
+    against the bench: {won: 34, lost: 16, pairings: 60}
+    against the armies held back: {won: 32, lost: 26, pairings: 72}
+  short of plain play: false
+  each:
+  - {name: bench-fort, as: bench, the last band won: 3, the last band lost: 4, won: 33, lost: 22, of: 60,
+    place: 21}
+  - {name: bench-glass, as: bench, the last band won: 6, the last band lost: 6, won: 39, lost: 21, of: 60,
+    place: 19}
+  - {name: bench-lances, as: bench, the last band won: 8, the last band lost: 4, won: 28, lost: 29, of: 60,
+    place: 33}
+  - {name: bench-pikes, as: bench, the last band won: 9, the last band lost: 2, won: 26, lost: 33, of: 60,
+    place: 40}
+  - {name: bench-turrets, as: bench, the last band won: 8, the last band lost: 0, won: 3, lost: 18, of: 60,
+    place: 45}
+  - {name: held-bulwark, as: held back, the last band won: 6, the last band lost: 0, won: 2, lost: 35,
+    of: 60, place: 55}
+  - {name: held-executioner, as: held back, the last band won: 2, the last band lost: 10, won: 43, lost: 16,
+    of: 60, place: 8}
+  - {name: held-fugitive, as: held back, the last band won: 6, the last band lost: 4, won: 38, lost: 17,
+    of: 60, place: 17}
+  - {name: held-heavies, as: held back, the last band won: 6, the last band lost: 6, won: 31, lost: 26,
+    of: 60, place: 25}
+  - {name: held-lancers, as: held back, the last band won: 6, the last band lost: 2, won: 22, lost: 32,
+    of: 60, place: 42}
+  - {name: held-runners, as: held back, the last band won: 6, the last band lost: 4, won: 27, lost: 25,
+    of: 60, place: 27}
+records:
+- {name: r1g01, run: 1, generation: 1, band: 1, won: 8, lost: 46}
+- {name: r1g02, run: 1, generation: 2, band: 2, won: 13, lost: 43}
+- {name: r1g03, run: 1, generation: 3, band: 2, won: 22, lost: 34}
+- {name: r1g04, run: 1, generation: 4, band: 3, won: 10, lost: 48}
+- {name: r1g05, run: 1, generation: 5, band: 3, won: 9, lost: 48}
+- {name: r1g06, run: 1, generation: 6, band: 3, won: 7, lost: 52}
+- {name: r1g07, run: 1, generation: 7, band: 3, won: 9, lost: 48}
+- {name: r1g08, run: 1, generation: 8, band: 4, won: 9, lost: 48}
+- {name: r1g09, run: 1, generation: 9, band: 4, won: 11, lost: 39}
+- {name: r1g11, run: 1, generation: 11, band: 4, won: 17, lost: 32}
+- {name: r1g12, run: 1, generation: 12, band: 4, won: 18, lost: 31}
+- {name: r1g14, run: 1, generation: 14, band: 4, won: 23, lost: 22}
+- {name: r1g15, run: 1, generation: 15, band: 4, won: 23, lost: 22}
+- {name: r1g16, run: 1, generation: 16, band: 5, won: 19, lost: 23}
+- {name: r1g19, run: 1, generation: 19, band: 5, won: 17, lost: 33}
+- {name: r1g22, run: 1, generation: 22, band: 5, won: 19, lost: 23}
+- {name: r1g25, run: 1, generation: 25, band: 5, won: 35, lost: 22}
+- {name: r1g28, run: 1, generation: 28, band: 5, won: 41, lost: 9}
+- {name: r1g31, run: 1, generation: 31, band: 5, won: 37, lost: 14}
+- {name: r1g32, run: 1, generation: 32, band: 6, won: 37, lost: 14}
+- {name: r1g38, run: 1, generation: 38, band: 6, won: 45, lost: 5}
+- {name: r1g44, run: 1, generation: 44, band: 6, won: 46, lost: 8}
+- {name: r1g51, run: 1, generation: 51, band: 6, won: 38, lost: 16}
+- {name: r1g57, run: 1, generation: 57, band: 6, won: 45, lost: 7}
+- {name: r1g63, run: 1, generation: 63, band: 6, won: 41, lost: 11}
+- {name: r2g01, run: 2, generation: 1, band: 1, won: 15, lost: 35}
+- {name: r2g02, run: 2, generation: 2, band: 2, won: 15, lost: 36}
+- {name: r2g03, run: 2, generation: 3, band: 2, won: 15, lost: 36}
+- {name: r2g04, run: 2, generation: 4, band: 3, won: 14, lost: 39}
+- {name: r2g05, run: 2, generation: 5, band: 3, won: 14, lost: 39}
+- {name: r2g06, run: 2, generation: 6, band: 3, won: 23, lost: 24}
+- {name: r2g07, run: 2, generation: 7, band: 3, won: 23, lost: 24}
+- {name: r2g08, run: 2, generation: 8, band: 4, won: 23, lost: 24}
+- {name: r2g09, run: 2, generation: 9, band: 4, won: 30, lost: 25}
+- {name: r2g11, run: 2, generation: 11, band: 4, won: 31, lost: 24}
+- {name: r2g12, run: 2, generation: 12, band: 4, won: 32, lost: 23}
+- {name: r2g14, run: 2, generation: 14, band: 4, won: 27, lost: 33}
+- {name: r2g15, run: 2, generation: 15, band: 4, won: 27, lost: 31}
+- {name: r2g16, run: 2, generation: 16, band: 5, won: 26, lost: 34}
+- {name: r2g19, run: 2, generation: 19, band: 5, won: 31, lost: 27}
+- {name: r2g22, run: 2, generation: 22, band: 5, won: 26, lost: 33}
+- {name: r2g25, run: 2, generation: 25, band: 5, won: 26, lost: 30}
+- {name: r2g28, run: 2, generation: 28, band: 5, won: 38, lost: 17}
+- {name: r2g31, run: 2, generation: 31, band: 5, won: 37, lost: 9}
+- {name: r2g32, run: 2, generation: 32, band: 6, won: 35, lost: 14}
+- {name: r2g38, run: 2, generation: 38, band: 6, won: 37, lost: 12}
+- {name: r2g44, run: 2, generation: 44, band: 6, won: 37, lost: 12}
+- {name: r2g51, run: 2, generation: 51, band: 6, won: 36, lost: 16}
+- {name: r2g57, run: 2, generation: 57, band: 6, won: 46, lost: 12}
+- {name: r2g63, run: 2, generation: 63, band: 6, won: 41, lost: 15}
+- {name: bench-fort, run: null, generation: null, band: null, won: 33, lost: 22}
+- {name: bench-glass, run: null, generation: null, band: null, won: 39, lost: 21}
+- {name: bench-lances, run: null, generation: null, band: null, won: 28, lost: 29}
+- {name: bench-pikes, run: null, generation: null, band: null, won: 26, lost: 33}
+- {name: bench-turrets, run: null, generation: null, band: null, won: 3, lost: 18}
+- {name: held-bulwark, run: null, generation: null, band: null, won: 2, lost: 35}
+- {name: held-executioner, run: null, generation: null, band: null, won: 43, lost: 16}
+- {name: held-fugitive, run: null, generation: null, band: null, won: 38, lost: 17}
+- {name: held-heavies, run: null, generation: null, band: null, won: 31, lost: 26}
+- {name: held-lancers, run: null, generation: null, band: null, won: 22, lost: 32}
+- {name: held-runners, run: null, generation: null, band: null, won: 27, lost: 25}

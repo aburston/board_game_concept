@@ -1,0 +1,87 @@
+# r4g51: the champion of generation 51 of run 4, from seed 8
+# 2 Post 2/5/3/1, 6 Lance 5/6/14/7, 1 Hunter 3/10/11/2, 8 Wall 0/6/0/0, 4 WallB 0/8/0/0; the flag on wallb3
+types:
+- name: Post
+  symbol: P
+  attack: 2
+  health: 5
+  energy: 3
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: health_below, value: 9}
+    do: {id: tell, value: alarm}
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 6
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: turn, value: 46}
+    do:
+      id: order
+      squad: WallB
+      value: goto
+      place: [5, 2]
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: friend_ahead}
+    do: {id: from_enemy}
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 10
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: force_to_my_flag}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 6
+  energy: 0
+  compute: 0
+  rules: []
+- name: WallB
+  symbol: '2'
+  attack: 0
+  health: 8
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Post, post1, 0, 0]
+- [Lance, lance3, 2, 3]
+- [Lance, lance6, 1, 2]
+- [Lance, lance8, 2, 0]
+- [Lance, lance9, 2, 1]
+- [Lance, lance10, 6, 2]
+- [Hunter, hunter1, 5, 1]
+- [Wall, wall1, 2, 2]
+- [Wall, wall3, 7, 2]
+- [Post, post3, 3, 3]
+- [Wall, wall4, 0, 3]
+- [Wall, wall5, 0, 1]
+- [WallB, wallb1, 6, 1]
+- [WallB, wallb2, 5, 2]
+- [WallB, wallb3, 6, 0]
+- [Wall, wall2, 0, 2]
+- [Wall, wall6, 7, 0]
+- [Lance, lance1, 4, 2]
+- [Wall, wall7, 3, 1]
+- [WallB, wallb4, 4, 3]
+- [Wall, wall8, 5, 0]
+flag: wallb3

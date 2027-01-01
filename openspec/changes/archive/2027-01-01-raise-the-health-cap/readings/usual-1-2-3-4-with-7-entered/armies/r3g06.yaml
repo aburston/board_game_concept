@@ -1,0 +1,31 @@
+# r3g06: the champion of generation 6 of run 3, from seed 3
+# 9 Vanguard 7/12/14/2; the flag on vanguard4
+types:
+- name: Vanguard
+  symbol: v
+  attack: 7
+  health: 12
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: right}
+units:
+- [Vanguard, vanguard1, 6, 0]
+- [Vanguard, vanguard2, 2, 2]
+- [Vanguard, vanguard3, 4, 1]
+- [Vanguard, vanguard4, 5, 0]
+- [Vanguard, vanguard5, 4, 2]
+- [Vanguard, vanguard6, 5, 1]
+- [Vanguard, vanguard7, 6, 2]
+- [Vanguard, vanguard8, 2, 1]
+- [Vanguard, vanguard9, 0, 3]
+flag: vanguard4

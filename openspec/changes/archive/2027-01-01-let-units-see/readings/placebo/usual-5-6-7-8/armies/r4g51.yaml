@@ -1,0 +1,54 @@
+# r4g51: the champion of generation 51 of run 4, from seed 8
+# 1 Lance 10/2/15/10, 6 Hunter 10/1/21/5, 2 Sentry 2/9/11/4 sees 1; the flag on sentry1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 2
+  energy: 15
+  compute: 10
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 1
+  energy: 21
+  compute: 5
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: heard, value: advance}
+    do: {id: right}
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+- name: Sentry
+  symbol: S
+  attack: 2
+  health: 9
+  energy: 11
+  compute: 4
+  sight: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 7, 3]
+- [Hunter, hunter1, 4, 3]
+- [Sentry, sentry1, 6, 0]
+- [Hunter, hunter2, 1, 2]
+- [Hunter, hunter3, 4, 1]
+- [Hunter, hunter4, 0, 1]
+- [Hunter, hunter6, 7, 1]
+- [Hunter, hunter8, 5, 0]
+- [Sentry, sentry2, 6, 1]
+flag: sentry1

@@ -1,0 +1,60 @@
+# r3g25: the champion of generation 25 of run 3, from seed 3
+# 2 Post 0/5/5/5, 7 Lance 5/8/14/8, 3 Warden 1/8/4/1; the flag on lance8
+types:
+- name: Post
+  symbol: P
+  attack: 0
+  health: 5
+  energy: 5
+  compute: 5
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: no_orders}
+    do:
+      id: order
+      squad: Post
+      value: goto
+      place: [4, 1]
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 14
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 1
+  health: 8
+  energy: 4
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: no_enemy_flag}
+    do: {id: order, squad: everyone, value: hold}
+  - when: {id: enemy_within, value: 11}
+    do: {id: order, squad: Warden, value: hold}
+units:
+- [Lance, lance8, 0, 0]
+- [Lance, lance1, 0, 3]
+- [Lance, lance2, 2, 2]
+- [Lance, lance3, 1, 2]
+- [Lance, lance5, 4, 3]
+- [Lance, lance7, 6, 3]
+- [Post, post3, 4, 0]
+- [Warden, warden1, 0, 1]
+- [Warden, warden2, 4, 1]
+- [Lance, lance6, 0, 2]
+- [Warden, warden3, 3, 3]
+- [Post, post1, 5, 2]
+flag: lance8

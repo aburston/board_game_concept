@@ -1,0 +1,38 @@
+# r1g28: the champion of generation 28 of run 1, from seed 5
+# 1 Lance 7/18/15/9, 6 Hunter 10/7/24/4; the flag on lance3
+types:
+- name: Lance
+  symbol: '!'
+  attack: 7
+  health: 18
+  energy: 15
+  compute: 9
+  rules:
+  - when: {id: silence, value: 98}
+    do: {id: from_enemy}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 7
+  energy: 24
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+units:
+- [Hunter, hunter1, 0, 2]
+- [Hunter, hunter2, 3, 3]
+- [Hunter, hunter3, 2, 3]
+- [Lance, lance3, 1, 2]
+- [Hunter, hunter4, 4, 3]
+- [Hunter, hunter5, 0, 3]
+- [Hunter, hunter6, 6, 3]
+flag: lance3

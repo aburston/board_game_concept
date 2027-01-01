@@ -1,0 +1,6 @@
+   refused: r4g14: Sentry: a turn of its program can cost 423 ticks, and compute 4 buys 400
+   refused: r4g15: Sentry: a turn of its program can cost 423 ticks, and compute 4 buys 400
+   109 of 111 armies fought again; 45 of 11772 fights ended otherwise, 14 with another winner
+   7 armies have another record; those that see moved +5 in all over 45 armies, the others -5
+   most gained: r4g25 +2, r3g19 +2, held-bulwark +1, r3g15 +1, held-runners +0, held-lancers +0
+   most lost:   bench-fort -2, held-fugitive -2, held-heavies -2, r1g01 +0, r1g02 +0, r1g03 +0

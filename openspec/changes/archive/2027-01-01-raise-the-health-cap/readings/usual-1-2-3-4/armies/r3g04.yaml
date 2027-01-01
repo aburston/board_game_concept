@@ -1,0 +1,46 @@
+# r3g04: the champion of generation 4 of run 3, from seed 3
+# 8 Vanguard 7/12/14/2, 1 Hunter 4/13/20/2; the flag on vanguard4
+types:
+- name: Vanguard
+  symbol: v
+  attack: 7
+  health: 12
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+  - when: {id: no_enemy_flag}
+    do:
+      id: order
+      squad: Hunter
+      value: goto
+      place: [4, 3]
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 13
+  energy: 20
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Vanguard, vanguard1, 6, 0]
+- [Vanguard, vanguard2, 2, 2]
+- [Vanguard, vanguard3, 4, 1]
+- [Vanguard, vanguard4, 5, 0]
+- [Vanguard, vanguard6, 5, 1]
+- [Vanguard, vanguard7, 6, 2]
+- [Vanguard, vanguard8, 3, 1]
+- [Vanguard, vanguard9, 0, 3]
+- [Hunter, hunter1, 2, 0]
+flag: vanguard4

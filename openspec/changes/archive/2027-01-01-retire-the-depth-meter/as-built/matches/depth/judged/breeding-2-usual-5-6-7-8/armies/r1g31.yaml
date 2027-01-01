@@ -1,0 +1,58 @@
+# r1g31: the champion of generation 31 of run 1, from seed 5
+# 4 Hunter 10/10/21/2, 7 Wall 0/10/1/0, 2 Turret 3/2/6/0, 2 HunterB 5/3/14/2; the flag on wall1
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 21
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: 15}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 1
+  compute: 0
+  rules: []
+- name: Turret
+  symbol: T
+  attack: 3
+  health: 2
+  energy: 6
+  compute: 0
+  rules: []
+- name: HunterB
+  symbol: '2'
+  attack: 5
+  health: 3
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 4, 1]
+- [Wall, wall2, 5, 0]
+- [Wall, wall3, 6, 3]
+- [Wall, wall6, 5, 3]
+- [Hunter, hunter4, 4, 3]
+- [Hunter, hunter5, 0, 2]
+- [Hunter, hunter2, 2, 3]
+- [Hunter, hunter7, 1, 3]
+- [Wall, wall5, 3, 3]
+- [Wall, wall7, 5, 2]
+- [Turret, turret1, 7, 3]
+- [Turret, turret2, 6, 1]
+- [HunterB, hunterb1, 0, 0]
+- [HunterB, hunterb2, 2, 2]
+- [Wall, wall4, 3, 1]
+flag: wall1

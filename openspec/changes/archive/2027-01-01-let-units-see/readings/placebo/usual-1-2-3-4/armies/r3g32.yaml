@@ -1,0 +1,48 @@
+# r3g32: the champion of generation 32 of run 3, from seed 3
+# 6 Lance 10/6/15/8, 3 Watch 0/8/1/0 sees 1, 2 Post 0/10/12/1; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 6
+  energy: 15
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Watch
+  symbol: I
+  attack: 0
+  health: 8
+  energy: 1
+  compute: 0
+  sight: 1
+  rules: []
+- name: Post
+  symbol: P
+  attack: 0
+  health: 10
+  energy: 12
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Watch, watch3, 0, 2]
+- [Watch, watch1, 4, 2]
+- [Post, post1, 5, 1]
+- [Lance, lance2, 5, 3]
+- [Lance, lance3, 2, 0]
+- [Lance, lance5, 6, 1]
+- [Lance, lance4, 6, 3]
+- [Lance, lance1, 6, 2]
+- [Post, post2, 2, 1]
+- [Lance, lance6, 3, 0]
+- [Watch, watch2, 0, 0]
+flag: post1

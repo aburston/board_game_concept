@@ -1,0 +1,60 @@
+# r3g57: the champion of generation 57 of run 3, from seed 7
+# 4 Lance 6/9/17/7, 1 Warden 5/3/11/2, 2 Hunter 10/7/21/4, 1 Sentry 3/10/18/3 sees 2; the flag on sentry1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 6
+  health: 9
+  energy: 17
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 3
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 7
+  energy: 21
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Sentry
+  symbol: S
+  attack: 3
+  health: 10
+  energy: 18
+  compute: 3
+  sight: 2
+  rules:
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+units:
+- [Lance, lance1, 5, 1]
+- [Warden, warden1, 6, 3]
+- [Hunter, hunter1, 1, 1]
+- [Sentry, sentry1, 1, 0]
+- [Hunter, hunter2, 0, 3]
+- [Lance, lance2, 1, 3]
+- [Lance, lance3, 5, 2]
+- [Lance, lance4, 7, 2]
+flag: sentry1

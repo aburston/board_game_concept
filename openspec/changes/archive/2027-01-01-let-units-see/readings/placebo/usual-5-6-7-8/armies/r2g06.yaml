@@ -1,0 +1,25 @@
+# r2g06: the champion of generation 6 of run 2, from seed 6
+# 9 Lance 8/6/12/9; the flag on lance3
+types:
+- name: Lance
+  symbol: '!'
+  attack: 8
+  health: 6
+  energy: 12
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+units:
+- [Lance, lance1, 4, 2]
+- [Lance, lance2, 2, 3]
+- [Lance, lance3, 3, 0]
+- [Lance, lance4, 7, 1]
+- [Lance, lance5, 1, 2]
+- [Lance, lance6, 3, 3]
+- [Lance, lance7, 5, 3]
+- [Lance, lance8, 6, 1]
+- [Lance, lance10, 2, 2]
+flag: lance3

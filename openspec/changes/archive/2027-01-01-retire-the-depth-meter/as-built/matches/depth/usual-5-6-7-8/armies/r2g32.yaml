@@ -1,0 +1,62 @@
+# r2g32: the champion of generation 32 of run 2, from seed 6
+# 3 Lance 10/8/20/11, 4 Post 4/9/17/1, 1 Turret 5/7/10/0, 1 Explorer 3/5/7/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 8
+  energy: 20
+  compute: 11
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: flag_within, value: 3}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 9
+  energy: 17
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: enemy_within, value: 17}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 7
+  energy: 10
+  compute: 0
+  rules: []
+- name: Explorer
+  symbol: e
+  attack: 3
+  health: 5
+  energy: 7
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 3, 3]
+- [Post, post1, 2, 0]
+- [Post, post3, 4, 3]
+- [Lance, lance6, 2, 1]
+- [Post, post2, 1, 2]
+- [Lance, lance3, 2, 3]
+- [Post, post4, 7, 3]
+- [Turret, turret1, 0, 2]
+- [Explorer, explorer1, 5, 1]
+flag: post1

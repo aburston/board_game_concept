@@ -1,0 +1,22 @@
+# held-runners: an army that was held back, a doctrine the game ships
+# 14 Runner 2/4/10/5, 1 Keep 1/10/5/8; the flag on keep1
+types:
+- {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/held-runners-Runner.c}
+- {name: Keep, symbol: K, attack: 1, health: 10, energy: 5, compute: 8, program: programs/held-runners-Keep.c}
+units:
+- [Runner, runner1, 0, 3]
+- [Runner, runner2, 1, 3]
+- [Runner, runner3, 2, 3]
+- [Runner, runner4, 3, 3]
+- [Runner, runner5, 4, 3]
+- [Runner, runner6, 5, 3]
+- [Runner, runner7, 6, 3]
+- [Runner, runner8, 7, 3]
+- [Runner, runner9, 0, 2]
+- [Runner, runner10, 1, 2]
+- [Runner, runner11, 2, 2]
+- [Runner, runner12, 5, 2]
+- [Runner, runner13, 6, 2]
+- [Runner, runner14, 7, 2]
+- [Keep, keep1, 3, 0]
+flag: keep1

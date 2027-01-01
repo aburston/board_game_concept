@@ -1,0 +1,80 @@
+# r1g51: the champion of generation 51 of run 1, from seed 5
+# 3 Lance 3/10/9/7, 2 Vanguard 10/6/15/2, 1 Post 2/7/16/1, 1 Hunter 9/2/12/2, 3 HunterB 10/1/25/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 3
+  health: 10
+  energy: 9
+  compute: 7
+  rules:
+  - when: {id: no_orders}
+    do:
+      id: order
+      squad: Vanguard
+      value: goto
+      place: [4, 3]
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: nothing_unknown}
+    do: {id: sleep, value: 15}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: nothing_unknown}
+    do: {id: sleep_long}
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 6
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: 24}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 7
+  energy: 16
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: meet}
+- name: Hunter
+  symbol: h
+  attack: 9
+  health: 2
+  energy: 12
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: HunterB
+  symbol: '2'
+  attack: 10
+  health: 1
+  energy: 25
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: 17}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+units:
+- [Post, post1, 5, 0]
+- [Vanguard, vanguard5, 0, 3]
+- [Lance, lance3, 7, 0]
+- [Vanguard, vanguard3, 5, 3]
+- [Hunter, hunter1, 3, 1]
+- [HunterB, hunterb1, 2, 1]
+- [HunterB, hunterb2, 0, 0]
+- [Lance, lance1, 5, 1]
+- [Lance, lance2, 6, 1]
+- [HunterB, hunterb3, 4, 0]
+flag: post1

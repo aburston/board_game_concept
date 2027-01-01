@@ -1,0 +1,49 @@
+# r1g05: the champion of generation 5 of run 1, from seed 9
+# 7 Lance 5/8/16/7, 4 Wall 0/6/0/0, 2 Post 4/6/9/3; the flag on wall3
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 16
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 6
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 6
+  energy: 9
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 2, 0]
+- [Wall, wall1, 1, 2]
+- [Post, post1, 7, 2]
+- [Wall, wall2, 5, 0]
+- [Wall, wall3, 0, 0]
+- [Lance, lance2, 7, 1]
+- [Lance, lance3, 3, 2]
+- [Lance, lance4, 0, 1]
+- [Wall, wall5, 6, 2]
+- [Lance, lance5, 4, 0]
+- [Lance, lance6, 1, 1]
+- [Lance, lance7, 5, 2]
+- [Post, post2, 0, 2]
+flag: wall3

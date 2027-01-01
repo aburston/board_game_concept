@@ -1,0 +1,54 @@
+# r1g28: the champion of generation 28 of run 1, from seed 1
+# 5 Lance 5/15/14/8, 2 Post 4/11/9/5, 1 PostB 5/14/18/1; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 15
+  energy: 14
+  compute: 8
+  rules:
+  - when: {id: number_of_type, value: 10}
+    do: {id: force_forward}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 11
+  energy: 9
+  compute: 5
+  rules:
+  - when: {id: flag_within, value: 2}
+    do: {id: order, squad: Lance, value: guard}
+  - when: {id: number_of_type, value: 4}
+    do: {id: force_explore}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: PostB
+  symbol: '2'
+  attack: 5
+  health: 14
+  energy: 18
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Post, post1, 5, 0]
+- [Lance, lance2, 4, 2]
+- [Lance, lance4, 0, 0]
+- [Lance, lance3, 3, 0]
+- [Lance, lance7, 2, 3]
+- [Lance, lance8, 6, 1]
+- [Post, post2, 6, 2]
+- [PostB, postb1, 3, 3]
+flag: post1

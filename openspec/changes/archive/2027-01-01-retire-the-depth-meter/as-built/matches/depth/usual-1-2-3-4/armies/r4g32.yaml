@@ -1,0 +1,41 @@
+# r4g32: the champion of generation 32 of run 4, from seed 4
+# 7 Lance 10/7/14/7, 3 Post 4/4/6/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 4
+  energy: 6
+  compute: 2
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: to_my_flag}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Post, post1, 1, 0]
+- [Lance, lance2, 2, 0]
+- [Lance, lance3, 4, 3]
+- [Lance, lance4, 2, 3]
+- [Lance, lance5, 6, 1]
+- [Lance, lance6, 0, 1]
+- [Lance, lance7, 1, 2]
+- [Lance, lance8, 3, 3]
+- [Post, post2, 1, 1]
+- [Post, post3, 0, 0]
+flag: post1

@@ -1,0 +1,47 @@
+# r1g32: the champion of generation 32 of run 1, from seed 1
+# 13 Wall 0/10/0/0, 9 HunterB 6/2/10/3; the flag on wall1
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+- name: HunterB
+  symbol: '2'
+  attack: 6
+  health: 2
+  energy: 10
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 0, 0]
+- [Wall, wall2, 3, 1]
+- [HunterB, hunterb3, 0, 1]
+- [Wall, wall4, 5, 3]
+- [HunterB, hunterb1, 2, 1]
+- [HunterB, hunterb2, 0, 3]
+- [Wall, wall6, 7, 0]
+- [Wall, wall5, 0, 2]
+- [HunterB, hunterb4, 6, 0]
+- [Wall, wall8, 2, 2]
+- [HunterB, hunterb5, 1, 3]
+- [Wall, wall9, 5, 0]
+- [Wall, wall11, 6, 1]
+- [Wall, wall12, 6, 2]
+- [Wall, wall13, 1, 0]
+- [Wall, wall14, 5, 1]
+- [Wall, wall15, 2, 0]
+- [HunterB, hunterb7, 1, 2]
+- [HunterB, hunterb8, 4, 2]
+- [Wall, wall3, 7, 2]
+- [HunterB, hunterb6, 4, 1]
+- [HunterB, hunterb9, 6, 3]
+flag: wall1

@@ -1,0 +1,74 @@
+# r2g06: the champion of generation 6 of run 2, from seed 2
+# 3 Lance 5/8/15/7, 2 Lookout 0/1/3/5 sees 3, 5 Warden 3/8/7/3, 2 Turret 4/1/8/0, 1 Post 4/2/5/2; the flag on warden4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 15
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Lookout
+  symbol: O
+  attack: 0
+  health: 1
+  energy: 3
+  compute: 5
+  sight: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 3
+  health: 8
+  energy: 7
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 1
+  energy: 8
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 2
+  energy: 5
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: energy_below, value: 89}
+    do: {id: back}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 4, 0]
+- [Lookout, lookout1, 5, 3]
+- [Warden, warden1, 7, 1]
+- [Turret, turret1, 2, 2]
+- [Post, post1, 6, 0]
+- [Lookout, lookout2, 1, 2]
+- [Turret, turret2, 6, 3]
+- [Warden, warden2, 0, 0]
+- [Lance, lance2, 0, 2]
+- [Warden, warden3, 3, 2]
+- [Warden, warden4, 3, 0]
+- [Lance, lance3, 2, 3]
+- [Warden, warden5, 7, 0]
+flag: warden4

@@ -1,0 +1,43 @@
+# r2g28: the champion of generation 28 of run 2, from seed 6
+# 9 Vanguard 4/7/17/3, 1 Hunter 3/5/16/2; the flag on vanguard9
+types:
+- name: Vanguard
+  symbol: v
+  attack: 4
+  health: 7
+  energy: 17
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 5
+  energy: 16
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Vanguard, vanguard1, 1, 0]
+- [Vanguard, vanguard2, 3, 1]
+- [Vanguard, vanguard3, 7, 1]
+- [Vanguard, vanguard5, 0, 0]
+- [Vanguard, vanguard6, 6, 3]
+- [Vanguard, vanguard7, 0, 2]
+- [Vanguard, vanguard8, 0, 1]
+- [Vanguard, vanguard9, 7, 0]
+- [Vanguard, vanguard10, 2, 0]
+- [Hunter, hunter1, 6, 1]
+flag: vanguard9

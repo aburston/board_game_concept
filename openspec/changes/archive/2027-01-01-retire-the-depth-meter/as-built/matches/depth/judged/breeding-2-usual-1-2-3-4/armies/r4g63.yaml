@@ -1,0 +1,88 @@
+# r4g63: the champion of generation 63 of run 4, from seed 4
+# 4 Hunter 10/10/21/2, 5 Wall 0/8/0/0, 1 HunterB 7/2/11/13, 1 Turret 4/1/9/2, 1 Post 4/2/8/1, 1 HunterC 7/10/18/2; the flag on wall1
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 21
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+  - when: {id: nothing_unknown}
+    do: {id: tell, value: advance}
+  - when: {id: turn, value: 98}
+    do: {id: to_my_flag}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 8
+  energy: 0
+  compute: 0
+  rules: []
+- name: HunterB
+  symbol: '2'
+  attack: 7
+  health: 2
+  energy: 11
+  compute: 13
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: force_to_my_flag}
+  - when: {id: fewer_left, squad: Wall, value: 15}
+    do: {id: order, squad: Wall, value: line, place: 6}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 1
+  energy: 9
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Turret, value: flag}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 2
+  energy: 8
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: always}
+    do: {id: order, squad: Turret, value: flag}
+- name: HunterC
+  symbol: '3'
+  attack: 7
+  health: 10
+  energy: 18
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 0, 0]
+- [Wall, wall2, 4, 3]
+- [Hunter, hunter2, 0, 3]
+- [Hunter, hunter7, 1, 3]
+- [Hunter, hunter3, 1, 1]
+- [HunterB, hunterb3, 3, 1]
+- [Turret, turret1, 2, 3]
+- [Wall, wall3, 0, 1]
+- [Hunter, hunter1, 1, 2]
+- [Post, post1, 7, 3]
+- [Wall, wall5, 5, 1]
+- [Wall, wall6, 5, 3]
+- [HunterC, hunterc1, 1, 0]
+flag: wall1

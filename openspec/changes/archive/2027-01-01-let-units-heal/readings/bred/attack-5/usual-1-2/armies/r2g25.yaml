@@ -1,0 +1,52 @@
+# r2g25: the champion of generation 25 of run 2, from seed 2
+# 4 Lance 5/6/17/9, 3 Warden 5/10/13/3, 3 Post 5/6/8/2; the flag on warden4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 6
+  energy: 17
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: heard, value: retreat}
+    do: {id: to_enemy}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 10
+  energy: 13
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Post
+  symbol: P
+  attack: 5
+  health: 6
+  energy: 8
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: enemy_within, value: 6}
+    do: {id: force_from_enemy}
+units:
+- [Lance, lance1, 3, 1]
+- [Warden, warden1, 7, 2]
+- [Post, post1, 6, 3]
+- [Post, post3, 7, 1]
+- [Warden, warden4, 7, 0]
+- [Lance, lance4, 5, 0]
+- [Warden, warden5, 5, 2]
+- [Post, post2, 3, 3]
+- [Lance, lance5, 3, 0]
+- [Lance, lance2, 2, 3]
+flag: warden4

@@ -1,0 +1,31 @@
+# r4g44: the champion of generation 44 of run 4, from seed 12
+# 11 Hunter 4/10/11/4; the flag on hunter5
+types:
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 10
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 8}
+  - when: {id: flag_within, value: 4}
+    do: {id: forward}
+units:
+- [Hunter, hunter2, 0, 2]
+- [Hunter, hunter3, 3, 3]
+- [Hunter, hunter5, 0, 0]
+- [Hunter, hunter6, 5, 3]
+- [Hunter, hunter8, 6, 3]
+- [Hunter, hunter9, 0, 1]
+- [Hunter, hunter1, 2, 0]
+- [Hunter, hunter4, 4, 2]
+- [Hunter, hunter7, 2, 1]
+- [Hunter, hunter11, 7, 3]
+- [Hunter, hunter10, 4, 1]
+flag: hunter5

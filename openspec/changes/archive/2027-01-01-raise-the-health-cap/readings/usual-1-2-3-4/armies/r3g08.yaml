@@ -1,0 +1,56 @@
+# r3g08: the champion of generation 8 of run 3, from seed 3
+# 5 Lance 4/18/21/8, 14 Wall 0/2/0/0, 1 Post 4/15/15/3; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 4
+  health: 18
+  energy: 21
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 2
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 15
+  energy: 15
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 0, 2]
+- [Wall, wall1, 0, 3]
+- [Post, post1, 3, 0]
+- [Lance, lance2, 3, 3]
+- [Lance, lance3, 2, 1]
+- [Lance, lance4, 6, 2]
+- [Lance, lance5, 4, 3]
+- [Wall, wall2, 3, 1]
+- [Wall, wall3, 4, 1]
+- [Wall, wall4, 0, 0]
+- [Wall, wall5, 7, 2]
+- [Wall, wall6, 2, 0]
+- [Wall, wall7, 7, 0]
+- [Wall, wall8, 6, 0]
+- [Wall, wall9, 2, 2]
+- [Wall, wall10, 5, 3]
+- [Wall, wall11, 1, 2]
+- [Wall, wall12, 6, 1]
+- [Wall, wall13, 7, 3]
+- [Wall, wall14, 3, 2]
+flag: post1

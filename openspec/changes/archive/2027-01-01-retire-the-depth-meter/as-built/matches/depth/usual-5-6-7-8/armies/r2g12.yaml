@@ -1,0 +1,40 @@
+# r2g12: the champion of generation 12 of run 2, from seed 6
+# 5 Lance 10/8/20/11, 2 Post 4/9/17/1; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 8
+  energy: 20
+  compute: 11
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: turn, value: 57}
+    do: {id: force_back}
+  - when: {id: flag_within, value: 3}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 9
+  energy: 17
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 3, 3]
+- [Post, post1, 2, 0]
+- [Lance, lance4, 6, 2]
+- [Lance, lance6, 2, 1]
+- [Lance, lance2, 6, 3]
+- [Post, post2, 1, 2]
+- [Lance, lance3, 4, 2]
+flag: post1

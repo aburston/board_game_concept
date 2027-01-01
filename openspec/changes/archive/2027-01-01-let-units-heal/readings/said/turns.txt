@@ -1,0 +1,8 @@
+today/usual-1-2-to-turn-100: 3201 with a winner, on turn 13 at the middle, 52 for nine in ten, 89 for 99 in 100 and 100 at the most; 459 with none, 105 at the cap and 354 sooner
+regeneration/usual-1-2: 3271 with a winner, on turn 10 at the middle, 18 for nine in ten, 33 for 99 in 100 and 46 at the most; 389 with none, 32 at the cap and 357 sooner
+attack-5/usual-1-2: 2745 with a winner, on turn 12 at the middle, 18 for nine in ten, 35 for 99 in 100 and 52 at the most; 915 with none, 70 at the cap and 845 sooner
+attack-5-and-regeneration/usual-1-2: 3001 with a winner, on turn 11 at the middle, 19 for nine in ten, 28 for 99 in 100 and 41 at the most; 659 with none, 66 at the cap and 593 sooner
+fought-again/today-1-2-3-4-with-regeneration: 9616 with a winner, on turn 12 at the middle, 24 for nine in ten, 52 for 99 in 100 and 92 at the most; 2594 with none, 1202 at the cap and 1392 sooner
+fought-again/regeneration-without-it: 3219 with a winner, on turn 10 at the middle, 18 for nine in ten, 28 for 99 in 100 and 46 at the most; 441 with none, 4 at the cap and 437 sooner
+fought-again/attack-5-with-regeneration: 2858 with a winner, on turn 12 at the middle, 23 for nine in ten, 45 for 99 in 100 and 72 at the most; 802 with none, 80 at the cap and 722 sooner
+fought-again/attack-5-and-regeneration-without-it: 2923 with a winner, on turn 11 at the middle, 17 for nine in ten, 23 for 99 in 100 and 32 at the most; 737 with none, 64 at the cap and 673 sooner

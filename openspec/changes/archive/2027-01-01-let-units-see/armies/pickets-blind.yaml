@@ -1,0 +1,44 @@
+# pickets-blind: 15 Pike 4/4/8/4, 2 Wall 0/10/0/0; the flag on wall1; 320 points
+# The same soldiers with no watch posts, and what the posts cost spent on two more of them and a wall.
+types:
+- name: Pike
+  symbol: p
+  attack: 4
+  health: 4
+  energy: 8
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: enemy_within, value: 3}
+    do: {id: to_enemy}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Pike, pike1, 0, 3]
+- [Pike, pike2, 1, 3]
+- [Pike, pike3, 2, 3]
+- [Pike, pike4, 3, 3]
+- [Pike, pike5, 4, 3]
+- [Pike, pike6, 5, 3]
+- [Pike, pike7, 6, 3]
+- [Pike, pike8, 7, 3]
+- [Pike, pike9, 0, 2]
+- [Pike, pike10, 1, 2]
+- [Pike, pike11, 2, 2]
+- [Pike, pike12, 3, 2]
+- [Pike, pike13, 4, 2]
+- [Pike, pike14, 5, 2]
+- [Pike, pike15, 6, 2]
+- [Wall, wall1, 0, 0]
+- [Wall, wall2, 1, 0]
+flag: wall1

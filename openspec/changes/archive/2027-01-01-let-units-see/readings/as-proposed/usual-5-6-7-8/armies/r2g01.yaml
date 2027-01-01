@@ -1,0 +1,42 @@
+# r2g01: the champion of generation 1 of run 2, from seed 6
+# 9 Lance 4/6/13/9, 1 Sentry 2/3/14/3 sees 1; the flag on lance3
+types:
+- name: Lance
+  symbol: '!'
+  attack: 4
+  health: 6
+  energy: 13
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Sentry
+  symbol: S
+  attack: 2
+  health: 3
+  energy: 14
+  compute: 3
+  sight: 1
+  rules:
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 4, 2]
+- [Sentry, sentry1, 5, 1]
+- [Lance, lance2, 2, 3]
+- [Lance, lance3, 3, 0]
+- [Lance, lance4, 7, 1]
+- [Lance, lance5, 1, 2]
+- [Lance, lance6, 3, 3]
+- [Lance, lance7, 4, 3]
+- [Lance, lance8, 4, 0]
+- [Lance, lance9, 5, 3]
+flag: lance3

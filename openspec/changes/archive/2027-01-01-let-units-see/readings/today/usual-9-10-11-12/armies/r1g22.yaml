@@ -1,0 +1,47 @@
+# r1g22: the champion of generation 22 of run 1, from seed 9
+# 4 Lance 6/7/19/7, 2 Warden 4/7/6/2, 5 Post 4/10/9/1; the flag on post4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 6
+  health: 7
+  energy: 19
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 4
+  health: 7
+  energy: 6
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 10
+  energy: 9
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+units:
+- [Post, post4, 4, 1]
+- [Post, post1, 3, 3]
+- [Lance, lance2, 3, 1]
+- [Lance, lance3, 2, 0]
+- [Lance, lance5, 1, 3]
+- [Lance, lance6, 6, 0]
+- [Warden, warden2, 5, 2]
+- [Post, post2, 4, 3]
+- [Warden, warden3, 6, 3]
+- [Post, post3, 7, 3]
+- [Post, post5, 5, 3]
+flag: post4

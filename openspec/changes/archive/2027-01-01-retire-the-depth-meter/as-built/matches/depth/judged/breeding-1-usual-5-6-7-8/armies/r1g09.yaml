@@ -1,0 +1,64 @@
+# r1g09: the champion of generation 9 of run 1, from seed 5
+# 3 Lance 8/2/19/9, 4 Vanguard 7/8/13/4, 2 Turret 4/10/11/0, 2 Post 2/7/4/1; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 8
+  health: 2
+  energy: 19
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 7
+  health: 8
+  energy: 13
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 10
+  energy: 11
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 2
+  health: 7
+  energy: 4
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: fought}
+    do: {id: force_right}
+units:
+- [Lance, lance1, 1, 1]
+- [Vanguard, vanguard1, 0, 1]
+- [Turret, turret1, 0, 2]
+- [Post, post1, 3, 0]
+- [Turret, turret2, 3, 3]
+- [Vanguard, vanguard2, 1, 2]
+- [Lance, lance2, 7, 1]
+- [Lance, lance3, 1, 3]
+- [Vanguard, vanguard3, 2, 0]
+- [Vanguard, vanguard4, 3, 2]
+- [Post, post2, 4, 2]
+flag: post1

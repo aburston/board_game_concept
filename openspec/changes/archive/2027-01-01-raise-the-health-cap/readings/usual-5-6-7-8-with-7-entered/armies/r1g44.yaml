@@ -1,0 +1,40 @@
+# r1g44: the champion of generation 44 of run 1, from seed 5
+# 1 Lance 7/16/15/9, 6 Hunter 10/7/24/4; the flag on lance3
+types:
+- name: Lance
+  symbol: '!'
+  attack: 7
+  health: 16
+  energy: 15
+  compute: 9
+  rules:
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: number_of_type, value: 11}
+    do: {id: force_back}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: silence, value: 98}
+    do: {id: from_enemy}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 7
+  energy: 24
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter1, 0, 2]
+- [Hunter, hunter2, 7, 3]
+- [Hunter, hunter3, 2, 3]
+- [Lance, lance3, 6, 0]
+- [Hunter, hunter4, 5, 3]
+- [Hunter, hunter5, 0, 3]
+- [Hunter, hunter6, 7, 0]
+flag: lance3

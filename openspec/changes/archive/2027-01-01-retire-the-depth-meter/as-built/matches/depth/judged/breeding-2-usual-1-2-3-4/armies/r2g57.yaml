@@ -1,0 +1,112 @@
+# r2g57: the champion of generation 57 of run 2, from seed 2
+# 2 Hunter 10/9/22/4, 4 Wall 0/10/0/0, 11 WallB 0/3/0/0, 2 HunterB 1/5/19/2, 3 Turret 1/4/5/5, 1 Post 1/5/14/1, 1 HunterC 8/3/12/2, 1 Warden 2/2/7/1; the flag on wall3
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 9
+  energy: 22
+  compute: 4
+  rules:
+  - when: {id: fought}
+    do: {id: force_to_enemy_flag}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+- name: WallB
+  symbol: '2'
+  attack: 0
+  health: 3
+  energy: 0
+  compute: 0
+  rules: []
+- name: HunterB
+  symbol: '3'
+  attack: 1
+  health: 5
+  energy: 19
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+- name: Turret
+  symbol: T
+  attack: 1
+  health: 4
+  energy: 5
+  compute: 5
+  rules:
+  - when: {id: no_orders}
+    do: {id: from_enemy}
+- name: Post
+  symbol: P
+  attack: 1
+  health: 5
+  energy: 14
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: HunterB, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: HunterC
+  symbol: '4'
+  attack: 8
+  health: 3
+  energy: 12
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 2
+  health: 2
+  energy: 7
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Hunter, hunter6, 0, 3]
+- [Hunter, hunter7, 1, 3]
+- [WallB, wallb7, 6, 0]
+- [WallB, wallb9, 5, 0]
+- [WallB, wallb15, 6, 1]
+- [WallB, wallb17, 0, 1]
+- [Turret, turret1, 7, 2]
+- [WallB, wallb2, 2, 0]
+- [Turret, turret2, 6, 2]
+- [WallB, wallb3, 2, 1]
+- [HunterB, hunterb4, 1, 2]
+- [Wall, wall3, 7, 0]
+- [Turret, turret3, 1, 1]
+- [Wall, wall5, 7, 3]
+- [Wall, wall6, 6, 3]
+- [WallB, wallb10, 4, 2]
+- [Post, post2, 5, 3]
+- [WallB, wallb12, 0, 0]
+- [WallB, wallb6, 4, 1]
+- [Wall, wall1, 3, 0]
+- [HunterB, hunterb1, 0, 2]
+- [WallB, wallb4, 5, 1]
+- [HunterC, hunterc1, 2, 2]
+- [Warden, warden1, 3, 3]
+- [WallB, wallb1, 4, 3]
+flag: wall3

@@ -1,0 +1,43 @@
+# r2g25: the champion of generation 25 of run 2, from seed 2
+# 2 Wall 0/4/0/0, 3 Turret 4/8/4/0, 6 Hunter 10/7/24/3; the flag on turret2
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 4
+  energy: 0
+  compute: 0
+  rules: []
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 8
+  energy: 4
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 7
+  energy: 24
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 0, 3]
+- [Turret, turret1, 4, 1]
+- [Hunter, hunter1, 3, 1]
+- [Wall, wall2, 2, 0]
+- [Turret, turret2, 4, 0]
+- [Hunter, hunter2, 1, 3]
+- [Hunter, hunter3, 6, 3]
+- [Hunter, hunter4, 5, 3]
+- [Hunter, hunter5, 7, 3]
+- [Hunter, hunter6, 5, 0]
+- [Turret, turret3, 5, 1]
+flag: turret2

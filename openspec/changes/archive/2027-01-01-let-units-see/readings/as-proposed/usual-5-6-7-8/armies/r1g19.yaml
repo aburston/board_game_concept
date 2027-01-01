@@ -1,0 +1,34 @@
+# r1g19: the champion of generation 19 of run 1, from seed 5
+# 8 Hunter 7/8/15/4, 1 Turret 10/7/12/0; the flag on turret1
+types:
+- name: Hunter
+  symbol: h
+  attack: 7
+  health: 8
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 10
+  health: 7
+  energy: 12
+  compute: 0
+  rules: []
+units:
+- [Hunter, hunter1, 5, 1]
+- [Turret, turret1, 3, 0]
+- [Hunter, hunter3, 7, 0]
+- [Hunter, hunter5, 2, 0]
+- [Hunter, hunter6, 4, 1]
+- [Hunter, hunter7, 4, 2]
+- [Hunter, hunter8, 7, 2]
+- [Hunter, hunter9, 0, 3]
+- [Hunter, hunter4, 3, 2]
+flag: turret1

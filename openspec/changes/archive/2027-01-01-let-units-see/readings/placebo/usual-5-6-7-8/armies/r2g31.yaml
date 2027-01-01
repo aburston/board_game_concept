@@ -1,0 +1,51 @@
+# r2g31: the champion of generation 31 of run 2, from seed 6
+# 4 Lance 10/7/19/8, 3 Hunter 4/6/11/4, 2 Post 3/10/11/1; the flag on lance4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 19
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 6
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 10
+  energy: 11
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 0, 0]
+- [Hunter, hunter1, 2, 3]
+- [Post, post1, 1, 2]
+- [Hunter, hunter2, 6, 0]
+- [Hunter, hunter3, 5, 1]
+- [Lance, lance2, 5, 2]
+- [Lance, lance3, 0, 2]
+- [Lance, lance4, 5, 0]
+- [Post, post2, 6, 2]
+flag: lance4

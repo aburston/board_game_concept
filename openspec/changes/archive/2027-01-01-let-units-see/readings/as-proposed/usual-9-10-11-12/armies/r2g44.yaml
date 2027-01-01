@@ -1,0 +1,60 @@
+# r2g44: the champion of generation 44 of run 2, from seed 10
+# 3 Lance 10/2/19/8, 5 Turret 5/10/15/1, 1 Post 1/5/8/3, 1 Lookout 0/4/12/3 sees 2; the flag on turret2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 2
+  energy: 19
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 10
+  energy: 15
+  compute: 1
+  rules:
+  - when: {id: turn, value: 85}
+    do: {id: order, squad: Lance, value: back}
+- name: Post
+  symbol: P
+  attack: 1
+  health: 5
+  energy: 8
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Lookout
+  symbol: O
+  attack: 0
+  health: 4
+  energy: 12
+  compute: 3
+  sight: 2
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 4, 0]
+- [Turret, turret1, 2, 2]
+- [Post, post1, 0, 2]
+- [Turret, turret2, 0, 0]
+- [Lance, lance3, 6, 1]
+- [Lance, lance4, 2, 1]
+- [Turret, turret4, 7, 3]
+- [Turret, turret3, 0, 1]
+- [Turret, turret5, 2, 3]
+- [Lookout, lookout1, 6, 0]
+flag: turret2

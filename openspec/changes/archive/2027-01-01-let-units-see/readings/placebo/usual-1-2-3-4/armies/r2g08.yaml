@@ -1,0 +1,50 @@
+# r2g08: the champion of generation 8 of run 2, from seed 2
+# 5 Lance 10/4/22/8, 3 Warden 5/4/7/1, 1 Sentry 3/9/6/3 sees 2; the flag on warden2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 4
+  energy: 22
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 4
+  energy: 7
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Sentry
+  symbol: S
+  attack: 3
+  health: 9
+  energy: 6
+  compute: 3
+  sight: 2
+  rules:
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 4, 1]
+- [Warden, warden1, 2, 1]
+- [Sentry, sentry1, 5, 2]
+- [Warden, warden2, 7, 0]
+- [Warden, warden3, 4, 3]
+- [Lance, lance2, 0, 3]
+- [Lance, lance3, 6, 1]
+- [Lance, lance4, 3, 3]
+- [Lance, lance5, 6, 3]
+flag: warden2

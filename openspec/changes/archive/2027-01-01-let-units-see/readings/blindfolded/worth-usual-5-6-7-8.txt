@@ -1,0 +1,54 @@
+== as-proposed/usual-5-6-7-8: 47 armies that see (every one)
+   r1g06            a scout that sees, a sentry                   36 points; seeing won  12 lost  88; blindfolded won  17 lost  81; seeing is worth -12; 102 of 220 fights ended otherwise, 18 with another winner
+   r1g38            a sentry                                      12 points; seeing won  90 lost   9; blindfolded won  90 lost   9; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r1g51            a sentry                                       4 points; seeing won  71 lost  32; blindfolded won  71 lost  32; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r1g57            a sentry                                       4 points; seeing won  79 lost  17; blindfolded won  79 lost  17; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r2g01            a sentry                                       4 points; seeing won  19 lost  88; blindfolded won  19 lost  88; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r2g07            a watch post                                  72 points; seeing won  17 lost  87; blindfolded won  17 lost  87; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r2g08            a watch post                                  72 points; seeing won  16 lost  87; blindfolded won  16 lost  87; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r2g57            a sentry                                       4 points; seeing won  69 lost  30; blindfolded won  69 lost  30; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g01            a sentry                                      24 points; seeing won  35 lost  74; blindfolded won  36 lost  69; seeing is worth -6; 14 of 220 fights ended otherwise, 10 with another winner
+   r3g02            a sentry                                      24 points; seeing won  28 lost  78; blindfolded won  28 lost  75; seeing is worth -3; 10 of 220 fights ended otherwise, 6 with another winner
+   r3g04            a scout that sees, a watch post               28 points; seeing won  24 lost  73; blindfolded won  24 lost  73; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g05            a scout that sees, a watch post               28 points; seeing won  24 lost  73; blindfolded won  24 lost  73; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g06            a scout that sees, a watch post               28 points; seeing won  39 lost  63; blindfolded won  39 lost  62; seeing is worth -1; 4 of 220 fights ended otherwise, 2 with another winner
+   r3g07            a scout that sees, a watch post               28 points; seeing won  31 lost  69; blindfolded won  31 lost  69; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g08            a scout that sees, a watch post               28 points; seeing won  31 lost  69; blindfolded won  31 lost  69; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g09            a scout that sees, a watch post               28 points; seeing won  41 lost  62; blindfolded won  41 lost  62; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g11            a scout that sees, a turret that sees         28 points; seeing won  41 lost  52; blindfolded won  44 lost  49; seeing is worth -6; 32 of 220 fights ended otherwise, 6 with another winner
+   r3g12            a scout that sees, a watch post               28 points; seeing won  31 lost  69; blindfolded won  31 lost  69; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g14            a scout that sees, a turret that sees         28 points; seeing won  47 lost  56; blindfolded won  47 lost  55; seeing is worth -1; 3 of 220 fights ended otherwise, 2 with another winner
+   r3g15            a scout that sees, a turret that sees         40 points; seeing won  49 lost  52; blindfolded won  49 lost  52; seeing is worth +0; 61 of 220 fights ended otherwise, 18 with another winner
+   r3g16            a scout that sees, a turret that sees         28 points; seeing won  45 lost  57; blindfolded won  45 lost  56; seeing is worth -1; 11 of 220 fights ended otherwise, 2 with another winner
+   r3g19            a scout that sees                              4 points; seeing won  70 lost  39; blindfolded won  70 lost  39; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g22            a scout that sees, a turret that sees         28 points; seeing won  43 lost  52; blindfolded won  43 lost  52; seeing is worth +0; 4 of 220 fights ended otherwise, 0 with another winner
+   r3g25            a scout that sees, a turret that sees         28 points; seeing won  45 lost  55; blindfolded won  45 lost  55; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g28            a sentry                                      12 points; seeing won  23 lost  81; blindfolded won  23 lost  81; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g31            a turret that sees, a sentry                  40 points; seeing won  58 lost  42; blindfolded won  58 lost  42; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g32            a sentry                                      12 points; seeing won  44 lost  49; blindfolded won  44 lost  49; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g38            a watch post                                  36 points; seeing won  71 lost  27; blindfolded won  71 lost  27; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r3g51            a watch post                                  12 points; seeing won  88 lost  15; blindfolded won  88 lost  15; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r4g01            a watch post, a sentry                        40 points; seeing won  27 lost  53; blindfolded won  30 lost  51; seeing is worth -5; 8 of 220 fights ended otherwise, 6 with another winner
+   r4g04            a sentry                                       8 points; seeing won  25 lost  59; blindfolded won  18 lost  66; seeing is worth +14; 16 of 220 fights ended otherwise, 14 with another winner
+   r4g11            a sentry                                      12 points; seeing won  54 lost  44; blindfolded won  55 lost  35; seeing is worth -10; 28 of 220 fights ended otherwise, 28 with another winner
+   r4g12            a sentry                                      12 points; seeing won  57 lost  48; blindfolded won  61 lost  34; seeing is worth -18; 36 of 220 fights ended otherwise, 32 with another winner
+   r4g14            a sentry                                      12 points; seeing won  54 lost  44; blindfolded won  55 lost  35; seeing is worth -10; 28 of 220 fights ended otherwise, 28 with another winner
+   r4g15            a sentry                                      12 points; seeing won  54 lost  44; blindfolded won  55 lost  35; seeing is worth -10; 28 of 220 fights ended otherwise, 28 with another winner
+   r4g16            a sentry                                      12 points; seeing won  61 lost  35; blindfolded won  61 lost  35; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r4g19            a sentry                                      12 points; seeing won  61 lost  35; blindfolded won  61 lost  35; seeing is worth +0; 0 of 220 fights ended otherwise, 0 with another winner
+   r4g22            a sentry                                      12 points; seeing won  36 lost  67; blindfolded won  42 lost  52; seeing is worth -21; 98 of 220 fights ended otherwise, 48 with another winner
+   r4g25            a sentry                                      12 points; seeing won  49 lost  54; blindfolded won  50 lost  47; seeing is worth -8; 51 of 220 fights ended otherwise, 18 with another winner
+   r4g28            a sentry                                      20 points; seeing won  68 lost  30; blindfolded won  72 lost  25; seeing is worth -9; 30 of 220 fights ended otherwise, 18 with another winner
+   r4g31            a sentry                                      12 points; seeing won  60 lost  36; blindfolded won  65 lost  25; seeing is worth -16; 36 of 220 fights ended otherwise, 22 with another winner
+   r4g32            a sentry                                      12 points; seeing won  65 lost  25; blindfolded won  65 lost  25; seeing is worth +0; 6 of 220 fights ended otherwise, 0 with another winner
+   r4g38            a sentry                                      12 points; seeing won  50 lost  40; blindfolded won  51 lost  36; seeing is worth -5; 57 of 220 fights ended otherwise, 10 with another winner
+   r4g44            a sentry                                      24 points; seeing won  54 lost  42; blindfolded won  53 lost  42; seeing is worth +1; 50 of 220 fights ended otherwise, 8 with another winner
+   r4g51            a sentry                                      24 points; seeing won  64 lost  36; blindfolded won  64 lost  36; seeing is worth +0; 12 of 220 fights ended otherwise, 0 with another winner
+   r4g57            a sentry                                      24 points; seeing won  55 lost  46; blindfolded won  56 lost  45; seeing is worth -2; 6 of 220 fights ended otherwise, 2 with another winner
+   r4g63            a sentry                                      24 points; seeing won  47 lost  54; blindfolded won  48 lost  53; seeing is worth -2; 2 of 220 fights ended otherwise, 2 with another winner
+   seeing did better for 2, worse for 19, the same for 26; in all it was worth -131 pairings net over 47 armies of 110 pairings each
+   of their 10340 fights, 733 ended otherwise blindfolded, 328 of them with another winner; 22 of the 47 armies had no fight end otherwise
+      armies with a scout that sees: 15, worth -21 in all; better 0, worse 5, same 10
+      armies with a sentry: 29, worth -122 in all; better 2, worse 15, same 12
+      armies with a turret that sees: 7, worth -8 in all; better 0, worse 3, same 4
+      armies with a watch post: 12, worth -6 in all; better 0, worse 2, same 10

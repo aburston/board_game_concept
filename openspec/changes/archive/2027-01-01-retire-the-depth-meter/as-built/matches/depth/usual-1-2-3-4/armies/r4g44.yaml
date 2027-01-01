@@ -1,0 +1,57 @@
+# r4g44: the champion of generation 44 of run 4, from seed 4
+# 6 Lance 10/5/14/7, 3 Post 3/4/6/2, 2 Hunter 8/4/11/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 5
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: friend_ahead}
+    do: {id: report}
+  - when: {id: heard, value: rally}
+    do: {id: to_enemy_flag}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 4
+  energy: 6
+  compute: 2
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: to_my_flag}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 4
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+units:
+- [Lance, lance1, 5, 0]
+- [Post, post1, 1, 0]
+- [Lance, lance2, 2, 0]
+- [Lance, lance3, 4, 3]
+- [Lance, lance4, 2, 3]
+- [Lance, lance6, 0, 1]
+- [Lance, lance8, 3, 3]
+- [Post, post2, 1, 1]
+- [Hunter, hunter1, 2, 2]
+- [Post, post3, 5, 3]
+- [Hunter, hunter2, 7, 2]
+flag: post1

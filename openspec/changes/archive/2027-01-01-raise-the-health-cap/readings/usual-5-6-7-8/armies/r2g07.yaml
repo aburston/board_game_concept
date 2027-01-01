@@ -1,0 +1,59 @@
+# r2g07: the champion of generation 7 of run 2, from seed 6
+# 7 Lance 10/1/15/7, 2 Wall 0/12/0/0, 1 Post 4/11/15/2, 2 PostB 0/1/11/1; the flag on wall1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 1
+  energy: 15
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 12
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 11
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: PostB
+  symbol: '2'
+  attack: 0
+  health: 1
+  energy: 11
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 3, 2]
+- [Wall, wall1, 2, 0]
+- [Post, post1, 2, 1]
+- [Lance, lance2, 1, 2]
+- [Lance, lance3, 0, 0]
+- [Lance, lance4, 1, 0]
+- [Lance, lance5, 5, 3]
+- [Lance, lance6, 3, 1]
+- [Lance, lance7, 6, 1]
+- [Wall, wall2, 5, 1]
+- [PostB, postb1, 4, 1]
+- [PostB, postb2, 5, 0]
+flag: wall1

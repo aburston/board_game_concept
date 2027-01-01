@@ -1,0 +1,52 @@
+# r2g32: the champion of generation 32 of run 2, from seed 2
+# 5 Vanguard 10/8/17/7, 4 Hunter 8/2/15/2; the flag on vanguard3
+types:
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 8
+  energy: 17
+  compute: 7
+  rules:
+  - when: {id: fought}
+    do:
+      id: order
+      squad: everyone
+      value: goto
+      place: [5, 7]
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: number_of_type, value: 10}
+    do: {id: back}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: turn, value: 54}
+    do: {id: to_enemy}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 2
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Vanguard, vanguard1, 0, 2]
+- [Vanguard, vanguard3, 0, 0]
+- [Vanguard, vanguard4, 2, 2]
+- [Vanguard, vanguard5, 0, 1]
+- [Vanguard, vanguard6, 0, 3]
+- [Hunter, hunter1, 1, 1]
+- [Hunter, hunter2, 3, 0]
+- [Hunter, hunter3, 2, 0]
+- [Hunter, hunter4, 3, 3]
+flag: vanguard3

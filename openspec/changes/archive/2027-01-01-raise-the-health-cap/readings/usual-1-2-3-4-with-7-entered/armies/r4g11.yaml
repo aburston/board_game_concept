@@ -1,0 +1,60 @@
+# r4g11: the champion of generation 11 of run 4, from seed 4
+# 3 Lance 5/11/8/8, 2 Warden 10/15/26/1, 2 Hunter 7/12/15/4, 2 Post 2/2/14/4; the flag on warden1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 11
+  energy: 8
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 10
+  health: 15
+  energy: 26
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Hunter
+  symbol: h
+  attack: 7
+  health: 12
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 2
+  energy: 14
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 5, 2]
+- [Warden, warden1, 2, 0]
+- [Hunter, hunter1, 2, 3]
+- [Post, post1, 3, 1]
+- [Lance, lance2, 3, 2]
+- [Hunter, hunter2, 7, 1]
+- [Lance, lance3, 7, 2]
+- [Warden, warden2, 1, 1]
+- [Post, post2, 6, 1]
+flag: warden1

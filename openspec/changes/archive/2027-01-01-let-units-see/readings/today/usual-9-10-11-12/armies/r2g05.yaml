@@ -1,0 +1,26 @@
+# r2g05: the champion of generation 5 of run 2, from seed 10
+# 8 Hunter 10/5/21/2; the flag on hunter8
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 5
+  energy: 21
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter1, 0, 0]
+- [Hunter, hunter2, 4, 1]
+- [Hunter, hunter3, 6, 3]
+- [Hunter, hunter4, 4, 3]
+- [Hunter, hunter5, 7, 2]
+- [Hunter, hunter6, 5, 1]
+- [Hunter, hunter7, 2, 0]
+- [Hunter, hunter8, 7, 0]
+flag: hunter8

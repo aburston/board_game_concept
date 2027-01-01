@@ -1,0 +1,53 @@
+# r1g38: the champion of generation 38 of run 1, from seed 5
+# 8 Hunter 5/8/11/4, 1 Turret 9/9/12/1 sees 2, 1 Post 2/3/12/1, 3 TurretB 2/5/2/0; the flag on turret1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 9
+  health: 9
+  energy: 12
+  compute: 1
+  sight: 2
+  rules: []
+- name: Post
+  symbol: P
+  attack: 2
+  health: 3
+  energy: 12
+  compute: 1
+  rules: []
+- name: TurretB
+  symbol: '2'
+  attack: 2
+  health: 5
+  energy: 2
+  compute: 0
+  rules: []
+units:
+- [Hunter, hunter1, 5, 1]
+- [Turret, turret1, 3, 0]
+- [Hunter, hunter2, 3, 3]
+- [Hunter, hunter3, 7, 0]
+- [Hunter, hunter4, 2, 2]
+- [Hunter, hunter5, 4, 0]
+- [Hunter, hunter6, 4, 1]
+- [Hunter, hunter7, 0, 1]
+- [Hunter, hunter9, 0, 3]
+- [Post, post2, 4, 2]
+- [TurretB, turretb1, 4, 3]
+- [TurretB, turretb2, 6, 2]
+- [TurretB, turretb3, 3, 1]
+flag: turret1

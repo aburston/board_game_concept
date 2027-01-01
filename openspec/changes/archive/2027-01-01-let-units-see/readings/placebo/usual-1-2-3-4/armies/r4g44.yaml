@@ -1,0 +1,38 @@
+# r4g44: the champion of generation 44 of run 4, from seed 4
+# 6 Hunter 10/8/22/5, 7 Watch 0/5/2/0; the flag on watch7
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 8
+  energy: 22
+  compute: 5
+  rules:
+  - when: {id: heard, value: advance}
+    do: {id: force_to_my_flag}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+- name: Watch
+  symbol: I
+  attack: 0
+  health: 5
+  energy: 2
+  compute: 0
+  rules: []
+units:
+- [Hunter, hunter1, 2, 3]
+- [Hunter, hunter5, 4, 2]
+- [Hunter, hunter7, 5, 0]
+- [Watch, watch4, 6, 3]
+- [Watch, watch5, 2, 2]
+- [Hunter, hunter6, 3, 2]
+- [Watch, watch7, 2, 0]
+- [Watch, watch8, 7, 0]
+- [Hunter, hunter4, 0, 0]
+- [Watch, watch14, 1, 2]
+- [Watch, watch15, 6, 1]
+- [Hunter, hunter2, 0, 2]
+- [Watch, watch1, 5, 2]
+flag: watch7

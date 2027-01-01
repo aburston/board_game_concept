@@ -1,0 +1,75 @@
+# r3g51: the champion of generation 51 of run 3, from seed 3
+# 5 Lance 5/9/13/8, 6 Explorer 3/5/6/3, 16 Wall 0/1/0/0, 1 Post 4/8/14/1; the flag on wall1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 9
+  energy: 13
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Explorer
+  symbol: e
+  attack: 3
+  health: 5
+  energy: 6
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: explore}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 1
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 8
+  energy: 14
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+units:
+- [Lance, lance1, 1, 1]
+- [Explorer, explorer1, 2, 1]
+- [Wall, wall1, 7, 0]
+- [Post, post1, 6, 3]
+- [Lance, lance2, 0, 2]
+- [Lance, lance3, 3, 3]
+- [Explorer, explorer2, 1, 0]
+- [Explorer, explorer3, 2, 2]
+- [Lance, lance4, 4, 2]
+- [Explorer, explorer4, 3, 2]
+- [Explorer, explorer5, 2, 3]
+- [Lance, lance5, 7, 2]
+- [Explorer, explorer6, 1, 2]
+- [Wall, wall2, 0, 1]
+- [Wall, wall3, 7, 1]
+- [Wall, wall4, 6, 2]
+- [Wall, wall5, 5, 1]
+- [Wall, wall6, 3, 0]
+- [Wall, wall7, 5, 2]
+- [Wall, wall8, 7, 3]
+- [Wall, wall9, 4, 0]
+- [Wall, wall10, 6, 0]
+- [Wall, wall11, 0, 0]
+- [Wall, wall12, 6, 1]
+- [Wall, wall13, 5, 0]
+- [Wall, wall14, 4, 1]
+- [Wall, wall15, 0, 3]
+- [Wall, wall16, 2, 0]
+flag: wall1

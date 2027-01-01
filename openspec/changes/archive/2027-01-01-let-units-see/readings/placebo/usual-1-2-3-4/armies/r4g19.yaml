@@ -1,0 +1,46 @@
+# r4g19: the champion of generation 19 of run 4, from seed 4
+# 5 Hunter 10/8/22/3, 15 Watch 0/3/0/0 sees 1; the flag on watch7
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 8
+  energy: 22
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Watch
+  symbol: I
+  attack: 0
+  health: 3
+  energy: 0
+  compute: 0
+  sight: 1
+  rules: []
+units:
+- [Hunter, hunter1, 2, 3]
+- [Hunter, hunter3, 1, 0]
+- [Watch, watch2, 4, 3]
+- [Hunter, hunter5, 4, 2]
+- [Hunter, hunter7, 5, 0]
+- [Watch, watch1, 5, 1]
+- [Watch, watch3, 7, 2]
+- [Watch, watch4, 2, 1]
+- [Watch, watch5, 2, 2]
+- [Watch, watch6, 5, 3]
+- [Watch, watch7, 2, 0]
+- [Watch, watch8, 7, 0]
+- [Watch, watch9, 7, 3]
+- [Watch, watch10, 0, 3]
+- [Hunter, hunter4, 0, 0]
+- [Watch, watch12, 7, 1]
+- [Watch, watch13, 3, 1]
+- [Watch, watch11, 3, 0]
+- [Watch, watch14, 1, 2]
+- [Watch, watch15, 6, 1]
+flag: watch7

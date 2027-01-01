@@ -1,0 +1,34 @@
+== against the 111 armies of matches/depth/usual-1-2-3-4, without regeneration
+   chargers       won  98 lost   5 of 111; fights with a winner 206 of 222; mean turns 12.8
+   pauser-4-6     won  75 lost  17 of 111; fights with a winner 183 of 222; mean turns 21.3
+   pauser-6-10    won  62 lost  22 of 111; fights with a winner 168 of 222; mean turns 25.6
+   pauser-6-8     won  62 lost  22 of 111; fights with a winner 167 of 222; mean turns 25.8
+   raider-3-5     won  82 lost  18 of 111; fights with a winner 200 of 222; mean turns 17.0
+   raider-4-6     won  78 lost  18 of 111; fights with a winner 191 of 222; mean turns 19.4
+   raider-4-8     won  78 lost  17 of 111; fights with a winner 191 of 222; mean turns 19.1
+   raider-6-10    won  67 lost  23 of 111; fights with a winner 179 of 222; mean turns 24.8
+   raider-6-6     won  63 lost  23 of 111; fights with a winner 180 of 222; mean turns 25.1
+   raider-6-8     won  66 lost  22 of 111; fights with a winner 180 of 222; mean turns 24.6
+   raider-8-10    won  38 lost  40 of 111; fights with a winner 156 of 222; mean turns 33.6
+   standing       won  48 lost  50 of 111; fights with a winner 198 of 222; mean turns 19.1
+   relief         won  49 lost  48 of 111; fights with a winner 198 of 222; mean turns 19.1
+== against the 111 armies of matches/depth/usual-1-2-3-4, with regeneration
+   chargers       won  95 lost   9 of 111; fights with a winner 208 of 222; mean turns 14.0
+   pauser-4-6     won  87 lost  17 of 111; fights with a winner 208 of 222; mean turns 15.8
+   pauser-6-10    won  84 lost  21 of 111; fights with a winner 210 of 222; mean turns 16.9
+   pauser-6-8     won  83 lost  19 of 111; fights with a winner 203 of 222; mean turns 16.6
+   raider-3-5     won  86 lost  19 of 111; fights with a winner 210 of 222; mean turns 16.1
+   raider-4-6     won  85 lost  21 of 111; fights with a winner 211 of 222; mean turns 16.2
+   raider-4-8     won  84 lost  18 of 111; fights with a winner 204 of 222; mean turns 16.3
+   raider-6-10    won  81 lost  21 of 111; fights with a winner 204 of 222; mean turns 17.2
+   raider-6-6     won  84 lost  21 of 111; fights with a winner 208 of 222; mean turns 16.6
+   raider-6-8     won  83 lost  18 of 111; fights with a winner 202 of 222; mean turns 17.0
+   raider-8-10    won  74 lost  25 of 111; fights with a winner 197 of 222; mean turns 24.9
+   standing       won  54 lost  47 of 111; fights with a winner 202 of 222; mean turns 17.6
+   relief         won  55 lost  46 of 111; fights with a winner 202 of 222; mean turns 17.6
+== against the 111 armies of matches/depth/usual-1-2-3-4, with regeneration that a step does not stop (REGEN_WHEN=calm)
+   chargers       won  95 lost   9 of 111; fights with a winner 208 of 222; mean turns 14.0
+   raider-4-6     won  86 lost  19 of 111; fights with a winner 210 of 222; mean turns 15.8
+   raider-6-10    won  85 lost  19 of 111; fights with a winner 208 of 222; mean turns 17.4
+   raider-6-8     won  82 lost  19 of 111; fights with a winner 201 of 222; mean turns 17.0
+   pauser-4-6     won  88 lost  17 of 111; fights with a winner 210 of 222; mean turns 15.7

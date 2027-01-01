@@ -1,0 +1,70 @@
+# r2g57: the champion of generation 57 of run 2, from seed 2
+# 5 Lance 5/6/16/7, 2 Warden 5/10/13/3, 1 Post 5/9/8/3, 3 Vanguard 3/7/9/2; the flag on warden4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 6
+  energy: 16
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 7}
+  - when: {id: nothing_unknown}
+    do: {id: sleep, value: 42}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 10
+  energy: 13
+  compute: 3
+  rules:
+  - when: {id: enemy_within, value: 4}
+    do: {id: sleep, value: 26}
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: heard, value: advance}
+    do: {id: from_enemy}
+- name: Post
+  symbol: P
+  attack: 5
+  health: 9
+  energy: 8
+  compute: 3
+  rules:
+  - when: {id: turn, value: 56}
+    do: {id: sleep, value: 97}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+- name: Vanguard
+  symbol: v
+  attack: 3
+  health: 7
+  energy: 9
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 3, 1]
+- [Lance, lance2, 5, 3]
+- [Lance, lance3, 6, 3]
+- [Warden, warden2, 7, 1]
+- [Warden, warden4, 7, 0]
+- [Lance, lance4, 7, 3]
+- [Post, post2, 3, 3]
+- [Lance, lance5, 6, 1]
+- [Vanguard, vanguard1, 2, 3]
+- [Vanguard, vanguard2, 1, 3]
+- [Vanguard, vanguard3, 1, 1]
+flag: warden4

@@ -1,0 +1,92 @@
+# r1g38: the champion of generation 38 of run 1, from seed 1
+# 4 Hunter 5/8/19/4, 6 Warden 2/9/4/4, 4 Explorer 0/1/1/5, 1 HunterB 6/10/12/3, 3 Wall 0/1/0/0; the flag on warden1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 19
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 2
+  health: 9
+  energy: 4
+  compute: 4
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: order, squad: Explorer, value: meet}
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: flag_within, value: 4}
+    do: {id: back}
+- name: Explorer
+  symbol: e
+  attack: 0
+  health: 1
+  energy: 1
+  compute: 5
+  rules:
+  - when: {id: nothing_unknown}
+    do:
+      id: order
+      squad: everyone
+      value: goto
+      place: [7, 3]
+  - when: {id: friend_ahead}
+    do: {id: order, squad: Hunter, value: hold}
+  - when: {id: energy_below, value: 96}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: HunterB
+  symbol: '2'
+  attack: 6
+  health: 10
+  energy: 12
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: flag_threatened, value: 2}
+    do: {id: sleep, value: 32}
+  - when: {id: enemy_within, value: 4}
+    do: {id: hold}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 1
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Warden, warden1, 7, 0]
+- [Explorer, explorer1, 5, 2]
+- [Hunter, hunter4, 0, 1]
+- [Hunter, hunter3, 3, 3]
+- [Warden, warden9, 6, 2]
+- [Hunter, hunter1, 1, 3]
+- [Hunter, hunter6, 6, 0]
+- [Warden, warden5, 4, 3]
+- [Explorer, explorer2, 3, 0]
+- [HunterB, hunterb1, 0, 0]
+- [Explorer, explorer3, 0, 3]
+- [Warden, warden2, 7, 3]
+- [Warden, warden3, 1, 1]
+- [Warden, warden6, 4, 0]
+- [Explorer, explorer4, 6, 3]
+- [Wall, wall1, 2, 1]
+- [Wall, wall2, 5, 3]
+- [Wall, wall3, 3, 1]
+flag: warden1

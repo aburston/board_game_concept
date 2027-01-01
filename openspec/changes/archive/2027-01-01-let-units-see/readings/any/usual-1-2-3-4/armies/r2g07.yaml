@@ -1,0 +1,36 @@
+# r2g07: the champion of generation 7 of run 2, from seed 2
+# 8 Vanguard 10/6/15/2, 1 Turret 9/9/15/0; the flag on vanguard3
+types:
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 6
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Turret
+  symbol: T
+  attack: 9
+  health: 9
+  energy: 15
+  compute: 0
+  rules: []
+units:
+- [Vanguard, vanguard1, 0, 2]
+- [Turret, turret1, 7, 2]
+- [Vanguard, vanguard2, 5, 1]
+- [Vanguard, vanguard3, 0, 0]
+- [Vanguard, vanguard4, 2, 2]
+- [Vanguard, vanguard5, 0, 1]
+- [Vanguard, vanguard6, 0, 3]
+- [Vanguard, vanguard7, 7, 1]
+- [Vanguard, vanguard8, 1, 2]
+flag: vanguard3

@@ -1,0 +1,54 @@
+# r4g07: the champion of generation 7 of run 4, from seed 4
+# 8 Lance 3/6/11/7, 2 Post 4/2/7/2, 2 LanceB 7/9/14/7; the flag on lanceb2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 3
+  health: 6
+  energy: 11
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 2
+  energy: 7
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: LanceB
+  symbol: '2'
+  attack: 7
+  health: 9
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 2, 1]
+- [Post, post1, 4, 2]
+- [Lance, lance2, 1, 1]
+- [Lance, lance3, 5, 3]
+- [Lance, lance4, 1, 0]
+- [Lance, lance5, 6, 0]
+- [Lance, lance6, 7, 0]
+- [Lance, lance7, 5, 0]
+- [LanceB, lanceb2, 2, 0]
+- [LanceB, lanceb1, 5, 1]
+- [Post, post2, 6, 1]
+- [Lance, lance8, 6, 2]
+flag: lanceb2

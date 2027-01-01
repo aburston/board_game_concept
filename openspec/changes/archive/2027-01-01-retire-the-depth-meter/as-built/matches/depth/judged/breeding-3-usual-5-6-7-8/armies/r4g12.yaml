@@ -1,0 +1,47 @@
+# r4g12: the champion of generation 12 of run 4, from seed 8
+# 2 Post 0/5/5/1, 8 Lance 5/8/14/7, 1 Turret 9/3/12/0; the flag on post1
+types:
+- name: Post
+  symbol: P
+  attack: 0
+  health: 5
+  energy: 5
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 9
+  health: 3
+  energy: 12
+  compute: 0
+  rules: []
+units:
+- [Post, post1, 0, 0]
+- [Lance, lance1, 0, 3]
+- [Lance, lance3, 2, 3]
+- [Lance, lance5, 0, 1]
+- [Lance, lance6, 1, 1]
+- [Lance, lance7, 6, 3]
+- [Lance, lance8, 7, 1]
+- [Lance, lance9, 7, 2]
+- [Lance, lance2, 2, 0]
+- [Turret, turret1, 3, 2]
+- [Post, post2, 3, 0]
+flag: post1

@@ -1,0 +1,51 @@
+# r3g44: the champion of generation 44 of run 3, from seed 11
+# 7 Lance 5/6/15/9, 3 Post 3/4/10/2, 1 Hunter 3/2/11/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 6
+  energy: 15
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 4
+  energy: 10
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 2
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 5, 2]
+- [Post, post1, 4, 0]
+- [Lance, lance2, 1, 1]
+- [Lance, lance3, 7, 2]
+- [Lance, lance4, 0, 2]
+- [Lance, lance5, 3, 1]
+- [Lance, lance6, 7, 1]
+- [Lance, lance7, 0, 0]
+- [Post, post2, 4, 1]
+- [Hunter, hunter1, 4, 2]
+- [Post, post3, 6, 3]
+flag: post1

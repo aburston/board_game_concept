@@ -1,0 +1,63 @@
+# r3g38: the champion of generation 38 of run 3, from seed 3
+# 5 Lance 10/6/15/8, 5 Watch 0/8/0/0 sees 1, 2 Post 0/10/12/2, 1 PostB 3/3/10/1; the flag on watch4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 6
+  energy: 15
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Watch
+  symbol: I
+  attack: 0
+  health: 8
+  energy: 0
+  compute: 0
+  sight: 1
+  rules: []
+- name: Post
+  symbol: P
+  attack: 0
+  health: 10
+  energy: 12
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: everyone, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: turn, value: 26}
+    do: {id: sleep_long}
+- name: PostB
+  symbol: '2'
+  attack: 3
+  health: 3
+  energy: 10
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Watch, watch1, 4, 2]
+- [Post, post1, 5, 1]
+- [Lance, lance2, 5, 3]
+- [Lance, lance3, 2, 0]
+- [Lance, lance5, 6, 1]
+- [Lance, lance4, 6, 3]
+- [Lance, lance1, 6, 2]
+- [Watch, watch2, 3, 3]
+- [Watch, watch3, 1, 3]
+- [Watch, watch4, 3, 2]
+- [Watch, watch5, 4, 0]
+- [PostB, postb1, 5, 2]
+- [Post, post2, 5, 0]
+flag: watch4

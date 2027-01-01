@@ -1,0 +1,35 @@
+# r1g03: the champion of generation 3 of run 1, from seed 5
+# 13 Turret 4/10/8/0, 3 Wall 0/10/0/0; the flag on wall1
+types:
+- name: Turret
+  symbol: t
+  attack: 4
+  health: 10
+  energy: 8
+  compute: 0
+  rules: []
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Turret, turret1, 0, 3]
+- [Turret, turret2, 1, 3]
+- [Turret, turret3, 2, 3]
+- [Turret, turret4, 3, 3]
+- [Turret, turret5, 0, 1]
+- [Turret, turret6, 5, 3]
+- [Turret, turret7, 6, 3]
+- [Turret, turret8, 7, 3]
+- [Turret, turret9, 0, 2]
+- [Turret, turret10, 1, 2]
+- [Turret, turret11, 2, 2]
+- [Turret, turret12, 3, 2]
+- [Turret, turret13, 6, 2]
+- [Wall, wall1, 0, 0]
+- [Wall, wall2, 7, 0]
+- [Wall, wall3, 5, 1]
+flag: wall1

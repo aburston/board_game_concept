@@ -1,0 +1,38 @@
+# r4g32: the champion of generation 32 of run 4, from seed 4
+# 3 Turret 5/5/5/1, 6 Hunter 10/8/24/3; the flag on turret1
+types:
+- name: Turret
+  symbol: T
+  attack: 5
+  health: 5
+  energy: 5
+  compute: 1
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 8
+  energy: 24
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 3}
+  - when: {id: fought}
+    do: {id: force_forward}
+  - when: {id: fought}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+units:
+- [Turret, turret1, 2, 0]
+- [Hunter, hunter1, 2, 3]
+- [Turret, turret2, 6, 1]
+- [Hunter, hunter2, 0, 3]
+- [Hunter, hunter3, 4, 2]
+- [Hunter, hunter4, 7, 2]
+- [Hunter, hunter5, 3, 2]
+- [Hunter, hunter6, 7, 3]
+- [Turret, turret3, 1, 2]
+flag: turret1

@@ -1,0 +1,57 @@
+# r2g57: the champion of generation 57 of run 2, from seed 2
+# 3 Hunter 10/4/11/4, 2 Vanguard 6/9/10/3, 8 Warden 3/9/8/2; the flag on warden5
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 4
+  energy: 11
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 6
+  health: 9
+  energy: 10
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 3
+  health: 9
+  energy: 8
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+units:
+- [Hunter, hunter1, 4, 0]
+- [Warden, warden7, 6, 3]
+- [Warden, warden1, 5, 3]
+- [Warden, warden2, 3, 0]
+- [Warden, warden3, 6, 2]
+- [Warden, warden4, 0, 0]
+- [Hunter, hunter2, 6, 1]
+- [Hunter, hunter3, 5, 2]
+- [Warden, warden5, 7, 0]
+- [Vanguard, vanguard2, 7, 3]
+- [Warden, warden6, 1, 1]
+- [Vanguard, vanguard3, 3, 2]
+- [Warden, warden8, 4, 2]
+flag: warden5

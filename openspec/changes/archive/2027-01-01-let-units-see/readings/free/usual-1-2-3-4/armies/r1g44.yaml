@@ -1,0 +1,98 @@
+# r1g44: the champion of generation 44 of run 1, from seed 1
+# 4 Hunter 5/8/19/4, 5 Warden 2/9/4/4, 3 Explorer 0/1/1/5, 1 HunterB 6/10/14/8, 1 Post 4/8/7/1; the flag on warden1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 19
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 2
+  health: 9
+  energy: 4
+  compute: 4
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: order, squad: Explorer, value: meet}
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: flag_within, value: 4}
+    do: {id: back}
+- name: Explorer
+  symbol: e
+  attack: 0
+  health: 1
+  energy: 1
+  compute: 5
+  rules:
+  - when: {id: nothing_unknown}
+    do:
+      id: order
+      squad: everyone
+      value: goto
+      place: [7, 3]
+  - when: {id: friend_ahead}
+    do: {id: order, squad: Hunter, value: hold}
+  - when: {id: energy_below, value: 96}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: no_enemy_flag}
+    do: {id: force_back}
+- name: HunterB
+  symbol: '2'
+  attack: 6
+  health: 10
+  energy: 14
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 4}
+  - when: {id: silence, value: 27}
+    do: {id: sleep, value: 12}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: flag_threatened, value: 2}
+    do: {id: sleep, value: 32}
+  - when: {id: enemy_within, value: 18}
+    do: {id: to_my_flag}
+  - when: {id: enemy_within, value: 4}
+    do: {id: hold}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 8
+  energy: 7
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: HunterB, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Warden, warden1, 7, 0]
+- [Explorer, explorer1, 5, 2]
+- [Hunter, hunter4, 0, 1]
+- [Hunter, hunter3, 3, 3]
+- [Warden, warden9, 6, 2]
+- [Hunter, hunter1, 1, 3]
+- [Hunter, hunter6, 6, 0]
+- [Warden, warden5, 4, 3]
+- [HunterB, hunterb1, 0, 0]
+- [Explorer, explorer3, 6, 1]
+- [Warden, warden2, 7, 3]
+- [Warden, warden6, 4, 0]
+- [Explorer, explorer4, 6, 3]
+- [Post, post1, 4, 2]
+flag: warden1

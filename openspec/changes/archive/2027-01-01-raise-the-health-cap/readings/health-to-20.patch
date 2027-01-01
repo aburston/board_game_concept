@@ -1,0 +1,41 @@
+diff --git a/matches/depth.py b/matches/depth.py
+index 82dc48e..3618855 100644
+--- a/matches/depth.py
++++ b/matches/depth.py
+@@ -634,7 +634,7 @@ MAX_TYPES = 8
+ # where a statistic is drawn and changed within. What a type may be is the
+ # game's to say, and it is asked of every army: these only keep the drawing
+ # from places it is sure to refuse
+-RANGES = {'attack': (0, 10), 'health': (1, 10), 'energy': (0, 100),
++RANGES = {'attack': (0, 10), 'health': (1, 20), 'energy': (0, 100),
+           'compute': (0, rule_program.MAX_COMPUTE)}
+ 
+ # how often a changed copy is tried again before the army is left as it is,
+diff --git a/src/board_game_concept/domain/rule_program.py b/src/board_game_concept/domain/rule_program.py
+index 97c65a6..bec050a 100644
+--- a/src/board_game_concept/domain/rule_program.py
++++ b/src/board_game_concept/domain/rule_program.py
+@@ -136,7 +136,7 @@ VOCABULARY = (
+     _condition('number_of_type', 'I am number {} of my type', 5,
+                'me() == {} - 1', Argument(NUMBER, 1, 16)),
+     _condition('health_below', 'my health is below {}', 5, 'health() < {}',
+-               Argument(NUMBER, 1, 10)),
++               Argument(NUMBER, 1, 20)),
+     *_moves('back', 'step back', 5, 'back'),
+     # --- step 6: the map, and scouting
+     *_moves('explore', 'explore', 6, 'explore'),
+diff --git a/src/board_game_concept/domain/unit.py b/src/board_game_concept/domain/unit.py
+index c095106..ba9a4e4 100644
+--- a/src/board_game_concept/domain/unit.py
++++ b/src/board_game_concept/domain/unit.py
+@@ -68,8 +68,8 @@ class UnitType:
+ 
+         self.health = health
+         assert isinstance(health, int), "health must be an integer value"
+-        assert ((health >= 1) and (health <= 10)
+-                ), "health must be a value from 1 to 10"
++        assert ((health >= 1) and (health <= 20)
++                ), "health must be a value from 1 to 20"
+ 
+         self.energy = energy
+         assert isinstance(energy, int), "energy must be an integer value"

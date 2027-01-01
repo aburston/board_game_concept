@@ -1,0 +1,55 @@
+# r4g38: the champion of generation 38 of run 4, from seed 4
+# 7 Lance 10/5/14/7, 3 Post 3/4/6/2, 1 Hunter 6/4/11/2; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 5
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: friend_ahead}
+    do: {id: report}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 4
+  energy: 6
+  compute: 2
+  rules:
+  - when: {id: nothing_unknown}
+    do: {id: to_my_flag}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+- name: Hunter
+  symbol: h
+  attack: 6
+  health: 4
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 3, 1]
+- [Post, post1, 1, 0]
+- [Lance, lance2, 2, 0]
+- [Lance, lance3, 4, 3]
+- [Lance, lance4, 2, 3]
+- [Lance, lance6, 0, 1]
+- [Lance, lance7, 1, 2]
+- [Lance, lance8, 3, 3]
+- [Post, post2, 1, 1]
+- [Hunter, hunter1, 2, 2]
+- [Post, post3, 5, 3]
+flag: post1

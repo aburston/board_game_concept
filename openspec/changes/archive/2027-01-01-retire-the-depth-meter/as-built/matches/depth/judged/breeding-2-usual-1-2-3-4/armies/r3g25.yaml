@@ -1,0 +1,53 @@
+# r3g25: the champion of generation 25 of run 3, from seed 3
+# 5 Hunter 10/10/18/2, 9 Wall 0/10/0/0, 1 HunterB 5/8/11/2; the flag on wall1
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 18
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+- name: HunterB
+  symbol: '2'
+  attack: 5
+  health: 8
+  energy: 11
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Wall, wall1, 0, 0]
+- [Wall, wall2, 1, 0]
+- [Wall, wall3, 0, 1]
+- [Hunter, hunter2, 6, 3]
+- [Hunter, hunter7, 1, 3]
+- [Wall, wall4, 6, 0]
+- [Wall, wall5, 4, 2]
+- [Wall, wall6, 2, 0]
+- [Wall, wall7, 2, 2]
+- [Hunter, hunter1, 2, 1]
+- [Wall, wall8, 7, 2]
+- [Hunter, hunter5, 4, 1]
+- [HunterB, hunterb1, 5, 2]
+- [Wall, wall9, 2, 3]
+- [Hunter, hunter4, 1, 2]
+flag: wall1

@@ -1,0 +1,54 @@
+# r1g06: the champion of generation 6 of run 1, from seed 5
+# 4 Hunter 10/9/20/3, 1 Vanguard 8/5/17/4, 3 Warden 7/5/20/4; the flag on warden2
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 9
+  energy: 20
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 8
+  health: 5
+  energy: 17
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: 92}
+    do: {id: sleep, value: 3}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: flag_within, value: 3}
+    do: {id: left}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 7
+  health: 5
+  energy: 20
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: silence, value: 33}
+    do: {id: force_from_enemy}
+units:
+- [Hunter, hunter1, 0, 0]
+- [Vanguard, vanguard1, 6, 2]
+- [Warden, warden1, 4, 1]
+- [Hunter, hunter2, 3, 3]
+- [Hunter, hunter3, 2, 3]
+- [Warden, warden2, 5, 1]
+- [Hunter, hunter5, 5, 2]
+- [Warden, warden3, 5, 3]
+flag: warden2

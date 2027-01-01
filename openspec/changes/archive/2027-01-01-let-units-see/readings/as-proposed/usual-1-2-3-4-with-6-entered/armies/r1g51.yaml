@@ -1,0 +1,49 @@
+# r1g51: the champion of generation 51 of run 1, from seed 1
+# 6 Hunter 5/8/19/2, 6 Post 4/7/5/3; the flag on post1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 19
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+  - when: {id: number_of_type, value: 1}
+    do: {id: force_back}
+  - when: {id: fought}
+    do: {id: force_from_enemy}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 7
+  energy: 5
+  compute: 3
+  rules:
+  - when: {id: friend_ahead}
+    do: {id: order, squad: everyone, value: hold}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+  - when: {id: nothing_unknown}
+    do: {id: explore}
+units:
+- [Hunter, hunter1, 1, 1]
+- [Post, post1, 0, 0]
+- [Hunter, hunter2, 1, 2]
+- [Post, post6, 0, 1]
+- [Post, post4, 3, 3]
+- [Hunter, hunter4, 1, 0]
+- [Hunter, hunter5, 7, 2]
+- [Hunter, hunter6, 0, 3]
+- [Post, post3, 3, 2]
+- [Hunter, hunter7, 0, 2]
+- [Post, post2, 6, 1]
+- [Post, post5, 5, 3]
+flag: post1

@@ -1,0 +1,68 @@
+# r3g28: the champion of generation 28 of run 3, from seed 3
+# 2 Lance 7/14/17/8, 2 Hunter 7/9/14/2, 2 Post 3/19/20/3, 1 Vanguard 8/17/25/2; the flag on post2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 7
+  health: 14
+  energy: 17
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: turn, value: 73}
+    do: {id: force_back}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 7
+  health: 9
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: carry_flag}
+    do: {id: order, squad: Lance, value: meet}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 19
+  energy: 20
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 8
+  health: 17
+  energy: 25
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 2, 1]
+- [Post, post2, 5, 1]
+- [Post, post1, 5, 2]
+- [Hunter, hunter2, 6, 1]
+- [Lance, lance3, 1, 1]
+- [Hunter, hunter3, 4, 0]
+- [Vanguard, vanguard1, 5, 3]
+flag: post2
