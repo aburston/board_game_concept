@@ -775,12 +775,14 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 .level-bar .fight { font-size: 1.15rem; padding: 0.5rem 1.6rem; }
 .level-bar .scrubber { flex: 1; min-width: 4rem; padding: 0; accent-color: var(--accent); }
 /* beside an editor, which leaves the least for a study's line */
-.level.in-code .level-bar .scrubber { min-width: 2.5rem; }
+.level.in-code .level-bar .scrubber { min-width: 1.75rem; }
+.level.in-code .level-bar .refusal, .level.in-code .level-bar .picked { font-size: 0.9rem; line-height: 1.2; }
 .level.in-code:has(.small-map) .level-bar .line .muted { display: none; }
 .level.in-code .small-map { width: 2rem; height: 2rem; }
 .level.in-code .level-bar.studying .zoom { padding-inline: 0.2rem; }
 .level.in-code:has(.small-map) .level-bar .line, .level.in-code:has(.small-map) .board-tools { gap: 0.25rem; }
 .level-bar .turn-now { white-space: nowrap; font-size: 1.05rem; }
+.level.in-code:has(.small-map) .level-bar .turn-now { font-size: 0.95rem; }
 button[aria-pressed="true"].small { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 button[aria-disabled="true"] { opacity: 0.45; }
 
@@ -932,7 +934,10 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .rule-card.lifted { opacity: 0.35; }
 .rule-card.before { box-shadow: 0 -5px 0 var(--focus); }
 .rule-card.after { box-shadow: 0 5px 0 var(--focus); }
-.grip { align-self: stretch; display: grid; place-items: center; width: 1.7rem; margin-left: -0.4rem; color: var(--ink-soft); letter-spacing: -3px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.grip { align-self: stretch; display: grid; place-items: center; flex: none; width: 1.3rem; margin-inline: -0.4rem -0.2rem; color: var(--ink-soft); letter-spacing: -3px; font-size: 0.75rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* one above the other, and no higher than what is beside them */
+.card-moves { align-self: stretch; flex: none; width: 1.6rem; margin-block: -0.1rem; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; }
+.card-move { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border-width: 1px; }
 .card-half { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.2rem; border: 2px solid transparent; background: none; }
 .card-half.out { border-color: var(--accent); }
 .rule-value { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1044,6 +1049,8 @@ button[aria-disabled="true"] { opacity: 0.45; }
   .level[data-side="shop"] .board-tools, .level[data-side="board"] .shop { display: none; }
   .level-bar .flip { display: inline-flex; width: 5.4rem; padding-inline: 0; border-color: var(--accent); color: var(--accent); font-weight: 700; }
   .board-tools button, .bar-buttons button { flex-direction: column; gap: 0.1rem; font-size: 0.72rem; line-height: 1.1; padding: 0.2rem 0.5rem; }
+  /* at the edge, however wide the tools are that share their column */
+  .level-bar .bar-buttons { justify-self: end; }
   .level-bar .bar-buttons .fight { font-size: 0.86rem; padding: 0.2rem 1.4rem; }
   .settings-word { display: none; }
   .to-place { grid-area: place; display: flex; gap: 4px; min-width: 0; }
@@ -1063,12 +1070,14 @@ button[aria-disabled="true"] { opacity: 0.45; }
   .level-bar .line { font-size: 0.86rem; }
   .level-bar .scrubber { align-self: stretch; min-height: 0; }
   .level-bar .asks { font-size: 0.95rem; }
-  .level-bar .bar-buttons { gap: 0.35rem; }
+  .level-bar .bar-buttons { gap: 0.35rem; justify-self: stretch; }
   .level-bar .bar-buttons .primary, .level-bar .skip { margin-left: auto; }
   .result { gap: 0.55rem; }
   .result h2 { --pixel: 4px; }
   .result .earned { gap: 0.4rem 0.9rem; }
   .result .earned .mark-picture { width: 32px; height: 32px; }
+  .rule-card { gap: 0.2rem; padding-inline: 0.3rem; }
+  .grip { margin-inline: -0.3rem -0.1rem; }
   /* a card that names a squad has as much as five things on it */
   .rule-card:has(.card-squad) .rule-icon { width: 24px; height: 24px; }
   .rule-card:has(.card-squad) .sprite-picture { width: 24px; height: 16px; }

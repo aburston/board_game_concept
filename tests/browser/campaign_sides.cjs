@@ -142,6 +142,14 @@ walk(async (page, { base, username, password }) => {
   await isUp('shop', 'reading the hint,');
   check(await page.locator('.tabs, .stats').count() === 0
     && await focused(page) === 'hint/away', 'the hint has not the workshop');
+  const saysOf = async (what, words) => {
+    const away = page.locator('.put-away');
+    const icon = await away.locator('svg').getAttribute('data-icon');
+    check(await said(away) === words
+      && icon === (words === 'DONE' ? 'confirm' : 'close'),
+          `${what} is put away by "${await said(away)}" with ${icon}`);
+  };
+  await saysOf('the hint', 'CLOSE');
   await press('hint/away');
   await isUp('board', 'the hint put away,');
   check(await focused(page) === 'hint', 'the keyboard is not on Hint');
@@ -159,12 +167,28 @@ walk(async (page, { base, username, password }) => {
       && await page.locator('.tabs').count() === 0
       && await page.locator('.rule-card').count() <= 1,
           `${focus} has not the workshop to itself`);
+    await saysOf(focus, focus === 'card/9' ? 'DONE' : 'CLOSE');
     if (focus === 'Type0/fold/c') await page.keyboard.press('Escape');
     else await press('close');
     await page.locator('.put-away').waitFor({ state: 'detached' });
     check(await turner.innerText() === on && await focused(page) === focus,
           `${focus} put away shows ${await turner.innerText()}, not ${on}`);
   }
+
+  // --- done with a card, its number is as it was changed
+  const numbers = async () => (await army(page)).types[0].rules
+    .map((rule) => rule.when.value);
+  const was = await numbers();
+  const numbered = was.findIndex((value) => typeof value === 'number');
+  check(numbered >= 0, 'no card has a number');
+  await press(`card/${numbered}`);
+  await press('rule/when/more');
+  await press('close');
+  await page.locator('.put-away').waitFor({ state: 'detached' });
+  await until(async () => (await numbers())[numbered] > was[numbered],
+              'the number being kept');
+  check(await said(control(`card/${numbered}`).locator('.card-half.when'))
+    === String((await numbers())[numbered]), 'the list shows another number');
 
   // --- every type keeps its own page
   await reach('card/9');

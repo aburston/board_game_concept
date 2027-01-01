@@ -97,7 +97,7 @@ async function tabTo(page, locator, what) {
 async function dressed(page, where) {
   const wrong = await page.evaluate(() => {
     const LINKS = '.onward, .primary-link, .to-map, .to-saves, .to-lobby';
-    const BARE = ['choice', 'step', 'value', 'settings'];
+    const BARE = ['choice', 'step', 'move', 'value', 'settings'];
     const found = [];
     for (const node of document.querySelectorAll(`button, ${LINKS}`)) {
       const box = node.getBoundingClientRect();

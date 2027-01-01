@@ -508,7 +508,21 @@ function handOf(options, index) {
   };
 }
 
-/** A card itself: what it is dragged by, its two halves, and its push. */
+/** The arrows that move the card at `index` of `many` one place. One that
+    cannot is told apart, and is there all the same. */
+function renderMoves({ element, button }, index, many, moveTo) {
+  return element('span', { class: 'card-moves' },
+    ...[['up', index - 1], ['down', index + 1]].map(([way, to]) => {
+      const can = to >= 0 && to < many;
+      return button(way, null, () => moveTo(to), {
+        bare: 'move', class: `card-move ${way}`, tabindex: '-1',
+        'aria-disabled': can ? null : 'true',
+        title: can ? `move it ${way}` : 'It goes no further',
+        'aria-label': `move rule ${index + 1} ${way}` });
+    }));
+}
+
+/** A card itself: what moves it, its two halves, and its push. */
 function renderCard(ui, options, index) {
   const { element, button } = ui;
   const { vocabulary, rules, price, costs, open, onOpen } = options;
@@ -533,7 +547,7 @@ function renderCard(ui, options, index) {
                                    title: 'drag to change the order' }, '⋮⋮');
     grip.addEventListener('pointerdown', (event) => drag(
       event, face, index, moveTo, options));
-    face.append(grip);
+    face.append(grip, renderMoves(ui, index, rules.length, moveTo));
   }
   face.append(...renderFace(ui, vocabulary, rule, (side, held) => {
     const out = Boolean(open) && open.side === side;

@@ -69,7 +69,7 @@ walk(async (page, { base, username, sleeper, halter, password }) => {
   const thought = await said(page.locator('.trace-detail'));
   check(/thought for \d+ ticks/.test(thought) && thought.includes('move north'),
         `its thinking reads "${thought}"`);
-  check(await page.locator('.shop .step, .shop .grip, .card-add').count() === 0,
+  check(await page.locator('.shop .step, .shop .grip, .card-move, .card-add').count() === 0,
         'what a fight was fought with can be changed');
   await press('study/c');
   await page.locator('.ran-listing tr.ran').first()
