@@ -16,6 +16,13 @@ pub fn preprocess_to(source: [u8], mut out: [u8]) -> u64 {
     answered(preprocessed(source), mut out)
 }
 
+/// Fails, as no program should make the compiler. For a test that the game goes on after it.
+@export("bgc_fault")
+pub fn fault(source: [u8], mut out: [u8]) -> u64 {
+    assert source.len == 0 && out.len == 0
+    0
+}
+
 priv fn answered(answer: std.bytes.Bytes, mut out: [u8]) -> u64 {
     let _ = std.slice.copy_bytes(mut out, answer.view_of())
     answer.len()

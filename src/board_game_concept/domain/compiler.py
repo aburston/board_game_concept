@@ -23,7 +23,7 @@ and a halt is traced to the line the player wrote.
 import re
 from collections import namedtuple
 
-from . import preprocessor
+from . import blood, preprocessor
 from .preprocessor import char_value, number_value, preprocess, quoted
 from .program import (CALL_DEPTH, CALL_TICKS, CELL_BITS, CELL_MAX, CELL_MIN,
                       CONSTANTS, DATA_DEPTH, MAX_SLEEP, MEMORY_CELLS,
@@ -2970,7 +2970,7 @@ class _Compiler:
         if not items:
             program = Program('')
             return Compiled(self.source, '', [], program, {}, {},
-                            self.listing(program, {}), 0)
+                            _listing(self.source, program, {}), 0)
         definitions = self.register(items)
         if self.main is None:
             raise ProgramError(1, "a program needs int main(void): it is what "
@@ -2988,34 +2988,46 @@ class _Compiler:
                                f"the program needs {self.address} cells of "
                                f"memory; the machine has {MEMORY_CELLS}")
         machine, line_map = self.assemble()
-        program = Program(machine, line_map=line_map)
-        functions = {}
-        for name, func in self.functions.items():
-            if func.body is not None and not func.is_main:
-                _line, total = program.definitions[func.forth]
-                functions[name] = (func.line, total)
-        return Compiled(self.source, machine, line_map, program,
-                        dict(self.symbols), functions,
-                        self.listing(program, functions), self.address)
-
-    def listing(self, program, functions):
-        """Each source line with its ticks and, where a function opens, the
-        function's name and total."""
-        by_line = {}
-        for item in program.code:
-            if item.line is not None:
-                by_line[item.line] = by_line.get(item.line, 0) + item.cost
-        opened = {}
-        for name, (line, total) in functions.items():
-            opened.setdefault(line, (name, total))
-        return [(number, raw, by_line.get(number), opened.get(number))
-                for number, raw in enumerate(self.source.splitlines(), 1)]
+        return _compiled(
+            self.source, machine, line_map, self.symbols,
+            {name: (func.forth, func.line)
+             for name, func in self.functions.items()
+             if func.body is not None and not func.is_main}, self.address)
 
 
 def compile(source):
     """A program's C compiled to the machine's Forth: a `Compiled`, or a
-    `ProgramError` naming the line and what is wrong."""
-    return _Compiler(source).compile()
+    `ProgramError` naming the line and what is wrong. By the Blood compiler
+    where there is one, which answers alike; `blood.py` says which."""
+    said = blood.answer(source)
+    if said is None:
+        return _Compiler(source).compile()
+    return _compiled(source, said['machine'], said['line_map'],
+                     said['symbols'], said['functions'], said['cells'])
+
+
+def _compiled(source, machine, line_map, symbols, opened, cells):
+    """The `Compiled` of a program's machine code. `opened` has each
+    function's name in it and the line it is on."""
+    program = Program(machine, line_map=line_map)
+    functions = {name: (line, program.definitions[forth][1])
+                 for name, (forth, line) in opened.items()}
+    return Compiled(source, machine, line_map, program, dict(symbols),
+                    functions, _listing(source, program, functions), cells)
+
+
+def _listing(source, program, functions):
+    """Each source line with its ticks and, where a function opens, the
+    function's name and total."""
+    by_line = {}
+    for item in program.code:
+        if item.line is not None:
+            by_line[item.line] = by_line.get(item.line, 0) + item.cost
+    opened = {}
+    for name, (line, total) in functions.items():
+        opened.setdefault(line, (name, total))
+    return [(number, raw, by_line.get(number), opened.get(number))
+            for number, raw in enumerate(source.splitlines(), 1)]
 
 
 # ----------------------------------------------------------- the cost table

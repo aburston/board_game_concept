@@ -26,8 +26,10 @@ jobs:
       fail-fast: false
       matrix:
         backend: [yaml, sqlite]
+        # and once per compiler, as either may be the one a game is run with
+        compiler: [python, blood]
 
-    name: build (${{ matrix.backend }})
+    name: build (${{ matrix.backend }}${{ matrix.compiler == 'blood' && ', blood' || '' }})
 
     steps:
     - uses: actions/checkout@v4
@@ -63,8 +65,14 @@ jobs:
         flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    - name: Build the Blood compiler
+      if: matrix.compiler == 'blood'
+      run: python blood/build.py
     - name: Test with pytest
       env:
+        # `blood` fails where the library is not there, so that a run without
+        # it cannot pass for one with it
+        BOARD_GAME_COMPILER: ${{ matrix.compiler }}
         # which backend this job is for. `tests/conftest.py` reads it to
         # decide which pinned tests belong to this run, and the roles and
         # the API server read it to decide what they store a game in

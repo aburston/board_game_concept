@@ -499,8 +499,11 @@ one by its file's name.
 
 `blood/` holds a second compiler for the units' C, in
 [Blood](https://github.com/anomalyco/blood), which gives the same answer as
-`domain/compiler.py` for every program. Nothing in the game uses it yet: the
-plan is `openspec/changes/compile-programs-in-blood`.
+`domain/compiler.py` for every program. `domain/blood.py` calls it, through
+`ctypes`, where its library has been built, and `compiler.compile` asks it
+first; `BOARD_GAME_COMPILER` chooses. A fault in it is a `CompilerFault`, which
+a server answers with a 500, and never a refusal. What is left to do is in
+`openspec/changes/compile-programs-in-blood`.
 
   * `tokens.blood`, `condition.blood` and `preprocessor.blood` -
     `domain/preprocessor.py` over again. A change to one is a change to the

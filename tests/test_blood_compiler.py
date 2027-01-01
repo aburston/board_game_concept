@@ -10,7 +10,6 @@ which `python blood/build.py` builds; that there are programs to compare does
 not.
 """
 
-import ctypes
 import json
 import os
 import subprocess
@@ -57,6 +56,7 @@ def in_the_tests(tmp_path_factory):
          here / 'test_preprocessor.py'],
         cwd=ROOT, check=True, capture_output=True,
         env={**os.environ, 'PROGRAMS_TO': str(found),
+             'BOARD_GAME_COMPILER': 'python',
              'PYTHONPATH': os.pathsep.join(
                  [str(ROOT / 'src'), str(here)])})
     return json.loads(found.read_text(encoding='utf-8'))
@@ -148,9 +148,8 @@ def test_tokens_at_the_edges(library, record_property):
 
 
 def test_text_that_is_not_utf_8_is_refused(library):
-    out = ctypes.create_string_buffer(99)
-    length = library._held.bgc_preprocess(b'int \xff;', 6, out, 99)
-    assert json.loads(out.raw[:length]) == {
+    held = library.held
+    assert json.loads(held.call(held.preprocess, b'int \xff;')) == {
         'line': 0, 'message': 'a program is UTF-8 text'}
 
 

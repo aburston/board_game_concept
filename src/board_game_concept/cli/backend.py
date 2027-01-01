@@ -24,6 +24,7 @@ these three are the coupling still to cut.
 import requests
 
 from .. import Game
+from ..domain.blood import CompilerFault
 from ..http import views as views_module
 from ..service import games, identity, replay
 from ..service.turn import _awaited_players
@@ -153,7 +154,12 @@ class LocalSession(Session):
         return self._game.load()
 
     def perform(self, command):
-        return games.perform(self._game, command)
+        try:
+            return games.perform(self._game, command)
+        except CompilerFault as error:
+            # said and survived, as a refusal is, so that the session goes on
+            raise GameError('the game failed to compile that, which is not a '
+                            'mistake in the program', error) from error
 
     def commit(self):
         # a player's commit publishes orders and waits to be woken; the

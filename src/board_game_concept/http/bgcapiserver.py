@@ -26,6 +26,7 @@ if __package__ is None:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from board_game_concept.cli.session import HOME_ENV, default_base_path
+from board_game_concept.domain.blood import using as compiler_in_use
 from board_game_concept.http.app import create_app
 
 
@@ -146,6 +147,8 @@ def _announce(app, base_path, host, port):
     print(f'  games and accounts in {base_path}', file=sys.stderr)
     print(f'    {os.path.join(base_path, "games") + os.sep}', file=sys.stderr)
     print(f'    {store}', file=sys.stderr)
+    print(f'  programs compiled by the {compiler_in_use().title()} compiler',
+          file=sys.stderr)
     print(f'  set ${HOME_ENV} to keep them somewhere else',
           file=sys.stderr)
     if _is_new(store):

@@ -887,6 +887,28 @@ so the recovery is to recreate the accounts and claim the seats again.
    TLS in front of it, and a real WSGI server rather than Flask's
    development one.
 
+## Which compiler
+
+The C that units are programmed in is compiled by the game, and there are two
+compilers that do it: one in Python, which is always there, and one in
+[Blood](https://github.com/anomalyco/blood), a language that compiles to
+machine code. They give the same answer for every program. **You do not need
+the Blood one, and `pip install` does not fetch or build it.**
+
+If you are running from a checkout on Linux or on a Mac with Apple Silicon, and
+have Clang, `python blood/build.py` builds it, and the game uses it from then
+on. `BOARD_GAME_COMPILER` says otherwise:
+
+| `BOARD_GAME_COMPILER` | Programs are compiled by |
+|---|---|
+| not set | Blood if its library is there and newer than its source, and Python if not |
+| `python` | Python |
+| `blood` | Blood, and the server does not start without it |
+
+`bgcapiserver` says which it is using as it starts.
+`BOARD_GAME_BLOOD_LIBRARY` names the library's file, if you keep it somewhere
+else.
+
 # Working on the code
 
 For an editable install (the commands run the source in `src/` rather than

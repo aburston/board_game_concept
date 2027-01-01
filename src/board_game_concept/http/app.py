@@ -13,6 +13,8 @@ import time
 
 from flask import Flask, jsonify, request
 
+from ..domain import blood
+from ..domain.blood import CompilerFault
 from ..storage import deployment
 from ..service import games as game_ops
 from ..service import identity, replay
@@ -126,6 +128,8 @@ def create_app(base_path=None, backend=None, account_store=None,
     # at `/static` and refuses a path that climbs out of it. Everything under
     # it is a plain file - no build step, no package manager, nothing
     # generated
+    # a compiler asked for and not there is said now, not at the first program
+    blood.using()
     app = Flask(__name__, static_folder='static', static_url_path='/static')
     app.config['BASE_PATH'] = base_path or deployment.default_base_path()
     app.config['BACKEND'] = backend
@@ -478,6 +482,14 @@ def _register_error_handlers(app):
         # told apart from a refusal of what was asked: a client that is told
         # this has the wrong campaign on its screen, and has to read it again
         return jsonify({'error': str(error), 'save_changed': True}), 409
+
+    @app.errorhandler(CompilerFault)
+    def _compiler_fault(error):
+        # what went wrong is for whoever runs the server, not for a player,
+        # who is told only that it was nothing they wrote
+        app.logger.error('%s', error)
+        return jsonify({'error': 'the compiler failed. This is a fault of the '
+                                 'server, not a mistake in the program'}), 500
 
     @app.errorhandler(GameError)
     def _game_error(error):

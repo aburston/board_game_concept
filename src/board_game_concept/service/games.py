@@ -11,6 +11,7 @@ holding only the part that is genuinely theirs - what to say, and to whom.
 
 import yaml
 
+from ..domain.blood import CompilerFault
 from ..domain.program import ProgramError
 from ..domain import Board, Player, UnitType, army, budget, placement
 from . import identity
@@ -184,6 +185,9 @@ def define_type(data, command):
     except ProgramError as e:
         raise GameError(f"error adding unit type: the program is refused at "
                         f"{e}") from e
+    except CompilerFault:
+        # the game's own failure, and not something said of the program
+        raise
     except Exception as e:
         raise GameError(f"error adding unit type: {e}") from e
     data.getPlayers()[data.player_number]['types'][command.name] = {
@@ -231,6 +235,8 @@ def set_program(data, command):
                        sprite=record.get('sprite'))
     except ProgramError as e:
         raise GameError(f"the program is refused at {e}") from e
+    except CompilerFault:
+        raise
     except Exception as e:
         raise GameError(f"error setting program: {e}") from e
     record['program'] = command.program or None
