@@ -1,0 +1,55 @@
+# r2g51: the champion of generation 51 of run 2, from seed 2
+# 2 Vanguard 10/8/17/9, 8 Hunter 10/2/15/2; the flag on vanguard3
+types:
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 8
+  energy: 17
+  compute: 9
+  rules:
+  - when: {id: fought}
+    do:
+      id: order
+      squad: everyone
+      value: goto
+      place: [5, 7]
+  - when: {id: energy_below, value: 41}
+    do: {id: sleep, value: 3}
+  - when: {id: turn, value: 52}
+    do: {id: to_enemy}
+  - when: {id: flag_within, value: 10}
+    do: {id: force_from_enemy}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: number_of_type, value: 10}
+    do: {id: back}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 2
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: turn, value: 83}
+    do: {id: hold}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 4}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 4}
+units:
+- [Hunter, hunter7, 0, 2]
+- [Vanguard, vanguard3, 0, 0]
+- [Vanguard, vanguard5, 0, 1]
+- [Hunter, hunter6, 0, 3]
+- [Hunter, hunter1, 1, 1]
+- [Hunter, hunter2, 4, 0]
+- [Hunter, hunter3, 2, 0]
+- [Hunter, hunter4, 1, 3]
+- [Hunter, hunter5, 6, 1]
+- [Hunter, hunter8, 4, 1]
+flag: vanguard3

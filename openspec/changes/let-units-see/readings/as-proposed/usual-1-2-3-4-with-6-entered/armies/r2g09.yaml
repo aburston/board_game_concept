@@ -1,0 +1,36 @@
+# r2g09: the champion of generation 9 of run 2, from seed 2
+# 8 Vanguard 10/8/15/4; the flag on vanguard3
+types:
+- name: Vanguard
+  symbol: v
+  attack: 10
+  health: 8
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: fought}
+    do:
+      id: order
+      squad: everyone
+      value: goto
+      place: [5, 7]
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+  - when: {id: heard, value: rally}
+    do: {id: order, squad: Vanguard, value: guard}
+units:
+- [Vanguard, vanguard1, 0, 2]
+- [Vanguard, vanguard2, 5, 1]
+- [Vanguard, vanguard3, 0, 0]
+- [Vanguard, vanguard4, 2, 2]
+- [Vanguard, vanguard5, 0, 1]
+- [Vanguard, vanguard6, 0, 3]
+- [Vanguard, vanguard7, 7, 1]
+- [Vanguard, vanguard8, 1, 2]
+flag: vanguard3

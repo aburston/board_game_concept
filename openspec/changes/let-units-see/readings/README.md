@@ -71,3 +71,14 @@ The two plainer rules are not branches of the game. Each is the commit the readi
 sight as proposed were taken at, with one of the two scripts under `patches` run on a
 checkout of it: `any.py` takes out the sentry's dropped order, and `free.py` has every
 unit see two steps and no type buy sight. Neither is merged anywhere.
+
+## What is kept
+
+Each folder is what the depth meter wrote: `reading.yaml`, every army of the round robin
+under `armies`, and every fight of it in `results.csv`.
+
+| Folder | What it is |
+|---|---|
+| `as-proposed/usual-1-2-3-4` | Sight as proposed, the usual size from seeds 1 to 4, at commit `7e3611f` |
+| `as-proposed/usual-1-2-3-4-with-6-entered` | The same again with the six armies under `../armies` entered. It was not bred a second time: a fight the first had fought was given the result it had there |
+| `blindfolded/usual-1-2-3-4` | The round robin of the first fought again by the same armies with nobody seeing, which is what `patches/blindfold.py` is for. Only its `reading.yaml` is kept: its armies are the first's |
