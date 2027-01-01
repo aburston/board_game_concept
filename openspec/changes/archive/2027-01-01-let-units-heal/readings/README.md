@@ -1,5 +1,10 @@
 # What is kept of the trial of health that comes back
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 The trial was taken in a checkout of commit `bc8aa06` with `regeneration-trial.patch` on
 it. No game with the rule is committed, and the checkout was thrown away. `../proposal.md`
 says what was tried and what was found. This says what is kept and how each part of it
@@ -94,7 +99,8 @@ the checkout as its first argument, and the rule from the environment.
 
     git worktree add ../heal bc8aa06
     H="$PWD/openspec/changes/archive/2027-01-01-let-units-heal/readings"
-    D="$PWD/matches/depth"
+    A="$PWD/openspec/changes/archive"
+    D="$A/2027-01-01-retire-the-depth-meter/as-built/matches/depth"
     git -C ../heal apply "$H/regeneration-trial.patch"
     cd ../heal
     export TURN_CAP=100

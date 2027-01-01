@@ -1,5 +1,10 @@
 # Proposal
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 ## Why
 
 A reading of the depth meter is a reading of the armies it bred, and they are weak

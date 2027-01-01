@@ -1,5 +1,10 @@
 # The readings sight is judged on
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 This folder keeps the readings of the depth meter that say whether sight is adopted. The
 first part of this file was written before any of them was taken, so that what counts as
 deeper was settled before there was a result to look at. The readings and what they found

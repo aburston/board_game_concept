@@ -148,15 +148,6 @@ matches/logs/*_history.json
 # what a series run printed while playing each game: working files too
 matches/logs/series_*.out
 
-# depth meter: the readings `matches/RESULTS-DEPTH.md` is of are kept beside
-# it, with their armies and results, and so are the readings the ways of
-# breeding against the bench were judged on, which `matches/RESULTS-BENCH.md`
-# sets side by side. Any other reading is a working file
-matches/depth/*
-!matches/depth/usual-1-2-3-4/
-!matches/depth/usual-5-6-7-8/
-!matches/depth/judged/
-
 # an editor's swap files. One was committed by a `git add -A` run while a
 # file happened to be open in vim, which is the only warning this needs
 *.swp

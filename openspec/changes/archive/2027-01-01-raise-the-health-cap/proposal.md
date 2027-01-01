@@ -5,6 +5,11 @@ taken, and the seat failed on both sets of seeds. Nothing of this change was bui
 game and its specifications are as they were. What follows is the proposal as it stood,
 with what the readings found. They are kept under `readings/`.
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 ## Why
 
 Attack reaches 10 and health stops at 10, so every unit there is falls to one blow of 10

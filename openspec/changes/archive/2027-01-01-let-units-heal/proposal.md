@@ -6,6 +6,11 @@ thrown away: the game, its tests and its specifications are as they were. What f
 the idea as it was put, how it was tried and what the trial found. What is kept of it is
 under `readings/`.
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 ## Why
 
 A unit that is struck stays struck. Health only goes down, so a fight is a count of

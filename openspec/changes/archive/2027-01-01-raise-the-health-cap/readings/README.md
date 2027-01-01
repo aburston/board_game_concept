@@ -1,5 +1,10 @@
 # The readings the health cap is judged on
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 Four readings of the game with health running from 1 to 20, each as the depth meter
 wrote it. No game with that rule is committed. What was read is commit `44960a9` with the
 three lines of `health-to-20.patch` changed and nothing else: the most health a type may

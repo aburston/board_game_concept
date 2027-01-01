@@ -10,6 +10,11 @@ is the proposal as it stood. What the readings found is in `matches/RESULTS-SIGH
 and they are kept under `readings/`, with what was built as
 `readings/sight-as-built.patch`.
 
+**The depth meter was retired on 1 January 2027** (`retire-the-depth-meter`). Whatever
+this names under `matches/` or `tests/`, and the `depth-meter` specification, is kept at
+the same path under
+`openspec/changes/archive/2027-01-01-retire-the-depth-meter/as-built/`.
+
 ## Why
 
 Nothing in this game is sensed at a distance. A unit learns of an enemy only by fighting
