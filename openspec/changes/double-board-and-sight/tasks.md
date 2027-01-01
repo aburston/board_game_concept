@@ -41,7 +41,7 @@
 ## 6. Whole-game checks
 
 - [x] 6.1 Mark the tests that judge how a level is won or scored as expected to fail, with one shared reason, and list the requirements they cover in `SPEC_COVERAGE.md`. Verify that no test of geometry, sight or rules is among them
-- [ ] 6.2 Run the full suite on both backends, browser walks included. Verify that nothing fails beyond the marked tests, and report how many those are
+- [x] 6.2 Run the full suite on both backends, browser walks included. Verify that nothing fails beyond the marked tests, and report how many those are
 - [x] 6.3 Play two stock armies against each other, and every level with its reference army. Verify that each ends without an error, and give the results to the user as a list, changing nothing because of them
 - [x] 6.4 Update the Purpose of `openspec/specs/visibility/spec.md` to mention sight. Verify that `openspec validate --specs` passes
 - [x] 6.5 Build the debug APK, here or through the `android.yml` workflow. Verify that it builds, and tell the user to clear the app's data before playing

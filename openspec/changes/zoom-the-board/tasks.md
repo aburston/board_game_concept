@@ -13,5 +13,5 @@
 
 ## 3. Finish
 
-- [ ] 3.1 Describe it in `README.md` if the screens are described there, and in `SPEC_COVERAGE.md`. Verify with the full suite on both backends and every browser walk
+- [x] 3.1 Describe it in `README.md` if the screens are described there, and in `SPEC_COVERAGE.md`. Verify with the full suite on both backends and every browser walk
 - [x] 3.2 Build the APK by the workflow and give the user the link

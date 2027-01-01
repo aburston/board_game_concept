@@ -9,4 +9,4 @@
 ## 2. The tests
 
 - [x] 2.1 Remove the `retuning` marks and the relaxed targets, and update `SPEC_COVERAGE.md`
-- [ ] 2.2 Run the full suite on both backends and every browser walk. Verify that nothing fails
+- [x] 2.2 Run the full suite on both backends and every browser walk. Verify that nothing fails
