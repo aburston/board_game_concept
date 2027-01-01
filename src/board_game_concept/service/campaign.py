@@ -76,6 +76,9 @@ SEATS = (OPPONENT_SEAT, PLAYER_SEAT)
 
 SIZE_X = army.DEFAULT_SIZE_X
 SIZE_Y = army.DEFAULT_SIZE_Y
+# every army that is shipped is written in columns 0 to 7, which are these
+# eight of the board from here on
+FIRST_COLUMN = army.first_column(SIZE_X)
 
 # the doctrine the last step is fought against; the others are the open
 # fights after the ladder
@@ -367,7 +370,7 @@ def _given_type(new):
 def _given_formation(data, which, given):
     """One of a level's two formations, in the player's seat."""
     written = data.get(which) or {}
-    units = [{'type': type_name, 'name': name, 'x': int(x),
+    units = [{'type': type_name, 'name': name, 'x': FIRST_COLUMN + int(x),
               'y': _depth_row(PLAYER_SEAT, int(depth))}
              for type_name, name, x, depth in written.get('units') or []]
     names = [unit['name'] for unit in units]
@@ -580,7 +583,7 @@ def doctrine_setup(doctrine, base, seat):
             'compute': int(design.get('compute', 0)),
             'program': _program(design, base)}
     for type_name, name, x, depth in doctrine.get('units') or []:
-        units.append({'type': type_name, 'name': name, 'x': int(x),
+        units.append({'type': type_name, 'name': name, 'x': FIRST_COLUMN + int(x),
                       'y': _depth_row(seat, int(depth))})
     if doctrine.get('flag'):
         flag = doctrine['flag']
@@ -622,7 +625,7 @@ def reference_setup(challenge, written=None):
               **({'program': design['program']} if challenge.in_code
                  else {'rules': list(design.get('rules') or [])})}
              for design in reference.get('types') or []]
-    units = [{'type': type_name, 'name': name, 'x': int(x),
+    units = [{'type': type_name, 'name': name, 'x': FIRST_COLUMN + int(x),
               'y': _depth_row(PLAYER_SEAT, int(depth))}
              for type_name, name, x, depth in reference.get('units') or []]
     return {'types': types, 'units': units, 'flag': reference.get('flag')}
@@ -2034,21 +2037,24 @@ class Campaign:
     @staticmethod
     def _fill_squares():
         """The squares of the default array's two ranks in the player's
-        seat: the front rank first, each rank from the middle columns
+        seat: the array's own columns first and then the flanks, and in
+        either the front rank first, each rank from the middle columns
         outward."""
         columns = sorted(range(SIZE_X),
                          key=lambda x: (abs(2 * x - (SIZE_X - 1)), x))
         depths = sorted({depth for depth, _x, _type, _name in army.ARRAY},
                         reverse=True)
+        written = {x for _depth, x, _type, _name in army.ARRAY}
         return [(x, _depth_row(PLAYER_SEAT, depth))
-                for depth in depths for x in columns]
+                for middle in (True, False) for depth in depths
+                for x in columns if (x - FIRST_COLUMN in written) == middle]
 
     @staticmethod
     def _flag_square():
         """The square the default array's flag carrier stands on."""
         for depth, x, _type, name in army.ARRAY:
             if name == army.FLAG_UNIT:
-                return x, _depth_row(PLAYER_SEAT, depth)
+                return FIRST_COLUMN + x, _depth_row(PLAYER_SEAT, depth)
         raise AssertionError('the default array has no flag carrier')
 
     def _proposal(self, document, challenge):

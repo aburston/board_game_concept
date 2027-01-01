@@ -25,7 +25,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from conftest import (OBSERVER_PASSWORD, PLAYER_PASSWORD,       # noqa: E402
                       authorise, make_admin, make_observer,
-                      make_player, past_basics, past_hacker, past_workshop)
+                      make_player, past_basics, past_hacker, past_workshop,
+                      retuning)
 from game_harness import DEFAULT_BACKEND, GameHarness           # noqa: E402
 from board_game_concept.domain import army                      # noqa: E402
 from board_game_concept.http.app import create_app              # noqa: E402
@@ -75,9 +76,9 @@ def run_walk(name, **arguments):
     assert done.returncode == 0, (done.stderr or done.stdout).strip()
 
 
-def a_stock_game(base_path, gameno):
+def a_stock_game(base_path, gameno, size=army.DEFAULT_SIZE_X):
     harness = GameHarness(base_path, gameno=gameno)
-    harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
+    harness.create(size, size, [1, 2])
     assert harness.session(1).clientSave()
     assert harness.session(2).clientSave()
     harness.play()
@@ -118,7 +119,8 @@ def test_turns_are_shown_in_the_order_they_are_asked_for(served):
                                   'known', 'hidden'])
 def test_units_slide_and_turns_keep_the_beat(served, part):
     app, base, base_path = served
-    a_stock_game(base_path, 'stock')
+    # a small board, on which the two armies meet on the fourth turn
+    a_stock_game(base_path, 'stock', size=8)
     a_campaign(app, base_path, 'walker').add_type(RUNNER, [FORWARD])
     authorise(app, 'stock', 2, username='walker')
     run_walk('movement', base=base, username='walker',
@@ -158,7 +160,8 @@ def test_what_is_heard_and_how_it_is_turned_down(served, part):
         quiet = a_game_of_three(base_path, 'three')
         authorise(app, 'three', 2, username='listener')
     elif part in ('press', 'none', 'fighting', 'control'):
-        a_stock_game(base_path, 'stock')
+        # a small board, on which the two armies meet on the fourth turn
+        a_stock_game(base_path, 'stock', size=8)
         authorise(app, 'stock', 2, username='listener')
     if part == 'armoury':
         # types to deploy, and nothing deployed
@@ -170,7 +173,7 @@ def test_what_is_heard_and_how_it_is_turned_down(served, part):
         a_campaign(app, base_path, 'listener').add_type(RUNNER, [FORWARD])
         loser = having_said(a_campaign(app, base_path, 'loser'), 1)
         loser.add_type(RUNNER, [FORWARD])
-        loser.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+        loser.arrange('2', [{'type': 'Runner', 'x': 7, 'y': 15}], 'runner1')
     run_walk('sounds', base=base, username='listener', loser='loser',
              password=PLAYER_PASSWORD, seat=2, part=part, quiet=quiet,
              phone=phone and ('finger' if part == 'finger' else 'keys'))
@@ -256,7 +259,7 @@ def having_finished(campaign):
     return past_workshop(campaign, command=len(campaigns.command_levels()))
 
 
-def test_a_player_arrives_where_they_are_wanted(served):
+def test_a_player_arrives_where_they_are_wanted(served, easy_targets):
     app, base, base_path = served
     harness = GameHarness(base_path, gameno='lobby1')
     harness.create(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y, [1, 2])
@@ -282,7 +285,7 @@ def test_a_player_arrives_where_they_are_wanted(served):
     ('fits', None, False), ('observer', None, False),
     ('unreachable', None, False)])
 def test_a_save_is_chosen_and_settings_opened_over_anything(
-        served, part, phone, keys):
+        served, easy_targets, part, phone, keys):
     app, base, base_path = served
     password = PLAYER_PASSWORD
     if part == 'observer':
@@ -383,8 +386,8 @@ def the_fullest(app, base_path, username, finished=False):
                            compute=(20 if finished else 10) if not index
                            else 4),
                       cards if not index else [FORWARD] * 3)
-    full.arrange('8', [{'type': 'Type0', 'x': 3, 'y': 7},
-                       {'type': 'Type1', 'x': 4, 'y': 7}], 'type01')
+    full.arrange('8', [{'type': 'Type0', 'x': 7, 'y': 15},
+                       {'type': 'Type1', 'x': 8, 'y': 15}], 'type01')
     return full
 
 
@@ -441,7 +444,7 @@ def test_a_type_edited_on_one_level_is_left_alone_on_the_others(served):
                            *range(1, 5))
     campaign.add_type(RUNNER, [FORWARD])
     for key in ('2', '3', '4'):
-        campaign.arrange(key, [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+        campaign.arrange(key, [{'type': 'Runner', 'x': 7, 'y': 15}], 'runner1')
     run_walk('campaign_versions', base=base, username='refiner',
              password=PLAYER_PASSWORD)
 
@@ -456,13 +459,14 @@ def test_a_formation_is_arranged_on_the_levels_board(served):
              password=PLAYER_PASSWORD, enemies=setup['units'])
 
 
-def test_a_fight_is_shown_and_its_end_told_only_at_its_end(served):
+def test_a_fight_is_shown_and_its_end_told_only_at_its_end(served,
+                                                           easy_targets):
     app, base, base_path = served
     a_campaign(app, base_path, 'fighter').add_type(RUNNER, [FORWARD])
     # alone, it carries the flag into the Keep, which destroys it in one blow
     loser = having_said(a_campaign(app, base_path, 'loser'), 1)
     loser.add_type(RUNNER, [FORWARD])
-    loser.arrange('2', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
+    loser.arrange('2', [{'type': 'Runner', 'x': 7, 'y': 15}], 'runner1')
     run_walk('campaign_showing', base=base, username='fighter', loser='loser',
              password=PLAYER_PASSWORD)
 
@@ -478,8 +482,8 @@ def test_a_fight_is_studied_with_what_each_card_did(served):
     halter = a_campaign(app, base_path, 'halter')
     halter.add_type({'name': 'Mite', 'symbol': 'm', 'attack': 1, 'health': 1,
                      'energy': 6, 'compute': 1}, [FORWARD, FORWARD])
-    halter.arrange('1', [{'type': 'Mite', 'x': 3, 'y': 7},
-                         {'type': 'Mite', 'x': 3, 'y': 6}], 'mite1')
+    halter.arrange('1', [{'type': 'Mite', 'x': 7, 'y': 15},
+                         {'type': 'Mite', 'x': 7, 'y': 14}], 'mite1')
     run_walk('campaign_study', base=base, username='student',
              sleeper='sleeper', halter='halter', password=PLAYER_PASSWORD)
 
@@ -504,7 +508,8 @@ SPRITES = ('crab', 'squid', 'ghost', 'moth', 'saucer', 'beetle', 'tank',
            'scout')
 
 
-def test_workshop_is_played_from_its_first_level_to_its_last(served):
+def test_workshop_is_played_from_its_first_level_to_its_last(served,
+                                                             easy_targets):
     """A player with no army, through the interface alone, wins every level
     with its reference army and all three stars; the games listed are the
     games there were."""
@@ -546,12 +551,13 @@ def the_way_to_win(level):
         'flag': (after[wins['flag']] if wins['flag'] != opens['flag']
                  else None),
         # a square of the player's half with nobody on it at either time
-        'free': next({'x': x, 'y': y} for y in (6, 5, 4) for x in range(8)
+        'free': next({'x': x, 'y': y} for y in (14, 13, 12) for x in range(16)
                      if (x, y) not in taken)}
 
 
 @pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
-def test_basics_is_played_from_registering_and_on_into_workshop(served, how):
+def test_basics_is_played_from_registering_and_on_into_workshop(
+        served, winnable, how):
     _app, base, _base_path = served
     run_walk('campaign_basics', base=base, username='voyager',
              password=PLAYER_PASSWORD, how=how,
@@ -589,17 +595,17 @@ def lines_of(meter, charged, step, strike, theirs):
 
 # a square for each way the first attack can go
 WAYS = [{'square': square, 'bubbles': lines_of(*held)} for square, held in (
-    ([3, 7], ((0, 96, 96), 0, 1, 1, 1)),
-    ([1, 7], ((84, 99, 183), 0, 0, 1, 1)),
-    ([0, 6], ((288, 99, 87), 1, 0, 1, 1)),
-    ([3, 6], ((204, 96, 0), 1, 1, 0, 2)))]
+    ([7, 15], ((84, 96, 180), 0, 1, 1, 1)),
+    ([6, 14], ((156, 99, 255), 0, 0, 1, 1)),
+    ([5, 15], ((252, 99, 51), 1, 0, 1, 1)),
+    ([7, 14], ((288, 96, 84), 1, 1, 0, 2)))]
 
 
 @pytest.mark.parametrize('part, how, squares', [
     ('sums', 'mouse', WAYS[:2]), ('sums', 'mouse', WAYS[2:]),
     # in the middle, at the top edge and at each side
-    ('fits', 'mouse', [[3, 7], [2, 6]]), ('fits', 'mouse', [[0, 6], [7, 6]]),
-    ('fits', 'mouse', [[0, 5], [7, 4]]),
+    ('fits', 'mouse', [[7, 15], [6, 14]]), ('fits', 'mouse', [[0, 14], [15, 14]]),
+    ('fits', 'mouse', [[0, 13], [15, 12]]),
     ('goes', 'mouse', None), ('goes', 'finger', None), ('goes', 'keys', None),
     ('ends', 'mouse', None)])
 def test_the_first_attack_is_explained(served, part, how, squares):
@@ -616,6 +622,14 @@ def made_hardcore(campaign):
     campaign.store.write_index(campaign.account_id, dict(index, hardcore=[1]))
 
 
+def test_a_large_board_is_worked_with_a_finger(served):
+    app, base, base_path = served
+    campaign = having_said(a_campaign(app, base_path, 'thumb'), 1)
+    campaign.add_type(RUNNER, [FORWARD])
+    run_walk('campaign_finger', base=base, username='thumb',
+             password=PLAYER_PASSWORD, phone='finger')
+
+
 @pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
 def test_a_hardcore_save_shows_what_its_army_knows(served, how):
     app, base, base_path = served
@@ -629,9 +643,11 @@ def test_a_hardcore_save_shows_what_its_army_knows(served, how):
              shots=os.environ.get('WALK_SHOTS'))
 
 
-@pytest.mark.parametrize('first, last', [(1, 3), (4, 5), (6, 7), (8, 8)])
+@pytest.mark.parametrize('first, last', [
+    (1, 3), (4, 5), pytest.param(6, 7, marks=retuning),
+    pytest.param(8, 8, marks=retuning)])
 def test_command_is_played_from_its_first_level_to_its_last(
-        served, first, last):
+        served, easy_targets, first, last):
     """As Workshop is, a few levels at a time."""
     app, base, base_path = served
     past_workshop(a_campaign(app, base_path, 'voyager'), command=first - 1)
@@ -643,6 +659,7 @@ def test_command_is_played_from_its_first_level_to_its_last(
              shots=os.environ.get('WALK_SHOTS'))
 
 
+@retuning
 @pytest.mark.parametrize('number', range(9, 17))
 def test_the_harder_half_of_freeplay_is_won_by_building_an_army(
         served, number):
@@ -663,9 +680,9 @@ def commanding(campaign):
     campaign.take_ready('command-1')
     campaign.add_type(dict(RUNNER, name='Moth', symbol='m', sprite='moth'),
                       [FORWARD])
-    campaign.arrange('command-8', [{'type': 'Post', 'x': 3, 'y': 7},
-                                   {'type': 'Lance', 'x': 2, 'y': 6},
-                                   {'type': 'Lance', 'x': 4, 'y': 6}], 'post1')
+    campaign.arrange('command-8', [{'type': 'Post', 'x': 7, 'y': 15},
+                                   {'type': 'Lance', 'x': 6, 'y': 14},
+                                   {'type': 'Lance', 'x': 8, 'y': 14}], 'post1')
     return campaign
 
 
@@ -717,7 +734,7 @@ def test_a_card_that_cannot_work_says_so(served, phone, keys, size):
     stuck.add_type(
         {'name': 'Post', 'attack': 1, 'health': 5, 'energy': 5,
          'compute': 10, 'sprite': 'crab'},
-        [{'when': always, 'do': dict(lances, value='line', place=8)},
+        [{'when': always, 'do': dict(lances, value='line', place=16)},
          {'when': {'id': 'formed_up', 'squad': 'Lance'},
           'do': dict(lances, value='flag')}, hold])
     stuck.add_type(
@@ -725,8 +742,8 @@ def test_a_card_that_cannot_work_says_so(served, phone, keys, size):
          'compute': 8, 'sprite': 'tank'},
         [{'when': always, 'do': {'id': 'obey'}},
          {'when': always, 'do': {'id': 'report'}}, hold])
-    stuck.arrange('command-6', [{'type': 'Post', 'x': 3, 'y': 7}] + [
-        {'type': 'Lance', 'x': x, 'y': 4} for x in (0, 1, 6, 7)], 'post1')
+    stuck.arrange('command-6', [{'type': 'Post', 'x': 7, 'y': 15}] + [
+        {'type': 'Lance', 'x': x, 'y': 12} for x in (4, 5, 10, 11)], 'post1')
     run_walk('campaign_command', base=base, username='marshal', part='warned',
              password=PLAYER_PASSWORD, phone=phone, keys=keys, size=size,
              shots=os.environ.get('WALK_SHOTS'))
@@ -759,7 +776,7 @@ def test_a_level_of_freeplay_leads_back_to_the_map(served):
 
 
 @pytest.mark.parametrize('phone', ['finger', 'keys'])
-def test_a_whole_level_is_played_on_a_phone(served, phone):
+def test_a_whole_level_is_played_on_a_phone(served, easy_targets, phone):
     """From building to studying in a window of 360 by 640, with a finger and
     from the keyboard alone."""
     app, base, base_path = served
@@ -769,7 +786,7 @@ def test_a_whole_level_is_played_on_a_phone(served, phone):
              levels=[the_proof(campaigns.ladder()[1])])
 
 
-def test_a_whole_level_is_played_from_the_keyboard_alone(served):
+def test_a_whole_level_is_played_from_the_keyboard_alone(served, easy_targets):
     app, base, base_path = served
     having_said(a_campaign(app, base_path, 'typist'), 1)
     run_walk('campaign_levels', base=base, username='typist',
@@ -790,7 +807,8 @@ HACKING = [('mouse', None, False, (1280, 720)), ('finger', 'finger', False, None
 @pytest.mark.parametrize('phone, keys, size', [each[1:] for each in HACKING],
                          ids=[each[0] for each in HACKING])
 @pytest.mark.parametrize('part', ['first', 'types', 'study'])
-def test_hacker_is_played_in_code(served, part, phone, keys, size):
+def test_hacker_is_played_in_code(
+        served, easy_targets, part, phone, keys, size):
     app, base, base_path = served
     if part == 'types':
         # with an army in Workshop to bring a type from
@@ -826,7 +844,7 @@ def test_a_program_is_typed_without_being_disturbed(served, phone, size):
 
 
 @pytest.mark.parametrize('phone', [None, 'finger'])
-def test_the_last_of_hacker_is_won_in_code(served, phone):
+def test_the_last_of_hacker_is_won_in_code(served, easy_targets, phone):
     app, base, base_path = served
     past_hacker(past_basics(a_beginner(app, base_path, 'hacker')), 7)
     level = campaigns.hacker_levels()[-1]

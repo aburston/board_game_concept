@@ -701,7 +701,11 @@ def test_a_unit_is_dragged_with_pointer_events():
 def test_a_short_movement_is_still_a_click():
     board = _module('board.js')
     assert 'const DRAG_THRESHOLD' in board
-    assert re.search(r'Math\.hypot\(dx, dy\) < DRAG_THRESHOLD', board)
+    assert re.search(r'DRAG_THRESHOLD = \{ touch: \d+, other: \d+ \}', board)
+    # measured on the glass, as a square of a phone's board is a third the
+    # size of one on a desktop
+    assert re.search(r'Math\.hypot\(event\.clientX - x, event\.clientY - y\)\s*'
+                     r'< \(DRAG_THRESHOLD\[event\.pointerType\]', board)
     assert re.search(r"addEventListener\('click',[\s\S]*?"
                      r"\{ capture: true, once: true \}", board)
 

@@ -47,8 +47,10 @@ const UNIT = {
 
 // how far the pointer travels before a click becomes a drag. Without it every
 // tap on a unit is a one-pixel drag, and choosing a unit - the thing done
-// most often - stops working
-const DRAG_THRESHOLD = 4;
+// most often - stops working. In pixels on the glass and not in the board's
+// own units, which are smaller on it the more squares there are; a finger is
+// less steady than a mouse
+const DRAG_THRESHOLD = { touch: 8, other: 4 };
 
 // what a square of an army's map is drawn with when the map is all the army
 // knows of it, as `service/replay.py` writes them
@@ -171,7 +173,8 @@ export function renderBoard(board, units, options) {
     class: 'board' + (settings.watching ? ' watching' : '')
       + (settings.known ? ' known' : '')
       // what was fought is marked once the units are there
-      + (slide ? ' arriving' : ''),
+      + (slide ? ' arriving' : '')
+      + (settings.onFinger ? ' choosing' : ''),
     viewBox: `0 0 ${width} ${height}`,
     width,
     height,
@@ -241,6 +244,8 @@ export function renderBoard(board, units, options) {
     for (const [x, y, turn, attack, health] of known.enemies || []) {
       // on the turn it is fought over, what the fight did is drawn there
       if (marks.has(`${x},${y}`)) continue;
+      // and an enemy in sight is drawn itself, and is no memory yet
+      if (units.some((unit) => unit.x === x && unit.y === y)) continue;
       const group = svg('g', {
         class: 'remembered-enemy',
         transform: `translate(${PAD + x * SQUARE}, ${PAD + y * SQUARE})`,
@@ -381,6 +386,7 @@ export function renderBoard(board, units, options) {
       height: SQUARE,
     }));
   }
+  if (settings.onFinger) chooseByFinger(root, board, units, settings);
   // once it is on the page, and before it is painted
   if (slide) queueMicrotask(() => setSliding(root, slide));
   return root;
@@ -541,7 +547,8 @@ function makeDraggable(root, group, unit, settings) {
     // the primary button only: a right-click is a menu, not a move
     if (event.button) return;
     event.stopPropagation();
-    gesture = { id: event.pointerId, from: at(root, event), moved: false };
+    gesture = { id: event.pointerId, from: at(root, event), moved: false,
+                glass: [event.clientX, event.clientY] };
     group.setPointerCapture(event.pointerId);
   });
 
@@ -550,7 +557,9 @@ function makeDraggable(root, group, unit, settings) {
     const here = at(root, event);
     const dx = here.x - gesture.from.x;
     const dy = here.y - gesture.from.y;
-    if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    const [x, y] = gesture.glass;
+    if (!gesture.moved && Math.hypot(event.clientX - x, event.clientY - y)
+      < (DRAG_THRESHOLD[event.pointerType] || DRAG_THRESHOLD.other)) return;
     if (!gesture.moved) play('lift');
     gesture.moved = true;
     group.classList.add('dragging');
@@ -586,6 +595,85 @@ function makeDraggable(root, group, unit, settings) {
     group.classList.remove('dragging');
     group.setAttribute('transform', home);
   });
+}
+
+// --- choosing a square with a finger
+//
+// A square can be half as wide as the finger on it, so the square under the
+// finger is marked and named while it is down, and the choice is made where
+// it is lifted. A unit that is dragged is dropped by `makeDraggable`, and is
+// only followed here.
+
+/** Mark the square under a finger, and choose the one it is lifted from. */
+function chooseByFinger(root, board, units, settings) {
+  let finger = null;
+  const squareAt = (event) => {
+    const here = at(root, event);
+    const x = Math.floor((here.x - PAD) / SQUARE);
+    const y = Math.floor((here.y - PAD) / SQUARE);
+    return x >= 0 && y >= 0 && x < board.size_x && y < board.size_y
+      ? { x, y } : null;
+  };
+  const show = (square) => {
+    finger.mark.remove();
+    if (square) {
+      finger.mark.setAttribute('x', PAD + square.x * SQUARE);
+      finger.mark.setAttribute('y', PAD + square.y * SQUARE);
+      root.append(finger.mark);
+    }
+    settings.onFinger(square);
+  };
+  const end = () => {
+    show(null);
+    finger = null;
+  };
+  // on the way down, since a unit lets no press on it come back up
+  root.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || finger) return;
+    const from = squareAt(event);
+    finger = { id: event.pointerId, from,
+               mark: svg('rect', { class: 'under-finger',
+                                   width: SQUARE, height: SQUARE }) };
+    show(from);
+  }, { capture: true });
+  root.addEventListener('pointermove', (event) => {
+    if (finger && event.pointerId === finger.id) show(squareAt(event));
+  }, { capture: true });
+  root.addEventListener('pointercancel', (event) => {
+    if (finger && event.pointerId === finger.id) end();
+  }, { capture: true });
+  root.addEventListener('pointerup', (event) => {
+    if (!finger || event.pointerId !== finger.id) return;
+    const { from } = finger;
+    const to = squareAt(event);
+    end();
+    swallowClick();
+    if (root.querySelector('.unit.dragging')) return;
+    // a press on a unit that did not become a drag is a press on the unit,
+    // however little the finger wandered off it
+    const own = from && unitAt(units, from.x, from.y);
+    const chosen = to && own && own.player === settings.mine ? from : to;
+    if (!chosen || (isOutOfPlay(settings, chosen.y) && !settings.everySquare
+      && !unitAt(units, chosen.x, chosen.y))) return;
+    settings.onSquare(chosen.x, chosen.y, event);
+  }, { capture: true });
+}
+
+/** Let the click a browser makes of the tap just ended choose nothing more.
+    The board may be drawn anew before it comes, so it is heard for above. */
+function swallowClick() {
+  const swallow = (event) => {
+    done();
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  const done = () => {
+    window.removeEventListener('click', swallow, { capture: true });
+    window.removeEventListener('pointerdown', done, { capture: true });
+  };
+  window.addEventListener('click', swallow, { capture: true });
+  window.addEventListener('pointerdown', done, { capture: true });
+  window.setTimeout(done, 400);
 }
 
 /**
@@ -638,7 +726,7 @@ function describeKnowledge(knowledge, known, x, y) {
       ([vx, vy]) => vx === x && vy === y);
     // where the army is to be placed is known, and nobody has stood there
     if (turn === undefined) return '';
-    return `. Known empty, last stood on by this army on turn ${turn}`;
+    return `. Known empty, last stood on or seen by this army on turn ${turn}`;
   }
   return '';
 }

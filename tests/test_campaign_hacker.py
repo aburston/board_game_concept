@@ -230,10 +230,10 @@ def test_removing_a_type_takes_its_units(campaign):
     formation = campaign.formation(FIRST)
     assert (formation['units'], formation['flag']) == ([], None)
     with pytest.raises(GameError, match='no type called Runner'):
-        campaign.place(FIRST, 'Runner', 0, 7)
+        campaign.place(FIRST, 'Runner', 4, 15)
     # and a level can be begun again from none
     campaign.add_own_type(FIRST, dict(DESIGN, name='Runner', symbol='r'))
-    campaign.place(FIRST, 'Runner', 0, 7)
+    campaign.place(FIRST, 'Runner', 4, 15)
 
 
 def test_the_army_and_a_levels_types_are_apart(campaign):

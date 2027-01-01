@@ -625,8 +625,10 @@ class WatchingTheReplay(ClientTestCase):
         client = self.in_play()
         lines = self.shown(client, CLIENT_PROMPT,
                            'show turn 1 known').splitlines()
-        # the player's unit where it stands, the rest of the board unknown
-        assert '|X|?|?|?|' in lines
+        # the player's unit where it stands and the squares it sees around
+        # it, the rest of the board unknown
+        assert '|X| |?|?|' in lines
+        assert '| | |?|?|' in lines
         assert any(line.split()[:1] == ['?'] for line in lines)
 
     def test_a_turn_the_record_does_not_hold(self):

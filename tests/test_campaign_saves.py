@@ -120,7 +120,7 @@ def past_basics_of(campaign):
             document['steps'].setdefault(level.key, {'fought': 1, 'won': 1})
 
 
-def test_the_list_has_the_stars_the_map_has(store):
+def test_the_list_has_the_stars_the_map_has(store, easy_targets):
     campaign = playing(store)
     win(campaign, 'basics-1')
     past_basics_of(campaign)
@@ -249,7 +249,8 @@ def test_interrupted_before_it_is_as_it_was(store, monkeypatch):
 
 @pytest.mark.parametrize('damage', [b'\xff\x00{{{: not it', None])
 @pytest.mark.parametrize('number', [1, 2])
-def test_a_damaged_save_keeps_nobody_from_the_others(store, number, damage):
+def test_a_damaged_save_keeps_nobody_from_the_others(store, easy_targets,
+                                                     number, damage):
     campaign = playing(store)
     win(campaign, 'basics-1')
     campaign.play(2)
@@ -283,7 +284,7 @@ def test_what_is_meant_for_one_save_is_not_done_to_another(store):
     past_basics_of(playing(store))
     before = copy.deepcopy([store.at(save).read(ACCOUNT) for save in (1, 2)])
     for ask in (lambda: tab.add_type(dict(RUNNER, name='Other'), FORWARD),
-                lambda: tab.place('1', 'Runner', 3, 7),
+                lambda: tab.place('1', 'Runner', 7, 15),
                 lambda: tab.fight('1'), tab.overview,
                 lambda: tab.kept_fight('1', 'latest'),
                 lambda: tab.kept_turn('1', 'latest', 1)):

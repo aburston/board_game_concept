@@ -77,7 +77,7 @@ walk(async (page, args) => {
     };
     await page.route('**/formation/units/**', slow);
     await hand(page, false, args.phone === 'finger').square(at7.x, at7.y);
-    await hand(page, false, args.phone === 'finger').square(at7.x, 5);
+    await hand(page, false, args.phone === 'finger').square(at7.x, 13);
     await open();
     await press('settings/saves');
     await shut();
@@ -91,7 +91,7 @@ walk(async (page, args) => {
     await at('#/campaign/level/basics-1');
     const now = (await kept(page, '/campaign/steps/basics-1/formation'))
       .formation.units[0];
-    check(now.y === 5, `the change was not kept in its own save: ${now.y}`);
+    check(now.y === 13, `the change was not kept in its own save: ${now.y}`);
     return;
   }
 
@@ -287,7 +287,7 @@ walk(async (page, args) => {
     const unit = (await kept(other, '/campaign/steps/basics-1/formation'))
       .formation.units[0];
     await hand(page).square(unit.x, unit.y);
-    await hand(page).square(unit.x, 5);
+    await hand(page).square(unit.x, 13);
     await page.locator('#say', { hasText: 'Another save is being played' })
       .waitFor();
     await page.locator('.level-main').waitFor();

@@ -1,4 +1,5 @@
-"""The army's map: what its units have stood on and fought, shared for free."""
+"""The army's map: what its units have stood on, seen and fought, shared for
+free. What they see is `test_sight.py`'s."""
 
 from board_game_concept.domain import UnitType
 from board_game_concept.domain.army_map import ArmyMap
@@ -16,9 +17,10 @@ def test_a_square_walked_on_is_known_empty_next_turn():
                            (2, [(quiet, [('q1', 7, 7)])]))
     board.commit(turn=1)
     army = board.maps[1]
-    assert army.at(0, 0)[:2] == (MAP_EMPTY, 0)      # stood there after setup
+    assert army.at(0, 0)[:2] == (MAP_EMPTY, 1)      # behind it, and in sight
     assert army.at(0, 1)[:2] == (MAP_EMPTY, 1)
-    assert army.at(0, 2)[0] == MAP_UNKNOWN
+    assert army.at(0, 2)[:2] == (MAP_EMPTY, 1)      # one square ahead
+    assert army.at(0, 3)[0] == MAP_UNKNOWN
     assert 2 not in board.maps or board.maps[2].at(0, 1)[0] == MAP_UNKNOWN
 
 
@@ -34,9 +36,9 @@ def test_an_enemy_met_by_one_unit_is_known_to_all():
         'int kind;\nint stamped;\nint attack;\nint left;'))
     keep = UnitType('K', 'k', 2, 10, 5, 0)
     board, players = setup(
-        (1, [(hunter, [('h1', 0, 1)]), (reader, [('r1', 7, 0)])]),
+        (1, [(hunter, [('h1', 0, 0)]), (reader, [('r1', 7, 0)])]),
         (2, [(keep, [('k1', 0, 2)])]))
-    board.commit(turn=1)                 # h1 steps onto k1: undecided, falls back
+    board.commit(turn=1)                 # h1 steps up to k1, and sees it
     army = board.maps[1]
     assert army.at(0, 2) == (MAP_ENEMY, 1, 2, 10)
     assert unit(board, players, 1, 'r1').memory[0] == MAP_UNKNOWN
@@ -45,12 +47,12 @@ def test_an_enemy_met_by_one_unit_is_known_to_all():
                                                       2: 2, 3: 10}
 
 
-def test_the_map_is_not_a_sensor():
+def test_the_map_has_nothing_from_beyond_sight():
     quiet = UnitType('Q', 'q', 1, 4, 10, 5, HOLD)
     board, players = setup((1, [(quiet, [('q1', 0, 0)])]),
-                           (2, [(quiet, [('q2', 0, 1)])]))
+                           (2, [(quiet, [('q2', 0, 2)])]))
     board.commit(turn=1)
-    assert board.maps[1].at(0, 1)[0] == MAP_UNKNOWN
+    assert board.maps[1].at(0, 2)[0] == MAP_UNKNOWN
 
 
 def test_stale_knowledge_stays_stamped():
@@ -68,7 +70,7 @@ def test_a_friend_standing_on_a_square_clears_an_enemy_once_met_there():
             self.player = type('P', (), {'number': number})()
             self.x, self.y = x, y
             self.destroyed, self.on_board = False, True
-            self.seen_by = []
+            self.seen_by = self.sighted_by = []
     army.observe([Stand(1, 3, 3)], 1, 5)
     assert army.at(3, 3)[:2] == (MAP_EMPTY, 5)
 

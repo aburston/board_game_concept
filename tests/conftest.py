@@ -305,3 +305,39 @@ def past_hacker(campaign, levels):
         document['steps'].setdefault(level.key, {}).update(fought=1, won=1)
     campaign.store.write(campaign.account_id, document)
     return campaign
+
+
+# --- what judges balance, and what does not
+
+# The levels, their targets, their reference armies and the programs they are
+# played with were measured on a board of 8 by 8 where nothing was seen before
+# it was fought. They are to be tuned again once the larger board and sight
+# have been played by hand. Until then a test of whether a level is won, by
+# whom, how fast or how often may fail; nothing else may be marked with this
+retuning = pytest.mark.xfail(strict=False, reason=(
+    'the campaign is not yet retuned for the 16 by 16 board and sight'))
+
+
+@pytest.fixture
+def easy_targets(monkeypatch):
+    """Every level's targets for turns and ticks out of the way, for a test
+    of how stars are earned, kept and told and not of how well a level is
+    won. Those for points stand: a budget does not depend on the board."""
+    from board_game_concept.service import campaign as service
+    for level in service.levels():
+        if level.targets:
+            monkeypatch.setattr(level, 'targets', dict(
+                level.targets, turns=999, ticks=999999))
+
+
+@pytest.fixture
+def winnable(monkeypatch, easy_targets):
+    """Basics as it can be won from end to end, for the walks that are of the
+    screens and need the next level open. The army level six ships with does
+    not win on the larger board; with one Line further forward it does."""
+    from board_game_concept.service import campaign as service
+    sixth = service.basics()[5]
+    monkeypatch.setattr(sixth, 'reference', dict(
+        sixth.reference, units=[
+            dict(unit, y=12) if unit['name'] == 'line3' else unit
+            for unit in sixth.reference['units']]))

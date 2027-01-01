@@ -932,31 +932,29 @@ def test_a_type_met_is_remembered_after_contact_is_lost(app):
     ada, bob = _player(app, 'ada'), _player(app, 'bob')
     ada.claim_seat(GAME, 1)
     bob.claim_seat(GAME, 2)
-    # ada's controller walks south into bob on the first turn of play and,
-    # with too little energy to strike, falls back: contact, then none. A
-    # fight to the death would end the game and there would be no turn
-    # afterwards in which contact could be lost
+    # they are deployed side by side, in sight of each other, and ada's
+    # controller walks north out of it on the first turn of play: contact,
+    # then none, without a blow struck
     _deploy(ada, GAME, 1, 'X', (0, 1), energy=3, compute=1,
-            program=program('if (energy() < 3) hold(); else move(SOUTH);'))
+            program=program('if (energy() < 3) hold(); else move(NORTH);'))
     _deploy(bob, GAME, 2, 'O', (0, 2), energy=3)
     ada.commit(GAME, 1)
     bob.commit(GAME, 2)
 
-    # nothing met on the setup turn: they were deployed out of contact
     first = ada.read_turn(GAME, 1, 1).get_json()['turn']
     assert first['board']['rows'][2][0] == 'O', 'the record shows all'
     second = ada.read_turn(GAME, 1, 2).get_json()['turn']
-    assert any(entry['kind'] == 'undecided' for entry in second['events']), (
-        'the contest decided nothing and both fell back')
+    assert second['board']['rows'][0][0] == 'X', 'it walked away'
 
     met = ada.read_view(GAME, 1, 'designs').get_json()['designs']
     assert [entry['name'] for entry in met] == ['T2']
     assert met[0]['player'] == 2
     assert met[0]['attack'] == 1 and met[0]['health'] == 8
-    assert met[0]['first_seen'] == 2
+    assert met[0]['first_seen'] == met[0]['last_seen'] == 1
 
     types = {entry['name']
              for entry in ada.read_view(GAME, 1, 'types').get_json()['types']}
+    assert 'T2' not in types, 'contact was lost'
     assert 'T1' in types, 'their own design is theirs whatever is in contact'
     assert set(army.types()) <= types, 'and the catalogue they were given'
     still = ada.read_view(GAME, 1, 'designs').get_json()['designs']
@@ -1292,7 +1290,7 @@ def test_a_default_game_is_played_from_the_browser_without_setting_it_up(app):
 
     # the page greys out what the placement view says is not theirs
     placement = ada.read_view(GAME, 1, 'placement').get_json()['placement']
-    assert placement['rows'] == [0, 1, 2, 3]
+    assert placement['rows'] == list(range(8))
     assert placement['restricted'] is True
     assert all(unit['y'] in placement['rows'] for unit in units)
 
@@ -1515,9 +1513,10 @@ def test_the_board_as_an_army_knew_it(app):
     rows = known['board']['rows']
     assert rows[1][0] == 'X', 'where its own unit stands after the turn'
     assert rows[0][0] == known['board']['empty'], 'walked, so known empty'
-    assert rows[3][3] == '?', 'never visited, never met: unknown'
+    assert rows[3][3] == '?', 'never in sight, never met: unknown'
     assert known['known'] == 1
-    assert known['map']['visited'] == [[0, 0, 1], [0, 1, 2]]
+    assert known['map']['visited'] == [
+        [x, y, 2] for x in (0, 1) for y in (0, 1, 2)], 'all it sees now'
 
     # the whole board again on request
     whole = ada.read_turn(GAME, 1, 2).get_json()['turn']

@@ -229,7 +229,7 @@ by starting it again.
 Beside the board the forces are listed: every player's units at that turn, with
 what each has left against what it was built with. The watching observer gets
 the same list. What your army remembered is kept too, as its map: a square your
-units have stood on, and an enemy they fought where they fought it, each
+units have stood on or beside, and an enemy they fought or saw where it was, each
 stamped with the turn, and nothing of how an enemy thinks.
 
 The replay draws the whole board after every turn, because a replay is
@@ -237,8 +237,8 @@ watched once the game is over and nothing on it can still be acted on. What
 it does not show is anybody's program: contact discloses a type's attack,
 health and energy and nothing of how it thinks, and a trace is its owner's
 and the observer's. Press `K` and the board is drawn instead as your army
-knew it after that turn — the squares your units had stood on, the enemies
-they had fought where they fought them, and everything else unknown — which
+knew it after that turn — the squares your units had stood on or seen, the
+enemies they had met where they met them, and everything else unknown — which
 is the board your controllers were actually reading. Hovering a unit gives
 its statistics, yours or an enemy's. A sprite has two pictures and shows one on
 even turns and the other on odd ones, unless your system asks for reduced
@@ -503,7 +503,7 @@ start again from the first level. **CLEAR THIS SAVE** in settings does the same
 for the one you are playing. Your other saves, the volume and any games against
 people are left alone.
 
-It has five chapters, each level of them on the full 8×8 board. Freeplay has
+It has five chapters, each level of them on the full 16×16 board. Freeplay has
 sixteen levels and each of the others eight:
 
 * **Basics** teaches the board and how a fight plays itself, with units you are
@@ -934,7 +934,7 @@ and only tells it how to think. Once both seats have committed there is
 nothing left for anybody to decide: the game plays itself to its end, and
 the harness writes down what the record says. A game is played on the
 game's own defaults: nothing names a board size or a budget, so it is the
-8 x 8 board, 320 points a seat, and the stock army each seat opens with.
+16 x 16 board, 320 points a seat, and the stock army each seat opens with.
 
 ```
 python matches/arena.py --game 221 --p1 flag_hunt --p2 lancers   # one game; a shipped

@@ -28,6 +28,7 @@ import re
 from collections import namedtuple
 
 from . import compiler
+from .army import DEFAULT_SIZE_X
 from .program import MAX_SLEEP, TICKS_PER_COMPUTE, ProgramError, cap
 
 # how many rules a program may hold
@@ -178,8 +179,11 @@ EVERYONE = 'everyone'
 # A row is counted from the army's own edge and a column from the left
 Order = namedtuple('Order', 'id number words step place label')
 
-# the campaign's board, which is eight by eight
-ROW = (1, 8)
+# the campaign's board, which is square
+ROW = (1, DEFAULT_SIZE_X)
+# a place is one number in a message: its column this many times over, and its
+# row. It is more than there are rows, so that the last row is not lost
+ACROSS = 32
 
 ORDERS = {order.id: order for order in (
     Order('flag', 1, 'take their flag', 9, (), 'take their flag'),
@@ -284,7 +288,7 @@ def message(words, squads):
     if order.id == 'back':
         where = None
     elif len(order.place) == 2:
-        where = [where // 16, where % 16]
+        where = [where // ACROSS, where % ACROSS]
     return squad, order.id, where if order.place else None
 
 
@@ -608,7 +612,7 @@ bool in_place(void) {
     case 3: return dist(my_flag().x, my_flag().y) <= 1;
     case 4: return pos().y == row_of(place);
     case 5: return abs(pos().y - row_of(1)) <= 1;
-    case 6: return dist(place / 16 - 1, row_of(place % 16)) <= 1;
+    case 6: return dist(place / @across@ - 1, row_of(place % @across@)) <= 1;
     }
     return false;
 }
@@ -636,7 +640,7 @@ void obey(void) {
     case 3: to_my_flag(); break;
     case 4: to_line(); break;
     case 5: to_line(); break;               /* the place is my first row */
-    case 6: walk_at(place / 16 - 1, row_of(place % 16)); break;
+    case 6: walk_at(place / @across@ - 1, row_of(place % @across@)); break;
     case 7: to_enemy(); break;
     }
 }
@@ -669,6 +673,9 @@ bool flag_threatened(int squares) {
 }
 """),
 )
+_COMMAND_HELPERS = tuple(
+    helper._replace(text=helper.text.replace('@across@', str(ACROSS)))
+    for helper in _COMMAND_HELPERS)
 
 
 def _commanding(field, asks, counts, listens_for):
@@ -1027,7 +1034,7 @@ def _squad_code(entry, part, field):
     order = ORDERS[part['value']]
     place = part.get('place') or 0
     if isinstance(place, list):
-        place = place[0] * 16 + place[1]
+        place = place[0] * ACROSS + place[1]
     if order.id == 'back':
         place = 1
     if part['squad'] == EVERYONE and field.squads:

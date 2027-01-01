@@ -41,7 +41,7 @@ function hand(page, keys = false, finger = false) {
   const work = (node, options) => (finger ? node.tap(options)
     : node.click(options));
   const control = (focus) => page.locator(`[data-focus="${focus}"]`);
-  const at = { x: 3, y: 6 };
+  const at = { x: 7, y: 14 };
 
   /**
    * Bring the control that names itself `focus` into sight, as somebody

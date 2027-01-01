@@ -51,11 +51,11 @@ or in a draw when the last players are wiped out together - or stops
 
 ## R2. Setting up
 
-**R2.1 The board.** A game is created with a board of **8 x 8** already on it,
+**R2.1 The board.** A game is created with a board of **16 x 16** already on it,
 so a game that nobody sets up further is still a game that can be played. The
 administrator may resize it with `set board <size_x> <size_y>` or
 `load board <file>`, and may resize it again, until the setup is committed.
-Each dimension must be an **integer from 2 to 10** inclusive.
+Each dimension must be an **integer from 2 to 16** inclusive.
 
 **R2.2 Coordinates.** A square is `(x, y)`. `x` runs left to right, `y` runs
 **top to bottom**, both from 0. `(0, 0)` is the top-left square. `show board`
@@ -254,7 +254,8 @@ that plays. `show program <type>` lists any of them; `set program <type>
 sixteen of those units already deployed in their own half (**R2.6a**), and
 their flag (**R2.11**) already on the left-hand Keep. It costs **308** of the
 320-point budget. Both players get the same layout, mirrored, reading from
-each player's own edge inwards:
+each player's own edge inwards, in the middle eight columns of the board -
+columns 4 to 11 of the default one, with four free on either side:
 
 ```
     depth 1   p  p  L  H  H  L  p  p      the rank that goes, nearest the enemy
@@ -646,11 +647,18 @@ plays:**
 
 **R6.1 You always see your own units,** wherever they are.
 
-**R6.2 You see an enemy unit only by fighting it.** Visibility is recorded when
-two units *contest a square*, whether by one walking into the other or in a
-head-on collision (**R4.9**) - and whether or not either can land a blow: two
-Scouts that collide have met, though neither strikes. Merely being next to an
-enemy reveals nothing.
+**R6.2 You see an enemy unit by fighting it or by being beside it.** Either is
+contact. Two units have fought when they *contest a square*, whether by one
+walking into the other or in a head-on collision (**R4.9**) - and whether or
+not either can land a blow: two Scouts that collide have met, though neither
+strikes. And every unit standing at the end of a turn sees the **eight squares
+around it**, diagonals included: an enemy on one of them is shown to you, and
+you to its player. Walls see, and so do sleeping units.
+
+Seeing is not fighting. It costs nothing, wakes nobody (**R10.6**) and is not
+what `contact` answers. Units move one square a turn, all at once, so two that
+walk at each other with a single free square between them still meet unseen.
+
 Contact also reveals that unit's **type**, with the attack, health and energy
 its owner designed it with - and **nothing of how it thinks**: not its
 compute, not its program, not what its controller did. A type's controller
@@ -658,12 +666,12 @@ is its owner's to read and the observer's, and nobody else's, in the record
 as everywhere.
 
 **R6.3 Visibility is not cumulative.** Every unit's record of what it has seen is
-wiped at the start of each turn's resolution. An enemy you fought last turn and
-did not touch this turn drops off your board and out of `show units`.
+wiped at the start of each turn's resolution. An enemy you met last turn and
+neither fought nor have beside you this turn drops off your board and out of `show units`.
 
 **R6.4 The server publishes each player a view** of what they may see, and that
 view is the *only* board the client is given — it never reads the record of
-every unit. A unit fought by several of your units is still named once.
+every unit. A unit met by several of your units is still named once.
 
 **R6.5 A flag is the one thing shown without contact.** Every player is shown
 which square each flag stands on and which player it belongs to, whoever they
@@ -681,25 +689,25 @@ listed for you, marked destroyed and off the board, so you can see what you have
 lost. They are never drawn on a square. An enemy unit you destroyed appears in
 your view for that turn only, and drops out like any other contact (**R6.3**).
 
-**R6.9 Your army shares one map, and fills it only by standing and
-fighting.** Every army keeps a map of the board, one per player, read by every
-controller of that army (**R10.4**) and written by nobody's program: a square
-one of your units stands on at the end of a turn is known empty from then on,
-stamped with the turn it was last stood on; an enemy one of your units fought
-this turn is known where it stands at the end of the turn, with its type's
-attack and health and the turn it was met; every other square is unknown.
-Nothing reveals a square you have not walked or fought on - there is no free
-detection, and a controller that wants to know what is there has to go and
-find out. The map is updated once a turn, after combat (**R3.4**), so a
-controller reads what its army knew at the end of the previous turn. Your
-own units are always on it, and every flag (**R6.5**). A compute-0 unit's
-fight feeds the map like any other's: it has no controller, but it is still
-one of your units.
+**R6.9 Your army shares one map, and fills it only by standing, fighting and
+looking about.** Every army keeps a map of the board, one per player, read by
+every controller of that army (**R10.4**) and written by nobody's program: a
+square one of your units stands on or beside at the end of a turn (**R6.2**)
+is known empty from then on, stamped with the turn it was last stood on or
+seen; an enemy one of your units fought or saw this turn is known where it
+stands at the end of the turn, with its type's attack and health and the turn
+it was met; every other square is unknown. Nothing reveals a square none of
+your units has been on or beside, and a controller that wants to know what is
+there has to go and find out. The map is updated once a turn, after combat
+(**R3.4**), so a controller reads what its army knew at the end of the
+previous turn. Your own units are always on it, and every flag (**R6.5**). A
+compute-0 unit's fight feeds the map like any other's: it has no controller,
+but it is still one of your units.
 
-A remembered enemy stays where it was met until one of your units stands on
-that square and finds it empty, or meets it again somewhere else: the map
-does not forget, and it is not told when an enemy walks away. A unit that has
-been destroyed reports nothing more.
+A remembered enemy stays where it was met until one of your units stands on or
+beside that square and finds it gone, or meets it again somewhere else: the
+map does not forget, and it is not told when an enemy walks away. A unit that
+has been destroyed reports nothing more.
 
 **R6.10 The replay shows everyone the whole board.** Once a game is resolved,
 every turn of its record is drawn for every seat with every unit on it, as the
@@ -1090,8 +1098,8 @@ energy for the move it was about to order; the move is then refused
 **R10.4 What a controller sees.** Its own unit, the turn, the board's extent,
 where the flags stand, the enemy it fought last turn, and its army's shared
 map (**R6.9**) as it stood at the end of the previous turn. Nothing else: no
-other unit's order, nothing of any square its army has not stood on or fought
-on. Every controller of an army reads the same snapshot, taken before any of
+other unit's order, nothing of any square its army has not stood on, fought on
+or seen. Every controller of an army reads the same snapshot, taken before any of
 them runs.
 
 **R10.5 Memory and the inbox persist.** A unit's memory and inbox survive from

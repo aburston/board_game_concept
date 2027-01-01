@@ -206,12 +206,12 @@ walk(async (page, { base, username, loser, password }) => {
   check(await focused(page) === 'onward', 'the keyboard is not on Try again');
   await page.keyboard.press('Enter');
   await control('fight').waitFor();
-  check(await page.locator('.board .square.out-of-play').count() === 32,
+  check(await page.locator('.board .square.out-of-play').count() === 128,
         'the level is not ready to be changed');
 
   // --- a draw: with another of them behind it, both flags fall together
-  await square(3, 6);
-  await page.locator('.board .unit.mine[data-y="6"]').waitFor();
+  await square(7, 14);
+  await page.locator('.board .unit.mine[data-y="14"]').waitFor();
   await press('fight');
   check((await skipped(page)) === 'Draw'
     && /^Both were out on turn \d+$/.test(await said(why)),

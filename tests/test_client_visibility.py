@@ -95,9 +95,16 @@ def test_contact_reveals_the_enemy_type_as_it_was_designed(tmp_path):
 
 
 def test_an_enemy_type_drops_out_when_contact_lapses(tmp_path):
-    harness = touching(tmp_path)
-    # disengage: neither orders anything, so no contact is made this turn
-    harness.turn({1: [], 2: []})
+    harness = GameHarness(tmp_path)
+    harness.create(4, 4, [1, 2], budget=Player.MAX_BUDGET)
+    harness.deploy(1, [('Sneaky', 'X', 1, 1, 50)], [('Sneaky', 'x1', 0, 1)])
+    harness.deploy(2, [('Brute', 'O', 3, 10, 14)], [('Brute', 'o1', 0, 2)])
+    harness.resolve()
+    # they stand side by side, and each sees the other without a blow struck
+    assert names(harness, 1) == ['o1', 'x1']
+    assert 'Brute' in type_names(harness, 1)
+    # a step back, and neither sees the other any more
+    harness.turn({1: [('x1', UnitType.NORTH)], 2: []})
     assert names(harness, 1) == ['x1']
     assert 'Brute' not in type_names(harness, 1)
 

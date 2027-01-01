@@ -311,8 +311,8 @@ function renderControls(game, record) {
   wrap.append(knowRow);
   if (record.known) {
     wrap.append(element('p', { class: 'small muted' },
-      '? is a square this army has never stood on or fought on; a blank '
-      + 'square is one it has walked, E an enemy it remembers where it met '
+      '? is a square this army has never stood on, fought on or seen; a '
+      + 'blank square is one it has, E an enemy it remembers where it met '
       + 'it, stamped with the turn.'));
   }
   return wrap;
@@ -379,7 +379,7 @@ export function flagsOf(record, units) {
 
 /**
  * The map of the army the known board was drawn for, as the server kept it:
- * the squares the army has stood on with the turn it last did, and the
+ * the squares the army has stood on or seen with the turn it last did, and the
  * enemies it remembers with the turn they were met and what they were.
  */
 export function knownMap(record) {

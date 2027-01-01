@@ -611,14 +611,16 @@ def turn_record(game, turn_number, feed, progress):
 
 
 def contacts_on(board):
-    """Whom each army met this turn and left standing: for each player, the
-    owner and the name of every such enemy. A unit is met by whoever it met,
+    """Whom each army met this turn, in a fight or by sight, and left standing:
+    for each player, the owner and the name of every such enemy. A unit is
+    met by whoever it met,
     the fallen too, which is how a published view has it."""
     met = {}
     for unit in board.units:
         if unit.player is None or unit.destroyed or not unit.on_board:
             continue
-        for number in sorted({other.player.number for other in unit.seen_by
+        for number in sorted({other.player.number
+                              for other in unit.seen_by + unit.sighted_by
                               if other.player is not None}
                              - {unit.player.number}):
             met.setdefault(str(number), []).append(
@@ -632,10 +634,10 @@ def state_record(game):
     sleep and inbox, and every army's map.
 
     Not the turn number, which is the one thing that always differs - and
-    not the stamp on a square a friendly unit is standing on, which is the
-    turn number again under another name: a unit that stands still restamps
-    its square every turn and would make a game that never changes look as
-    though it did. A program that reads the turn and acts on a particular
+    not the stamp on a square an army has in sight, or on an enemy it sees
+    and did not fight, which are the turn number again under another name: a
+    unit that stands still restamps what is around it every turn and would
+    make a game that never changes look as though it did. A program that reads the turn and acts on a particular
     one can still make a repeated state play on differently; the cap is the
     backstop for that.
     """
@@ -644,16 +646,22 @@ def state_record(game):
         unit.pop('id', None)
         # what a unit is drawn as is no part of the state of the game
         unit.pop('sprite', None)
-    standing = {}
+    fought, sighted = {}, {}
     for unit in game.board.units:
         if unit.on_board and not unit.destroyed and unit.player is not None:
-            standing.setdefault(unit.player.number, set()).add((unit.x, unit.y))
+            for met, by in ((fought, unit.seen_by), (sighted, unit.sighted_by)):
+                met.setdefault(unit.player.number, set()).update(
+                    (other.x, other.y) for other in by)
     maps = {}
     for number, army_map in sorted(game.board.maps.items()):
         record = army_map.record()
-        held = standing.get(number, set())
+        in_sight = game.board.seenBy(number)
         record['visited'] = [[x, y, turn] for x, y, turn in record['visited']
-                             if (x, y) not in held]
+                             if (x, y) not in in_sight]
+        only_seen = sighted.get(number, set()) - fought.get(number, set())
+        record['enemies'] = [
+            [x, y, None if (x, y) in only_seen else turn, attack, health]
+            for x, y, turn, attack, health in record['enemies']]
         maps[str(number)] = record
     return {
         'units': units,

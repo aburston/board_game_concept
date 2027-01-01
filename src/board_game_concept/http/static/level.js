@@ -57,7 +57,7 @@ export function freshLevel() {
     row: null,          // which row of types is shown, once turned to
     reading: null,      // the opposing type being read in its place
     picked: null,       // the unit of the formation that is picked up
-    cursor: { x: 3, y: 6 },
+    cursor: { x: 7, y: 14 },
     // what has the workshop's place, if anything has: `icons`, `hint`,
     // `card`, `looks`, `sprites`, `stock`, `c` or `machine`, and on a level of
     // Hacker `numbers`, `costs` or `words`
@@ -1089,6 +1089,24 @@ function onTheBoard() {
   return { units, turn: 0, marks: new Map(), flags, known };
 }
 
+/** Names the square a finger is on in the line under the board, counted as
+    the orders count them, and puts back what was said when it is lifted. */
+function nameSquare(brief) {
+  let was = null;
+  return (square) => {
+    const line = document.querySelector('.level-bar .line');
+    if (!line) return;
+    if (!square) {
+      if (was) line.replaceChildren(...was);
+      was = null;
+      return;
+    }
+    was = was || [...line.childNodes];
+    line.replaceChildren(
+      `Column ${square.x + 1}, row ${brief.size_y - square.y}`);
+  };
+}
+
 function renderStage(brief) {
   const level = here();
   const { formation } = state.campaign;
@@ -1118,6 +1136,7 @@ function renderStage(brief) {
     // and one with a mark on it, to read what was learned there
     onSquare: building || (studying && known) ? press : null,
     onDrop: building ? (unit, x, y) => moveTo(unit.name, x, y) : null,
+    onFinger: building ? nameSquare(brief) : null,
   });
   const stage = element('div', { class: 'stage' });
   const field = element('div', {

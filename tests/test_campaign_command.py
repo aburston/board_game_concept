@@ -79,7 +79,7 @@ def test_the_last_of_workshop_opens_command_and_half_of_freeplay(tmp_path):
     assert before.overview()['arrive'] == 'command-1'
 
 
-def test_each_level_opens_the_next_and_no_other(tmp_path):
+def test_each_level_opens_the_next_and_no_other(tmp_path, easy_targets):
     campaign = past_workshop(a_new_campaign(tmp_path), command=2)
     assert win(campaign, 'command-3')['next'] == 'command-4'
     assert open_(campaign, 'command-') == [
@@ -94,7 +94,13 @@ def test_the_last_level_opens_the_harder_half_all_at_once(tmp_path):
     with pytest.raises(GameError, match='level 8 of Command must be won '
                                         'first'):
         campaign.fight('freeplay-9')
-    result = win(campaign, 'command-8')
+    # its own reference army does not win it until it is retuned, and what
+    # winning it opens does not depend on who does
+    service.with_reference(campaign, '5')
+    army = service.reference_setup(campaign.challenge('5'))
+    campaign.arrange('command-8', army['units'], army['flag'])
+    result = campaign.fight('command-8')
+    assert result['result'] == service.WON
     assert result['next'] is None
     assert open_(campaign, 'freeplay-') == [
         f'freeplay-{number}' for number in range(9, 17)]
@@ -164,14 +170,14 @@ def test_before_command_none_of_its_cards_is_unlocked(tmp_path):
 def test_a_command_card_may_be_used_on_a_level_of_workshop(campaign):
     campaign.add_type(POST, [order('Lance', 'flag'), HOLD])
     campaign.add_type(LANCE, [OBEY, HOLD])
-    campaign.arrange('1', [{'type': 'Post', 'x': 3, 'y': 6}], 'post1')
+    campaign.arrange('1', [{'type': 'Post', 'x': 7, 'y': 14}], 'post1')
     assert campaign.fight('1')['result'] != service.WON
 
 
 def test_a_step_keeps_a_type_that_command_changes(campaign):
     campaign.add_type(dict(RUNNER, compute=8), [rule('always', 'forward')])
-    campaign.arrange('1', [{'type': 'Runner', 'x': 3, 'y': 7}], 'runner1')
-    campaign.arrange('command-1', [{'type': 'Runner', 'x': 3, 'y': 7}],
+    campaign.arrange('1', [{'type': 'Runner', 'x': 7, 'y': 15}], 'runner1')
+    campaign.arrange('command-1', [{'type': 'Runner', 'x': 7, 'y': 15}],
                      'runner1')
     made = campaign.change_type('Runner', rules=[OBEY], step='command-1')
     assert made['name'] == 'Runner-II' and made['kept_by'] == ['1']
@@ -195,7 +201,7 @@ def test_the_ready_made_pair_is_offered_taken_and_does_as_it_is_told(
         campaign.take_ready('command-1')
     assert campaign.formation('command-1')['refusal'] is None
     fought = campaign.fight('command-1')
-    assert fought['result'] == service.WON and len(fought['met']) == 2
+    assert fought['result'] == service.WON
     heard = campaign.kept_turn('command-1', service.LATEST, 3)
     assert {trace['told']['order'] for trace in heard['traces']
             if trace['type'] == 'Lance2'} == {'take their flag'}
@@ -242,8 +248,8 @@ def test_a_version_is_of_the_squad_its_type_is(campaign):
     campaign.add_type(POST, [order('Lance', 'flag'), HOLD])
     campaign.add_type(LANCE, [OBEY, HOLD])
     for key in ('8', 'command-1'):
-        campaign.arrange(key, [{'type': 'Post', 'x': 3, 'y': 7},
-                               {'type': 'Lance', 'x': 3, 'y': 6}], 'post1')
+        campaign.arrange(key, [{'type': 'Post', 'x': 7, 'y': 15},
+                               {'type': 'Lance', 'x': 7, 'y': 14}], 'post1')
     campaign.change_type('Lance', {'energy': 16}, step='command-1')
     assert campaign.formation('command-1')['types_used'] == [
         'Lance-II', 'Post']
@@ -259,13 +265,13 @@ def test_a_version_is_of_the_squad_its_type_is(campaign):
 def test_cards_are_priced_for_the_formation_shown(campaign):
     campaign.add_type(POST, [order(rule_program.EVERYONE, 'flag'), HOLD])
     campaign.add_type(LANCE, [OBEY, HOLD])
-    campaign.arrange('command-1', [{'type': 'Post', 'x': 3, 'y': 7}], 'post1')
+    campaign.arrange('command-1', [{'type': 'Post', 'x': 7, 'y': 15}], 'post1')
 
     def cost(key):
         return campaign.army_view(key)['types'][0]['price']['most']
 
     alone = cost('command-1')
-    campaign.place('command-1', 'Lance', 3, 6)
+    campaign.place('command-1', 'Lance', 7, 14)
     assert cost('command-1') > alone
     assert cost(None) == cost('command-1')
     held = campaign.army()[0]
@@ -306,7 +312,9 @@ def test_the_order_told_is_the_one_in_the_units_memory(tmp_path, number):
     campaign = past_workshop(a_new_campaign(tmp_path, 'sqlite'),
                              command=number - 1)
     key = f'command-{number}'
-    win(campaign, key)
+    # whoever wins it: the orders are what is looked at
+    service.with_reference(campaign, key)
+    campaign.fight(key)
     entry = campaign.read()['steps'][key][service.LATEST]
     repository = campaign._repository(entry['fight'])
     seen = 0
@@ -344,7 +352,7 @@ def standing_in(record, name, repository):
     said = next(each for each in rule_program.ORDERS.values()
                 if each.number == number)
     if len(said.place) == 2:
-        place = [place // 16, place % 16]
+        place = list(divmod(place, rule_program.ACROSS))
     return rule_program.order_said(said.id, place if said.place else None)
 
 

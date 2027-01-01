@@ -339,8 +339,8 @@ function renderAdminSetup(game) {
     });
     return made;
   };
-  const x = bindSize('Width (2–10)', 'x', game.board ? game.board.size_x : '');
-  const y = bindSize('Height (2–10)', 'y', game.board ? game.board.size_y : '');
+  const x = bindSize('Width (2–16)', 'x', game.board ? game.board.size_x : '');
+  const y = bindSize('Height (2–16)', 'y', game.board ? game.board.size_y : '');
   if (game.board) {
     card.append(element('p', { class: 'muted small' },
       `Sized ${game.board.size_x}×${game.board.size_y}. `

@@ -16,7 +16,7 @@ from board_game_concept.domain.sprites import CATALOGUE_SPRITES
 from board_game_concept.service import campaign as service
 from board_game_concept.service.errors import GameError
 
-from conftest import past_basics
+from conftest import past_basics, retuning
 from test_campaign_service import (
     BACKENDS, FORWARD, RUNNER, a_new_campaign, having_won, win)
 
@@ -110,6 +110,7 @@ def _as_c(types):
                     if programs[held['name']] else {})) for held in types]
 
 
+@retuning
 @pytest.mark.parametrize('number', EIGHT)
 def test_the_cards_play_as_the_stock_programs_do(tmp_path, number):
     """Every formation the chapter ships ends for the same side with either,
@@ -165,6 +166,7 @@ def test_the_lines_and_lessons_are_for_somebody_who_designs_nothing():
 
 # -------------------------------------------------------------- the proofs
 
+@retuning
 @pytest.mark.parametrize('backend', BACKENDS)
 def test_the_chapter_is_won_level_by_level(tmp_path, backend):
     """Each level as it opens, then with the formation it ships with: only
@@ -212,6 +214,7 @@ def test_no_opponent_costs_more_than_the_player_or_less_than_the_last():
         assert cost <= level.budget
 
 
+@retuning
 def test_each_level_is_harder_than_the_last():
     """Measured again, the same way for every level. The measuring keeps
     its fights in SQLite whichever backend the suite is run for."""
@@ -238,7 +241,7 @@ def _one_column():
 def test_a_level_is_measured_by_the_share_of_its_sample_that_wins():
     level = _one_column()
     sample = measuring.sample(level, 40)
-    known = 100 * sum(formation['units'][0]['x'] == 5
+    known = 100 * sum(formation['units'][0]['x'] == 9
                       for formation in sample) / 40
     assert 0 < known < 50
     assert measuring.share(level, 40) == known == measuring.share(level, 40)
@@ -258,17 +261,17 @@ def test_an_exact_set_is_moved_and_neither_added_to_nor_taken_from(beginner):
     assert opened['exact'] is True
     names = [unit['name'] for unit in opened['units']]
     for change in (
-            lambda: beginner.place(key(4), 'Pawn', 0, 4),
+            lambda: beginner.place(key(4), 'Pawn', 4, 12),
             lambda: beginner.take_back(key(4), 'pawn1'),
             lambda: beginner.arrange(key(4), [
-                {'type': 'Pawn', 'x': 0, 'y': 4}], None),
+                {'type': 'Pawn', 'x': 4, 'y': 12}], None),
             lambda: beginner.arrange(key(4), [
                 dict(unit, type='Pawn') for unit in opened['units']],
                 'pawn1')):
         with pytest.raises(GameError, match='every unit is fought with'):
             change()
     assert beginner.formation(key(4)) == opened
-    beginner.move(key(4), 'pawn1', 0, 4)
+    beginner.move(key(4), 'pawn1', 4, 12)
     beginner.set_flag(key(4), 'keep1')
     kept = beginner.formation(key(4))
     assert kept['arranged'] and kept['flag'] == 'keep1'
@@ -284,16 +287,16 @@ def test_a_roster_is_placed_taken_back_and_held_to_its_budget(beginner):
     assert opened['exact'] is False and opened['budget'] == 210
     beginner.take_back(key(6), 'line1')
     beginner.take_back(key(6), 'line2')
-    now = beginner.place(key(6), 'Scout', 0, 4)
+    now = beginner.place(key(6), 'Scout', 4, 12)
     assert now['cost'] == opened['cost'] - 50 + 20
     for x in range(4):
-        now = beginner.place(key(6), 'Keep', x, 5)
+        now = beginner.place(key(6), 'Keep', x, 13)
     assert now['refusal'] == ('the formation costs 257 points, 47 more than '
                               'the 210 this fight allows')
     with pytest.raises(GameError, match='47 more than'):
         beginner.fight(key(6))
     with pytest.raises(GameError, match='gives no type called Heavy'):
-        beginner.place(key(6), 'Heavy', 7, 4)
+        beginner.place(key(6), 'Heavy', 11, 12)
     assert beginner.propose(key(6)) == opened
 
 
@@ -386,7 +389,7 @@ def test_a_rule_still_locked_is_read_and_fought_with(beginner):
     assert beginner.kept_program(key(2), 'latest', 'Runner')['rules']
 
 
-def test_a_level_has_as_many_stars_as_targets(beginner):
+def test_a_level_has_as_many_stars_as_targets(beginner, easy_targets):
     service.with_reference(beginner, key(1))
     assert beginner.fight(key(1))['new_stars'] == ['turns', 'ticks']
     assert beginner.briefing(key(1))['stars'] == ['turns', 'ticks']
@@ -412,9 +415,9 @@ def test_the_first_attack_is_accounted_for(tmp_path, backend):
     beginner = a_new_campaign(tmp_path, backend)
     beginner.fight(key(1))
     held, _turns = accounts(beginner, 1)
-    assert held == {5: {
-        'compute': {'compute': 3, 'before': 0, 'ticks': 96, 'cap': 300,
-                    'charged': 0, 'after': 96},
+    assert held == {9: {
+        'compute': {'compute': 3, 'before': 84, 'ticks': 96, 'cap': 300,
+                    'charged': 0, 'after': 180},
         'energy': {'before': 2, 'thinking': 0,
                    'step': {'fare': 1, 'ordered': True, 'paid': True},
                    'strike': {'cost': 1, 'paid': True},
@@ -447,7 +450,7 @@ def test_the_account_is_true_wherever_the_unit_began(tmp_path):
     campaign = a_new_campaign(tmp_path)
     ways = {}
     for y in campaign.formation(key(1))['rows']:
-        for x in range(8):
+        for x in range(4, 12):
             unit = campaign.formation(key(1))['units'][0]
             if (unit['x'], unit['y']) != (x, y):
                 campaign.move(key(1), 'pawn1', x, y)
@@ -480,8 +483,8 @@ def test_the_account_is_true_wherever_the_unit_began(tmp_path):
                 'player', 'unit', 'type', 'before', 'after', 'most', 'blows'}
             way = (step['paid'], strike['paid'], energy['thinking'])
             ways[way] = ways.get(way, 0) + 1
-    assert ways == {(True, True, 0): 12, (False, True, 0): 10,
-                    (False, True, 1): 4, (True, False, 1): 6}
+    assert ways == {(True, True, 0): 27, (False, True, 0): 18,
+                    (False, True, 1): 10, (True, False, 1): 9}
 
 
 def test_what_a_level_explains_is_something_the_game_knows():

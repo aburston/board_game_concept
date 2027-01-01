@@ -20,10 +20,10 @@ walk(async (page, { base, username, password, enemies }) => {
   const fight = page.locator('.fight');
 
   // --- as it was filled in
-  await mine(3, 7).waitFor();
+  await mine(7, 15).waitFor();
   check((await said(page.locator('.budget p'))) === '3 left of 20 points',
         `the budget reads "${await said(page.locator('.budget p'))}"`);
-  check(await page.locator('.board .square.out-of-play').count() === 32,
+  check(await page.locator('.board .square.out-of-play').count() === 128,
         'the opponent\'s half is not greyed');
   check(await page.locator('.board .unit.mine .standard').count() === 1,
         'nobody carries the flag');
@@ -48,16 +48,16 @@ walk(async (page, { base, username, password, enemies }) => {
       === 0, `more than three statistics are told: "${told}"`);
   check(await page.locator('.shop .rule-card').count() === 0,
         'cards are shown for an enemy');
-  await square(3, 7);
+  await square(7, 15);
   await page.locator('.type-name .name', { hasText: 'Runner' }).waitFor();
   check(await enemy.count() === 0, 'choosing one\'s own keeps the enemy up');
 
   // --- picked up, and put down
   check((await said(line)).startsWith('Runner 1 has the flag: choose a square'),
         `a unit picked up reads "${await said(line)}"`);
-  await square(5, 5);
-  await mine(5, 5).waitFor();
-  await until(async () => (await formation(page, 1)).units[0].x === 5,
+  await square(9, 13);
+  await mine(9, 13).waitFor();
+  await until(async () => (await formation(page, 1)).units[0].x === 9,
               'the move being kept');
 
   // --- dragged: the same unit, elsewhere
@@ -67,16 +67,16 @@ walk(async (page, { base, username, password, enemies }) => {
                             'the square');
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
-  await page.mouse.move(...await middle(5, 5));
+  await page.mouse.move(...await middle(9, 13));
   await page.mouse.down();
-  await page.mouse.move(...await middle(4, 6), { steps: 5 });
-  await page.mouse.move(...await middle(2, 6), { steps: 5 });
+  await page.mouse.move(...await middle(8, 14), { steps: 5 });
+  await page.mouse.move(...await middle(6, 14), { steps: 5 });
   await page.mouse.up();
-  await mine(2, 6).waitFor();
+  await mine(6, 14).waitFor();
   await until(async () => {
     const { units } = await formation(page, 1);
     return units.length === 1 && units[0].name === 'runner1'
-      && units[0].x === 2 && units[0].y === 6;
+      && units[0].x === 6 && units[0].y === 14;
   }, 'the drag being kept, of the same unit');
   // dragged while the last move is still being kept, which draws the board
   // again: not under the unit that is held
@@ -86,33 +86,33 @@ walk(async (page, { base, username, password, enemies }) => {
   };
   await page.route('**/campaign/**', slow);
   await press('health/raise');
-  await page.mouse.move(...await middle(2, 6));
+  await page.mouse.move(...await middle(6, 14));
   await page.mouse.down();
-  await page.mouse.move(...await middle(3, 6), { steps: 3 });
+  await page.mouse.move(...await middle(7, 14), { steps: 3 });
   await page.waitForTimeout(900);
-  await page.mouse.move(...await middle(2, 5), { steps: 3 });
+  await page.mouse.move(...await middle(6, 13), { steps: 3 });
   await page.mouse.up();
-  await mine(2, 5).waitFor();
-  await until(async () => (await formation(page, 1)).units[0].y === 5,
+  await mine(6, 13).waitFor();
+  await until(async () => (await formation(page, 1)).units[0].y === 13,
               'a unit dragged while something was being kept');
   await page.unroute('**/campaign/**', slow);
   await press('health/lower');
-  await square(2, 5);
-  await square(2, 6);
-  await until(async () => (await formation(page, 1)).units[0].y === 6,
+  await square(6, 13);
+  await square(6, 14);
+  await until(async () => (await formation(page, 1)).units[0].y === 14,
               'it put back');
   // and not onto the other half
-  await page.mouse.move(...await middle(2, 6));
+  await page.mouse.move(...await middle(6, 14));
   await page.mouse.down();
-  await page.mouse.move(...await middle(2, 1), { steps: 5 });
+  await page.mouse.move(...await middle(6, 1), { steps: 5 });
   await page.mouse.up();
   await until(async () => (await said(page.locator('#say')))
     .includes('opponent'), 'the other half being refused');
-  check(await mine(2, 6).count() === 1, 'it was dropped on the other half');
+  check(await mine(6, 14).count() === 1, 'it was dropped on the other half');
 
   // --- a second, by choosing a square: over the points
-  await square(4, 7);
-  await mine(4, 7).waitFor();
+  await square(8, 15);
+  await mine(8, 15).waitFor();
   await until(async () => (await said(line)).startsWith(
     '14 points over this level\'s 20:'), 'how far over it is');
   check((await said(line)).includes('take a unit back'),
@@ -122,34 +122,34 @@ walk(async (page, { base, username, password, enemies }) => {
         'the budget does not say it is over');
 
   // --- the flag to the other, and that one taken back
-  await square(4, 7);
+  await square(8, 15);
   await press('unit/flag');
   await until(async () => (await formation(page, 1)).flag === 'runner2',
               'the flag given');
-  check(await mine(4, 7).locator('.standard').count() === 1
-    && await mine(2, 6).locator('.standard').count() === 0,
+  check(await mine(8, 15).locator('.standard').count() === 1
+    && await mine(6, 14).locator('.standard').count() === 0,
         'the flag is not drawn on whoever has it');
   await press('unit/back');
-  await mine(4, 7).waitFor({ state: 'detached' });
+  await mine(8, 15).waitFor({ state: 'detached' });
   await until(async () => (await said(line)).startsWith('Nobody carries'),
               'nobody carrying the flag being said');
   check(await fight.isDisabled(), 'a fight is offered with no flag');
 
   // --- filled in again
   await press('reset');
-  await mine(3, 7).waitFor();
+  await mine(7, 15).waitFor();
   await control('reset').waitFor({ state: 'detached' });
   check(!(await fight.isDisabled()), 'it cannot be fought as it was filled in');
 
   // --- and as it was left, when it is come back to
-  await square(3, 7);
-  await square(0, 4);
-  await until(async () => (await formation(page, 1)).units[0].x === 0,
+  await square(7, 15);
+  await square(4, 12);
+  await until(async () => (await formation(page, 1)).units[0].x === 4,
               'the last move being kept');
   await page.goto(`${base}/#/campaign`);
   await page.locator('.map').waitFor();
   await openLevel(page, base, 1);
-  await mine(0, 4).waitFor();
+  await mine(4, 12).waitFor();
 
   // --- what is pressed while a level come back to is still being read
   await page.goto(`${base}/#/campaign`);
