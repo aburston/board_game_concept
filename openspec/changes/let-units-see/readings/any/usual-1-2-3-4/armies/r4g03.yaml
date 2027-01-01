@@ -1,0 +1,73 @@
+# r4g03: the champion of generation 3 of run 4, from seed 4
+# 3 Lance 5/8/16/9, 3 Watch 0/1/0/0 sees 3, 4 Hunter 1/2/3/3, 3 Warden 1/6/14/3, 1 Post 3/4/10/2; the flag on warden2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 16
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Watch
+  symbol: I
+  attack: 0
+  health: 1
+  energy: 0
+  compute: 0
+  sight: 3
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 1
+  health: 2
+  energy: 3
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 1
+  health: 6
+  energy: 14
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 4
+  energy: 10
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 6, 0]
+- [Watch, watch1, 2, 3]
+- [Hunter, hunter1, 7, 3]
+- [Warden, warden1, 4, 0]
+- [Post, post1, 5, 0]
+- [Watch, watch2, 4, 2]
+- [Watch, watch3, 1, 0]
+- [Lance, lance2, 6, 3]
+- [Hunter, hunter2, 7, 2]
+- [Warden, warden2, 4, 1]
+- [Warden, warden3, 3, 2]
+- [Lance, lance3, 0, 2]
+- [Hunter, hunter3, 1, 2]
+- [Hunter, hunter4, 2, 0]
+flag: warden2

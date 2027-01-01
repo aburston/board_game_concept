@@ -90,6 +90,11 @@ the round robin under `armies`, and every fight of it in `results.csv`. Where on
 | `free/usual-1-2-3-4` | Two steps for every unit, for nothing: the usual size from seeds 1 to 4, at commit `7e3611f` with `patches/free.py` run on it |
 | `free/usual-1-2-3-4-with-nobody-seeing` | The round robin of that reading fought again by the same armies at commit `7e3611f`, where none of them sees. Only the `reading.yaml` is kept |
 | `free/todays-armies-1-2-3-4`, `free/todays-armies-5-6-7-8` | The round robins of today's two kept readings, `matches/depth/usual-1-2-3-4` and `matches/depth/usual-5-6-7-8`, fought again by the same armies with every unit seeing two steps for nothing. Only the `reading.yaml` is kept |
+| `any/usual-1-2-3-4` | Sight any type may buy, with nothing given up: the usual size from seeds 1 to 4, at commit `7e3611f` with `patches/any.py` run on it |
+| `any/usual-1-2-3-4-with-nobody-seeing` | The round robin of that reading fought again by the same armies with both seats blindfolded. Only the `reading.yaml` is kept |
+| `any/worth-usual-1-2-3-4.txt` | Every champion of that reading that sees, fought again blindfolded against every other army of its round robin |
+| `any/as-proposed-armies-1-2-3-4` | The round robin of `as-proposed/usual-1-2-3-4` fought again by the same armies without the swap. Only the `reading.yaml` is kept, and it is the reading's own: no fight ended otherwise |
+| `any/as-proposed-armies-5-6-7-8.txt` | The same for `as-proposed/usual-5-6-7-8`. Two of its armies cannot be fielded without the swap, so it is the other 109, and what is kept is how many of their fights ended otherwise |
 | `placebo/usual-1-2-3-4` | A sight that does nothing: sight as proposed bred from seeds 1 to 4 with both seats blindfolded from the first fight to the last, at commit `7e3611f` with `patches/blindfold.py` run on it and `BLINDFOLD=12`. A type buys sight at the same prices and nobody ever sees |
 | `placebo/usual-1-2-3-4-with-sight-working` | The round robin of that reading fought again by the same armies at commit `7e3611f`, where what they bought works. Only the `reading.yaml` is kept |
 | `guards/armies` | Nine armies written after the readings, to ask whether a program can use a sighting where cards cannot: a keep, five lances, walls, and three guards whose program in C goes to stand where the enemy nearest them will step, or stands where it began. They differ in how far the keep sees and in how many walls the points left buy |
@@ -106,6 +111,7 @@ the round robin under `armies`, and every fight of it in `results.csv`. Where on
 | `tools/worth.py` | Fights each army of a reading that sees against every other army of it again, blindfolded, and sets its two records side by side |
 | `tools/cross.py` | Fights the last band of one reading against the last band of another |
 | `tools/extra.py` | Fights armies that were in no reading against every army of one, and those that see again blindfolded |
+| `tools/accepted.py` | Fights the round robin of a reading again in a checkout that refuses some of its armies, by the armies it accepts, and says how many fights ended otherwise |
 | `tools/same.py` | Sets two round robins of the same armies side by side: how many fights ended otherwise, how many with another winner, and how far each record moved. It fights nothing, and it wants the `results.csv` of both, so a round robin of which only the `reading.yaml` is kept is fought again with `tools/robin.py` first |
 | `tools/lines.py` | Sets two readings bred from the same seeds side by side, run by run: how many champions are the same army in both, and the first generation kept at which they differ. It fights nothing |
 

@@ -456,17 +456,53 @@ readings are what they were to within a point or two.
 
 ### Sight any type may buy
 
-Still being read: the same prices with nothing given up, so that a type
-that sees, strikes and thinks is moved as it is ordered.
+The same prices with nothing given up: a type that sees, strikes and thinks
+is moved as it is ordered (`patches/any.py`). It was bred from seeds 1 to 4,
+in 41 minutes.
+
+| Figure | Today | Sight with the swap | Sight any type may buy | Those armies, nobody seeing |
+|---|---|---|---|---|
+| **Fair** | 25 of 6,105 | 6 of 6,105 | 6 of 6,105 | 6 of 6,105 |
+| **Decided** | 10,526 of 12,210 | 10,692 of 12,210 | 10,674 of 12,210 | 10,664 of 12,210 |
+| **Tiers** | 1 of 5: band 5 | 2 of 5: bands 3 and 5 | 2 of 5: bands 3 and 5 | 2 of 5: bands 3 and 5 |
+| **Climb** | 66.7 in 100 (1,723-862) | 71.0 in 100 (1,894-772) | 70.5 in 100 (1,879-786) | 70.4 in 100 (1,873-786) |
+| **Counters**, the last band | 177 of 1,147 threes (15.4 in 100) | 284 of 1,258 threes (22.6 in 100) | 278 of 1,220 threes (22.8 in 100) | 254 of 1,172 threes (21.7 in 100) |
+| **Best all-rounder** | `r1g38`, 88 and 6 | `r4g44`, 88 and 11 | `r4g44`, 89 and 11 | `r4g44`, 89 and 11 |
+| **Mix** | 14 armies, the largest 10.9 in 100 | 8 armies, the largest 21.7 in 100 | 14 armies, the largest 17.5 in 100 | 12 armies, the largest 17.5 in 100 |
+| **Bench**: the last band against the bench | 67 and 36 | 88 and 25 | 86 and 25 | 85 and 26 |
+| **Bench**: against the armies held back | 72 and 53 | 72 and 66 | 70 and 69 | 71 and 68 |
+| Champions that see | none to buy | 25 of 100, and 480 points | 24 of 100, and 472 points | |
+| The share of the mix that is armies that see | none to buy | 42.8 in 100 | 28.5 in 100 | 29.0 in 100 |
+| The last band against today's last band, of 576 pairings | | 340 and 170 | 343 and 176 | 348 and 176 |
+
+It bred the armies the swap bred. Of its 100 champions 97 are the same army
+as the champion of that run and generation with the swap: two runs are the
+same from first to last, one differs from generation 57 and one at its last
+generation alone. So it reads as the swap reads, and what was said of that
+reading holds of this one. Of its 24 champions that see, 16 had no fight
+end otherwise blindfolded, three were better for seeing and two worse, and
+seeing was worth 2 pairings fewer in all.
+
+That says what the swap takes from an army: next to nothing. No champion
+from seeds 1 to 4 has a type that sees, strikes and thinks, and when the
+111 armies bred with the swap were fought again without it, not one fight
+of 12,210 ended otherwise. From seeds 5 to 8 the breeding did make
+sentries, 29 champions with one. Without the swap two of those cannot be
+fielded at all: a card that would step a sentry is written as one that
+does nothing, and with the step written in, the program costs more than
+its compute buys. The other 109 armies fought again without the swap, and
+45 fights of 11,772 ended otherwise, 14 with another winner. The sentries
+the breeding made are headquarters and turrets, which stand where they are
+put whether or not a rule holds them there.
+
+So the swap is no cost and no defence. It does not make sight dear, and
+taking it away does not make sight useful.
 
 ## Still being read
 
 These are being taken as this is written, and this section will be replaced
 by what they found:
 
-- The rule above, bred from seeds 1 to 4, with its champions that see fought
-  again blindfolded, and the champions bred with the swap fought again
-  without it.
 - A third set of seeds, 9 to 12, under today's rules and under sight as
   proposed, which the judging asks for.
 

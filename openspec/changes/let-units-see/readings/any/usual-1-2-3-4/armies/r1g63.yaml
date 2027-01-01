@@ -1,0 +1,43 @@
+# r1g63: the champion of generation 63 of run 1, from seed 1
+# 6 Hunter 5/8/22/2, 6 Post 2/6/5/3; the flag on post1
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 8
+  energy: 22
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+  - when: {id: energy_below, value: step}
+    do: {id: force_to_my_flag}
+  - when: {id: fought}
+    do: {id: force_from_enemy}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 6
+  energy: 5
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 1, 1]
+- [Post, post1, 0, 0]
+- [Hunter, hunter2, 5, 1]
+- [Hunter, hunter3, 2, 0]
+- [Post, post6, 0, 1]
+- [Post, post7, 3, 0]
+- [Hunter, hunter5, 2, 3]
+- [Hunter, hunter4, 1, 0]
+- [Post, post2, 7, 2]
+- [Hunter, hunter6, 0, 3]
+- [Post, post3, 3, 2]
+- [Post, post4, 0, 2]
+flag: post1
