@@ -266,6 +266,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
    script puts it below or above the unit's square and its tail at the
    square's middle; it is hidden until it has been put there */
 .board-stage { position: relative; }
+.zoomed-out { margin: 0.4rem 0 0; }
 .speech-bubble {
   position: absolute;
   z-index: 5;

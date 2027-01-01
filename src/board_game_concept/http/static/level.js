@@ -21,7 +21,8 @@ import { state, set, refuse, say, tell, lost, element, button, linkButton,
 import { BEAT, HALF } from './beat.js';
 import { isCovered, uncovered } from './covered.js';
 import { renderBoard, describeUnit, isLarge, knownAt, partAround,
-         renderSmallMap, showPart, wholeOf, wholeSquares } from './board.js';
+         renderSmallMap, wholeSquares } from './board.js';
+import { partWith, zoomGestures } from './zooming.js';
 import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
@@ -946,35 +947,17 @@ function zoomTo(part) {
 /** Move the part in view no more than brings the keyboard's square into it. */
 function keepInView(level) {
   const { zoom, cursor, aim } = level;
-  if (aim) level.aim = partAround(state.campaign.briefing, cursor.x, cursor.y);
-  if (!zoom) return;
-  const held = (from, at) => Math.min(Math.max(from, at - zoom.size + 1), at);
-  level.zoom = { ...zoom, x: held(zoom.x, cursor.x), y: held(zoom.y, cursor.y) };
+  const { briefing } = state.campaign;
+  if (aim) level.aim = partAround(briefing, cursor.x, cursor.y);
+  if (zoom) level.zoom = partWith(briefing, zoom, cursor);
 }
 
-/** Follow a drag of the board, and settle it on whole squares at its end. */
-function pan(part, done) {
-  const level = here();
-  if (!level || !level.zoom) return;
-  level.zoom = done ? wholeSquares(state.campaign.briefing, level.zoom) : part;
-  const drawn = document.querySelector('.stage .board');
-  if (drawn && level.zoom) showPart(drawn, level.zoom);
-  if (done) set({});
-}
-
-/** Follow two fingers, which may begin on the whole board or end on it. */
-function pinch(part, done) {
-  const level = here();
-  if (!level) return;
-  if (part && !level.zoom) {
-    level.zoom = { x: 0, y: 0, size: wholeOf(state.campaign.briefing) };
-    level.aim = null;
-    set({});
-  }
-  const zoomed = Boolean(level.zoom);
-  pan(part, done);
-  if (done && zoomed) tell(level.zoom ? 'Zoomed in' : 'The whole board');
-}
+/** What a drag and two fingers do to the part in view. */
+const gestures = (brief) => zoomGestures(brief, {
+  part: () => here() && here().zoom,
+  keep: (part) => Object.assign(here(), { zoom: part, aim: null }),
+  tell,
+});
 
 /** What a level's board is looked at with: a button, and while only a part is
     in view a small map of the whole. */
@@ -1221,9 +1204,9 @@ function renderStage(brief) {
     // where part of it is in view a square is as wide as a finger, and what
     // slides is the board
     onFinger: building && !zoom && !aim ? nameSquare(brief) : null,
-    zoom, aim, onPan: pan,
-    onPinch: isLarge(brief) && !explaining && level.phase !== 'shown'
-      ? pinch : null,
+    zoom, aim,
+    ...(isLarge(brief) && !explaining && level.phase !== 'shown'
+      ? gestures(brief) : {}),
     onAim: (part, chosen) => {
       if (chosen) zoomTo(part);
       else level.aim = part;

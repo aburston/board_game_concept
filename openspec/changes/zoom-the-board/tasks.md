@@ -9,6 +9,7 @@
 - [x] 2.2 Verify in a walk, with a mouse, a finger and the keyboard, that a unit is chosen, moved across the board and dropped out of view as the spec says
 
 - [x] 2.3 Zoom with two fingers, to any size from 8 squares to the whole. Verify by the browser's own touch events that what is pinched stays in place, that it stops at both ends, and that a pinch begun on a unit leaves it alone
+- [x] 2.4 Give two fingers to the boards of a multiplayer game. Verify in a walk, while setting up and in a replay, on a square board, one that is not and one of 8 by 8
 
 ## 3. Finish
 

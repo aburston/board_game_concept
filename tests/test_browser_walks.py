@@ -638,6 +638,19 @@ def test_a_large_board_is_zoomed_in_on(served, how):
              shots=os.environ.get('WALK_SHOTS'))
 
 
+def test_two_fingers_zoom_the_boards_of_a_multiplayer_game(served):
+    app, base, base_path = served
+    a_stock_game(base_path, 'stock')
+    for gameno, size in (('open', (16, 16)), ('broad', (16, 10)),
+                         ('small', (8, 8))):
+        GameHarness(base_path, gameno=gameno).create(*size, [1, 2])
+    for gameno in ('stock', 'open', 'broad', 'small'):
+        authorise(app, gameno, 2, username='pincher')
+    run_walk('multiplayer_zoom', base=base, username='pincher',
+             password=PLAYER_PASSWORD, seat=2, phone='finger',
+             shots=os.environ.get('WALK_SHOTS'))
+
+
 @pytest.mark.parametrize('how', ['mouse', 'finger', 'keys'])
 def test_a_hardcore_save_shows_what_its_army_knows(served, how):
     app, base, base_path = served

@@ -160,18 +160,29 @@ export const ZOOMED = 8;
 export const isLarge = (board) => board.size_x > ZOOMED || board.size_y > ZOOMED;
 
 /** The part of a board around a square: its top left square, on the board, and
-    how many squares it is either way. */
+    how many squares it is the longer way of it. */
 export function partAround(board, x, y, size = ZOOMED) {
-  return withinBoard(board, x - size / 2, y - size / 2, size);
+  const { wide, high } = squaresOf(board, size);
+  return withinBoard(board, x - wide / 2, y - high / 2, size);
 }
 
 function withinBoard(board, x, y, size) {
-  const held = (at_, all) => Math.min(Math.max(at_, 0), Math.max(all - size, 0));
-  return { x: held(x, board.size_x), y: held(y, board.size_y), size };
+  const { wide, high } = squaresOf(board, size);
+  const held = (at_, most) => Math.min(Math.max(at_, 0), Math.max(most, 0));
+  return { x: held(x, board.size_x - wide), y: held(y, board.size_y - high),
+           size };
 }
 
-/** How many squares a part is either way that is the whole board. */
+/** The size of a part that is the whole board. */
 export const wholeOf = (board) => Math.max(board.size_x, board.size_y);
+
+/** How many squares a part is either way: as many as its size the longer way
+    of the board and in proportion the other, so that it has the board's shape
+    and takes the same room on the page. */
+export function squaresOf(board, size) {
+  const some = size / wholeOf(board);
+  return { wide: board.size_x * some, high: board.size_y * some };
+}
 
 /** A part that settles on whole squares, or null if it is the whole board. */
 export function wholeSquares(board, part) {
@@ -181,17 +192,18 @@ export function wholeSquares(board, part) {
 }
 
 /** Bring part of a board that is drawn into view, and clip it to that. */
-export function showPart(root, { x, y, size }) {
+export function showPart(root, board, { x, y, size }) {
   const [left, top] = [x * SQUARE, y * SQUARE];
-  const side = size * SQUARE;
+  const { wide, high } = squaresOf(board, size);
+  const [width, height] = [wide * SQUARE, high * SQUARE];
   if (!root.querySelector('.part')) clipToPart(root);
   root.setAttribute('viewBox',
-                    `${left} ${top} ${side + PAD * 2} ${side + PAD * 2}`);
+                    `${left} ${top} ${width + PAD * 2} ${height + PAD * 2}`);
   const clip = root.querySelector('.part rect');
   clip.setAttribute('x', left + PAD);
   clip.setAttribute('y', top + PAD);
-  clip.setAttribute('width', side);
-  clip.setAttribute('height', side);
+  clip.setAttribute('width', width);
+  clip.setAttribute('height', height);
 }
 
 function clipToPart(root) {
@@ -262,8 +274,8 @@ function zoomByPinch(root, board, settings) {
     const view = root.viewBox.baseVal;
     const { a: scale, e: right, f: down } = root.getScreenCTM();
     const [left, top] = [right + scale * view.x, down + scale * view.y];
-    const wide = scale * view.width;
-    const size = (view.width - PAD * 2) / SQUARE;
+    const glass = scale * view.width;
+    const size = (Math.max(view.width, view.height) - PAD * 2) / SQUARE;
     const ids = [...fingers.keys()];
     const began = spread([...fingers.values()]);
     const held = { x: ((began.x - right) / scale - PAD) / SQUARE,
@@ -275,7 +287,7 @@ function zoomByPinch(root, board, settings) {
       const now = spread(ids.map((id) => fingers.get(id)));
       const shown = Math.min(Math.max((size * began.apart) / now.apart, ZOOMED),
                              wholeOf(board));
-      const by = wide / (shown * SQUARE + PAD * 2);
+      const by = glass / (squaresOf(board, shown).wide * SQUARE + PAD * 2);
       settings.onPinch(withinBoard(
         board, held.x - ((now.x - left) / by - PAD) / SQUARE,
         held.y - ((now.y - top) / by - PAD) / SQUARE, shown), false);
@@ -372,6 +384,7 @@ function aimAt(root, board, settings) {
  * part in view. `onPress` is told the square that was pressed.
  */
 export function renderSmallMap(board, units, zoom, mine, onPress) {
+  const { wide, high } = squaresOf(board, zoom.size);
   const root = svg('svg', { class: 'small-map', 'aria-hidden': 'true',
                             viewBox: `0 0 ${board.size_x} ${board.size_y}` });
   root.append(svg('rect', { class: 'ground', width: board.size_x,
@@ -383,7 +396,7 @@ export function renderSmallMap(board, units, zoom, mine, onPress) {
                               width: 1.5, height: 1.5 }));
   }
   root.append(svg('rect', { class: 'part-shown', x: zoom.x, y: zoom.y,
-                            width: zoom.size, height: zoom.size }));
+                            width: wide, height: high }));
   root.addEventListener('click', (event) => {
     const here = at(root, event);
     onPress(Math.floor(here.x), Math.floor(here.y));
@@ -604,7 +617,7 @@ export function renderBoard(board, units, options) {
     // screen's to decide, exactly as `onUnit` is. Offered only where the
     // screen offers it, which is the deploy board and nowhere else
     if (settings.onDrop && own) {
-      makeDraggable(root, group, unit, settings);
+      makeDraggable(root, board, group, unit, settings);
     }
     // what a person gets for hovering: everything the unit is, and how to
     // read more of it
@@ -638,7 +651,7 @@ export function renderBoard(board, units, options) {
   if (settings.onPinch) zoomByPinch(root, board, settings);
   if (settings.onFinger) chooseByFinger(root, board, units, settings);
   if (settings.zoom) {
-    showPart(root, settings.zoom);
+    showPart(root, board, settings.zoom);
     if (settings.onPan) makePannable(root, board, settings);
   }
   if (settings.aim) aimAt(root, board, settings);
@@ -793,7 +806,7 @@ function drawFight(mark, held) {
  * through the screen, the contract and a redraw like every other action, so
  * what is finally drawn still comes from the server.
  */
-function makeDraggable(root, group, unit, settings) {
+function makeDraggable(root, board, group, unit, settings) {
   group.classList.add('draggable');
   const home = `translate(${PAD + unit.x * SQUARE}, ${PAD + unit.y * SQUARE})`;
   let gesture = null;
@@ -843,8 +856,9 @@ function makeDraggable(root, group, unit, settings) {
     const y = Math.floor((here.y - PAD) / SQUARE);
     // what is out of view is not where anybody means to put it
     const { zoom } = settings;
-    if (zoom && (x < zoom.x || y < zoom.y || x >= zoom.x + zoom.size
-      || y >= zoom.y + zoom.size)) return;
+    const part = zoom && squaresOf(board, zoom.size);
+    if (zoom && (x + 1 <= zoom.x || y + 1 <= zoom.y
+      || x >= zoom.x + part.wide || y >= zoom.y + part.high)) return;
     settings.onDrop(unit, x, y);
   };
   group.addEventListener('pointerup', drop);

@@ -650,7 +650,8 @@ it.
     for: a replay that is driven, and a showing that plays once),
     `beat.js` (when they are shown: a steady 120 beats to the minute, counted
     from one origin), `board.js` (the SVG board, and the slide of its units
-    from one turn into the next),
+    from one turn into the next), `zooming.js` (which part of a board is in
+    view, and what two fingers and a drag make of it),
     `voices.js` (the pulses, triangles and noise every sound is made of -
     `smooth` is the triangle for what is held long - and the way out with its
     limiter), `sounds.js` (each sound as rows of notes,

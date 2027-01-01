@@ -27,6 +27,7 @@ import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link,
          linkButton } from './app.js';
 import { renderBoard } from './board.js';
+import { lookAt, zoomable, zoomOut } from './zooming.js';
 import { play as playSound } from './sound.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
 import { arrival } from './beat.js';
@@ -172,6 +173,7 @@ function renderReplayBoard(game, record) {
     known,
     hint: true,
     anyUnit: true,
+    ...zoomable(game, record.board, placeBubble),
     showPlayers: watching || (game.players || []).length > 2,
     // which of its two pictures a sprite is drawn with
     turn: record.turn,
@@ -200,7 +202,7 @@ function renderReplayBoard(game, record) {
     // measured
     window.requestAnimationFrame(placeBubble);
   }
-  card.append(renderControls(game, record));
+  card.append(...zoomOut(game), renderControls(game, record));
   // on a narrow screen the traces are in the other pane: the chosen unit's
   // program, when it is shown, is drawn here under the controls instead
   if (chosenUnderBoard()) {
@@ -493,6 +495,7 @@ function renderTraces(game, record) {
     const choose = () => {
       const unit = (record.units || []).find(
         (each) => each.player === trace.player && each.name === trace.unit);
+      if (unit && unit.x !== null) lookAt(game, record.board, unit);
       set({ selected: key === chosen ? [] : [key],
             cursor: unit && unit.x !== null ? { x: unit.x, y: unit.y }
                                             : state.cursor,
@@ -624,7 +627,7 @@ function renderUnitStats(unit) {
 /**
  * Put the bubble beside the square its unit stands on: below it on the top
  * half of the board, above it on the bottom half, its tail at the square's
- * middle. A unit off the board has the bubble at the top, with no tail.
+ * middle. A unit off the board, or out of view, has the bubble at the top, with no tail.
  */
 function placeBubble() {
   const bubble = document.querySelector('.speech-bubble');
@@ -637,7 +640,14 @@ function placeBubble() {
   bubble.classList.remove('below', 'above', 'adrift');
   bubble.style.top = '';
   bubble.style.bottom = '';
-  if (!square) {
+  // or on one that is out of view, where the board is zoomed in on
+  const board = bubble.parentElement.querySelector('.board')
+    .getBoundingClientRect();
+  const on = square && square.getBoundingClientRect();
+  if (!square || on.left + on.width / 2 < board.left
+      || on.left + on.width / 2 > board.right
+      || on.top + on.height / 2 < board.top
+      || on.top + on.height / 2 > board.bottom) {
     bubble.classList.add('adrift', 'placed');
     bubble.style.left = '0px';
     bubble.style.top = '0px';
@@ -958,10 +968,11 @@ function renderSetupBoard(game) {
   card.append(renderBoard(game.board, units, {
     mine: game.number,
     flags: game.flags || [],
+    ...zoomable(game, game.board),
     watching: game.number === 1000 || game.number === 0,
     showPlayers: game.number === 1000 || game.number === 0
       || (game.players || []).length > 2,
-  }));
+  }), ...zoomOut(game));
   return card;
 }
 
@@ -1213,6 +1224,7 @@ export function handleKey(event) {
                        game.board.size_x - 1);
     const y = Math.min(Math.max(state.cursor.y + step[1], 0),
                        game.board.size_y - 1);
+    lookAt(game, game.board, { x, y });
     return set({ cursor: { x, y } });
   }
 

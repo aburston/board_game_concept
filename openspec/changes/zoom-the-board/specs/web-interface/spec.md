@@ -55,6 +55,30 @@ On a level whose board can be zoomed in on, moving two fingers apart or together
 - **WHEN** the first finger of a pinch comes down on one of the player's units
 - **THEN** the unit is neither moved nor chosen
 
+### Requirement: The Boards Of A Multiplayer Game Are Zoomed With Two Fingers
+
+On the board an army is set up on, the board shown while setups are waited for and the board of a replay, where it is more than 8 squares either way, two fingers SHALL zoom as they do on a level, and a button SHALL go back to the whole. Dragging a zoomed board SHALL move the view, and units SHALL be worked with as on the whole board. The part in view SHALL last until another game is opened.
+
+#### Scenario: Setting up an army
+
+- **WHEN** a player pinches in on the board they are setting up, from one of their units
+- **THEN** the squares between their fingers are larger, and no unit is moved or taken back
+
+#### Scenario: Through a replay
+
+- **WHEN** a replay is zoomed in on and the next turn is shown
+- **THEN** the same squares are in view
+
+#### Scenario: A choice made elsewhere
+
+- **WHEN** a unit that is out of view is chosen from the list, or the keyboard's square leaves the view
+- **THEN** the view moves as little as brings it in
+
+#### Scenario: A board that is not square
+
+- **WHEN** a board of 16 by 10 is zoomed in on
+- **THEN** the board takes the same room on the page as before
+
 ### Requirement: A Zoomed Board Can Be Moved And Played On
 
 While the board is zoomed in on, dragging it SHALL move the view, and a small map SHALL show the whole board, where its units are and which part is in view. Pressing the map SHALL move the view there. A unit SHALL be chosen, placed and dragged as on the whole board, and nothing out of view SHALL be chosen.

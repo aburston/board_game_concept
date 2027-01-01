@@ -16,6 +16,7 @@ import { state, set, say, refuse, go, load, loadSeat, element, button,
          field, link, linkButton, submit } from './app.js';
 import { play as playSound } from './sound.js';
 import { renderBoard } from './board.js';
+import { zoomable, zoomOut } from './zooming.js';
 import { budgetBlock, budgetBlocks, namedSprite, statisticKey,
          statisticRows } from './blocks.js';
 import { renderCodeEditor, renderCostTable, renderMachineCode }
@@ -914,6 +915,7 @@ function renderDeploy(game) {
   card.append(renderBoard(game.board, game.units, {
     mine: game.number,
     placeable,
+    ...zoomable(game, game.board),
     onUnit: takeBack,
     onDrop: replace,
     onSquare: async (x, y) => {
@@ -939,7 +941,7 @@ function renderDeploy(game) {
         refuse(error);
       }
     },
-  }));
+  }), ...zoomOut(game));
   return card;
 }
 
