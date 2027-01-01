@@ -1,7 +1,7 @@
 ## 1. Settle what is not yet known
 
-- [ ] 1.1 Load a Blood library inside the Android app with `ctypes` on an arm64 phone or emulator with Android 9. Verified by: a call's answer, and a trap's message, in the phone's log. If it cannot be done, stop and revise the design.
-- [ ] 1.2 Find out whether CI's `android-35` x86_64 emulator runs an arm64 build of the app. Verified by: the result, with the emulator's `ro.product.cpu.abilist`, written into design.md.
+- [ ] 1.1 Load a Blood library inside the Android app with `ctypes` on an arm64 phone or emulator with Android 9. Verified by: a call's answer, and a trap's message, in the phone's log. If it cannot be done, stop and revise the design. (Done on emulators with Android 11, 15 and 16, which translate arm64: see design.md. Left: a real arm64 phone, and Android 9.)
+- [x] 1.2 Find out whether CI's `android-35` x86_64 emulator runs an arm64 build of the app. Verified by: the result, with the emulator's `ro.product.cpu.abilist`, written into design.md.
 
 ## 2. The range of `#if`
 
@@ -47,8 +47,8 @@
 - [ ] 8.2 Give each flavour its port and its compiler through `MainActivity`. Verified by: with both open, one listens on 45679 and the other on 45680, each on loopback only.
 - [ ] 8.3 Draw the Blood app's icon. Verified by: the two are told apart on a home screen that cuts the names short.
 - [ ] 8.4 Build the library for `android-arm64` and put it in the Blood APK only. Verified by: the Blood APK holds it and the Python one does not, and the log names the Blood compiler when a level is fought.
-- [ ] 8.5 Add Blood's licence to `android/notices/` and the library to `native-libraries.txt`, for the Blood app. Verified by: its build passes, and fails without the entry.
-- [ ] 8.6 Let `drive.cjs` be told which app to drive, and add a walk with both installed and open. Verified by: each scenario of the `android-app` requirements passes, by the drive or on a phone as 1.2 found.
+- [ ] 8.5 Add Blood's licence to `android/notices/` and the library to `native-libraries.txt`, for the Blood app, and have `notices.gradle` check the libraries in `jniLibs` as well, which it does not now. Verified by: its build passes, and fails without the entry.
+- [ ] 8.6 Let `drive.cjs` be told which app to drive, and add a walk with both installed and open. Verified by: each scenario of the `android-app` requirements passes in the drive, on the `android-35` emulator.
 - [ ] 8.7 Build the Blood app in the workflow, with the NDK, and publish `board-game-concept-blood.apk` with its notices on `android-latest`. Verified by: both addresses download the new builds, and the Python one's address is unchanged.
 - [ ] 8.8 Describe both apps in the README and `android/README.md`: what differs, which Android each needs, and that saves are separate. Verified by: following the README installs both on one phone.
 

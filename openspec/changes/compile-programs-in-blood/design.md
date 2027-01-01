@@ -21,8 +21,34 @@ What a trial with Blood 0.0.30's own `c-host` example showed, on x86-64 Linux:
 | Can Python load a Blood library? | Yes, with `ctypes`, at about 1 µs a call |
 | What does a trap do? | The call returns 0, the process goes on, and the message can be read |
 | Can it be built for older CPUs? | Yes, with `BLOOD_CPU=generic` |
-| Does it build for `android-arm64`? | Yes, with NDK r28c; it needs only `libc` and `libdl`, and has 16 KB pages. Not yet run on a phone |
+| Does it build for `android-arm64`? | Yes, with NDK r28c; it needs only `libc` and `libdl`, and has 16 KB pages |
 | Does it build for Android x86_64? | No, Blood has no such target |
+
+Then a small Blood library was put in the real app, built for arm64 alone, and
+called from the app's Python as it started. Each run was on an x86_64 emulator
+in CI, with the `google_apis` image:
+
+| Android | `ro.product.cpu.abilist` | The library | `drive.cjs` on the arm64 build |
+|---|---|---|---|
+| 11 (API 30) | `x86_64,x86,arm64-v8a,armeabi-v7a,armeabi` | works | the page never showed the saves |
+| 13 (API 33) | `x86_64` | the app does not install | not run |
+| 15 (API 35) | `x86_64,arm64-v8a` | works | passes in full |
+| 16 (API 36) | `x86_64,arm64-v8a` | works | passes in full |
+
+"Works" is a right answer through a buffer the caller owned, a trap that came
+back as a code and a message, and right answers after it. `ctypes.CDLL` finds
+the library by its file name alone when it is in `jniLibs/arm64-v8a`.
+
+So the image CI already uses, `android-35`, can drive the Blood app. Not shown:
+Android 9, for which there is no emulator image CI can run that takes an arm64
+app, and a real arm64 processor, as these translate. Why the page did not open
+on Android 11 was not looked into. The library had already answered by then; an
+old WebView in the image is the likely cause.
+
+Two things were learned about the build. `notices.gradle` looks only at what
+Chaquopy brings, so it did not notice a library in `jniLibs`. And
+`platform.machine()` says `x86_64` in a translated app, so nothing may choose a
+library by it.
 
 ## Goals / Non-Goals
 
@@ -119,10 +145,9 @@ API 28.
   comparison. Give what cannot be encoded to the Python compiler.
 - [Every change to the language is made twice] → Accepted for this step. Whether
   the Python compiler can go is decided with the next one.
-- [CI's emulator is x86_64, so the library is never run there] → Task 1.2 finds
-  out whether the emulator's ARM translation runs the Blood app. If not, CI
-  drives the Python app only, and the Blood app is checked by hand on a phone
-  before release.
+- [CI runs the Blood app through the emulator's ARM translation, and on
+  Android 15 alone] → Open it once on a real arm64 phone, with Android 9 if there
+  is one, before the first release.
 - [Progress does not move between the apps] → Say so in the README, which offers
   the Python app first.
 - [Flavours move where Gradle puts the APKs] → The workflow's paths change in the
