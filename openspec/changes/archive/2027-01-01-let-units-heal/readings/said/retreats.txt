@@ -1,0 +1,71 @@
+== today/usual-1-2-to-turn-100
+   band  armies  read health  steps away  stands  other
+      1       2            0           0       0      0
+      2       4            0           0       0      0
+      3       8            0           0       0      0
+      4      12            0           0       0      0
+      5      12            0           0       0      0
+      6      12            2           0       1      1
+   none      11            0           0       0      0
+   mix  21.5  held-fugitive      
+   mix  19.5  bench-fort         
+   mix  19.3  held-executioner   
+   mix  19.2  r1g57              
+   mix   8.0  bench-glass        
+   mix   6.6  r2g57              
+   mix   2.4  bench-pikes        
+   mix   2.1  r2g06              
+   mix   0.9  r2g63              
+   mix   0.4  r1g44              
+   mix   0.1  r1g28              
+   mix   0.0  r2g31              
+   mix   0.0  r2g09              
+   mix   0.0  r1g38              
+== regeneration/usual-1-2
+   band  armies  read health  steps away  stands  other
+      1       2            0           0       0      0
+      2       4            0           0       0      0
+      3       8            0           0       0      0
+      4      12            0           0       0      0
+      5      12            1           0       0      1
+      6      12            0           0       0      0
+   none      11            0           0       0      0
+   mix  28.1  r1g44              
+   mix  15.5  r1g63              
+   mix  14.8  held-fugitive      
+   mix  14.4  bench-pikes        
+   mix  14.3  r2g57              
+   mix  12.9  held-runners       
+   mix   0.0  bench-fort         
+   mix   0.0  r2g28              
+   mix   0.0  r1g57              
+   mix   0.0  r1g51              
+== attack-5/usual-1-2
+   band  armies  read health  steps away  stands  other
+      1       2            0           0       0      0
+      2       4            0           0       0      0
+      3       8            0           0       0      0
+      4      12            0           0       0      0
+      5      12            0           0       0      0
+      6      12            0           0       0      0
+   none      11            0           0       0      0
+   mix  99.9  r2g25              
+   mix   0.0  r2g19              
+   mix   0.0  r1g57              
+   mix   0.0  r2g57              
+   mix   0.0  r1g25              
+   mix   0.0  r1g15              
+   mix   0.0  bench-lances       
+== attack-5-and-regeneration/usual-1-2
+   band  armies  read health  steps away  stands  other
+      1       2            0           0       0      0
+      2       4            0           0       0      0
+      3       8            0           0       0      0
+      4      12            0           0       0      0
+      5      12            0           0       0      0
+      6      12            0           0       0      0
+   none      11            0           0       0      0
+   mix 100.0  r2g22              
+   mix   0.0  r2g16              
+   mix   0.0  r2g63              
+   mix   0.0  bench-lances       

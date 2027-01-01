@@ -1,0 +1,28 @@
+# raider-3-5: 1 Keep 1/5/5/2, 8 Raider 5/10/14/4, 3 Wall 0/10/0/0; the flag on keep1
+# The same eight, which leave a fight below 3 health, rest until they have 5 and come again.
+types:
+- name: Keep
+  symbol: K
+  attack: 1
+  health: 5
+  energy: 5
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: hold}
+- {name: Raider, symbol: r, attack: 5, health: 10, energy: 14, compute: 4, program: programs/raider-3-5.c}
+- {name: Wall, symbol: W, attack: 0, health: 10, energy: 0, compute: 0}
+units:
+- [Keep, keep1, 4, 0]
+- [Raider, raider1, 0, 3]
+- [Raider, raider2, 1, 3]
+- [Raider, raider3, 2, 3]
+- [Raider, raider4, 3, 3]
+- [Raider, raider5, 4, 3]
+- [Raider, raider6, 5, 3]
+- [Raider, raider7, 6, 3]
+- [Raider, raider8, 7, 3]
+- [Wall, wall1, 3, 0]
+- [Wall, wall2, 5, 0]
+- [Wall, wall3, 4, 1]
+flag: keep1

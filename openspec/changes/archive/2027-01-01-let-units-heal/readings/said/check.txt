@@ -1,0 +1,52 @@
+== REGEN=0
+start                                x1=10 x2=10 w1=10 o1=10
+rejected order from player 1: the contest at (0, 2) was undecided
+rejected order from player 2: the contest at (0, 2) was undecided
+x1 strikes the wall w1 for 2         x1=10 x2=10 w1=8 o1=10
+nobody does anything                 x1=10 x2=10 w1=8 o1=10
+rejected order from player 1: the contest at (1, 2) was undecided
+rejected order from player 2: the contest at (1, 2) was undecided
+x2 steps into o1: 2 and 3 exchanged  x1=10 x2=7 w1=8 o1=8
+nobody does anything                 x1=10 x2=7 w1=8 o1=8
+x2 steps away north                  x1=10 x2=7 w1=8 o1=8  x2 at (1, 0)
+four turns of nothing                x1=10 x2=7 w1=8 o1=8
+REGEN 0 REGEN_WHEN rest
+== REGEN=1
+start                                x1=10 x2=10 w1=10 o1=10
+rejected order from player 1: the contest at (0, 2) was undecided
+rejected order from player 2: the contest at (0, 2) was undecided
+x1 strikes the wall w1 for 2         x1=10 x2=10 w1=8 o1=10
+nobody does anything                 x1=10 x2=10 w1=9 o1=10
+rejected order from player 1: the contest at (1, 2) was undecided
+rejected order from player 2: the contest at (1, 2) was undecided
+x2 steps into o1: 2 and 3 exchanged  x1=10 x2=7 w1=10 o1=8
+nobody does anything                 x1=10 x2=8 w1=10 o1=9
+x2 steps away north                  x1=10 x2=8 w1=10 o1=10  x2 at (1, 0)
+four turns of nothing                x1=10 x2=10 w1=10 o1=10
+REGEN 1 REGEN_WHEN rest
+== REGEN=1 REGEN_WHEN=calm
+start                                x1=10 x2=10 w1=10 o1=10
+rejected order from player 1: the contest at (0, 2) was undecided
+rejected order from player 2: the contest at (0, 2) was undecided
+x1 strikes the wall w1 for 2         x1=10 x2=10 w1=8 o1=10
+nobody does anything                 x1=10 x2=10 w1=9 o1=10
+rejected order from player 1: the contest at (1, 2) was undecided
+rejected order from player 2: the contest at (1, 2) was undecided
+x2 steps into o1: 2 and 3 exchanged  x1=10 x2=7 w1=10 o1=8
+nobody does anything                 x1=10 x2=8 w1=10 o1=9
+x2 steps away north                  x1=10 x2=9 w1=10 o1=10  x2 at (1, 0)
+four turns of nothing                x1=10 x2=10 w1=10 o1=10
+REGEN 1 REGEN_WHEN calm
+== REGEN=1 REGEN_WALLS=0
+start                                x1=10 x2=10 w1=10 o1=10
+rejected order from player 1: the contest at (0, 2) was undecided
+rejected order from player 2: the contest at (0, 2) was undecided
+x1 strikes the wall w1 for 2         x1=10 x2=10 w1=8 o1=10
+nobody does anything                 x1=10 x2=10 w1=8 o1=10
+rejected order from player 1: the contest at (1, 2) was undecided
+rejected order from player 2: the contest at (1, 2) was undecided
+x2 steps into o1: 2 and 3 exchanged  x1=10 x2=7 w1=8 o1=8
+nobody does anything                 x1=10 x2=8 w1=8 o1=9
+x2 steps away north                  x1=10 x2=8 w1=8 o1=10  x2 at (1, 0)
+four turns of nothing                x1=10 x2=10 w1=8 o1=10
+REGEN 1 REGEN_WHEN rest

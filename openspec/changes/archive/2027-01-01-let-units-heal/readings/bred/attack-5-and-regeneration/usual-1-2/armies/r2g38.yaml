@@ -1,0 +1,54 @@
+# r2g38: the champion of generation 38 of run 2, from seed 2
+# 6 Lance 5/7/14/7, 3 Warden 5/9/13/3, 1 Post 5/9/8/3; the flag on warden4
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 7
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 5}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 9
+  energy: 13
+  compute: 3
+  rules:
+  - when: {id: enemy_within, value: 4}
+    do: {id: sleep, value: 26}
+  - when: {id: no_enemy_flag}
+    do: {id: back}
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: heard, value: alarm}
+    do: {id: from_enemy}
+- name: Post
+  symbol: P
+  attack: 5
+  health: 9
+  energy: 8
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 3, 1]
+- [Lance, lance6, 4, 2]
+- [Lance, lance2, 5, 3]
+- [Lance, lance3, 6, 3]
+- [Warden, warden2, 7, 1]
+- [Warden, warden4, 7, 0]
+- [Lance, lance4, 7, 3]
+- [Warden, warden5, 1, 0]
+- [Post, post2, 3, 2]
+- [Lance, lance5, 6, 1]
+flag: warden4

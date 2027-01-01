@@ -1,0 +1,18 @@
+== the last band bred with regeneration (12 armies) against today's last band of seeds 1 to 4 (24), fought with regeneration
+   pairings won 220, lost 44, neither 24 of 288; fights with a winner 529 of 576; the seat changed 2
+   each of the first: r1g32 19-3 r1g38 20-2 r1g44 20-3 r1g51 15-8 r1g57 18-6 r1g63 14-9 r2g32 19-1 r2g38 16-5 r2g44 20-0 r2g51 20-2 r2g57 20-2 r2g63 19-3
+== the same, fought without it
+   pairings won 209, lost 49, neither 30 of 288; fights with a winner 517 of 576; the seat changed 2
+   each of the first: r1g32 19-3 r1g38 20-2 r1g44 14-5 r1g51 13-8 r1g57 15-9 r1g63 14-9 r2g32 19-1 r2g38 16-5 r2g44 20-0 r2g51 20-2 r2g57 20-2 r2g63 19-3
+== the last band bred with regeneration (12 armies) against today's last band of seeds 5 to 8 (24), fought with regeneration
+   pairings won 216, lost 61, neither 11 of 288; fights with a winner 554 of 576; the seat changed 0
+   each of the first: r1g32 14-9 r1g38 18-5 r1g44 18-6 r1g51 18-6 r1g57 19-4 r1g63 19-5 r2g32 20-2 r2g38 18-5 r2g44 17-4 r2g51 19-4 r2g57 19-5 r2g63 17-6
+== the same, fought without it
+   pairings won 213, lost 62, neither 13 of 288; fights with a winner 549 of 576; the seat changed 1
+   each of the first: r1g32 13-9 r1g38 17-5 r1g44 18-6 r1g51 17-6 r1g57 19-4 r1g63 18-6 r2g32 20-2 r2g38 18-6 r2g44 17-5 r2g51 20-3 r2g57 19-5 r2g63 17-5
+== the last band bred with attack capped at 5 and regeneration (12 armies) against the last band bred with the cap alone (12), fought with the cap and regeneration
+   pairings won 38, lost 76, neither 30 of 144; fights with a winner 233 of 288; the seat changed 4
+   each of the first: r1g32 1-9 r1g38 1-7 r1g44 1-9 r1g51 1-8 r1g57 1-8 r1g63 3-4 r2g32 6-6 r2g38 4-6 r2g44 6-6 r2g51 5-6 r2g57 3-6 r2g63 6-1
+== the same, fought with the cap alone
+   pairings won 27, lost 77, neither 40 of 144; fights with a winner 210 of 288; the seat changed 4
+   each of the first: r1g32 1-8 r1g38 1-7 r1g44 1-8 r1g51 2-9 r1g57 2-9 r1g63 2-5 r2g32 3-6 r2g38 3-6 r2g44 3-6 r2g51 3-6 r2g57 3-6 r2g63 3-1

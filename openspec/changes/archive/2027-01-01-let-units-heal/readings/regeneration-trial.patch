@@ -1,0 +1,175 @@
+diff --git a/matches/depth.py b/matches/depth.py
+index 82dc48e..6b41394 100644
+--- a/matches/depth.py
++++ b/matches/depth.py
+@@ -634,7 +634,8 @@ MAX_TYPES = 8
+ # where a statistic is drawn and changed within. What a type may be is the
+ # game's to say, and it is asked of every army: these only keep the drawing
+ # from places it is sure to refuse
+-RANGES = {'attack': (0, 10), 'health': (1, 10), 'energy': (0, 100),
++ATTACK_CAP = int(os.environ.get('ATTACK_CAP', '10'))
++RANGES = {'attack': (0, ATTACK_CAP), 'health': (1, 10), 'energy': (0, 100),
+           'compute': (0, rule_program.MAX_COMPUTE)}
+ 
+ # how often a changed copy is tried again before the army is left as it is,
+@@ -648,14 +649,14 @@ DRAWS = 200
+ # is drawn with
+ Kind = collections.namedtuple('Kind', 'name symbol attack')
+ KINDS = {
+-    'hunter': Kind('Hunter', 'h', (1, 10)),
++    'hunter': Kind('Hunter', 'h', (1, ATTACK_CAP)),
+     'explorer': Kind('Explorer', 'e', (0, 4)),
+-    'vanguard': Kind('Vanguard', 'v', (1, 10)),
+-    'warden': Kind('Warden', 'w', (1, 10)),
++    'vanguard': Kind('Vanguard', 'v', (1, ATTACK_CAP)),
++    'warden': Kind('Warden', 'w', (1, ATTACK_CAP)),
+     'headquarters': Kind('Post', 'P', (0, 4)),
+-    'soldier': Kind('Lance', '!', (1, 10)),
++    'soldier': Kind('Lance', '!', (1, ATTACK_CAP)),
+     'wall': Kind('Wall', 'W', (0, 0)),
+-    'turret': Kind('Turret', 'T', (1, 10)),
++    'turret': Kind('Turret', 'T', (1, ATTACK_CAP)),
+ }
+ # the kinds that do not think, and those the flag is safest with
+ STAND = ('wall', 'turret')
+@@ -1299,16 +1300,23 @@ def entrants(paths):
+ def the_bench(folder=BENCH_FOLDER):
+     """The armies of the bench, in the order of their files' names, each
+     with the name it goes by: `bench-` and its file's."""
+-    return [(f'bench-{path.stem}', load_army(path))
++    return [(f'bench-{path.stem}', _cut(load_army(path)))
+             for path in sorted(Path(folder).glob('*.yaml'))]
+ 
+ 
++def _cut(army):
++    """The trial: an army with no attack above the cap."""
++    for held in army['types']:
++        held['attack'] = min(held['attack'], ATTACK_CAP)
++    return army
++
++
+ def the_doctrines():
+     """The doctrines the game ships that are written as armies of their
+     own, each with the name it goes by: `held-` and its file's. They are
+     held back: no run meets one. A doctrine with no units of its own fields
+     the stock army, and is not among them."""
+-    return [(f'held-{name}', load_army(content.doctrine_path(name)))
++    return [(f'held-{name}', _cut(load_army(content.doctrine_path(name))))
+             for name in content.doctrine_names()
+             if content.read_doctrine(name).get('units')]
+ 
+diff --git a/src/board_game_concept/domain/board.py b/src/board_game_concept/domain/board.py
+index 12229cf..f365d6a 100644
+--- a/src/board_game_concept/domain/board.py
++++ b/src/board_game_concept/domain/board.py
+@@ -1,4 +1,5 @@
+ import copy
++import os
+ 
+ from .square import Empty
+ from .events import Event, owners
+@@ -7,6 +8,18 @@ from .army_map import ArmyMap
+ from . import placement
+ from . import program as controller
+ 
++# a trial, and no part of the game: what a unit gets back of its health at
++# the end of a turn, and when
++REGEN = int(os.environ.get('REGEN', '0'))
++REGEN_WHEN = os.environ.get('REGEN_WHEN', 'rest')
++assert REGEN_WHEN in ('rest', 'calm'), REGEN_WHEN
++REGEN_WALLS = os.environ.get('REGEN_WALLS', '1') != '0'
++
++
++def _marked(unit):
++    return (unit.player.number if unit.player is not None else None,
++            unit.name)
++
+ 
+ class _Grid:
+     """What each square of the board holds, addressed as grid[x, y].
+@@ -356,6 +369,7 @@ class Board:
+             self.maps.setdefault(number, ArmyMap()).observe(
+                 self.units, number, turn)
+         self._wake(events)
++        self._heal(struck)
+         self._rest(events)
+         self._reportFallenFlags(events)
+         self.turn = turn
+@@ -565,6 +579,26 @@ class Board:
+                                     player=number,
+                                     players=owners(carrier)))
+ 
++    def _heal(self, struck):
++        """The trial: health back at the end of a turn, to a unit that was
++        in no exchange of blows in it and, for `rest`, planned no step."""
++        if not REGEN:
++            return
++        fought = {mark for pair in struck for mark in pair}
++        for unit in self.units:
++            if unit.destroyed or not unit.on_board:
++                continue
++            if unit.health >= unit.type_health:
++                continue
++            if not REGEN_WALLS and unit.type_energy == 0:
++                continue
++            mark = _marked(unit)
++            if mark in fought:
++                continue
++            if REGEN_WHEN == 'rest' and mark in self._stepped:
++                continue
++            unit.health = min(unit.type_health, unit.health + REGEN)
++
+     def _rest(self, events):
+         """Give REST_GAIN energy back to every unit standing on the board.
+ 
+@@ -627,6 +661,9 @@ class Board:
+                 unit.state = UnitType.NOP
+                 unit.direction = UnitType.NONE
+ 
++        # the trial: who planned a step this turn, whether or not it arrived
++        self._stepped = {_marked(plan[0]) for plan in plans}
++
+         # two units each ordered into the square the other is leaving collide
+         # rather than trading places
+         by_origin = {origin: plan for plan, origin in
+diff --git a/src/board_game_concept/domain/unit.py b/src/board_game_concept/domain/unit.py
+index c095106..efb1857 100644
+--- a/src/board_game_concept/domain/unit.py
++++ b/src/board_game_concept/domain/unit.py
+@@ -13,6 +13,11 @@ from .sprites import SPRITES, sprite_for
+ #   health: total amount of health
+ 
+ 
++# a trial, and no part of the game: the most attack a type may have
++import os as _os
++ATTACK_CAP = int(_os.environ.get('ATTACK_CAP', '10'))
++
++
+ class UnitType:
+ 
+     NONE = 0
+@@ -63,8 +68,8 @@ class UnitType:
+ 
+         self.attack = attack
+         assert isinstance(attack, int), "attack must be an integer value"
+-        assert ((attack >= 0) and (attack <= 10)
+-                ), "attack must be a value from 0 to 10"
++        assert ((attack >= 0) and (attack <= ATTACK_CAP)
++                ), f"attack must be a value from 0 to {ATTACK_CAP}"
+ 
+         self.health = health
+         assert isinstance(health, int), "health must be an integer value"
+diff --git a/src/board_game_concept/service/turn.py b/src/board_game_concept/service/turn.py
+index 39de2c2..bfc4f79 100644
+--- a/src/board_game_concept/service/turn.py
++++ b/src/board_game_concept/service/turn.py
+@@ -20,7 +20,8 @@ from .errors import GameError
+ # game whose whole state repeats can never change and is stopped where it
+ # repeats; this is the backstop for one that wanders without repeating.
+ # Nobody waits for a turn any more, so it can be generous
+-TURN_CAP = 500
++import os as _os
++TURN_CAP = int(_os.environ.get('TURN_CAP', '500'))
+ 
+ # how many turns may pass with nothing happening - no unit changing square,
+ # no blow landed, nothing destroyed, no flag fallen - before a game stops

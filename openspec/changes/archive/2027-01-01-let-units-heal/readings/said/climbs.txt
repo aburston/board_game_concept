@@ -1,0 +1,9 @@
+pairs/usual-1-2-3-4-runs-1-2                 climb  64.6 (272-149)  with a winner  87.5  seat 12 of 1830  bench 34-16  held 32-26  best r1g38 45-5
+pairs/usual-1-2-3-4-runs-3-4                 climb  74.2 (284-99)  with a winner  80.7  seat 9 of 1830  bench 30-20  held 36-27  best r4g57 47-8
+pairs/usual-5-6-7-8-runs-1-2                 climb  57.8 (257-188)  with a winner  87.8  seat 0 of 1830  bench 46-9  held 57-12  best r1g63 41-5
+pairs/usual-5-6-7-8-runs-3-4                 climb  67.3 (243-118)  with a winner  78.3  seat 7 of 1830  bench 40-7  held 57-14  best r4g63 52-2
+pairs/usual-9-10-11-12-runs-1-2              climb  67.2 (295-144)  with a winner  81.9  seat 7 of 1830  bench 39-12  held 33-25  best held-executioner 51-6
+pairs/usual-9-10-11-12-runs-3-4              climb  74.5 (213-73)  with a winner  65.4  seat 7 of 1830  bench 40-7  held 30-34  best held-executioner 48-8
+regeneration/usual-1-2                       climb  86.4 (418-66)  with a winner  89.4  seat 3 of 1830  bench 52-5  held 49-22  best held-fugitive 55-3
+attack-5/usual-1-2                           climb  65.0 (232-125)  with a winner  75.0  seat 3 of 1830  bench 49-1  held 58-3  best r2g57 43-0
+attack-5-and-regeneration/usual-1-2          climb  55.8 (247-196)  with a winner  82.0  seat 20 of 1830  bench 43-2  held 68-3  best r2g63 48-0

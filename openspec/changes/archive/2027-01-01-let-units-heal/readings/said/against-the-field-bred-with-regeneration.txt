@@ -1,0 +1,5 @@
+== against the 61 armies of bred/regeneration/usual-1-2, with regeneration
+   chargers       won  22 lost  30 of 61; fights with a winner 104 of 122; mean turns 12.3
+   raiders        won  17 lost  33 of 61; fights with a winner 100 of 122; mean turns 13.5
+   standing       won  12 lost  42 of 61; fights with a winner 108 of 122; mean turns 16.7
+   relief         won  12 lost  41 of 61; fights with a winner 106 of 122; mean turns 16.8

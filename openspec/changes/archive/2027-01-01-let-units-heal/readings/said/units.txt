@@ -1,0 +1,28 @@
+== today/usual-1-2-to-turn-100: the last band, 12 armies, 138 units (11.5 an army)
+   strikers 134, of them turrets 1; walls 2; scouts 2
+   strikers: mean attack 5.0, mean health 7.4, mean energy 10.4; attack 9 or 10: 48 (36 in 100); health 9 or 10: 86 (64 in 100)
+   strikers by attack: 2:63 3:12 4:11 9:16 10:32
+   strikers by health: 2:16 3:30 8:2 10:86
+   walls by health: 10:2
+   a striker meeting a unit of another army destroys it with one blow in 40 of 100 meetings
+== regeneration/usual-1-2: the last band, 12 armies, 304 units (25.3 an army)
+   strikers 95, of them turrets 13; walls 209; scouts 0
+   strikers: mean attack 8.3, mean health 7.0, mean energy 17.7; attack 9 or 10: 69 (73 in 100); health 9 or 10: 0 (0 in 100)
+   strikers by attack: 2:1 3:2 4:22 5:1 10:69
+   strikers by health: 2:3 6:13 7:54 8:25
+   walls by health: 1:125 2:25 3:41 4:18
+   a striker meeting a unit of another army destroys it with one blow in 92 of 100 meetings
+== attack-5/usual-1-2: the last band, 12 armies, 157 units (13.1 an army)
+   strikers 138, of them turrets 20; walls 19; scouts 0
+   strikers: mean attack 4.5, mean health 7.1, mean energy 11.4; attack 9 or 10: 0 (0 in 100); health 9 or 10: 36 (26 in 100)
+   strikers by attack: 3:28 4:9 5:101
+   strikers by health: 3:1 4:2 5:5 6:63 7:10 8:21 9:30 10:6
+   walls by health: 6:19
+   a striker meeting a unit of another army destroys it with one blow in 4 of 100 meetings
+== attack-5-and-regeneration/usual-1-2: the last band, 12 armies, 179 units (14.9 an army)
+   strikers 121, of them turrets 14; walls 58; scouts 0
+   strikers: mean attack 4.4, mean health 7.3, mean energy 12.3; attack 9 or 10: 0 (0 in 100); health 9 or 10: 35 (29 in 100)
+   strikers by attack: 3:29 4:16 5:76
+   strikers by health: 4:12 6:34 7:21 8:19 9:15 10:20
+   walls by health: 6:58
+   a striker meeting a unit of another army destroys it with one blow in 5 of 100 meetings

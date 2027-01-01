@@ -1,0 +1,50 @@
+# r2g38: the champion of generation 38 of run 2, from seed 2
+# 10 Wall 0/4/0/0, 6 Turret 4/8/5/0, 4 Hunter 10/7/24/3; the flag on turret2
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 4
+  energy: 0
+  compute: 0
+  rules: []
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 8
+  energy: 5
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 7
+  energy: 24
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+units:
+- [Wall, wall1, 0, 3]
+- [Turret, turret1, 4, 1]
+- [Hunter, hunter1, 3, 1]
+- [Turret, turret2, 4, 0]
+- [Hunter, hunter3, 6, 3]
+- [Wall, wall9, 5, 3]
+- [Turret, turret3, 5, 1]
+- [Hunter, hunter7, 1, 0]
+- [Wall, wall3, 0, 0]
+- [Wall, wall4, 3, 3]
+- [Wall, wall5, 7, 1]
+- [Turret, turret4, 7, 0]
+- [Wall, wall2, 5, 0]
+- [Wall, wall6, 7, 2]
+- [Wall, wall7, 2, 3]
+- [Wall, wall8, 3, 0]
+- [Hunter, hunter5, 4, 3]
+- [Turret, turret5, 1, 3]
+- [Wall, wall10, 5, 2]
+- [Turret, turret6, 6, 1]
+flag: turret2

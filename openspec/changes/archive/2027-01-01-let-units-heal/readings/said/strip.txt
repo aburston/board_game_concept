@@ -1,0 +1,4 @@
+== regeneration/usual-1-2: 1 armies with a card that reads health (every band); REGEN=1 REGEN_WHEN=rest
+   r1g19            with the cards won  32 lost  18; without won  32 lost  18; worth +0; 0 of 120 fights ended otherwise
+   the cards did better for 0, worse for 0, the same for 1; 1 had no fight end otherwise; in all worth +0 pairings over 1 armies of 60 pairings each
+== attack-5-and-regeneration/usual-1-2: 0 armies with a card that reads health (every band); REGEN=1 REGEN_WHEN=rest

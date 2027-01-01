@@ -1,0 +1,89 @@
+# r1g38: the champion of generation 38 of run 1, from seed 1
+# 3 Lance 5/8/16/8, 8 Wall 0/6/0/0, 2 Hunter 3/4/16/3, 2 Post 3/10/6/2, 2 Turret 4/6/6/0, 1 LanceB 4/6/12/9; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 16
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 6
+  energy: 0
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 4
+  energy: 16
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 10
+  energy: 6
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 6
+  energy: 6
+  compute: 0
+  rules: []
+- name: LanceB
+  symbol: '2'
+  attack: 4
+  health: 6
+  energy: 12
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: nothing_unknown}
+    do: {id: force_from_enemy}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 5, 1]
+- [Lance, lance2, 2, 2]
+- [Post, post1, 2, 1]
+- [Hunter, hunter2, 3, 0]
+- [Wall, wall3, 4, 2]
+- [Lance, lance3, 2, 3]
+- [Turret, turret1, 3, 3]
+- [Wall, wall2, 5, 2]
+- [Hunter, hunter1, 0, 3]
+- [Turret, turret2, 1, 2]
+- [Wall, wall5, 2, 0]
+- [Post, post4, 5, 0]
+- [Wall, wall6, 7, 2]
+- [LanceB, lanceb1, 6, 3]
+- [Wall, wall8, 0, 1]
+- [Wall, wall9, 6, 2]
+- [Wall, wall1, 1, 0]
+- [Wall, wall4, 4, 0]
+flag: post1

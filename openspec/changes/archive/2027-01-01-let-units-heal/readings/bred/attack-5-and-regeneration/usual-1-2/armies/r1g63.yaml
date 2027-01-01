@@ -1,0 +1,70 @@
+# r1g63: the champion of generation 63 of run 1, from seed 1
+# 4 Lance 5/8/16/8, 11 Wall 0/6/0/0, 2 Post 3/10/3/3, 4 Turret 4/6/6/0; the flag on lance1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 8
+  energy: 16
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: nothing_unknown}
+    do: {id: order, squad: LanceB, value: line, place: 7}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 6
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 3
+  health: 10
+  energy: 3
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: flag_within, value: 6}
+    do: {id: force_left}
+  - when: {id: turn, value: 32}
+    do: {id: order, squad: Lance, value: guard}
+  - when: {id: always}
+    do: {id: hold}
+- name: Turret
+  symbol: T
+  attack: 4
+  health: 6
+  energy: 6
+  compute: 0
+  rules: []
+units:
+- [Lance, lance1, 5, 1]
+- [Lance, lance2, 2, 2]
+- [Wall, wall3, 4, 2]
+- [Post, post1, 2, 3]
+- [Turret, turret1, 3, 3]
+- [Wall, wall2, 0, 0]
+- [Turret, turret2, 1, 2]
+- [Wall, wall5, 6, 1]
+- [Wall, wall6, 7, 2]
+- [Wall, wall8, 0, 1]
+- [Wall, wall1, 1, 0]
+- [Wall, wall4, 5, 2]
+- [Post, post2, 3, 1]
+- [Wall, wall7, 2, 1]
+- [Turret, turret3, 6, 0]
+- [Wall, wall9, 3, 2]
+- [Lance, lance3, 4, 3]
+- [Turret, turret4, 6, 3]
+- [Lance, lance4, 0, 3]
+- [Wall, wall11, 1, 1]
+- [Wall, wall12, 7, 0]
+flag: lance1

@@ -1,0 +1,56 @@
+== against the 61 armies of bred/attack-5/usual-1-2, with the cap alone
+   chargers       won  26 lost  31 of 61; fights with a winner 114 of 122; mean turns 15.1
+   pauser-4-6     won  22 lost  35 of 61; fights with a winner 113 of 122; mean turns 17.5
+   pauser-6-10    won  15 lost  31 of 61; fights with a winner 92 of 122; mean turns 26.1
+   pauser-6-8     won  15 lost  31 of 61; fights with a winner 92 of 122; mean turns 26.1
+   raider-3-5     won  23 lost  32 of 61; fights with a winner 110 of 122; mean turns 18.7
+   raider-4-6     won  23 lost  32 of 61; fights with a winner 110 of 122; mean turns 18.8
+   raider-4-8     won  23 lost  32 of 61; fights with a winner 110 of 122; mean turns 18.8
+   raider-6-10    won  14 lost  32 of 61; fights with a winner 91 of 122; mean turns 24.9
+   raider-6-6     won  14 lost  31 of 61; fights with a winner 90 of 122; mean turns 25.3
+   raider-6-8     won  14 lost  32 of 61; fights with a winner 91 of 122; mean turns 24.9
+   raider-8-10    won  10 lost  32 of 61; fights with a winner 84 of 122; mean turns 30.7
+   standing       won  20 lost  13 of 61; fights with a winner 66 of 122; mean turns 34.4
+   relief         won  20 lost  10 of 61; fights with a winner 60 of 122; mean turns 35.7
+== against the 61 armies of bred/attack-5/usual-1-2, with the cap and regeneration
+   chargers       won  40 lost  19 of 61; fights with a winner 118 of 122; mean turns 14.4
+   pauser-4-6     won  34 lost  26 of 61; fights with a winner 120 of 122; mean turns 15.3
+   pauser-6-10    won  32 lost  26 of 61; fights with a winner 116 of 122; mean turns 20.2
+   pauser-6-8     won  36 lost  22 of 61; fights with a winner 115 of 122; mean turns 18.4
+   raider-3-5     won  32 lost  26 of 61; fights with a winner 116 of 122; mean turns 16.4
+   raider-4-6     won  33 lost  26 of 61; fights with a winner 118 of 122; mean turns 16.0
+   raider-4-8     won  33 lost  26 of 61; fights with a winner 118 of 122; mean turns 16.0
+   raider-6-10    won  26 lost  29 of 61; fights with a winner 109 of 122; mean turns 21.2
+   raider-6-6     won  30 lost  29 of 61; fights with a winner 118 of 122; mean turns 14.9
+   raider-6-8     won  28 lost  31 of 61; fights with a winner 116 of 122; mean turns 18.1
+   raider-8-10    won  19 lost  35 of 61; fights with a winner 110 of 122; mean turns 24.0
+   standing       won  22 lost  11 of 61; fights with a winner 66 of 122; mean turns 36.6
+   relief         won  24 lost  10 of 61; fights with a winner 68 of 122; mean turns 36.7
+== against the 61 armies of bred/attack-5-and-regeneration/usual-1-2, with the cap alone
+   chargers       won  28 lost  30 of 61; fights with a winner 117 of 122; mean turns 13.9
+   pauser-4-6     won  27 lost  31 of 61; fights with a winner 115 of 122; mean turns 15.3
+   pauser-6-10    won  20 lost  30 of 61; fights with a winner 100 of 122; mean turns 21.9
+   pauser-6-8     won  20 lost  30 of 61; fights with a winner 100 of 122; mean turns 21.9
+   raider-3-5     won  26 lost  30 of 61; fights with a winner 114 of 122; mean turns 15.3
+   raider-4-6     won  26 lost  30 of 61; fights with a winner 114 of 122; mean turns 15.4
+   raider-4-8     won  26 lost  30 of 61; fights with a winner 114 of 122; mean turns 15.4
+   raider-6-10    won  17 lost  35 of 61; fights with a winner 103 of 122; mean turns 17.8
+   raider-6-6     won  17 lost  34 of 61; fights with a winner 102 of 122; mean turns 18.1
+   raider-6-8     won  17 lost  35 of 61; fights with a winner 103 of 122; mean turns 17.8
+   raider-8-10    won  13 lost  36 of 61; fights with a winner 98 of 122; mean turns 23.1
+   standing       won  22 lost  16 of 61; fights with a winner 75 of 122; mean turns 29.0
+   relief         won  22 lost  13 of 61; fights with a winner 69 of 122; mean turns 30.1
+== against the 61 armies of bred/attack-5-and-regeneration/usual-1-2, with the cap and regeneration
+   chargers       won  37 lost  21 of 61; fights with a winner 118 of 122; mean turns 13.9
+   pauser-4-6     won  34 lost  25 of 61; fights with a winner 120 of 122; mean turns 14.4
+   pauser-6-10    won  33 lost  26 of 61; fights with a winner 120 of 122; mean turns 15.8
+   pauser-6-8     won  31 lost  24 of 61; fights with a winner 116 of 122; mean turns 17.9
+   raider-3-5     won  31 lost  27 of 61; fights with a winner 118 of 122; mean turns 15.3
+   raider-4-6     won  31 lost  28 of 61; fights with a winner 120 of 122; mean turns 14.7
+   raider-4-8     won  31 lost  28 of 61; fights with a winner 118 of 122; mean turns 15.4
+   raider-6-10    won  25 lost  34 of 61; fights with a winner 117 of 122; mean turns 13.8
+   raider-6-6     won  28 lost  31 of 61; fights with a winner 118 of 122; mean turns 13.0
+   raider-6-8     won  25 lost  34 of 61; fights with a winner 117 of 122; mean turns 13.5
+   raider-8-10    won  25 lost  34 of 61; fights with a winner 118 of 122; mean turns 15.1
+   standing       won  23 lost  15 of 61; fights with a winner 75 of 122; mean turns 30.3
+   relief         won  24 lost  12 of 61; fights with a winner 71 of 122; mean turns 32.4

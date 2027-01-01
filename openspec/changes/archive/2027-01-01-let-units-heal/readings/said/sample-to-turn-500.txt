@@ -1,0 +1,14 @@
+== 400 fights of today's champions of seeds 1 to 4, drawn with seed 7, resolved for 500 turns without regeneration
+decided by turn 50: 332, 51 to 100: 18, 101 to 150: 2, 151 to 200: 0, later: 0
+400 fights in 53 s (0.13 s a fight)
+   won       352  turns: mean 18, middle 13, most 105
+   quiet      34  turns: mean 74, middle 66, most 176
+   drawn      13  turns: mean 19, middle 10, most 118
+   cap         1  turns: mean 500, middle 500, most 500
+== the same 400 with regeneration
+decided by turn 50: 328, 51 to 100: 5, 101 to 150: 0, 151 to 200: 0, later: 0
+400 fights in 242 s (0.60 s a fight)
+   won       333  turns: mean 15, middle 13, most 72
+   cap        29  turns: mean 500, middle 500, most 500
+   quiet      25  turns: mean 65, middle 61, most 95
+   drawn      13  turns: mean 12, middle 10, most 37

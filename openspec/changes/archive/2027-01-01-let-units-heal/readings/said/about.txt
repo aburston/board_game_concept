@@ -1,0 +1,40 @@
+usual-1-2-3-4 -> today-1-2-3-4-with-regeneration
+   3405 of 12210 fights ended otherwise, 1837 with another winner: 497 went to the other army, 1097 that had a winner have none, 243 that had none have one
+   as it was: 10470 decided, on turn 18.3 at the mean and 13 at the middle; 1740 undecided, 162 of them at the cap of 100
+   again:     9616 decided, on turn 14.7 at the mean and 12 at the middle; 2594 undecided, 1202 of them at the cap of 100
+   of the 1202 stopped at the cap again, 1025 had a winner as it was; the armies most often in them, of the 220 fights of each: r2g31 123, r2g38 108, r2g44 108, r2g32 106, r2g51 105, r2g15 92
+   0 of 111 armies had no fight end otherwise; the mean move in fights won less lost is 26.1
+   most gained: r1g19 +56, r2g01 +54, r3g16 +48, r3g25 +39, r3g31 +35, r1g15 +34
+   most lost:   r2g63 -138, r2g28 -128, r2g51 -127, r2g57 -118, r2g38 -113, r2g44 -113
+   the bench and the held back: bench-fort +57 to +85, bench-glass +0 to +6, bench-lances -2 to +16, bench-pikes +2 to -12, bench-turrets -68 to -56, held-bulwark -128 to -112, held-executioner +74 to +90, held-fugitive +85 to +68, held-heavies +52 to +61, held-lancers -16 to +10, held-runners -16 to -16
+   by band (net move, armies): band 1: +77 over 4; band 2: +92 over 8; band 3: +249 over 16; band 4: +203 over 24; band 5: -106 over 24; band 6: -615 over 24; entered: +100 over 11
+usual-1-2 -> regeneration-without-it
+   236 of 3660 fights ended otherwise, 122 with another winner: 6 went to the other army, 84 that had a winner have none, 32 that had none have one
+   as it was: 3271 decided, on turn 12.2 at the mean and 10 at the middle; 389 undecided, 32 of them at the cap of 100
+   again:     3219 decided, on turn 11.9 at the mean and 10 at the middle; 441 undecided, 4 of them at the cap of 100
+   of the 4 stopped at the cap again, 0 had a winner as it was; the armies most often in them, of the 120 fights of each: held-fugitive 4, bench-turrets 2, held-lancers 2
+   8 of 61 armies had no fight end otherwise; the mean move in fights won less lost is 3.4
+   most gained: bench-turrets +20, r2g38 +12, bench-pikes +10, r2g32 +10, held-bulwark +8, r2g44 +8
+   most lost:   r1g31 -10, r1g22 -8, r1g38 -8, r2g57 -8, r1g04 -6, r1g05 -6
+   the bench and the held back: bench-fort -12 to -14, bench-glass -58 to -60, bench-lances -52 to -48, bench-pikes -8 to +2, bench-turrets -52 to -32, held-bulwark -76 to -68, held-executioner -40 to -40, held-fugitive +104 to +104, held-heavies -44 to -42, held-lancers -2 to -2, held-runners +32 to +30
+   by band (net move, armies): band 1: +8 over 2; band 2: +0 over 4; band 3: -22 over 8; band 4: +2 over 12; band 5: -30 over 12; band 6: +4 over 12; entered: +38 over 11
+usual-1-2 -> attack-5-with-regeneration
+   920 of 3660 fights ended otherwise, 316 with another winner: 65 went to the other army, 69 that had a winner have none, 182 that had none have one
+   as it was: 2745 decided, on turn 12.3 at the mean and 12 at the middle; 915 undecided, 70 of them at the cap of 100
+   again:     2858 decided, on turn 13.7 at the mean and 12 at the middle; 802 undecided, 80 of them at the cap of 100
+   of the 80 stopped at the cap again, 10 had a winner as it was; the armies most often in them, of the 120 fights of each: r2g03 28, r2g06 28, held-fugitive 16, held-bulwark 6, r1g63 6, bench-turrets 6
+   0 of 61 armies had no fight end otherwise; the mean move in fights won less lost is 6.2
+   most gained: bench-fort +30, r1g14 +18, r1g22 +16, r1g15 +14, r2g32 +10, r2g09 +8
+   most lost:   r1g38 -26, r1g19 -21, r1g63 -18, r1g44 -12, r1g51 -12, r1g28 -11
+   the bench and the held back: bench-fort -22 to +8, bench-glass -60 to -60, bench-lances -30 to -28, bench-pikes -35 to -46, bench-turrets -12 to -12, held-bulwark -66 to -60, held-executioner -60 to -58, held-fugitive -34 to -38, held-heavies -46 to -40, held-lancers -48 to -42, held-runners -74 to -78
+   by band (net move, armies): band 1: +6 over 2; band 2: -8 over 4; band 3: +12 over 8; band 4: +35 over 12; band 5: -13 over 12; band 6: -65 over 12; entered: +33 over 11
+usual-1-2 -> attack-5-and-regeneration-without-it
+   669 of 3660 fights ended otherwise, 188 with another winner: 32 went to the other army, 117 that had a winner have none, 39 that had none have one
+   as it was: 3001 decided, on turn 12.0 at the mean and 11 at the middle; 659 undecided, 66 of them at the cap of 100
+   again:     2923 decided, on turn 11.3 at the mean and 11 at the middle; 737 undecided, 64 of them at the cap of 100
+   of the 64 stopped at the cap again, 0 had a winner as it was; the armies most often in them, of the 120 fights of each: r2g03 28, r2g06 28, held-fugitive 8, r1g31 6, bench-turrets 6, r1g08 4
+   0 of 61 armies had no fight end otherwise; the mean move in fights won less lost is 3.9
+   most gained: r1g25 +14, r1g19 +14, r1g12 +14, held-fugitive +8, r1g15 +8, r1g28 +6
+   most lost:   r1g38 -20, r1g44 -16, r2g19 -14, r2g25 -8, r2g28 -8, held-heavies -8
+   the bench and the held back: bench-fort -32 to -28, bench-glass -62 to -58, bench-lances -22 to -20, bench-pikes -46 to -43, bench-turrets +4 to +4, held-bulwark -81 to -84, held-executioner -57 to -63, held-fugitive -40 to -32, held-heavies -41 to -49, held-lancers -36 to -44, held-runners -80 to -80
+   by band (net move, armies): band 1: +0 over 2; band 2: +8 over 4; band 3: -8 over 8; band 4: +40 over 12; band 5: +8 over 12; band 6: -44 over 12; entered: -4 over 11
