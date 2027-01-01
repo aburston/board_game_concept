@@ -1,0 +1,122 @@
+/// The cards a program is made of: what each reads as, when it is unlocked and the C it becomes.
+///
+/// In `words` and `code`, `{}` is where a card's squad and its argument go, in that order.
+namespace bgc.cards
+
+@derive(Copy, Eq)
+pub enum Side { Condition, Action }
+
+/// What a card takes after its words.
+@derive(Copy, Eq)
+pub enum Takes {
+    Nothing
+    /// A number in a range.
+    Number { low: i64, high: i64 }
+    /// A number, or an amount worked out from the type: `step` or `step_and_strike`.
+    Amount { low: i64, high: i64 }
+    Signal
+    /// One of the orders, with the place it needs, if any.
+    Order
+}
+
+pub struct Card {
+    pub side: Side
+    pub id: str
+    pub words: str
+    /// The step of the ladder that unlocks it. Those of Command go on from the last step.
+    pub step: i64
+    pub code: str
+    pub takes: Takes = .Nothing
+    /// The helper functions its C calls, with a space between them.
+    pub needs: str = ""
+    /// Whether it is about a squad, which it names before its argument.
+    pub squad: bool = false
+    /// Whether it may end the turn's thinking.
+    pub settles: bool = false
+}
+
+/// Every move comes twice: as itself, which never steps onto a square one of my own stands on, and
+/// as its forced twin, which may. A twin is unlocked with its move and not before step 2, when
+/// there is first more than one unit to tread on.
+pub const CARDS: [Card; 43] = [
+    // step 1
+    Card { side: .Condition, id: "always", words: "always", step: 1, code: "true" }
+    Card { side: .Action, id: "forward", words: "step forward, not onto my own", step: 1, code: "forward();", needs: "forward", settles: true }
+    Card { side: .Condition, id: "energy_below", words: "my energy is below {}", step: 1, code: "energy() < {}", takes: .Amount { low: 1, high: 100 } }
+    Card { side: .Action, id: "sleep", words: "sleep {}", step: 1, code: "sleep({});", takes: .Number { low: 1, high: 100 }, settles: true }
+    // step 2
+    Card { side: .Action, id: "hold", words: "hold", step: 2, code: "stay();", needs: "stay", settles: true }
+    Card { side: .Action, id: "force_forward", words: "step forward, even onto my own", step: 2, code: "forward_forced();", needs: "forward_forced", settles: true }
+    // step 3
+    Card { side: .Action, id: "to_enemy_flag", words: "step towards the enemy flag, not onto my own", step: 3, code: "to_enemy_flag();", needs: "to_enemy_flag", settles: true }
+    Card { side: .Action, id: "force_to_enemy_flag", words: "step towards the enemy flag, even onto my own", step: 3, code: "to_enemy_flag_forced();", needs: "to_enemy_flag_forced", settles: true }
+    Card { side: .Action, id: "left", words: "step left, not onto my own", step: 3, code: "left();", needs: "left", settles: true }
+    Card { side: .Action, id: "force_left", words: "step left, even onto my own", step: 3, code: "left_forced();", needs: "left_forced", settles: true }
+    Card { side: .Action, id: "right", words: "step right, not onto my own", step: 3, code: "right();", needs: "right", settles: true }
+    Card { side: .Action, id: "force_right", words: "step right, even onto my own", step: 3, code: "right_forced();", needs: "right_forced", settles: true }
+    Card { side: .Condition, id: "no_enemy_flag", words: "no enemy flag is left", step: 3, code: "enemy_flag().x < 0" }
+    // step 4
+    Card { side: .Condition, id: "carry_flag", words: "I carry the flag", step: 4, code: "has_flag()" }
+    Card { side: .Condition, id: "fought", words: "I fought last turn", step: 4, code: "contact().x >= 0" }
+    Card { side: .Action, id: "sleep_long", words: "sleep as long as I may", step: 4, code: "sleep(MAX_SLEEP);", settles: true }
+    Card { side: .Action, id: "to_my_flag", words: "step towards my flag, not onto my own", step: 4, code: "to_my_flag();", needs: "to_my_flag", settles: true }
+    Card { side: .Action, id: "force_to_my_flag", words: "step towards my flag, even onto my own", step: 4, code: "to_my_flag_forced();", needs: "to_my_flag_forced", settles: true }
+    // step 5
+    Card { side: .Condition, id: "friend_ahead", words: "one of my own is ahead of me", step: 5, code: "friend_ahead()", needs: "friend_ahead" }
+    Card { side: .Condition, id: "number_of_type", words: "I am number {} of my type", step: 5, code: "me() == {} - 1", takes: .Number { low: 1, high: 16 } }
+    Card { side: .Condition, id: "health_below", words: "my health is below {}", step: 5, code: "health() < {}", takes: .Number { low: 1, high: 10 } }
+    Card { side: .Action, id: "back", words: "step back, not onto my own", step: 5, code: "back();", needs: "back", settles: true }
+    Card { side: .Action, id: "force_back", words: "step back, even onto my own", step: 5, code: "back_forced();", needs: "back_forced", settles: true }
+    // step 6
+    Card { side: .Action, id: "explore", words: "explore, not onto my own", step: 6, code: "explore();", needs: "explore", settles: true }
+    Card { side: .Action, id: "force_explore", words: "explore, even onto my own", step: 6, code: "explore_forced();", needs: "explore_forced", settles: true }
+    Card { side: .Condition, id: "nothing_unknown", words: "nothing unknown is left", step: 6, code: "nearest_unknown().d < 0" }
+    Card { side: .Condition, id: "enemy_within", words: "an enemy is known within {} squares", step: 6, code: "enemy_within({})", takes: .Number { low: 1, high: 18 }, needs: "enemy_within" }
+    Card { side: .Condition, id: "flag_within", words: "the enemy flag is within {} squares", step: 6, code: "flag_within({})", takes: .Number { low: 1, high: 18 }, needs: "flag_within" }
+    Card { side: .Action, id: "to_enemy", words: "step towards the nearest known enemy, not onto my own", step: 6, code: "to_enemy();", needs: "to_enemy", settles: true }
+    Card { side: .Action, id: "force_to_enemy", words: "step towards the nearest known enemy, even onto my own", step: 6, code: "to_enemy_forced();", needs: "to_enemy_forced", settles: true }
+    Card { side: .Action, id: "from_enemy", words: "step away from the nearest known enemy, not onto my own", step: 6, code: "from_enemy();", needs: "from_enemy", settles: true }
+    Card { side: .Action, id: "force_from_enemy", words: "step away from the nearest known enemy, even onto my own", step: 6, code: "from_enemy_forced();", needs: "from_enemy_forced", settles: true }
+    // step 7
+    Card { side: .Action, id: "tell", words: "tell everyone {}", step: 7, code: "say(\"all\", {}, 0, 0);", takes: .Signal }
+    Card { side: .Condition, id: "heard", words: "I heard {}", step: 7, code: "(heard & {}) != 0", takes: .Signal, needs: "listen" }
+    // level 1 of Command
+    Card { side: .Action, id: "order", words: "order {} to {}", step: 9, code: "order({}, {}, {});", takes: .Order, needs: "order", squad: true }
+    Card { side: .Action, id: "obey", words: "do as I was told", step: 9, code: "obey();", needs: "obey", settles: true }
+    // level 3 of Command
+    Card { side: .Condition, id: "turn", words: "it is turn {} or later", step: 11, code: "turn() >= {}", takes: .Number { low: 1, high: 100 } }
+    // level 4 of Command
+    Card { side: .Action, id: "report", words: "report to headquarters", step: 12, code: "report();", needs: "report" }
+    Card { side: .Condition, id: "formed_up", words: "{} has formed up", step: 12, code: "formed_up({})", needs: "formed_up", squad: true }
+    // level 5 of Command
+    Card { side: .Condition, id: "fewer_left", words: "{} has fewer than {} left", step: 13, code: "fewer_left({}, {})", takes: .Number { low: 1, high: 16 }, needs: "fewer_left", squad: true }
+    // level 7 of Command
+    Card { side: .Condition, id: "flag_threatened", words: "the nearest enemy is within {} squares of my flag", step: 15, code: "flag_threatened({})", takes: .Number { low: 1, high: 20 }, needs: "flag_threatened" }
+    // level 8 of Command
+    Card { side: .Condition, id: "silence", words: "I have heard no order for {} turns", step: 16, code: "turn() - told_at >= {}", takes: .Number { low: 1, high: 100 }, needs: "hear" }
+    Card { side: .Condition, id: "no_orders", words: "I have no orders", step: 16, code: "standing == 0", needs: "hear" }
+]
+
+/// An order one unit may give others.
+pub struct Order {
+    pub id: str
+    /// What it is in a message.
+    pub number: i64
+    pub words: str
+    pub step: i64
+    /// How many numbers say the place it names: none, a row, or a column and a row. A row is
+    /// counted from the army's own edge and a column from the left.
+    pub place: u64
+    /// What it is called where it is listed.
+    pub label: str
+}
+
+pub const ORDERS: [Order; 7] = [
+    Order { id: "flag", number: 1, words: "take their flag", step: 9, place: 0, label: "take their flag" }
+    Order { id: "hold", number: 2, words: "hold", step: 9, place: 0, label: "hold" }
+    Order { id: "guard", number: 3, words: "guard my flag", step: 10, place: 0, label: "guard my flag" }
+    Order { id: "line", number: 4, words: "form a line on row {}", step: 11, place: 1, label: "form a line on a row" }
+    Order { id: "back", number: 5, words: "fall back", step: 13, place: 0, label: "fall back" }
+    Order { id: "goto", number: 6, words: "go to column {}, row {}", step: 14, place: 2, label: "go to a square" }
+    Order { id: "meet", number: 7, words: "meet the nearest enemy", step: 15, place: 0, label: "meet the nearest enemy" }
+]

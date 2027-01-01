@@ -1,0 +1,421 @@
+/// Rule programs: a type's controller as an ordered list of rules.
+///
+/// Each turn the rules are tried in order. A rule whose condition does not hold is passed over, an
+/// action that settles the turn ends the thinking, and one that cannot be carried out passes on to
+/// the next rule. A list becomes C, and from there it is a program like any other.
+namespace bgc.cards
+
+/// How many rules a program may hold.
+pub const MAX_RULES: u64 = 16
+/// The last step of the ladder. The levels of Command count on from it.
+pub const LAST_STEP: i64 = 8
+/// What units may signal one another. Each is a bit, so that all that was heard is one number.
+pub const SIGNALS: [str; 4] = ["alarm", "advance", "retreat", "rally"]
+pub const EVERYONE: str = "everyone"
+pub const STEP: str = "step"
+pub const STEP_AND_STRIKE: str = "step_and_strike"
+
+@derive(Eq)
+pub enum Value { Nothing, Number { value: i64 }, Word { text: str } }
+
+/// The place an order names.
+@derive(Copy, Eq)
+pub enum Place { Nowhere, Row { row: i64 }, Square { column: i64, row: i64 } }
+
+/// One side of a rule: a card and what it was given.
+@derive(Eq)
+pub struct Part {
+    pub id: str
+    pub squad: Option<str> = .None
+    pub value: Value = .Nothing
+    pub place: Place = .Nowhere
+}
+
+@derive(Eq)
+pub struct Rule { pub when: Part, pub act: Part }
+
+/// A rule list that is not allowed. `rule` is the number of the one at fault, from 1, and `card`
+/// the card it names, where there is one.
+pub struct Fault { pub message: str, pub rule: Option<u64> = .None, pub card: Option<str> = .None }
+
+/// The type a rule list is for, as far as its cards ask.
+@derive(Copy)
+pub struct Stats { pub attack: i64, pub health: i64, pub compute: i64 = 0 }
+
+/// Who stands in a formation, for the cards that name them. A squad goes by its place in `squads`,
+/// from 1. `askers` are the units whose cards ask how a squad is, which a report is for.
+pub struct Field { pub squads: Vec<str>, pub mine: Option<str>, pub askers: Vec<str> }
+
+pub fn Field.nobody() -> Field { Field { squads: [], mine: .None, askers: [] } }
+
+/// The number a squad goes by, or 0 if it is not in the formation.
+pub fn Field.number(f: Field, squad: str) -> i64 {
+    for i in 0..f.squads.len() { if f.squads[i] == squad { return i.to_i64() + 1 } }
+    0
+}
+
+pub fn card(side: Side, id: str) -> Option<Card> {
+    for each in CARDS { if each.side == side && each.id == id { return .Some(each.clone()) } }
+    .None
+}
+
+/// The card of a part that has been checked.
+priv fn card_of(part: Part) -> Card {
+    for each in CARDS { if each.id == part.id { return each.clone() } }
+    CARDS[0].clone()
+}
+
+pub fn order(id: str) -> Option<Order> {
+    for each in ORDERS { if each.id == id { return .Some(each.clone()) } }
+    .None
+}
+
+/// What an order is called among the ids that are unlocked.
+pub fn order_id(order: str) -> str { "order:$order" }
+
+/// The ids of every card and order unlocked once this step may be fought.
+pub fn unlocked_by(step: i64) -> Set<str> {
+    let all: Set<str> = Set.new()
+    for each in CARDS { if each.step <= step { let _ = all.insert(each.id.clone()) } }
+    for each in ORDERS { if each.step <= step { let _ = all.insert(order_id(each.id)) } }
+    all
+}
+
+/// What unlocks a card, as a refusal names it.
+pub fn unlocked_at(step: i64) -> str {
+    if step <= LAST_STEP { "step $step" } else { "level ${step - LAST_STEP} of Command" }
+}
+
+/// What a card is called where it is listed: its words without what it takes.
+pub fn Card.label(c: Card) -> str {
+    match c.id {
+        "order" => "order a squad",
+        "formed_up" => "a squad has formed up",
+        "fewer_left" => "a squad has fewer left",
+        _ => std.text.replace(std.text.replace(c.words, " {}", ""), "{}", "").trim(),
+    }
+}
+
+/// The move a forced move is the twin of.
+pub fn Card.twin(c: Card) -> Option<str> {
+    let move_ = std.text.strip_prefix(c.id, "force_") ?? return .None
+    if card(.Action, move_) is .Some(_) { .Some(move_) } else { .None }
+}
+
+// ------------------------------------------------------------ checking
+
+priv fn range_of(takes: Takes) -> (i64, i64) {
+    match takes { .Number { low, high } | .Amount { low, high } => (low, high), _ => (0, 0) }
+}
+
+/// A whole number as JSON has it, or nothing for anything else, `true` and `1.5` among them.
+pub fn whole(v: std.json.Value) -> Option<i64> {
+    let .Number { value } = v else { return .None }
+    let n = std.text.parse_i64(value.text) catch { _ => return .None }
+    .Some(n)
+}
+
+/// Something a rule was given, unless it is missing or null.
+priv fn given(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    let .Some(found) = v.get_view(key) else { return .None }
+    if found.is_null() { .None } else { .Some(found.to_owned()) }
+}
+
+/// Reads a rule list and checks it. `unlocked` is what the campaign has unlocked, or nothing if
+/// every card may be used.
+pub fn read(v: std.json.Value, unlocked: Option<Set<str>>) -> Vec<Rule> fails { Fault } {
+    let all: Vec<Rule> = []
+    if v.is_null() { return all }
+    let .List { items } = v else { fail Fault { message: "a program is a list of rules" } }
+    if items.len() > MAX_RULES {
+        fail Fault { message: "a program holds sixteen rules at most; this one has ${items.len()}" }
+    }
+    for at in 0..items.len() {
+        let when = read_part(items[at], .Condition, at + 1, unlocked)?
+        let act = read_part(items[at], .Action, at + 1, unlocked)?
+        all.push(Rule { when, act })
+    }
+    all
+}
+
+priv fn read_part(rule: std.json.Value, side: Side, number: u64, unlocked: Option<Set<str>>) -> Part fails { Fault } {
+    let missing = Fault { message: "rule $number needs ${if side == .Condition { "a condition" } else { "an action" }}", rule: .Some(number) }
+    let .Some(part) = rule.get_view(if side == .Condition { "when" } else { "do" }) else { fail missing }
+    let id = ""
+    if part.as_str() is .Some(bare) {
+        id = bare
+    } else {
+        let .Some(named) = part.get_view("id") else { fail missing }
+        let .Some(text) = named.as_str() else { fail missing }
+        id = text
+    }
+    let .Some(c) = card(side, id) else {
+        fail Fault { message: "rule $number: there is no ${if side == .Condition { "condition" } else { "action" }} called $id", rule: .Some(number) }
+    }
+    if unlocked is .Some(open) && !open.contains(c.id) {
+        fail c.fault(number, "`${c.label()}` is not unlocked yet; ${unlocked_at(c.step)} unlocks it")
+    }
+    let value = read_value(part, c, number)?
+    let squad = read_squad(part, c, number)?
+    let place: Place = .Nowhere
+    if c.id == "order" && value is .Word { text } {
+        let .Some(o) = order(text) else { fail missing }
+        if unlocked is .Some(open) && !open.contains(order_id(text)) {
+            fail c.fault(number, "the order `${o.label}` is not unlocked yet; ${unlocked_at(o.step)} unlocks it")
+        }
+        place = read_place(part, o, c, number)?
+    }
+    Part { id: move id, squad, value, place }
+}
+
+priv fn Card.fault(c: Card, number: u64, says: str) -> Fault {
+    Fault { message: "rule $number: $says", rule: .Some(number), card: .Some(c.id.clone()) }
+}
+
+priv fn read_value(part: std.json.Value, c: Card, number: u64) -> Value fails { Fault } {
+    let value = given(part, "value")
+    let what = c.label()
+    match c.takes {
+        .Nothing => {
+            if value is .Some(_) { fail c.fault(number, "`$what` takes nothing after it") }
+            return .Nothing
+        },
+        .Order => {
+            if value is .Some(v) && v.as_str() is .Some(text) && order(text) is .Some(_) { return .Word { text } }
+            let ids: Vec<str> = []
+            for each in ORDERS { ids.push(each.id.clone()) }
+            fail c.fault(number, "an order is one of ${std.text.join(ids, ", ")}")
+        },
+        .Signal => {
+            if value is .Some(v) && v.as_str() is .Some(text) && signal(text) is .Some(_) { return .Word { text } }
+            fail c.fault(number, "`$what` takes a signal - one of ${std.text.join(SIGNALS.to_vec(), ", ")}")
+        },
+        .Number { .. } | .Amount { .. } => (),
+    }
+    let (low, high) = range_of(c.takes)
+    let range = "`$what` takes a number from $low to $high"
+    let .Some(v) = value else { fail c.fault(number, range) }
+    if c.takes is .Amount { .. } && v.as_str() is .Some(text) && (text == STEP || text == STEP_AND_STRIKE) { return .Word { text } }
+    let .Some(n) = whole(v) else { fail c.fault(number, range) }
+    if n < low || n > high { fail c.fault(number, "$range, not $n") }
+    .Number { value: n }
+}
+
+priv fn read_squad(part: std.json.Value, c: Card, number: u64) -> Option<str> fails { Fault } {
+    let squad = given(part, "squad")
+    let what = c.label()
+    if !c.squad {
+        if squad is .Some(_) { fail c.fault(number, "`$what` is about no squad") }
+        return .None
+    }
+    let name = ""
+    if squad is .Some(v) && v.as_str() is .Some(text) { name = text }
+    if name.is_empty() { fail c.fault(number, "`$what` needs a squad") }
+    if name == EVERYONE && c.side == .Condition { fail c.fault(number, "`$what` is asked of one squad, not everyone") }
+    .Some(move name)
+}
+
+priv fn read_place(part: std.json.Value, o: Order, c: Card, number: u64) -> Place fails { Fault } {
+    let place = given(part, "place")
+    if o.place == 0 {
+        if place is .Some(_) { fail c.fault(number, "`${o.words}` names no place") }
+        return .Nowhere
+    }
+    let numbers: Vec<i64> = []
+    if place is .Some(v) {
+        if v is .List { items } {
+            for i in 0..items.len() { numbers.push(whole(items[i]) ?? 0) }
+        } else {
+            numbers.push(whole(v) ?? 0)
+        }
+    }
+    let right = numbers.len() == o.place
+    for n in numbers { if n < 1 || n > ROWS { right = false } }
+    if !right {
+        fail c.fault(number, "`${o.label}` takes ${if o.place == 1 { "a number" } else { "a column and a row, each" }} from 1 to $ROWS")
+    }
+    if o.place == 1 { .Row { row: numbers[0] } } else { .Square { column: numbers[0], row: numbers[1] } }
+}
+
+/// The campaign's board is this many squares each way.
+pub const ROWS: i64 = 16
+
+/// The bit a signal is.
+priv fn signal(name: str) -> Option<i64> {
+    let bit: i64 = 1
+    for each in SIGNALS {
+        if each == name { return .Some(bit) }
+        bit *= 2
+    }
+    .None
+}
+
+// ------------------------------------------------------------ in words
+
+priv fn filled(words: str, first: str, second: str) -> str {
+    let at = std.text.find(words, "{}") ?? return words.clone()
+    let rest: str = words[at + 2..words.len()].clone()
+    "${words[0..at]}$first${std.text.replace(rest, "{}", second)}"
+}
+
+/// An order in words, with its place: `form a line on row 5`.
+pub fn order_said(id: str, place: Place) -> str {
+    let .Some(o) = order(id) else { return "" }
+    match place {
+        .Nowhere => o.words,
+        .Row { row } => filled(o.words, "$row", ""),
+        .Square { column, row } => filled(o.words, "$column", "$row"),
+    }
+}
+
+/// One side of a rule in words: `my energy is below a step`.
+pub fn Part.say(p: Part) -> str {
+    let c = card_of(p)
+    let shown = match p.value {
+        .Nothing => "",
+        .Number { value } => if c.id == "sleep" { "$value turn${if value == 1 { "" } else { "s" }}" } else { "$value" },
+        .Word { text } => match text { "step" => "a step", "step_and_strike" => "a step and a strike", _ => text.clone() },
+    }
+    let .Some(squad) = p.squad else { return filled(c.words, shown, "") }
+    let named = if squad == EVERYONE { squad } else { "the $squad squad" }
+    if c.id == "order" && p.value is .Word { text } { return filled(c.words, named, order_said(text, p.place)) }
+    filled(c.words, named, shown)
+}
+
+/// A rule as a sentence: `when my energy is below 3, hold`.
+pub fn Rule.say(r: Rule) -> str {
+    if r.when.id == "always" { "always, ${r.act.say()}" } else { "when ${r.when.say()}, ${r.act.say()}" }
+}
+
+pub fn write(rules: [Rule], mut j: bgc.rules.Json) {
+    j.open("[")
+    for rule in rules {
+        j.open("{")
+        j.key("when")
+        rule.when.write(mut j)
+        j.key("do")
+        rule.act.write(mut j)
+        j.close("}")
+    }
+    j.close("]")
+}
+
+priv fn Part.write(p: Part, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_str("id", p.id)
+    if p.squad is .Some(squad) { j.key_str("squad", squad) }
+    match p.value {
+        .Nothing => (),
+        .Number { value } => j.key_num("value", value),
+        .Word { text } => j.key_str("value", text),
+    }
+    p.place.write(mut j)
+    j.close("}")
+}
+
+priv fn Place.write(p: Place, mut j: bgc.rules.Json) {
+    match p {
+        .Nowhere => (),
+        .Row { row } => j.key_num("place", row),
+        .Square { column, row } => {
+            j.key("place")
+            j.open("[")
+            j.num(column)
+            j.num(row)
+            j.close("]")
+        },
+    }
+}
+
+// ------------------------------------------------------------ squads
+
+/// Whether a rule list asks how a squad is, so that reports are for it.
+pub fn asks_of_squads(rules: [Rule]) -> bool {
+    for rule in rules { if card_of(rule.when).squad { return true } }
+    false
+}
+
+/// A rule list with the squads its cards name called by other names, each given as the old and
+/// the new.
+pub fn rename_squads(mut rules: Vec<Rule>, names: [(str, str)]) {
+    for rule in mut rules {
+        rule.when.squad = renamed(rule.when.squad, names)
+        rule.act.squad = renamed(rule.act.squad, names)
+    }
+}
+
+priv fn renamed(squad: Option<str>, names: [(str, str)]) -> Option<str> {
+    let .Some(old) = squad else { return .None }
+    for name in names { if name.0 == old { return .Some(name.1.clone()) } }
+    .Some(old.clone())
+}
+
+/// What a message says besides a signal: an order to a squad and its place, or a squad's report
+/// and whether the unit that made it is in its place.
+pub enum Heard { Order { squad: str, order: str, place: Place }, Report { squad: str, placed: bool } }
+
+pub fn message(words: [i64; 3], squads: [str]) -> Option<Heard> {
+    let (what, place) = (words[1], words[2])
+    let called = if what > REPORT { what - REPORT } else { std.i64.div_floor(what, WORDS) }
+    if called < 1 || called > squads.len.to_i64() { return .None }
+    let squad = squads[called.to_u64() - 1].clone()
+    if what > REPORT { return .Some(.Report { squad, placed: place > 100 }) }
+    for o in ORDERS {
+        if o.number != what % WORDS { continue }
+        let named: Place = match o.place {
+            0 => .Nowhere,
+            1 => .Row { row: place },
+            _ => .Square { column: std.i64.div_floor(place, ACROSS), row: place - std.i64.div_floor(place, ACROSS) * ACROSS },
+        }
+        return .Some(.Order { squad: move squad, order: o.id.clone(), place: named })
+    }
+    .None
+}
+
+// ------------------------------------------------------------ doctrines
+
+/// The stock doctrines: what each is called, what it does, and its rules.
+pub const DOCTRINES: [(str, str, str); 4] = [
+    ("hunter", "walks at the enemy flag, round its own, and fights what it meets; rests when it cannot afford a step and a strike",
+        r#"[{"when":{"id":"energy_below","value":"step_and_strike"},"do":{"id":"sleep","value":1}},{"when":"always","do":"to_enemy_flag"},{"when":"always","do":{"id":"sleep","value":1}}]"#)
+    ("explorer", "walks at the nearest unknown square and fights nothing; sleeps when there is nothing left to find",
+        r#"[{"when":{"id":"energy_below","value":"step"},"do":{"id":"sleep","value":1}},{"when":"always","do":"explore"},{"when":"always","do":{"id":"sleep","value":1}}]"#)
+    ("vanguard", "steps towards the enemy's edge when it can afford a step and a strike, never onto one of its own",
+        r#"[{"when":{"id":"energy_below","value":"step_and_strike"},"do":{"id":"sleep","value":1}},{"when":"friend_ahead","do":{"id":"sleep","value":1}},{"when":"always","do":"forward"},{"when":"always","do":{"id":"sleep","value":1}}]"#)
+    ("warden", "holds its square, asleep, and strikes back when woken", r#"[{"when":"always","do":"sleep_long"}]"#)
+]
+
+/// The rules of a stock doctrine, or none for a name that is not one.
+pub fn doctrine(name: str) -> Option<Vec<Rule>> {
+    for each in DOCTRINES { if each.0 == name { return .Some(rules_in(each.2)) } }
+    .None
+}
+
+/// A list this program holds itself.
+priv fn rules_in(text: str) -> Vec<Rule> {
+    let v = std.json.Value.parse(text) catch { _ => return [] }
+    read(v, .None) catch { _ => return [] }
+}
+
+/// What a rule may be built from: every card that is unlocked, and the doctrines that use no
+/// other. Written as the page reads it.
+pub fn write_doctrines(unlocked: Option<Set<str>>, mut j: bgc.rules.Json) {
+    j.open("[")
+    for each in DOCTRINES {
+        let rules = rules_in(each.2)
+        let open = true
+        if unlocked is .Some(all) { for rule in rules { if !all.contains(rule.when.id) || !all.contains(rule.act.id) { open = false } } }
+        if !open { continue }
+        j.open("{")
+        j.key_str("name", each.0)
+        j.key_str("says", each.1)
+        j.key("rules")
+        write(rules, mut j)
+        j.key("sentences")
+        j.open("[")
+        for rule in rules { j.str(rule.say()) }
+        j.close("]")
+        j.close("}")
+    }
+    j.close("]")
+}

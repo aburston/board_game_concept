@@ -15,8 +15,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'tests')]
 
 from board_game_concept.domain import Board, Player, UnitType, army  # noqa: E402
+from board_game_concept.domain import rule_program  # noqa: E402
 from board_game_concept.domain.program import ProgramError  # noqa: E402
-from board_game_concept.service import turn_feed  # noqa: E402
+from board_game_concept.service import campaign, turn_feed  # noqa: E402
 from board_game_concept.service.turn import contacts_on  # noqa: E402
 from board_game_concept.storage.serialise import units_document  # noqa: E402
 import program_maker  # noqa: E402
@@ -115,12 +116,120 @@ def fight(seed, stock):
         }))
 
 
+SQUADS = ('Hunter', 'Guard', 'Scout')
+
+
+def part(draw, side, broken):
+    """One side of a rule, right or, now and then, wrong in some way."""
+    entry = draw.choice([each for each in rule_program.EVERY
+                         if each.kind == side])
+    made = {'id': entry.id}
+    asks = entry.argument
+    if asks and asks.kind == 'signal':
+        made['value'] = draw.choice(rule_program.SIGNALS)
+    elif asks and asks.kind == 'order':
+        order = draw.choice(list(rule_program.ORDERS.values()))
+        made['value'] = order.id
+        if order.place:
+            place = [draw.randint(*each) for each in order.place]
+            made['place'] = place if len(place) > 1 else place[0]
+    elif asks:
+        made['value'] = draw.randint(asks.low, asks.high)
+        if asks.kind == 'amount' and draw.random() < .5:
+            made['value'] = draw.choice(('step', 'step_and_strike'))
+    if entry.squad:
+        made['squad'] = draw.choice(SQUADS + ('Nobody',) + (
+            ('everyone',) if side == 'action' else ()))
+    if list(made) == ['id'] and draw.random() < .2:
+        return entry.id
+    if broken and draw.random() < .2:
+        made[draw.choice(('id', 'value', 'squad', 'place'))] = draw.choice((
+            None, 0, 1, 7, 17, 101, -1, 1.5, 2.0, True, 'step', 'alarm', 'flag',
+            'line', 'everyone', '', 'never', [], [1], [1, 2], [0, 20],
+            [1, True], {}))
+        if draw.random() < .1:
+            return draw.choice((None, 3, [], {}))
+    return made
+
+
+def rule_list(draw, broken=False, most=8):
+    made = [{'when': part(draw, 'condition', broken),
+             'do': part(draw, 'action', broken)}
+            for _ in range(draw.randint(0, most))]
+    if broken and draw.random() < .05:
+        return draw.choice((None, 3, 'x', {}, made * 20, [3], [[]], [{}]))
+    return made
+
+
+def answered(asked):
+    """What the Python says of a rule list, in the words of `cards_tests`."""
+    step = asked['step']
+    unlocked = None if step is None else rule_program.unlocked_by(step)
+    try:
+        rules = rule_program.normalise(asked['rules'], unlocked)
+    except rule_program.RuleError as error:
+        return {'fault': str(error), 'rule': error.rule,
+                'card': error.entry and error.entry.id}
+    types, units = asked['types'], asked['units']
+    design = {'name': 'Mine', 'made_from': None, 'rules': rules,
+              **asked['design']}
+    field = (campaign.field_for('Mine', [design] + types, units)
+             if units else rule_program.NOBODY)
+    made = rule_program.generate(design, rules, field)
+    count = len(made.source.split('\n'))
+    draw = random.Random(made.source)
+    ran = sorted(draw.sample(range(1, count), min(count - 1, 30)))
+    halted = draw.choice((None, made.end, count // 2, draw.randint(1, count)))
+    squads = campaign.squads_for([design] + types, units)
+    return {
+        'rules': rules,
+        'source': made.source,
+        'price': dict(rule_program.price(design, rules, field),
+                      warnings=rule_program.warnings(rules, squads)),
+        'ran': ran, 'halted': halted,
+        'did': rule_program.statuses(made.lines, made.end, ran, halted),
+    }
+
+
+def cards(seed):
+    draw = random.Random(f'cards {seed}')
+    types = [{'name': name, 'rules': rule_program.normalise(rule_list(draw))}
+             for name in SQUADS]
+    units = [{'name': f'{held["name"].lower()}{number}', 'type': held['name']}
+             for held in types + [{'name': 'Mine'}]
+             for number in range(draw.randint(0, 2))]
+    asked = {
+        'rules': rule_list(draw, broken=draw.random() < .5),
+        'step': draw.choice((None, None, 3, 8, 12, 16)),
+        'design': {'attack': draw.randint(0, 10), 'health': draw.randint(1, 10),
+                   'compute': draw.randint(0, 20)},
+        'types': types, 'units': units if draw.random() < .8 else [],
+    }
+    print(written(asked))
+    print(written(answered(asked)))
+
+
+def listings():
+    """The cards and doctrines each step unlocks."""
+    for step in range(1, 17):
+        unlocked = rule_program.unlocked_by(step)
+        print(written({**campaign._entries(unlocked), 'doctrines': [
+            dict(offered, sentences=[rule_program.sentence(rule)
+                                     for rule in offered['rules']])
+            for offered in rule_program.doctrines(unlocked)]}))
+
+
 def main():
     kind, *rest = sys.argv[1:]
     if kind == 'fights':
         stock = programs()
         for seed in range(*map(int, rest)):
             fight(seed, stock)
+    elif kind == 'cards':
+        for seed in range(*map(int, rest)):
+            cards(seed)
+    elif kind == 'listings':
+        listings()
 
 
 main()

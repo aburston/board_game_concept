@@ -1,0 +1,149 @@
+/// The rules that cannot work, and what a turn did with each. A warning is certain whatever the
+/// turn is like: a list that could work is warned of nothing.
+namespace bgc.cards
+
+/// What is wrong with a rule.
+pub enum Trouble {
+    /// One above it always comes first.
+    Never { above: u64 }
+    /// A report no unit in its place gets as far as.
+    Late { above: u64 }
+    /// It asks about a squad that does not say.
+    Unheard
+    /// An order to a squad that carries out none.
+    Ignored
+}
+
+/// A squad of a formation, and the rule lists of its types there.
+pub struct Squad { pub name: str, pub lists: Vec<Vec<Rule>> }
+
+/// The first rule above this one whose action stops it and whose condition holds whenever this
+/// one's does. A condition has one answer in a turn, so that is `always` and the very same one.
+priv fn above(rules: [Rule], index: u64, stops: |Part| -> bool) -> Option<u64> {
+    for at in 0..index {
+        if (rules[at].when.id == "always" || rules[at].when == rules[index].when) && stops(rules[at].act) { return .Some(at) }
+    }
+    .None
+}
+
+/// The rule that always keeps this one from acting.
+priv fn kept_from(rules: [Rule], index: u64) -> Option<u64> {
+    above(rules, index) { act =>
+        act.id == "hold" || act.id == "sleep" || act.id == "sleep_long"
+            || (act.id == "order" && rules[index].act.id == "order"
+                && (act.squad == rules[index].act.squad || act.squad == .Some(EVERYONE)))
+    }
+}
+
+/// The `do as I was told` a unit in its place never gets past to this report. The report may still
+/// be sent on its way there.
+priv fn late(rules: [Rule], index: u64) -> Option<u64> {
+    if rules[index].act.id != "report" { return .None }
+    above(rules, index) { act => act.id == "obey" }
+}
+
+/// Whether what a rule does depends on the unit's orders.
+priv fn heeds(rule: Rule) -> bool { rule.act.id == "obey" || rule.when.id == "no_orders" || rule.when.id == "silence" }
+
+priv fn squad_named(squads: [Squad], name: Option<str>) -> Option<u64> {
+    let .Some(wanted) = name else { return .None }
+    for i in 0..squads.len { if squads[i].name == wanted { return .Some(i) } }
+    .None
+}
+
+/// What is wrong with a rule for what a squad's own rules leave out.
+priv fn unanswered(rule: Rule, squads: [Squad]) -> Option<Trouble> {
+    if card_of(rule.when).squad && squad_named(squads, rule.when.squad) is .Some(at) {
+        // a late report never says that the unit is in its place, but it is counted where the
+        // question is how many are left
+        let formed = rule.when.id == "formed_up"
+        let heard = false
+        for list in squads[at].lists {
+            for i in 0..list.len() {
+                if list[i].act.id == "report" && kept_from(list, i) is .None && !(formed && late(list, i) is .Some(_)) { heard = true }
+            }
+        }
+        if !heard { return .Some(.Unheard) }
+    }
+    if rule.act.id == "order" {
+        let heeded = false
+        for squad in squads {
+            if (rule.act.squad ?? EVERYONE) != EVERYONE && (rule.act.squad ?? EVERYONE) != squad.name { continue }
+            for list in squad.lists { for i in 0..list.len() { if heeds(list[i]) && kept_from(list, i) is .None { heeded = true } } }
+        }
+        if !heeded { return .Some(.Ignored) }
+    }
+    .None
+}
+
+/// What is wrong with the rules that cannot work, at most one thing of each, by the place of the
+/// rule from 0. A rule about a squad that is not in the formation is left out: that is what is to
+/// be said of it.
+pub fn warnings(rules: [Rule], squads: [Squad]) -> Vec<(u64, Trouble)> {
+    let all: Vec<(u64, Trouble)> = []
+    for index in 0..rules.len {
+        let missing = false
+        for part in [rules[index].when.clone(), rules[index].act.clone()] {
+            if part.squad is .Some(name) && name != EVERYONE && squad_named(squads, part.squad) is .None { missing = true }
+        }
+        if missing { continue }
+        if kept_from(rules, index) is .Some(above) {
+            all.push((index, .Never { above }))
+        } else if late(rules, index) is .Some(above) {
+            all.push((index, .Late { above }))
+        } else if unanswered(rules[index], squads) is .Some(trouble) {
+            all.push((index, trouble))
+        }
+    }
+    all
+}
+
+pub fn write_warnings(rules: [Rule], squads: [Squad], mut j: bgc.rules.Json) {
+    j.open("[")
+    for (rule, trouble) in warnings(rules, squads) {
+        j.open("{")
+        j.key_num("rule", rule.to_i64())
+        let (kind, above): (str, Option<u64>) = match trouble {
+            .Never { above } => ("never", .Some(above)),
+            .Late { above } => ("late", .Some(above)),
+            .Unheard => ("unheard", .None),
+            .Ignored => ("ignored", .None),
+        }
+        j.key_str("kind", kind)
+        j.key("above")
+        if above is .Some(at) { j.num(at.to_i64()) } else { j.null() }
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// What a run did with each rule, read off the lines it went through and the one it halted at:
+/// `not reached`, `passed over`, `tried and passed on`, `acted on` or `halted here`.
+pub fn statuses(lines: [Lines], end: u64, ran: [u64], halted: Option<u64>) -> Vec<str> {
+    let went: Set<u64> = Set.new()
+    for line in ran { let _ = went.insert(line) }
+    let halted_in: Option<u64> = .None
+    if halted is .Some(line) {
+        for i in 0..lines.len { if line == lines[i].tests || line == lines[i].acts { halted_in = .Some(i) } }
+        if halted_in is .None && line != end {
+            // inside something a rule called: the last one the run reached
+            for i in 0..lines.len { if went.contains(lines[i].tests) || went.contains(lines[i].acts) { halted_in = .Some(i) } }
+        }
+    }
+    let all: Vec<str> = []
+    for i in 0..lines.len {
+        let went_on = went.contains(end) || halted == .Some(end)
+        if halted_in is .Some(at) && at > i { went_on = true }
+        for after in i + 1..lines.len { if went.contains(lines[after].tests) || went.contains(lines[after].acts) { went_on = true } }
+        all.push(if halted_in == .Some(i) {
+            "halted here"
+        } else if went.contains(lines[i].acts) {
+            if went_on { "tried and passed on" } else { "acted on" }
+        } else if went.contains(lines[i].tests) {
+            "passed over"
+        } else {
+            "not reached"
+        })
+    }
+    all
+}

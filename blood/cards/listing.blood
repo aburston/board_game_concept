@@ -1,0 +1,90 @@
+/// The cards as the page reads them.
+namespace bgc.cards
+
+/// The conditions and the actions among these ids, each with its words and what it asks for. Writes
+/// `conditions` and `actions` into an object.
+pub fn write_cards(wanted: Set<str>, mut j: bgc.rules.Json) {
+    for side in [Side.Condition, Side.Action] {
+        j.key(if side == .Condition { "conditions" } else { "actions" })
+        j.open("[")
+        for c in CARDS {
+            if c.side != side || !wanted.contains(c.id) { continue }
+            j.open("{")
+            j.key_str("id", c.id)
+            j.key_str("words", c.words)
+            j.key_str("label", c.label())
+            j.key_num("step", c.step)
+            j.key("asks")
+            write_asks(c, wanted, mut j)
+            j.key("twin")
+            if side == .Action && c.twin() is .Some(twin) { j.str(twin) } else { j.null() }
+            j.key_bool("squad", c.squad)
+            j.key_bool("everyone", c.squad && side == .Action)
+            j.close("}")
+        }
+        j.close("]")
+    }
+}
+
+priv fn write_asks(c: Card, wanted: Set<str>, mut j: bgc.rules.Json) {
+    if c.takes == .Nothing {
+        j.null()
+        return
+    }
+    j.open("{")
+    match c.takes {
+        .Nothing => (),
+        .Signal => {
+            j.key_str("kind", "signal")
+            j.key("choices")
+            j.open("[")
+            for each in SIGNALS { j.str(each) }
+            j.close("]")
+        },
+        .Order => {
+            j.key_str("kind", "order")
+            j.key("choices")
+            j.open("[")
+            for o in ORDERS {
+                if !wanted.contains(order_id(o.id)) { continue }
+                j.open("{")
+                j.key_str("id", o.id)
+                j.key_str("words", o.words)
+                j.key_str("label", o.label)
+                j.key("place")
+                j.open("[")
+                for _ in 0..o.place {
+                    j.open("[")
+                    j.num(1)
+                    j.num(ROWS)
+                    j.close("]")
+                }
+                j.close("]")
+                j.close("}")
+            }
+            j.close("]")
+        },
+        .Number { low, high } => {
+            j.key_str("kind", "number")
+            j.key_num("low", low)
+            j.key_num("high", high)
+            // what the number counts, where the sentence says so
+            if c.id == "sleep" { j.key_str("counts", "turn") }
+        },
+        .Amount { low, high } => {
+            j.key_str("kind", "amount")
+            j.key_num("low", low)
+            j.key_num("high", high)
+            j.key("named")
+            j.open("[")
+            for (value, words) in [(STEP, "a step"), (STEP_AND_STRIKE, "a step and a strike")] {
+                j.open("{")
+                j.key_str("value", value)
+                j.key_str("words", words)
+                j.close("}")
+            }
+            j.close("]")
+        },
+    }
+    j.close("}")
+}

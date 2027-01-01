@@ -6,8 +6,8 @@
 
 ## 2. The rule language
 
-- [ ] 2.1 Port rule lists to C, prices, warnings and refusals. Verified by: every stock rule list and made-up ones give the same C and the same answers.
-- [ ] 2.2 Port the catalogue, the tariff and the vocabulary. Verified by: the same JSON.
+- [x] 2.1 Port rule lists to C, prices, warnings and refusals. Verified by: every stock rule list and made-up ones give the same C and the same answers.
+- [x] 2.2 Port the catalogue, the tariff and the vocabulary. Verified by: the same JSON.
 
 ## 3. Playing a game
 

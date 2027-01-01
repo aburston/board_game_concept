@@ -1,0 +1,479 @@
+/// The C functions the cards call. A program is given only those its cards use, in the order they
+/// stand here, in which everything a helper calls stands above it.
+///
+/// Three keep memory the player does not see: `facing`, which way the enemy's edge is; `explore`,
+/// how near it has got to what it is after; and `listen`, what the unit heard this turn.
+namespace bgc.cards
+
+pub struct Helper {
+    pub name: str
+    /// The lines that declare what it remembers.
+    pub globals: Vec<str>
+    /// The helpers it calls, with a space between them.
+    pub needs: str
+    pub text: str
+}
+
+priv struct Text { name: str, globals: str = "", needs: str = "", text: str }
+
+const HELPERS: [Text; 20] = [
+    Text {
+        name: "stay"
+        text: r#"/* hold this square: the order that ends my turn */
+_Noreturn void stay(void) { hold(); halt(); }
+"#
+    }
+    Text {
+        name: "facing"
+        globals: r#"int ahead;        /* -1 north, 1 south: the way to the enemy's edge */"#
+        text: r#"/* which way is the enemy's edge? I look once, from the square I was
+ * deployed on, which is in my own half, and remember */
+int facing(void) {
+    if (ahead == 0) ahead = pos().y * 2 < extent().h ? 1 : -1;
+    return ahead;
+}
+"#
+    }
+    Text {
+        name: "fight_step"
+        text: r#"/* step onto a square and end my turn, unless one of my own stands on it or
+ * it is off the board. An enemy's square is stepped onto: that is a fight */
+void fight_step(int x, int y, int direction) {
+    int kind = map(x, y).kind;
+    if (kind != FRIEND && kind != OFF_BOARD) { move(direction); halt(); }
+}
+"#
+    }
+    Text {
+        name: "careful_step"
+        text: r#"/* step onto a square and end my turn, if my army's map calls it unknown or
+ * empty: never onto an enemy I know of, one of my own, or off the board */
+void careful_step(int x, int y, int direction) {
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN || kind == EMPTY) { move(direction); halt(); }
+}
+"#
+    }
+    Text {
+        name: "walk_at"
+        needs: "fight_step"
+        text: r#"/* a step towards a square: the direction of the longer gap first, then the
+ * other. On a level axis the square looked at is my own, which is mine, so
+ * that way is not taken */
+void walk_at(int x, int y) {
+    struct point me = pos();
+    int gap_x = x - me.x;
+    int gap_y = y - me.y;
+    if (abs(gap_x) < abs(gap_y)) {
+        fight_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+        fight_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+    } else {
+        fight_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+        fight_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+    }
+}
+"#
+    }
+    Text {
+        name: "forward"
+        needs: "facing fight_step"
+        text: r#"/* a step towards the enemy's edge */
+void forward(void) {
+    struct point me = pos();
+    int way = facing();
+    fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
+}
+"#
+    }
+    Text {
+        name: "back"
+        needs: "facing fight_step"
+        text: r#"/* a step towards my own edge */
+void back(void) {
+    struct point me = pos();
+    int way = 0 - facing();
+    fight_step(me.x, me.y + way, way > 0 ? SOUTH : NORTH);
+}
+"#
+    }
+    Text {
+        name: "left"
+        needs: "facing fight_step"
+        text: r#"/* a step to my left, as I face the enemy's edge */
+void left(void) {
+    struct point me = pos();
+    int way = facing();
+    fight_step(me.x + way, me.y, way > 0 ? EAST : WEST);
+}
+"#
+    }
+    Text {
+        name: "right"
+        needs: "facing fight_step"
+        text: r#"/* a step to my right, as I face the enemy's edge */
+void right(void) {
+    struct point me = pos();
+    int way = facing();
+    fight_step(me.x - way, me.y, way > 0 ? WEST : EAST);
+}
+"#
+    }
+    Text {
+        name: "friend_ahead"
+        needs: "facing"
+        text: r#"/* is one of my own on the next square towards the enemy's edge? */
+bool friend_ahead(void) {
+    struct point me = pos();
+    return map(me.x, me.y + facing()).kind == FRIEND;
+}
+"#
+    }
+    Text {
+        name: "to_enemy_flag"
+        needs: "walk_at"
+        text: r#"/* a step towards the nearest enemy flag, if one is left */
+void to_enemy_flag(void) {
+    struct point flag = enemy_flag();
+    if (flag.x >= 0) walk_at(flag.x, flag.y);
+}
+"#
+    }
+    Text {
+        name: "to_my_flag"
+        needs: "walk_at"
+        text: r#"/* a step towards my own flag */
+void to_my_flag(void) {
+    struct point flag = my_flag();
+    if (flag.x >= 0) walk_at(flag.x, flag.y);
+}
+"#
+    }
+    Text {
+        name: "to_enemy"
+        needs: "walk_at"
+        text: r#"/* a step towards the nearest enemy my army knows of, if it knows of one */
+void to_enemy(void) {
+    struct sighting enemy = nearest_enemy();
+    if (enemy.d >= 0) walk_at(enemy.x, enemy.y);
+}
+"#
+    }
+    Text {
+        name: "from_enemy"
+        needs: "careful_step"
+        text: r#"/* a careful step away from the nearest enemy my army knows of: directly
+ * away along the longer gap first, then along the other */
+void from_enemy(void) {
+    struct sighting enemy = nearest_enemy();
+    if (enemy.d < 0) return;
+    struct point me = pos();
+    int gap_x = me.x - enemy.x;
+    int gap_y = me.y - enemy.y;
+    if (abs(gap_x) < abs(gap_y)) {
+        careful_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+        careful_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+    } else {
+        careful_step(me.x + sign(gap_x), me.y, gap_x > 0 ? EAST : WEST);
+        careful_step(me.x, me.y + sign(gap_y), gap_y > 0 ? SOUTH : NORTH);
+    }
+}
+"#
+    }
+    Text {
+        name: "enemy_within"
+        text: r#"/* does my army know of an enemy within this many steps of me? */
+bool enemy_within(int steps) {
+    struct sighting enemy = nearest_enemy();
+    return enemy.d >= 0 && enemy.d <= steps;
+}
+"#
+    }
+    Text {
+        name: "flag_within"
+        text: r#"/* is an enemy flag within this many steps of me? */
+bool flag_within(int steps) {
+    struct point flag = enemy_flag();
+    return flag.x >= 0 && dist(flag.x, flag.y) <= steps;
+}
+"#
+    }
+    Text {
+        name: "explore_memory"
+        globals: r#"int nearest_yet;  /* how near I have been to the unknown square I am after */
+int stalled;      /* turns running I have failed to get nearer */"#
+        text: r#""#
+    }
+    Text {
+        name: "scout_step"
+        needs: "explore_memory"
+        text: r#"/* a careful step for an explorer, which ends my turn. Stepping onto a
+ * square my army knows nothing of is what I am for: it will be known next
+ * turn, so I forget how near I had got and start after the next one */
+void scout_step(int x, int y, int direction) {
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN) nearest_yet = 0;
+    if (kind == UNKNOWN || kind == EMPTY) { move(direction); halt(); }
+}
+"#
+    }
+    Text {
+        name: "explore"
+        needs: "explore_memory scout_step"
+        text: r#"/* a careful step towards the nearest square my army knows nothing of: down
+ * the column towards it, along the row, then a step aside each way. I
+ * remember how near I have got; twenty turns no nearer and it is behind
+ * something I cannot pass, so I sleep as long as I may rather than pace.
+ * Nothing left to find, I sleep too */
+void explore(void) {
+    struct sighting unknown = nearest_unknown();
+    if (unknown.d < 0) sleep(MAX_SLEEP);
+    if (nearest_yet == 0 || unknown.d < nearest_yet) {
+        nearest_yet = unknown.d;
+        stalled = 0;
+    } else {
+        stalled++;
+        if (stalled > 20) sleep(MAX_SLEEP);
+    }
+    struct point me = pos();
+    int way_x = sign(unknown.x - me.x);
+    int way_y = sign(unknown.y - me.y);
+    scout_step(me.x, me.y + way_y, way_y > 0 ? SOUTH : NORTH);
+    scout_step(me.x + way_x, me.y, way_x > 0 ? EAST : WEST);
+    scout_step(me.x + 1, me.y, EAST);
+    scout_step(me.x - 1, me.y, WEST);
+}
+"#
+    }
+    Text {
+        name: "listen"
+        globals: r#"int heard;        /* the signals among the messages that were waiting */"#
+        text: r#"/* read what was waiting for me and empty the inbox, so that a signal is
+ * heard on one turn and not again. No loop: the first 8 messages are
+ * read, which is all of them unless more than 8 were waiting */
+void listen(void) {
+    struct message said;
+    heard = 0;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    said = recv(); if (!said.ok) return; heard = heard | said.a;
+    flush();
+}
+"#
+    }
+]
+
+/// The steps a move ends in, when it may be onto one of my own.
+const FORCED: [Text; 3] = [
+    Text {
+        name: "fight_step_forced"
+        text: r#"/* step onto a square and end my turn, unless it is off the board - one of
+ * my own on it included, who is fought if it does not move off first. An
+ * enemy's square is stepped onto: that is a fight */
+void fight_step_forced(int x, int y, int direction) {
+    struct point me = pos();
+    if (x == me.x && y == me.y) return;
+    if (map(x, y).kind != OFF_BOARD) { move(direction); halt(); }
+}
+"#
+    }
+    Text {
+        name: "careful_step_forced"
+        text: r#"/* step onto a square and end my turn, if my army's map calls it unknown or
+ * empty or shows one of my own on it: never onto an enemy I know of, or off
+ * the board */
+void careful_step_forced(int x, int y, int direction) {
+    struct point me = pos();
+    if (x == me.x && y == me.y) return;
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN || kind == EMPTY || kind == FRIEND) {
+        move(direction);
+        halt();
+    }
+}
+"#
+    }
+    Text {
+        name: "scout_step_forced"
+        needs: "explore_memory"
+        text: r#"/* a careful step for an explorer, which ends my turn: onto a square my
+ * army knows nothing of, or empty, or one of my own's. Stepping onto a
+ * square it knows nothing of is what I am for, so I forget how near I had
+ * got and start after the next one */
+void scout_step_forced(int x, int y, int direction) {
+    struct point me = pos();
+    if (x == me.x && y == me.y) return;
+    int kind = map(x, y).kind;
+    if (kind == UNKNOWN) nearest_yet = 0;
+    if (kind == UNKNOWN || kind == EMPTY || kind == FRIEND) {
+        move(direction);
+        halt();
+    }
+}
+"#
+    }
+]
+
+const COMMAND: [Text; 8] = [
+    Text {
+        name: "nobody"
+        text: r#"/* a card about a squad that is not in this formation does nothing */
+void nobody(void) { }
+"#
+    }
+    Text {
+        name: "row_of"
+        needs: "facing"
+        text: r#"/* a row counted from my own edge, 1 the nearest, as the board counts it */
+int row_of(int row) { return facing() > 0 ? row - 1 : extent().h - row; }
+"#
+    }
+    Text {
+        name: "in_place"
+        needs: "hear row_of"
+        text: r#"/* am I where the order that stands leads? */
+bool in_place(void) {
+    switch (standing) {
+    case 2: return true;
+    case 3: return dist(my_flag().x, my_flag().y) <= 1;
+    case 4: return pos().y == row_of(place);
+    case 5: return abs(pos().y - row_of(1)) <= 1;
+    case 6: return dist(place / 32 - 1, row_of(place % 32)) <= 1;
+    }
+    return false;
+}
+"#
+    }
+    Text {
+        name: "to_line"
+        needs: "row_of fight_step"
+        text: r#"/* a step to the row I was told: straight at it, or aside where that is
+ * closed, half of a squad trying one side first and half the other */
+void to_line(void) {
+    struct point me_at = pos();
+    int way = sign(row_of(place) - me_at.y);
+    int aside = me() % 2 == 0 ? 1 : -1;
+    fight_step(me_at.x, me_at.y + way, way > 0 ? SOUTH : NORTH);
+    fight_step(me_at.x + aside, me_at.y, aside > 0 ? EAST : WEST);
+    fight_step(me_at.x - aside, me_at.y, aside > 0 ? WEST : EAST);
+}
+"#
+    }
+    Text {
+        name: "obey"
+        needs: "stay in_place to_enemy_flag to_my_flag to_line walk_at to_enemy"
+        text: r#"/* carry out the order that stands; there, I hold. With no order, or no way
+ * on, this does nothing and my next rule is tried */
+void obey(void) {
+    if (in_place()) stay();
+    switch (standing) {
+    case 1: to_enemy_flag(); break;
+    case 3: to_my_flag(); break;
+    case 4: to_line(); break;
+    case 5: to_line(); break;               /* the place is my first row */
+    case 6: walk_at(place / 32 - 1, row_of(place % 32)); break;
+    case 7: to_enemy(); break;
+    }
+}
+"#
+    }
+    Text {
+        name: "formed_up"
+        needs: "hear"
+        text: r#"/* has a squad formed up? From the first turn on which all of it that
+ * reported was in place, and from then on: a squad sent on from its line has
+ * still formed up */
+bool formed_up(int squad) {
+    int count = reports[squad];
+    if (count > 0 && count % 100 == count / 100) formed[squad] = true;
+    return formed[squad];
+}
+"#
+    }
+    Text {
+        name: "fewer_left"
+        needs: "hear"
+        text: r#"/* has a squad fewer than so many left? It must have reported once, and be
+ * short on this turn and the last: one that only rested a turn is not gone */
+bool fewer_left(int squad, int many) {
+    return known[squad] && reports[squad] % 100 < many
+        && before[squad] % 100 < many;
+}
+"#
+    }
+    Text {
+        name: "flag_threatened"
+        text: r#"/* is the enemy nearest to me, of those my army knows, this near my flag? */
+bool flag_threatened(int squares) {
+    struct sighting enemy = nearest_enemy();
+    struct point flag = my_flag();
+    if (enemy.x < 0 || flag.x < 0) return false;
+    return abs(enemy.x - flag.x) + abs(enemy.y - flag.y) <= squares;
+}
+"#
+    }
+]
+
+/// The helpers a move is made of. Each has a forced twin, which calls the twins of what it calls.
+const TWINNED: str = "fight_step careful_step scout_step walk_at forward back left right to_enemy_flag to_my_flag to_enemy from_enemy explore"
+priv fn lines_of(text: str) -> Vec<str> {
+    let all: Vec<str> = []
+    if !text.is_empty() { for line in text.split("\n") { all.push(line.clone()) } }
+    all
+}
+
+/// The words of a list with a space between each.
+pub fn words_in(list: str) -> Vec<str> {
+    let all: Vec<str> = []
+    if !list.is_empty() { for word in list.split(" ") { all.push(word.clone()) } }
+    all
+}
+
+priv fn add(mut all: Vec<Helper>, texts: [Text]) {
+    for t in texts { all.push(Helper { name: t.name.clone(), globals: lines_of(t.globals), needs: t.needs.clone(), text: t.text.clone() }) }
+}
+
+/// A text with every name that has a twin made into its twin's.
+priv fn forced(text: str) -> str {
+    let twinned = words_in(TWINNED)
+    let out = std.bytes.Bytes.new()
+    let bytes: [u8] = text
+    let at: u64 = 0
+    while at < bytes.len {
+        let end = at
+        while end < bytes.len && bgc.in_name(bytes[end]) { end += 1 }
+        if end == at { end += 1 }
+        out.push_bytes(bytes[at..end])
+        let name: str = text[at..end].clone()
+        if twinned.contains(name) { out.push_str("_forced") }
+        at = end
+    }
+    out.into_str_lossy()
+}
+
+/// Every helper that is the same for any formation: the plain ones and, after them, the twins.
+pub fn common() -> Vec<Helper> {
+    let all: Vec<Helper> = []
+    add(mut all, HELPERS)
+    let twins: Vec<Helper> = []
+    let twinned = words_in(TWINNED)
+    for helper in all {
+        if !twinned.contains(helper.name) { continue }
+        let text = forced(helper.text)
+        for step in FORCED { if step.name == "${helper.name}_forced" { text = step.text.clone() } }
+        twins.push(Helper { name: "${helper.name}_forced", globals: helper.globals.clone(), needs: forced(helper.needs), text })
+    }
+    all.append_move(move twins)
+    all
+}
+
+/// The helpers of the cards of Command that are the same for any formation.
+pub fn commanded() -> Vec<Helper> {
+    let all: Vec<Helper> = []
+    add(mut all, COMMAND)
+    all
+}

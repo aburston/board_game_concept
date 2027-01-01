@@ -182,7 +182,7 @@ priv fn is_hex(c: u8) -> bool { is_digit(c) || (c >= 'a' && c <= 'f') || (c >= '
 
 priv fn starts_name(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' }
 
-priv fn in_name(c: u8) -> bool { starts_name(c) || is_digit(c) }
+pub fn in_name(c: u8) -> bool { starts_name(c) || is_digit(c) }
 
 /// The tokens of one logical line.
 priv fn tokenise(mut names: Names, bytes: [u8], lines: [u64]) -> Vec<Tok> fails { Refusal } {

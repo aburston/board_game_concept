@@ -1,0 +1,280 @@
+/// A rule list becomes C. The same rules, type and formation always give the same text, each rule
+/// has two lines of `main` of its own, and nothing loops, so the most a turn costs can be worked
+/// out.
+namespace bgc.cards
+
+/// How many waiting messages a unit reads before it empties its inbox, and how many one reads
+/// whose cards ask how a squad is: a whole squad reports to it.
+pub const HEARS: u64 = 8
+pub const ASKER_HEARS: u64 = 16
+/// An order is a message whose second number holds its squad and what it says, and whose third is
+/// its place. A report has a second number above every order's. A signal is in the first number,
+/// which these leave at 0, so none is taken for another.
+pub const WORDS: i64 = 16
+pub const REPORT: i64 = 1000
+/// A place is one number: its column this many times over, and its row.
+pub const ACROSS: i64 = 32
+
+const COMMENT_AT: u64 = 44
+
+/// The lines a rule stands on: the one that tests, and the one that acts.
+@derive(Copy)
+pub struct Lines { pub tests: u64, pub acts: u64 }
+
+pub struct Written {
+    pub source: str
+    /// Where each rule stands.
+    pub lines: Vec<Lines>
+    /// The line that ends `main`, which a run reaches only when no rule settled the turn.
+    pub end: u64
+    /// The line on which `main` listens before its first rule, if it does.
+    pub before: Option<u64>
+}
+
+/// What one step costs a type in energy.
+pub fn move_fare(health: i64) -> i64 { (health + 3) / 4 }
+
+priv fn code(part: Part, design: Stats, field: Field) -> str {
+    let c = card_of(part)
+    if part.squad is .Some(squad) { return squad_code(c, part, squad, field) }
+    match part.value {
+        .Nothing => c.code,
+        .Number { value } => filled(c.code, "$value", ""),
+        .Word { text } => {
+            let value = signal(text) ?? if text == STEP { move_fare(design.health) } else { move_fare(design.health) + design.attack }
+            filled(c.code, "$value", "")
+        },
+    }
+}
+
+/// The C of a card about a squad. One that is not in the formation is ordered to do nothing, and
+/// nothing is true of it.
+priv fn squad_code(c: Card, part: Part, squad: str, field: Field) -> str {
+    let number = field.number(squad)
+    if part.value is .Word { text } && order(text) is .Some(o) {
+        let place = match part.place {
+            .Nowhere => if text == "back" { 1 } else { 0 },
+            .Row { row } => row,
+            .Square { column, row } => column * ACROSS + row,
+        }
+        if squad == EVERYONE && !field.squads.is_empty() { return "order_everyone(${o.number}, $place);" }
+        return if number == 0 { "nobody();" } else { "order($number, ${o.number}, $place);" }
+    }
+    if number == 0 { return "false" }
+    filled(c.code, "$number", if part.value is .Number { value } { "$value" } else { "" })
+}
+
+/// The helpers of the cards of Command that are written for a formation: `hear`, and those that
+/// stand after the rest.
+priv fn commanding(field: Field, asks: bool, counts: bool, listens_for: bool) -> (Helper, Vec<Helper>) {
+    let mine = if field.mine is .Some(squad) { field.number(squad) } else { 0 }
+    let many = field.squads.len() + 1
+    let globals: Vec<str> = ["int standing;     /* the order that stands, 0 for none */", "int place;        /* the place it names */"]
+    let clear = ""
+    let note = ""
+    if asks {
+        globals.push("int reports[$many];  /* of each squad, how many reported this turn, and 100 more")
+        globals.push("                   * for each of them that was in place */")
+        globals.push("bool formed[$many];  /* whether each has formed up */")
+        if counts {
+            globals.push("int before[$many];   /* the same, the turn before */")
+            globals.push("bool known[$many];   /* whether each has ever reported */")
+            for i in 1..many { clear.push("    before[$i] = reports[$i]; if (reports[$i] > 0) known[$i] = true;\n") }
+        }
+        for i in 1..many { clear.push("    reports[$i] = 0;\n") }
+        note = "if (word > $REPORT) reports[word - $REPORT] += said.c; else "
+    }
+    let when = ""
+    if listens_for {
+        globals.push("int told_at;      /* the turn that order was given */")
+        when = " told_at = turn() - 1;"
+    }
+    let many_read = if asks { ASKER_HEARS } else { HEARS }
+    let low = mine * WORDS
+    let text = "/* read what was waiting for me: the last order for my squad is the\n * one that stands${if asks { ", and each report is counted" } else { "" }}. No loop: $many_read messages at most */\nvoid hear(void) {\n    struct message said;\n    int word;\n$clear"
+    for _ in 0..many_read {
+        text.push("    said = recv(); if (!said.ok) return; word = said.b; ${note}if (word > $low && word < ${low + WORDS}) { standing = word - $low; place = said.c;$when }\n")
+    }
+    text.push("    flush();\n}\n")
+    let told = ""
+    for i in 1..many { told.push("    order($i, what, where);\n") }
+    let reported = ""
+    for name in field.askers { reported.push("    say(\"$name\", 0, ${REPORT + mine}, at);\n") }
+    let hear = Helper { name: "hear", globals, needs: "", text }
+    let rest: Vec<Helper> = [
+        Helper {
+            name: "order", needs: "", globals: ["int told[$many];     /* the turn each squad last had an order from me */"],
+            text: "/* give a squad an order, if it has had none from me this turn: the first of\n * my cards to order it is the one that counts */\nvoid order(int squad, int what, int where) {\n    if (told[squad] == turn()) return;\n    told[squad] = turn();\n    say(\"all\", 0, squad * 16 + what, where);\n}\n",
+        }
+        Helper {
+            name: "order_everyone", needs: "order", globals: [],
+            text: "/* the same, to every squad here that has had none */\nvoid order_everyone(int what, int where) {\n$told}\n",
+        }
+        Helper {
+            name: "report", needs: "in_place", globals: [],
+            text: "/* tell whoever asks how a squad is that I stand, and whether I am in place */\nvoid report(void) {\n    int at = in_place() ? 101 : 1;\n$reported}\n",
+        }
+    ]
+    (hear, rest)
+}
+
+/// What a piece of C calls.
+priv fn called(text: str) -> Vec<str> {
+    let all: Vec<str> = []
+    let bytes: [u8] = text
+    let at: u64 = 0
+    while at < bytes.len {
+        let end = at
+        while end < bytes.len && bgc.in_name(bytes[end]) { end += 1 }
+        if end > at && end < bytes.len && bytes[end] == '(' { all.push(text[at..end].clone()) }
+        at = end + 1
+    }
+    all
+}
+
+priv fn want(name: str, helpers: [Helper], mut wanted: Set<str>) {
+    if wanted.contains(name) { return }
+    for helper in helpers {
+        if helper.name != name { continue }
+        let _ = wanted.insert(name.clone())
+        for inner in words_in(helper.needs) { want(inner, helpers, mut wanted) }
+        return
+    }
+}
+
+/// The helpers a rule list uses, with everything they call.
+priv fn needed(rules: [Rule], design: Stats, field: Field) -> Vec<Helper> {
+    let command = false
+    let counts = false
+    let listens_for = false
+    for rule in rules {
+        if card_of(rule.when).step > LAST_STEP || card_of(rule.act).step > LAST_STEP { command = true }
+        if rule.when.id == "fewer_left" { counts = true }
+        if rule.when.id == "silence" { listens_for = true }
+    }
+    let helpers: Vec<Helper> = []
+    if command {
+        let (hear, rest) = commanding(field, asks_of_squads(rules), counts, listens_for)
+        helpers.push(hear)
+        helpers.append_move(common())
+        helpers.append_move(commanded())
+        helpers.append_move(rest)
+    } else {
+        helpers = common()
+    }
+    let wanted: Set<str> = Set.new()
+    for rule in rules {
+        for part in [rule.when.clone(), rule.act.clone()] {
+            let c = card_of(part)
+            let names = if c.squad { called(code(part, design, field)) } else { words_in(c.needs) }
+            for name in names { want(name, helpers, mut wanted) }
+        }
+    }
+    helpers.retain { helper => wanted.contains(helper.name) }
+    helpers
+}
+
+/// Has a program that hears signals and orders alike hear both in `hear`: there is one inbox, and
+/// it is read once.
+priv fn hear_both(mut helpers: Vec<Helper>) {
+    let heard: Vec<str> = []
+    for helper in helpers { if helper.name == "listen" { heard = helper.globals.clone() } }
+    helpers.retain { helper => helper.name != "listen" }
+    for helper in mut helpers {
+        if helper.name != "hear" { continue }
+        helper.globals.append_move(heard.clone())
+        let text = std.text.replace(helper.text, "    struct message said;\n", "    struct message said;\n    heard = 0;\n")
+        helper.text = std.text.replace(text, "if (!said.ok) return; ", "if (!said.ok) return; heard = heard | said.a; ")
+    }
+}
+
+/// How many characters a text has, a letter with an accent being one.
+priv fn width(text: str) -> u64 {
+    let count: u64 = 0
+    for _ in text.chars() { count += 1 }
+    count
+}
+
+priv struct Page { text: std.bytes.Bytes, lines: u64 }
+
+priv fn Page.add(mut p: Page, line: str) {
+    p.text.push_str(line)
+    p.text.push_str("\n")
+    p.lines += 1
+}
+
+priv fn Page.noted(mut p: Page, line: str, comment: str) {
+    let wide = width(line)
+    let gap = if wide < COMMENT_AT - 1 { std.text.repeat(" ", COMMENT_AT - 1 - wide) } else { "" }
+    p.add("$line$gap /* $comment */")
+}
+
+/// The C a rule list becomes for a type and a formation.
+pub fn generate(design: Stats, rules: [Rule], field: Field) -> Written {
+    let helpers = needed(rules, design, field)
+    let listens = false
+    let hears = false
+    for helper in helpers {
+        if helper.name == "listen" { listens = true }
+        if helper.name == "hear" { hears = true }
+    }
+    if listens && hears { hear_both(mut helpers) }
+    let p = Page { text: std.bytes.Bytes.new(), lines: 0 }
+    p.add("#include <unit.h>")
+    p.add("")
+    p.add("/* A rule program. Each turn the rules are tried in order: a rule whose")
+    p.add(" * condition does not hold is passed over, and the first action that")
+    p.add(" * settles the turn - a step, a hold, a sleep - ends the thinking. */")
+    p.add("")
+    let remembers = false
+    for helper in helpers {
+        for line in helper.globals {
+            p.add(line)
+            remembers = true
+        }
+    }
+    if remembers { p.add("") }
+    for helper in helpers {
+        if helper.text.is_empty() { continue }
+        for line in lines_of(helper.text) { p.add(line) }
+    }
+    p.add("int main(void) {")
+    let before: Option<u64> = .None
+    if listens || hears {
+        p.noted("    ${if hears { "hear" } else { "listen" }}();", "what was I told?")
+        before = .Some(p.lines)
+    }
+    let lines: Vec<Lines> = []
+    for at in 0..rules.len {
+        let number = at + 1
+        let (when, act) = (rules[at].when.clone(), rules[at].act.clone())
+        p.noted("    if (${code(when, design, field)}) {", if when.id == "always" { "$number: always" } else { "$number: when ${when.say()}" })
+        let tests = p.lines
+        p.noted("        ${code(act, design, field)}", "${std.text.repeat(" ", "$number".len() + 2)}${act.say()}")
+        lines.push(Lines { tests, acts: p.lines })
+        p.add("    }")
+    }
+    p.noted("    halt();", "no rule settled the turn: no order")
+    let end = p.lines
+    p.add("}")
+    Written { source: p.text.into_str_lossy(), lines, end, before }
+}
+
+/// The formation a type's program is made for. Each type has its name, its squad and its rules,
+/// and each unit its name and its type.
+pub fn Field.of(types: [(str, str, Vec<Rule>)], units: [(str, str)], name: str) -> Field {
+    let f = Field.nobody()
+    for each in types {
+        if each.0 == name { f.mine = .Some(each.1.clone()) }
+        let asks = asks_of_squads(each.2)
+        for unit in units {
+            if unit.1 != each.0 { continue }
+            f.squads.push(each.1.clone())
+            if asks { f.askers.push(unit.0.clone()) }
+        }
+    }
+    f.squads.sort()
+    f.squads.dedup()
+    f.askers.sort()
+    f
+}

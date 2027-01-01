@@ -1,0 +1,165 @@
+/// What a rule program costs the type that carries it: the program is compiled, and the words are
+/// added up along the dearest way through it.
+namespace bgc.cards
+
+/// The most compute a type may have.
+pub const MAX_COMPUTE: i64 = 20
+
+/// The most a run can cost from somewhere: if it ends the turn's thinking, and if it comes back to
+/// whoever called. Either may be missing, for a way that does not exist.
+@derive(Copy)
+priv struct Costs { ends: Option<i64>, returns: Option<i64> }
+
+priv struct Paths { code: Vec<bgc.rules.Code>, start: u64, functions: Map<u64, Costs>, landed: Set<u64> }
+
+priv fn more(a: Option<i64>, b: Option<i64>) -> Option<i64> {
+    let .Some(x) = a else { return b }
+    let .Some(y) = b else { return a }
+    .Some(std.num.max(x, y))
+}
+
+priv fn plus(cost: i64, value: Option<i64>) -> Option<i64> {
+    let .Some(v) = value else { return .None }
+    .Some(cost + v)
+}
+
+priv fn Paths.new(move program: bgc.rules.Program) -> Paths {
+    let landed: Set<u64> = Set.new()
+    for each in program.code { if each.step is .Jump { to } | .JumpZero { to } { let _ = landed.insert(to) } }
+    Paths { start: program.start, code: program.code, functions: Map.new(), landed }
+}
+
+/// Whether the jump here can never be taken: it tests a number the word before it has just pushed,
+/// and that is not 0. `always` is written `if (true)`, and skipping its action is not a way through.
+priv fn Paths.never_taken(p: Paths, at: u64) -> bool {
+    at > 0 && !p.landed.contains(at) && p.code[at - 1].step is .Push { value } && value != 0
+}
+
+/// The address after a function's last word: past the first `exit` no jump reaches beyond.
+priv fn Paths.extent(p: Paths, entry: u64) -> u64 {
+    let reach = entry
+    for at in entry..p.code.len() {
+        if p.code[at].step is .Jump { to } | .JumpZero { to } && to > reach { reach = to }
+        if p.code[at].step is .Do { act } && act == .Exit && at >= reach { return at + 1 }
+    }
+    p.code.len()
+}
+
+/// The costs from every address of a function, or of the top level, from its last word back.
+/// Every jump goes forward and no function calls itself, so once through is enough.
+priv fn Paths.sweep(mut p: Paths, entry: u64, stop: u64, top: bool) -> Costs {
+    let table: Vec<Costs> = Vec.filled(stop - entry + 1, Costs { ends: .None, returns: .None })
+    table[stop - entry] = if top { Costs { ends: .Some(0), returns: .None } } else { Costs { ends: .None, returns: .Some(0) } }
+    let at = stop
+    while at > entry {
+        at -= 1
+        let item = p.code[at]
+        let after = table[at + 1 - entry]
+        let cost = item.cost
+        let made = Costs { ends: plus(cost, after.ends), returns: plus(cost, after.returns) }
+        match item.step {
+            .Do { act } => {
+                if act == .Halt || act == .Sleep || (act == .Exit && top) { made = Costs { ends: .Some(cost), returns: .None } }
+                if act == .Exit && !top { made = Costs { ends: .None, returns: .Some(cost) } }
+            },
+            .Jump { to } => {
+                let there = table[to - entry]
+                made = Costs { ends: plus(cost, there.ends), returns: plus(cost, there.returns) }
+            },
+            .JumpZero { to } => {
+                if !p.never_taken(at) {
+                    let there = table[to - entry]
+                    made = Costs { ends: plus(cost, more(after.ends, there.ends)), returns: plus(cost, more(after.returns, there.returns)) }
+                }
+            },
+            .Call { to } => {
+                let inner = p.function(to)
+                let (goes_on, comes_back) = (after.ends, after.returns)
+                let through: Option<i64> = .None
+                let back: Option<i64> = .None
+                if inner.returns is .Some(spent) {
+                    through = plus(spent, goes_on)
+                    back = plus(spent, comes_back)
+                }
+                made = Costs { ends: plus(cost, more(inner.ends, through)), returns: plus(cost, back) }
+            },
+            _ => (),
+        }
+        table[at - entry] = made
+    }
+    table[0]
+}
+
+priv fn Paths.function(mut p: Paths, entry: u64) -> Costs {
+    if p.functions.get_cloned(entry) is .Some(known) { return known }
+    let stop = p.extent(entry)
+    let costs = p.sweep(entry, stop, false)
+    p.functions.insert(entry, costs)
+    costs
+}
+
+/// The most one run can cost.
+priv fn Paths.most(mut p: Paths) -> i64 {
+    if p.code.is_empty() { return 0 }
+    let (start, stop) = (p.start, p.code.len())
+    p.sweep(start, stop, true).ends ?? 0
+}
+
+/// The most the words of one line of `main` can cost, with what they call.
+priv fn Paths.line(mut p: Paths, number: u64) -> i64 {
+    let total: i64 = 0
+    for at in p.start..p.code.len() {
+        let item = p.code[at]
+        if item.line != number { continue }
+        total += item.cost
+        if item.step is .Call { to } {
+            let costs = p.function(to)
+            total += more(costs.ends, costs.returns) ?? 0
+        }
+    }
+    total
+}
+
+priv fn paths_of(source: str) -> Paths fails { bgc.Refusal } {
+    let made = bgc.compile(source)?
+    Paths.new(bgc.rules.Program.read(made.machine, made.line_map)?)
+}
+
+/// The dearest run of a C program that holds no loop.
+pub fn most_a_turn_can_cost(source: str) -> i64 fails { bgc.Refusal } {
+    let p = paths_of(source)?
+    p.most()
+}
+
+/// The least compute that carries this many ticks, if a type may have that much.
+pub fn compute_for(ticks: i64) -> Option<i64> {
+    let needed = std.num.max(1, (ticks + bgc.rules.TICKS_PER_COMPUTE - 1) / bgc.rules.TICKS_PER_COMPUTE)
+    if needed <= MAX_COMPUTE { .Some(needed) } else { .None }
+}
+
+/// Writes what a rule program costs: each rule's test and the most its action can, the most a turn
+/// can, what the type's compute carries, and the compute it would need. Leaves the object open, for
+/// what the caller has to add.
+pub fn write_price(design: Stats, rules: [Rule], field: Field, mut j: bgc.rules.Json) fails { bgc.Refusal } {
+    let made = generate(design, rules, field)
+    let p = paths_of(made.source)?
+    j.open("{")
+    j.key("rules")
+    j.open("[")
+    for at in 0..rules.len {
+        j.open("{")
+        j.key_str("sentence", rules[at].say())
+        j.key_num("test", p.line(made.lines[at].tests))
+        j.key_num("act", p.line(made.lines[at].acts))
+        j.close("}")
+    }
+    j.close("]")
+    j.key_num("before", if made.before is .Some(line) { p.line(line) } else { 0 })
+    let most = p.most()
+    let cap = design.compute * bgc.rules.TICKS_PER_COMPUTE
+    j.key_num("most", most)
+    j.key_num("cap", cap)
+    j.key_bool("fits", most <= cap)
+    j.key("compute_needed")
+    if compute_for(most) is .Some(needed) { j.num(needed) } else { j.null() }
+}

@@ -1,0 +1,110 @@
+namespace checks
+
+priv fn rules_in(c: std.json.Value) -> Vec<bgc.cards.Rule> fails { bgc.cards.Fault } { bgc.cards.read(c, .None)? }
+
+priv fn text_at(v: std.json.Value, key: str) -> str {
+    let .Some(found) = v.get_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+priv fn number_at(v: std.json.Value, key: str) -> i64 {
+    let .Some(found) = v.get_view(key) else { return 0 }
+    found.as_i64() ?? 0
+}
+
+/// What is said of a rule list, as `record.py` writes it. `ran` and `halted` are made up by what
+/// was recorded, which is read back from it.
+priv fn answer(asked: std.json.Value, wanted: std.json.Value) -> str fails { bgc.Refusal, bgc.cards.Fault, NotFound } {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    let step = asked.get("step")?
+    let unlocked: Option<Set<str>> = .None
+    if step.as_i64() is .Some(n) { unlocked = .Some(bgc.cards.unlocked_by(n)) }
+    let list = asked.get("rules")?
+    let rules = bgc.cards.read(list, unlocked) catch {
+        f => {
+            j.key_str("fault", f.message)
+            j.key("rule")
+            if f.rule is .Some(n) { j.num(n.to_i64()) } else { j.null() }
+            j.key("card")
+            if f.card is .Some(id) { j.str(id) } else { j.null() }
+            j.close("}")
+            return j.text()
+        }
+    }
+    let d = asked.get("design")?
+    let design = bgc.cards.Stats { attack: number_at(d, "attack"), health: number_at(d, "health"), compute: number_at(d, "compute") }
+    let types: Vec<(str, str, Vec<bgc.cards.Rule>)> = [("Mine", "Mine", rules.clone())]
+    let given = asked.get("types")?
+    for i in 0..given.len() {
+        let held = given.at(i)?
+        types.push((text_at(held, "name"), text_at(held, "name"), rules_in(held.get("rules")?)?))
+    }
+    let units: Vec<(str, str)> = []
+    let standing = asked.get("units")?
+    for i in 0..standing.len() { units.push((text_at(standing.at(i)?, "name"), text_at(standing.at(i)?, "type"))) }
+    let field = if units.is_empty() { bgc.cards.Field.nobody() } else { bgc.cards.Field.of(types, units, "Mine") }
+    let squads: Vec<bgc.cards.Squad> = []
+    for each in types { for unit in units { if unit.1 == each.0 {
+        squads.push(bgc.cards.Squad { name: each.1.clone(), lists: [each.2.clone()] })
+        break
+    } } }
+    let made = bgc.cards.generate(design, rules, field)
+    j.key("rules")
+    bgc.cards.write(rules, mut j)
+    j.key_str("source", made.source)
+    j.key("price")
+    bgc.cards.write_price(design, rules, field, mut j)?
+    j.key("warnings")
+    bgc.cards.write_warnings(rules, squads, mut j)
+    j.close("}")
+    let ran: Vec<u64> = []
+    let recorded = wanted.get("ran")?
+    for i in 0..recorded.len() { ran.push(recorded.at(i)?.as_u64() ?? 0) }
+    let halted = wanted.get("halted")?
+    j.key("ran")
+    j.raw(recorded.encode())
+    j.key("halted")
+    j.raw(halted.encode())
+    j.key("did")
+    j.open("[")
+    for each in bgc.cards.statuses(made.lines, made.end, ran, halted.as_u64()) { j.str(each) }
+    j.close("]")
+    j.close("}")
+    j.text()
+}
+
+priv fn lines_of(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
+    let all: Vec<str> = []
+    for line in text.lines() { all.push(line.clone()) }
+    all
+}
+
+test "rule lists read, cost and become the same" {
+    provide { std.sys.Host } {
+        let lines = lines_of("cards.jsonl")?
+        assert lines.len() > 1
+        for i in 0..lines.len() / 2 {
+            let wanted = std.json.Value.parse(lines[2 * i + 1])?
+            same("list $i", answer(std.json.Value.parse(lines[2 * i])?, wanted)?, lines[2 * i + 1])
+        }
+    }
+}
+
+test "each step unlocks the same cards" {
+    provide { std.sys.Host } {
+        let lines = lines_of("listings.jsonl")?
+        assert lines.len() == 16
+        for i in 0..lines.len() {
+            let unlocked = bgc.cards.unlocked_by(i.to_i64() + 1)
+            let j = bgc.rules.Json.new()
+            j.open("{")
+            bgc.cards.write_cards(unlocked, mut j)
+            j.key("doctrines")
+            bgc.cards.write_doctrines(.Some(unlocked), mut j)
+            j.close("}")
+            same("step ${i + 1}", j.text(), lines[i])
+        }
+    }
+}
