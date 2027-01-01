@@ -1,0 +1,54 @@
+namespace checks
+
+test "a turn is shown to each seat as it was" {
+    provide { std.sys.Host } {
+        let games = lines_of("matches.jsonl")?
+        for line in lines_of("views.jsonl")? {
+            let row = std.json.Value.parse(line)?
+            let viewer = bgc.play.number(row, "viewer") ?? 0
+            let j = bgc.rules.Json.new()
+            let kind = said_in(row, "kind")
+            if kind == "enemies" {
+                let records: Vec<std.json.Value> = []
+                let named = row.get("lines")?
+                for i in 0..named.len() {
+                    records.push(std.json.Value.parse(games[(named.at(i)?.as_i64() ?? 0).to_u64()])?.get("record")?.clone())
+                }
+                bgc.play.write_enemies(records, viewer, mut j)
+            } else {
+                let record = std.json.Value.parse(games[(bgc.play.number(row, "line") ?? 0).to_u64()])?.get("record")?.clone()
+                let seen = if kind == "seat" {
+                    bgc.play.View.seated(record, viewer)
+                } else {
+                    bgc.play.View.of(record, viewer, bgc.play.truth(row, "all"), bgc.play.truth(row, "known"), bgc.play.number(row, "seat"))
+                }
+                j.open("{")
+                seen.write(mut j)
+                j.close("}")
+            }
+            same("$kind ${bgc.play.number(row, "line") ?? 0} to $viewer", sorted(j.text())?, sorted(row.get("answer")?.encode())?)
+        }
+    }
+}
+
+test "programs are priced alike" {
+    provide { std.sys.Host } {
+        for line in lines_of("prices.jsonl")? {
+            let row = std.json.Value.parse(line)?
+            let (kind, source, compute) = (said_in(row, "kind"), said_in(row, "program"), bgc.play.number(row, "compute") ?? 0)
+            let j = bgc.rules.Json.new()
+            match kind {
+                "costs" => bgc.play.write_costs(mut j),
+                "check" => bgc.play.write_check(source, compute, mut j),
+                _ => {
+                    let given: Option<str> = if source.is_empty() { .None } else { .Some(source.clone()) }
+                    bgc.play.write_program("T", compute, given, .None, mut j) catch { e => {
+                        j = bgc.rules.Json.new()
+                        j.str(e.message)
+                    } }
+                },
+            }
+            same("$kind of $source", sorted(j.text())?, sorted(row.get("answer")?.encode())?)
+        }
+    }
+}

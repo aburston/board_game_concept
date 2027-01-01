@@ -1,0 +1,263 @@
+/// What a player reads beside the editor: what each operation of the language and each function of
+/// `unit.h` costs, and what a program costs line by line.
+namespace bgc.play
+
+/// What the example lines use.
+const PROLOGUE: str = r#"#include <unit.h>
+#define NEED 3
+int x, y;
+int seen[8];
+int *q;
+struct point p;
+struct size board;
+struct cell here;
+struct enemy foe;
+struct contact fight;
+struct sighting seen_at;
+struct message word;
+_Noreturn void rest(void) { sleep(1); }
+void step(int direction) { move(direction); }
+"#
+
+/// What it is, its own ticks, a line that uses it, what that line's cost is made of, and whether the
+/// line goes in a function and not in `main`.
+const OPERATIONS: [(str, i64, str, str, bool); 31] = [
+    ("a number, or a name from #define or const", 1, "x = NEED;", "the number and the store", false)
+    ("reading a variable", 2, "x = y;", "the address and the fetch, then the store", false)
+    ("assigning to a variable", 2, "x = 5;", "the number, then the address and the store", false)
+    ("+ -", 1, "x = y + 1;", "a read, the number, the sum and the store", false)
+    ("* / %", 2, "x = y * 2;", "a read, the number, the product and the store", false)
+    ("& | ^", 1, "x = y & 1;", "a read, the number, the and and the store", false)
+    ("<< by a constant", 3, "x = y << 1;", "a multiplication by the power of two", false)
+    (">> by a constant", 8, "x = y >> 1;", "a division by the power of two, with a test and a correction so that a negative number rounds as C does", false)
+    ("== != < > in a test", 1, "if (x == y) hold();", "two reads, the comparison, the test and the call", false)
+    ("<= >= in a test", 2, "if (x <= y) hold();", "a comparison and a not", false)
+    ("a comparison kept as a value", 2, "x = y < 1;", "the comparison, then one tick to make it a 0 or a 1", false)
+    ("! in a test", 1, "if (!x) hold();", "as a value, 1 more", false)
+    ("- or ~ before a value", 1, "x = -y;", "a read, the negation and the store", false)
+    ("&& || in a test", 3, "if (x > 0 && y > 0) hold();", "the branch; the right side is only paid when it is reached", false)
+    ("? :", 2, "x = y > 0 ? 1 : 2;", "the test, the branch, one of the values and the store", false)
+    ("x++ x--", 5, "x++;", "a read, the step and the store", false)
+    ("x += ... and the other compound assignments", 5, "x += 2;", "a read, the number, the sum and the store", false)
+    ("if", 1, "if (x) hold();", "a read, the test and the call", false)
+    ("else", 1, "if (x) hold(); else rest();", "the test and both calls; one branch runs, the test is paid once", false)
+    ("a loop: every lap", 2, "while (x > 0) x--;", "the test, the lap and the step, paid every lap", false)
+    ("while (true): every lap", 1, "while (true) hold();", "the hold and the jump back", false)
+    ("break or continue", 3, "while (x > 0) if (x-- == 3) break;", "a mark in a cell the loop reads every lap, which makes each lap 6 dearer", false)
+    ("switch: each case tried", 5, "switch (x) { case 1: hold(); break; default: rest(); }", "storing the value, then the case and the default", false)
+    ("calling a function", 1, "rest();", "and the function's total, shown on its opening line", false)
+    ("taking an argument", 2, "step(NORTH);", "the caller pays the direction and the call; the function's total pays 2 to take each argument into its cell", false)
+    ("return from a function", 1, "if (x < 0) return 1;", "a read, the comparison, the test, the value and the return; the last statement returns for nothing", true)
+    ("return in main", 0, "if (x < 0) return 0;", "the turn's thinking ends: nothing to pay", false)
+    ("indexing an array by a variable", 3, "x = seen[y];", "the index and the addition on top of the read; an index that is a constant costs 1 or nothing", false)
+    ("copying a struct", 4, "p = my_flag();", "the sensor, then a store a field", false)
+    ("&x, the address of a variable", 1, "q = &x;", "an address is a number", false)
+    ("*q, what a pointer points at", 1, "x = *q;", "a read of the pointer and one of its cell, then the store", false)
+]
+
+/// Its name, how `unit.h` declares it, its own ticks, a line that uses it and what it answers.
+const FUNCTIONS: [(str, str, i64, str, str); 27] = [
+    ("pos", "struct point pos(void)", 1, "p = pos();", "where I stand")
+    ("health", "int health(void)", 1, "x = health();", "my health as the turn began")
+    ("energy", "int energy(void)", 1, "x = energy();", "my energy as the turn began")
+    ("has_flag", "bool has_flag(void)", 1, "if (has_flag()) hold();", "whether I carry my flag")
+    ("me", "int me(void)", 1, "x = me();", "my number among my type's units, from 0")
+    ("turn", "int turn(void)", 1, "x = turn();", "the turn number")
+    ("extent", "struct size extent(void)", 1, "board = extent();", "the board's width and height")
+    ("dist", "int dist(int x, int y)", 1, "x = dist(3, 4);", "how many steps from me to a square")
+    ("my_flag", "struct point my_flag(void)", 2, "p = my_flag();", "where my flag stands, or -1 -1")
+    ("enemy_flag", "struct point enemy_flag(void)", 2, "p = enemy_flag();", "where the nearest enemy flag stands, or -1 -1")
+    ("contact", "struct contact contact(void)", 2, "fight = contact();", "the enemy I fought last turn, or -1 in every field")
+    ("map", "struct cell map(int x, int y)", 3, "here = map(3, 4);", "what my army knows of a square, and from which turn")
+    ("enemy_at", "struct enemy enemy_at(int x, int y)", 3, "foe = enemy_at(3, 4);", "the enemy my army remembers on a square, or -1 -1")
+    ("nearest_friend", "struct sighting nearest_friend(void)", 4, "seen_at = nearest_friend();", "the nearest square my army knows a friend on, with its distance")
+    ("nearest_enemy", "struct sighting nearest_enemy(void)", 4, "seen_at = nearest_enemy();", "the nearest square my army knows an enemy on, with its distance")
+    ("nearest_unknown", "struct sighting nearest_unknown(void)", 4, "seen_at = nearest_unknown();", "the nearest square my army knows nothing of, with its distance")
+    ("say", "void say(const char *to, int a, int b, int c)", 5, "say(\"all\", 1, 2, 3);", "three numbers to one of my units by name, or to \"all\"")
+    ("recv", "struct message recv(void)", 2, "word = recv();", "the oldest message in my inbox, ok false when there is none")
+    ("flush", "void flush(void)", 1, "flush();", "empty my inbox")
+    ("move", "void move(int direction)", 1, "move(NORTH);", "my order for the turn: a step")
+    ("hold", "void hold(void)", 1, "hold();", "my order for the turn: stay")
+    ("sleep", "_Noreturn void sleep(int turns)", 1, "sleep(5);", "sleep so many turns and end the thinking")
+    ("halt", "_Noreturn void halt(void)", 0, "halt();", "end the turn's thinking; the order stands")
+    ("abs", "int abs(int n)", 1, "x = abs(y);", "the absolute value")
+    ("sign", "int sign(int n)", 1, "x = sign(y);", "-1, 0 or 1")
+    ("min", "int min(int a, int b)", 1, "x = min(y, 3);", "the lesser")
+    ("max", "int max(int a, int b)", 1, "x = max(y, 3);", "the greater")
+]
+/// The lines of a text as the game numbers them: whatever Unicode calls a line break ends one.
+pub fn lines_of(text: str) -> Vec<str> {
+    let all: Vec<str> = []
+    let b: [u8] = text
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < b.len {
+        let wide: u64 = match b[at] {
+            '\n' | 11u8 | 12u8 | 28u8 | 29u8 | 30u8 => 1,
+            '\r' => if at + 1 < b.len && b[at + 1] == '\n' { 2 } else { 1 },
+            0xC2u8 => if at + 1 < b.len && b[at + 1] == 0x85 { 2 } else { 0 },
+            0xE2u8 => if at + 2 < b.len && b[at + 1] == 0x80 && (b[at + 2] == 0xA8 || b[at + 2] == 0xA9) { 3 } else { 0 },
+            _ => 0,
+        }
+        if wide == 0 {
+            at += 1
+            continue
+        }
+        all.push(text[from..at].clone())
+        at += wide
+        from = at
+    }
+    if from < b.len { all.push(text[from..b.len].clone()) }
+    all
+}
+
+/// A program priced: its machine code, what all of it costs, each line's ticks and, where a
+/// function opens, its name and total.
+pub struct Listing {
+    pub lines: Vec<str>
+    pub ticks: Map<u64, i64>
+    pub functions: Map<u64, (str, i64)>
+    pub total: i64
+    pub machine: str
+}
+
+/// A program's lines with nothing priced.
+priv fn unpriced(source: str) -> Listing {
+    Listing { lines: lines_of(source), ticks: Map.new(), functions: Map.new(), total: 0, machine: "" }
+}
+
+pub fn listing(source: str) -> Listing fails { bgc.Refusal } {
+    let made = bgc.compile(source)?
+    let program = bgc.rules.Program.read(made.machine, made.line_map)?
+    let l = Listing { lines: lines_of(source), ticks: Map.new(), functions: Map.new(), total: program.ticks, machine: made.machine }
+    for each in program.code {
+        if each.line > 0 { l.ticks.insert(each.line, (l.ticks.get_cloned(each.line) ?? 0) + each.cost) }
+    }
+    for f in made.functions {
+        if l.functions.contains(f.2) { continue }
+        for known in program.defined { if program.words.text(known.0) == f.1 { l.functions.insert(f.2, (f.0.clone(), known.1)) } }
+    }
+    l
+}
+
+/// Writes a program line by line. `fault` is the line it was refused at and why.
+pub fn write_lines(l: Listing, fault: Option<(u64, str)>, mut j: bgc.rules.Json) {
+    j.open("[")
+    for i in 0..l.lines.len() {
+        let line = i + 1
+        j.open("{")
+        j.key_num("line", line.to_i64())
+        j.key_str("text", l.lines[i])
+        j.key("ticks")
+        if l.ticks.get_cloned(line) is .Some(n) { j.num(n) } else { j.null() }
+        j.key("function")
+        if l.functions.get_cloned(line) is .Some((name, total)) {
+            j.open("{")
+            j.key_str("name", name)
+            j.key_num("ticks", total)
+            j.close("}")
+        } else {
+            j.null()
+        }
+        j.key("error")
+        if fault is .Some((at, why)) && at == line { j.str(why) } else { j.null() }
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// What a check of a program answers: what it costs, or where it is wrong.
+pub fn write_check(source: str, compute: i64, mut j: bgc.rules.Json) {
+    j.open("{")
+    let l = listing(source) catch { e => {
+        j.key_bool("ok", false)
+        j.key_num("line", e.line.to_i64())
+        j.key_str("message", e.message)
+        j.key("lines")
+        write_lines(unpriced(source), .Some((e.line, e.message)), mut j)
+        j.close("}")
+        return
+    } }
+    j.key_bool("ok", true)
+    j.key("lines")
+    write_lines(l, .None, mut j)
+    j.key_num("total", l.total)
+    j.key_str("machine", l.machine)
+    j.key_num("cap", compute * bgc.rules.TICKS_PER_COMPUTE)
+    j.close("}")
+}
+
+/// What a line costs with a program around it.
+priv fn priced(example: str, in_function: bool) -> i64 {
+    let source = if in_function {
+        "${PROLOGUE}int f(void) {\n$example\nreturn 0;\n}\nint main(void) {\nx = f();\n}\n"
+    } else {
+        "${PROLOGUE}int main(void) {\n$example\n}\n"
+    }
+    let l = listing(source) catch { _ => return 0 }
+    l.ticks.get_cloned(lines_of(PROLOGUE).len() + 2) ?? 0
+}
+
+pub fn write_costs(mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key("operations")
+    j.open("[")
+    for row in OPERATIONS {
+        j.open("{")
+        j.key_str("what", row.0)
+        j.key_num("ticks", row.1)
+        j.key_str("example", row.2)
+        j.key_num("line_ticks", priced(row.2, row.4))
+        j.key_str("note", row.3)
+        j.close("}")
+    }
+    j.close("]")
+    j.key("builtins")
+    j.open("[")
+    for row in FUNCTIONS {
+        j.open("{")
+        j.key_str("name", row.0)
+        j.key_str("prototype", row.1)
+        j.key_num("ticks", row.2)
+        j.key_str("example", row.3)
+        j.key_num("line_ticks", priced(row.3, false))
+        j.key_str("note", row.4)
+        j.close("}")
+    }
+    j.close("]")
+    j.key_num("ticks_per_compute", bgc.rules.TICKS_PER_COMPUTE)
+    j.key_num("max_sleep", bgc.rules.MAX_SLEEP)
+    j.key_num("cell_bits", 32)
+    j.key_num("memory_cells", bgc.MEMORY_CELLS.to_i64())
+    j.key_num("data_depth", bgc.DATA_DEPTH.to_i64())
+    j.key_num("call_depth", bgc.CALL_DEPTH.to_i64())
+    j.close("}")
+}
+
+/// A type's program as its player reads it. `machine` is what the game was recorded running.
+pub fn write_program(name: str, compute: i64, source: Option<str>, machine: Option<str>, mut j: bgc.rules.Json) fails { No } {
+    j.open("{")
+    j.key_str("type", name)
+    j.key_num("compute", compute)
+    j.key("program")
+    if source is .Some(text) { j.str(text) } else { j.null() }
+    j.key("lines")
+    let (total, made): (i64, Option<str>) = (0, .None)
+    if source is .Some(text) {
+        let l = listing(text) catch { e => fail no("the stored program is refused at line ${e.line}: ${e.message}") }
+        write_lines(l, .None, mut j)
+        total = l.total
+        made = .Some(if machine is .Some(kept) { kept.clone() } else { l.machine.clone() })
+    } else {
+        j.open("[")
+        j.close("]")
+    }
+    j.key_num("total", total)
+    j.key("machine")
+    if made is .Some(text) { j.str(text) } else { j.null() }
+    let cap = compute * bgc.rules.TICKS_PER_COMPUTE
+    j.key_num("ticks_per_energy", cap)
+    j.key_num("cap", cap)
+    j.key_num("ticks_per_compute", bgc.rules.TICKS_PER_COMPUTE)
+    j.close("}")
+}

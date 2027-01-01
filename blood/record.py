@@ -330,6 +330,55 @@ def match(seed, stock):
         shutil.rmtree(home)
 
 
+def views(path, every):
+    """What the record of a game shows each seat, of turns in `path`."""
+    with open(path, encoding='utf-8') as file:
+        rows = [json.loads(line) for line in file]
+    game = []
+    for line, row in enumerate(rows + [{'done': []}]):
+        if 'done' in row:
+            if game:
+                records = [rows[at]['record'] for at in game]
+                for player in (1, 2):
+                    print(written({'kind': 'enemies', 'lines': game, 'viewer': player,
+                                   'answer': replay.enemies_met(records, player)}))
+            game = []
+            continue
+        game.append(line)
+        if len(game) % every:
+            continue
+        for viewer, everything, known, seat in (
+                (0, True, False, None), (0, True, True, 2), (0, True, True, None),
+                (1, False, False, None), (2, False, True, None)):
+            print(written({'kind': 'turn', 'line': line, 'viewer': viewer,
+                           'all': everything, 'known': known, 'seat': seat,
+                           'answer': replay.turn_view(
+                               row['record'], viewer, everything, known=known, seat=seat)}))
+        for viewer in (1, 2):
+            print(written({'kind': 'seat', 'line': line, 'viewer': viewer,
+                           'answer': replay.seat_view(row['record'], viewer)}))
+
+
+def prices():
+    """What a check of each program answers, and the table of costs."""
+    from board_game_concept.http.app import create_app
+    home = tempfile.mkdtemp()
+    client = create_app(base_path=home).test_client()
+    print(written({'kind': 'costs', 'answer': client.get('/_/program').get_json()}))
+    wrong = ['', 'int main(void) {\n  x();\n}', 'int main(void) {\r\n  hold();\r\n}\r\n',
+             'int main(void) {\n  return 1\n}\n', '\n\n', 'int main(void) { hold(); }\u2028\x0c// é\x85']
+    for place, program in enumerate(programs() + wrong):
+        asked = {'program': program, 'compute': place % 7}
+        print(written({'kind': 'check', **asked,
+                       'answer': client.post('/_/program/check', json=asked).get_json()}))
+        try:
+            said = replay.program_view({'name': 'T', **asked})
+        except GameError as error:
+            said = str(error)
+        print(written({'kind': 'program', **asked, 'answer': said}))
+    shutil.rmtree(home)
+
+
 def listings():
     """The cards and doctrines each step unlocks."""
     for step in range(1, 17):
@@ -353,6 +402,10 @@ def main():
         stock = programs()
         for seed in range(*map(int, rest)):
             match(seed, stock)
+    elif kind == 'views':
+        views(rest[0], int(rest[1]))
+    elif kind == 'prices':
+        prices()
     elif kind == 'listings':
         listings()
 

@@ -1,0 +1,476 @@
+/// Turns read back from their records, as a seat was told of them.
+namespace bgc.play
+
+/// How a flag that nobody is drawn over is shown, a square nothing is known of, and an enemy the
+/// army remembers.
+const FLAG: str = "!"
+const UNSEEN: str = "?"
+const REMEMBERED: str = "E"
+const EMPTY: str = " "
+
+/// A board as characters, and what each stands for: the character, whose it is and its type.
+pub struct Drawn { pub size: bgc.rules.At, pub rows: Vec<Vec<str>>, pub legend: Vec<(str, Option<i64>, str)> }
+
+pub fn Drawn.new(size: bgc.rules.At, with: str) -> Drawn {
+    Drawn { size, rows: Vec.filled(size.y.to_u64(), Vec.filled(size.x.to_u64(), with.clone())), legend: [] }
+}
+
+pub fn Drawn.holds(d: Drawn, at: bgc.rules.At) -> bool { at.x >= 0 && at.y >= 0 && at.x < d.size.x && at.y < d.size.y }
+
+pub fn Drawn.at(d: Drawn, at: bgc.rules.At) -> str {
+    if d.holds(at) { d.rows[at.y.to_u64()][at.x.to_u64()].clone() } else { "" }
+}
+
+pub fn Drawn.put(mut d: Drawn, at: bgc.rules.At, symbol: str) {
+    if d.holds(at) { d.rows[at.y.to_u64()][at.x.to_u64()] = symbol.clone() }
+}
+
+pub fn Drawn.explain(mut d: Drawn, symbol: str, player: Option<i64>, kind: str) {
+    for each in d.legend { if each.0 == symbol && each.1 == player && each.2 == kind { return } }
+    d.legend.push((symbol.clone(), player, kind.clone()))
+}
+
+/// Draws each standing flag on its square, if nothing else is there.
+pub fn Drawn.draw_flags(mut d: Drawn, flags: [Flag]) {
+    for flag in flags {
+        if flag.at is .Some(at) && d.at(at) == EMPTY {
+            d.put(at, FLAG)
+            d.explain(FLAG, .Some(flag.player), "flag")
+        }
+    }
+}
+
+pub fn Drawn.write(d: Drawn, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_num("size_x", d.size.x)
+    j.key_num("size_y", d.size.y)
+    j.key_str("empty", EMPTY)
+    j.key("rows")
+    j.open("[")
+    for row in d.rows {
+        j.open("[")
+        for symbol in row { j.str(symbol) }
+        j.close("]")
+    }
+    j.close("]")
+    j.key("legend")
+    j.open("[")
+    for each in d.legend {
+        j.open("{")
+        j.key_str("symbol", each.0)
+        j.key("player")
+        if each.1 is .Some(player) { j.num(player) } else { j.null() }
+        j.key_str("type", each.2)
+        j.close("}")
+    }
+    j.close("]")
+    j.close("}")
+}
+
+/// A legend in the order of its players and then its characters, what is nobody's last.
+priv fn Drawn.by_player(mut d: Drawn) {
+    d.legend.sort_by { x, y =>
+        let (a, b) = (x.1 ?? 1_000_000, y.1 ?? 1_000_000)
+        if a != b { a.cmp(b) } else { x.0.cmp(y.0) }
+    }
+}
+
+// ------------------------------------------------------------ records
+
+/// A unit as a record has it.
+pub struct Seen {
+    pub player: i64
+    pub name: str
+    pub kind: str
+    pub symbol: str
+    pub sprite: str
+    /// Its number among its type's, counting from 1 in the order of their names.
+    pub number: Option<i64>
+    pub attack: i64
+    pub health: i64
+    pub energy: i64
+    pub of_type: [i64; 3]
+    pub at: bgc.rules.At
+    pub destroyed: bool
+    pub on_board: bool
+    pub flag: bool
+}
+
+priv fn Seen.of(v: std.json.Value) -> Seen {
+    let (name, kind) = (words(v, "name") ?? "", words(v, "type") ?? "")
+    let (attack, energy) = (number(v, "attack") ?? 0, number(v, "energy") ?? 0)
+    let of_type = [number(v, "type_attack") ?? attack, number(v, "type_health") ?? 0, number(v, "type_energy") ?? energy]
+    Seen {
+        player: number(v, "player") ?? 0, name, symbol: words(v, "symbol") ?? "", number: .None,
+        // a record from before there were sprites names none
+        sprite: words(v, "sprite") ?? bgc.rules.sprite_for(kind, of_type[0], of_type[2]), kind,
+        attack, health: number(v, "health") ?? 0, energy, of_type, at: square_of(v),
+        destroyed: truth(v, "destroyed"), on_board: truth(v, "on_board"), flag: truth(v, "flag"),
+    }
+}
+
+priv fn square_of(v: std.json.Value) -> bgc.rules.At { bgc.rules.At { x: number(v, "x") ?? -1, y: number(v, "y") ?? -1 } }
+
+/// Something in a record, which may not be there.
+pub fn part(v: std.json.Value, key: str) -> std.json.Value {
+    let .Some(found) = v.get_view(key) else { return .Null }
+    found.to_owned()
+}
+
+pub fn items(move v: std.json.Value) -> Vec<std.json.Value> {
+    let all: Vec<std.json.Value> = []
+    if v is .List { items } { for i in 0..items.len() { all.push(items[i].clone()) } }
+    all
+}
+
+pub fn units_in(record: std.json.Value) -> Vec<Seen> {
+    let all: Vec<Seen> = []
+    for each in items(part(record, "units")) { all.push(Seen.of(each)) }
+    for i in 0..all.len() {
+        let before: i64 = 1
+        for other in all { if other.player == all[i].player && other.kind == all[i].kind && other.name < all[i].name { before += 1 } }
+        all[i].number = .Some(before)
+    }
+    all
+}
+
+pub fn flags_in(v: std.json.Value) -> Vec<Flag> {
+    let all: Vec<Flag> = []
+    for each in items(part(v, "flags")) {
+        let at = square_of(each)
+        all.push(Flag { player: number(each, "player") ?? 0, at: if truth(each, "standing") && at.x >= 0 { .Some(at) } else { .None } })
+    }
+    all
+}
+
+/// An event read back from what was written of it.
+pub fn entry_of(v: std.json.Value) -> bgc.rules.Entry {
+    let detail = part(v, "detail")
+    let at = square_of(detail)
+    let players: Vec<i64> = []
+    for each in (words(detail, "players") ?? "").split(",") {
+        let player = std.text.parse_i64(each) catch { _ => continue }
+        players.push(player)
+    }
+    bgc.rules.Entry {
+        kind: words(v, "kind") ?? "", detail: detail.encode(), text: words(v, "text") ?? "", players,
+        at: if at.x >= 0 && at.y >= 0 { .Some(at) } else { .None },
+        named: words(detail, "unit") is .Some(_) || words(detail, "target") is .Some(_) || words(detail, "units") is .Some(_),
+    }
+}
+
+pub fn entries_in(record: std.json.Value) -> Vec<bgc.rules.Entry> {
+    let all: Vec<bgc.rules.Entry> = []
+    for each in items(part(record, "events")) { all.push(entry_of(each)) }
+    all
+}
+
+priv fn size_of(record: std.json.Value) -> bgc.rules.At {
+    let size = part(record, "board")
+    bgc.rules.At { x: number(size, "size_x") ?? 0, y: number(size, "size_y") ?? 0 }
+}
+
+// ------------------------------------------------------------ a turn
+
+/// A turn as it is shown.
+pub struct View {
+    pub turn: i64
+    pub board: Drawn
+    /// Whose map the board is drawn from, if it is one army's, and what that army knows.
+    pub known: Option<i64>
+    pub map: std.json.Value
+    pub units: Vec<Seen>
+    pub events: Vec<bgc.rules.Entry>
+    /// Each order that was not carried out: whose, and why.
+    pub rejected: Vec<Rejection>
+    pub traces: Vec<std.json.Value>
+    pub outcome: std.json.Value
+    pub eliminated: std.json.Value
+}
+
+/// The board as everything on it stood.
+priv fn whole_board(record: std.json.Value, units: [Seen]) -> Drawn {
+    let d = Drawn.new(size_of(record), EMPTY)
+    for unit in units {
+        if unit.destroyed || !unit.on_board || !d.holds(unit.at) { continue }
+        d.put(unit.at, unit.symbol)
+        d.explain(unit.symbol, .Some(unit.player), unit.kind)
+    }
+    d.draw_flags(flags_in(record))
+    d.by_player()
+    d
+}
+
+/// The board as one army knew it.
+priv fn known_board(record: std.json.Value, units: [Seen], player: i64, map: std.json.Value) -> Drawn {
+    let d = Drawn.new(size_of(record), UNSEEN)
+    d.explain(UNSEEN, .None, "unknown")
+    for mark in items(part(map, "visited")) { if mark_at(mark) is .Some(at) { d.put(at, EMPTY) } }
+    for mark in items(part(map, "enemies")) {
+        if mark_at(mark) is .Some(at) {
+            d.put(at, REMEMBERED)
+            d.explain(REMEMBERED, .None, "enemy")
+        }
+    }
+    for unit in units {
+        if unit.destroyed || !unit.on_board || unit.player != player { continue }
+        d.put(unit.at, unit.symbol)
+        d.explain(unit.symbol, .Some(unit.player), unit.kind)
+    }
+    d.by_player()
+    d
+}
+
+/// The square a mark of an army's map is on.
+priv fn mark_at(mark: std.json.Value) -> Option<bgc.rules.At> {
+    let .Some(x) = mark.at_view(0) else { return .None }
+    let .Some(y) = mark.at_view(1) else { return .None }
+    .Some(bgc.rules.At { x: x.as_i64() ?? -1, y: y.as_i64() ?? -1 })
+}
+
+/// A turn for whoever asks. A player's is theirs alone, and with `known` its board is as their army
+/// knew it. Those who see everything may ask for one seat's.
+pub fn View.of(record: std.json.Value, viewer: i64, all: bool, known: bool, seat: Option<i64>) -> View {
+    let units = units_in(record)
+    let army: Option<i64> = .None
+    if known { army = if all { seat } else { .Some(viewer) } }
+    let map: std.json.Value = .Null
+    let board = whole_board(record, units)
+    if army is .Some(player) {
+        map = part(part(record, "maps"), "$player")
+        board = known_board(record, units, player, map)
+        if map.is_null() { map = .Object { keys: std.buf.new(), values: std.buf.new() } }
+    }
+    let events = entries_in(record)
+    let traces = items(part(record, "traces"))
+    let rejected = rejections_in(events, units, if all { .None } else { .Some(viewer) })
+    if !all {
+        let told: Vec<bgc.rules.Entry> = []
+        for i in for_seat(events, viewer) { told.push(events[i].clone()) }
+        events = told
+        traces.retain { trace => number(trace, "player") == .Some(viewer) }
+    }
+    let progress = part(record, "progress")
+    units.retain { unit => !unit.destroyed }
+    View {
+        turn: number(record, "turn") ?? 0, board, known: army, map, units, events, rejected, traces,
+        outcome: part(progress, "outcome"), eliminated: part(progress, "eliminated"),
+    }
+}
+
+/// The units a player's own met on a turn, by their owner and name.
+priv fn contacts(record: std.json.Value, player: i64) -> Vec<(i64, str)> {
+    let all: Vec<(i64, str)> = []
+    for each in items(part(part(record, "contacts"), "$player")) {
+        if each.at_view(0) is .Some(owner) && each.at_view(1) is .Some(name) { all.push((owner.as_i64() ?? 0, name.as_str() ?? "")) }
+    }
+    all
+}
+
+/// A turn as the player in a seat saw it happen: their own units, the enemies these met, where the
+/// flags are, and everything else as their army knew it.
+pub fn View.seated(record: std.json.Value, player: i64) -> View {
+    let v = View.of(record, player, false, true, .None)
+    let met = contacts(record, player)
+    v.units.retain { unit => unit.player == player || met.contains((unit.player, unit.name.clone())) }
+    for unit in mut v.units { if unit.player != player { unit.number = .None } }
+    // that a flag fell is told to those who saw its carrier fall
+    let fell: Vec<str> = []
+    for e in v.events { if e.kind == "destroyed" && !e.players.contains(player) { fell.push(unit_named(e)) } }
+    for e in entries_in(record) {
+        if e.kind == "flag_fallen" && !e.players.contains(player) && fell.contains(unit_named(e)) { v.events.push(e.clone()) }
+    }
+    let standing: Vec<bgc.rules.At> = []
+    for unit in v.units {
+        standing.push(unit.at)
+        if unit.player == player { continue }
+        v.board.put(unit.at, unit.symbol)
+        v.board.explain(unit.symbol, .Some(unit.player), unit.kind)
+    }
+    for flag in flags_in(record) {
+        if flag.at is .Some(at) && !standing.contains(at) {
+            v.board.put(at, FLAG)
+            v.board.explain(FLAG, .Some(flag.player), "flag")
+        }
+    }
+    v.board.by_player()
+    // an enemy that is shown is not also shown as remembered
+    let marks: buf<std.json.Value> = std.buf.new()
+    for mark in items(part(v.map, "enemies")) {
+        if mark_at(mark) is .Some(at) && standing.contains(at) { continue }
+        marks.push(mark.clone())
+    }
+    let keys: buf<str> = std.buf.new()
+    let values: buf<std.json.Value> = std.buf.new()
+    if v.map.get_view("visited") is .Some(seen) {
+        keys.push("visited")
+        values.push(seen.to_owned())
+    }
+    keys.push("enemies")
+    values.push(.List { items: marks })
+    v.map = .Object { keys, values }
+    v
+}
+
+priv fn unit_named(e: bgc.rules.Entry) -> str {
+    let detail = std.json.Value.parse(e.detail) catch { _ => return "" }
+    words(detail, "unit") ?? ""
+}
+
+/// The orders a turn did not carry out, as its events tell of them.
+priv fn rejections_in(events: [bgc.rules.Entry], units: [Seen], wanted: Option<i64>) -> Vec<Rejection> {
+    let all: Vec<Rejection> = []
+    for e in events {
+        if e.kind != "refused" && e.kind != "undecided" { continue }
+        let detail = std.json.Value.parse(e.detail) catch { _ => continue }
+        let whose: Vec<(i64, str)> = []
+        let reason = words(detail, "reason") ?? ""
+        if e.kind == "refused" {
+            for player in e.players { whose.push((player, words(detail, "unit") ?? "")) }
+        } else {
+            reason = "the contest at (${number(detail, "x") ?? 0}, ${number(detail, "y") ?? 0}) was undecided"
+            for each in (words(detail, "survivors") ?? "").split(",") {
+                let colon = std.text.find(each, ":") ?? continue
+                let owner = std.text.parse_i64(each[0..colon]) catch { _ => continue }
+                whose.push((owner, each[colon + 1..each.len()].clone()))
+            }
+        }
+        for (owner, name) in whose {
+            if (wanted ?? owner) != owner { continue }
+            for unit in units {
+                if unit.player == owner && unit.name == name {
+                    all.push(Rejection { player: owner, unit: name.clone(), kind: unit.kind.clone(), at: unit.at, reason: reason.clone() })
+                    break
+                }
+            }
+        }
+    }
+    all
+}
+
+pub fn Seen.write(u: Seen, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_num("player", u.player)
+    j.key_str("name", u.name)
+    j.key_str("type", u.kind)
+    j.key_str("symbol", u.symbol)
+    j.key_str("sprite", u.sprite)
+    j.key("number")
+    if u.number is .Some(n) { j.num(n) } else { j.null() }
+    j.key_num("attack", u.attack)
+    j.key_num("health", u.health)
+    j.key_num("energy", u.energy)
+    j.key_num("x", u.at.x)
+    j.key_num("y", u.at.y)
+    j.key_bool("flag", u.flag)
+    j.key_num("type_attack", u.of_type[0])
+    j.key_num("type_health", u.of_type[1])
+    j.key_num("type_energy", u.of_type[2])
+    j.close("}")
+}
+
+/// An event with the turn it was on.
+pub fn write_event(e: bgc.rules.Entry, turn: i64, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_num("turn", turn)
+    j.key_str("kind", e.kind)
+    j.key("detail")
+    j.raw(e.detail)
+    j.key_str("text", e.text)
+    j.key_bool("fighting", bgc.rules.is_fighting(e.kind))
+    j.close("}")
+}
+
+/// Writes a turn's members into an object that is open, for more to be added to it.
+pub fn View.write(v: View, mut j: bgc.rules.Json) {
+    j.key_num("turn", v.turn)
+    j.key("board")
+    v.board.write(mut j)
+    j.key("known")
+    if v.known is .Some(player) { j.num(player) } else { j.null() }
+    j.key("map")
+    j.raw(v.map.encode())
+    j.key("units")
+    j.open("[")
+    for unit in v.units { unit.write(mut j) }
+    j.close("]")
+    j.key("events")
+    j.open("[")
+    for e in v.events { write_event(e, v.turn, mut j) }
+    j.close("]")
+    j.key("rejected")
+    j.open("[")
+    for each in v.rejected {
+        j.open("{")
+        j.key_num("player", each.player)
+        each.write(mut j)
+        j.close("}")
+    }
+    j.close("]")
+    j.key("traces")
+    j.open("[")
+    for trace in v.traces { j.raw(trace.encode()) }
+    j.close("]")
+    j.key("outcome")
+    j.raw(v.outcome.encode())
+    j.key("eliminated")
+    j.raw(if v.eliminated.is_null() { "[]" } else { v.eliminated.encode() })
+}
+
+/// Writes a rejection's members but whose it is.
+pub fn Rejection.write(r: Rejection, mut j: bgc.rules.Json) {
+    j.key_str("unit", r.unit)
+    j.key_str("type", r.kind)
+    j.key_num("x", r.at.x)
+    j.key_num("y", r.at.y)
+    j.key_str("reason", r.reason)
+}
+
+// ------------------------------------------------------------ the enemy
+
+/// Writes the enemies a player's units met in a fight, each with every turn it was seen on.
+pub fn write_enemies(records: [std.json.Value], player: i64, mut j: bgc.rules.Json) {
+    // what is known of each, and the turns it was seen on, already written
+    let met: Vec<(Seen, bgc.rules.Json)> = []
+    for record in records {
+        let fell: Vec<(i64, str)> = []
+        let feed = entries_in(record)
+        for i in for_seat(feed, player) {
+            if feed[i].kind != "destroyed" || feed[i].players.contains(player) { continue }
+            for owner in feed[i].players { fell.push((owner, unit_named(feed[i]))) }
+        }
+        let told = contacts(record, player)
+        for unit in units_in(record) {
+            let who = (unit.player, unit.name.clone())
+            let gone = fell.contains(who)
+            if !gone && !told.contains(who) { continue }
+            let at: u64 = 0
+            while at < met.len() && (met[at].0.player != unit.player || met[at].0.name != unit.name) { at += 1 }
+            if at == met.len() { met.push((unit.clone(), bgc.rules.Json.new())) }
+            met[at].1.open("{")
+            met[at].1.key_num("turn", number(record, "turn") ?? 0)
+            met[at].1.key_num("x", unit.at.x)
+            met[at].1.key_num("y", unit.at.y)
+            met[at].1.key_num("health", std.num.max(0, unit.health))
+            met[at].1.key_num("energy", unit.energy)
+            met[at].1.key_bool("flag", unit.flag)
+            met[at].1.key_bool("fell", gone)
+            met[at].1.close("}")
+        }
+    }
+    j.open("[")
+    for (unit, seen) in move met {
+        j.open("{")
+        j.key_num("player", unit.player)
+        j.key_str("name", unit.name)
+        j.key_str("type", unit.kind)
+        j.key_str("sprite", unit.sprite)
+        j.key_num("attack", unit.of_type[0])
+        j.key_num("health", unit.of_type[1])
+        j.key_num("energy", unit.of_type[2])
+        j.key("seen")
+        j.raw("[${(move seen).text()}]")
+        j.close("}")
+    }
+    j.close("]")
+}

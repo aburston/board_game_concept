@@ -54,6 +54,8 @@ pub struct Program {
     pub start: u64
     /// What a straight run through the top level costs.
     pub ticks: i64
+    /// Each definition's name, among the words, and what a run through it costs.
+    pub defined: Vec<(u32, i64)>
 }
 
 @derive(Copy)
@@ -76,6 +78,7 @@ pub fn Program.read(text: str, lines: [u64]) -> Program fails { bgc.Refusal } {
     let open: Vec<Opened> = []
     let meanings: Map<u32, Meaning> = Map.new()
     let totals: Map<u64, i64> = Map.new()
+    let defined: Vec<(u32, i64)> = []
     let taken: i64 = 0
     // the name being defined, and where its code begins
     let defining: Option<(u32, u64)> = .None
@@ -96,7 +99,9 @@ pub fn Program.read(text: str, lines: [u64]) -> Program fails { bgc.Refusal } {
                 let .Some((name, at)) = defining else { fail bad(line, word) }
                 if !open.is_empty() { fail bad(line, word) }
                 out.push(Code { step: .Do { act: .Exit }, cost: 1, line, word: id })
-                totals.insert(at, priced(out[at..], totals))
+                let total = priced(out[at..], totals)
+                totals.insert(at, total)
+                defined.push((name, total))
                 meanings.insert(name, .Word { at })
                 code = move out
                 defining = .None
@@ -189,7 +194,7 @@ pub fn Program.read(text: str, lines: [u64]) -> Program fails { bgc.Refusal } {
         }
         code.push(Code { step, cost: each.cost, line: each.line, word: each.word })
     }
-    Program { code, words: r.names, start, ticks }
+    Program { code, words: r.names, start, ticks, defined }
 }
 
 priv fn bad(line: u64, word: str) -> bgc.Refusal {
