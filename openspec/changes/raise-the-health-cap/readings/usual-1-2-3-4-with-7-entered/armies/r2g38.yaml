@@ -1,0 +1,24 @@
+# r2g38: the champion of generation 38 of run 2, from seed 2
+# 6 Hunter 10/18/17/4; the flag on hunter2
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 18
+  energy: 17
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter2, 4, 1]
+- [Hunter, hunter3, 6, 3]
+- [Hunter, hunter4, 3, 2]
+- [Hunter, hunter5, 3, 1]
+- [Hunter, hunter6, 6, 2]
+- [Hunter, hunter7, 4, 2]
+flag: hunter2

@@ -1,0 +1,24 @@
+# r1g11: the champion of generation 11 of run 1, from seed 1
+# 6 Hunter 10/14/21/4; the flag on hunter3
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 14
+  energy: 21
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter1, 7, 3]
+- [Hunter, hunter2, 1, 0]
+- [Hunter, hunter3, 2, 0]
+- [Hunter, hunter5, 0, 0]
+- [Hunter, hunter6, 3, 3]
+- [Hunter, hunter4, 3, 2]
+flag: hunter3

@@ -1,0 +1,53 @@
+# r4g32: the champion of generation 32 of run 4, from seed 8
+# 12 Hunter 3/7/7/2, 2 Wall 0/15/2/0, 1 Post 4/17/19/4; the flag on wall1
+types:
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 7
+  energy: 7
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 3}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 15
+  energy: 2
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 17
+  energy: 19
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: everyone, value: flag}
+  - when: {id: carry_flag}
+    do: {id: force_to_enemy}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 0, 2]
+- [Wall, wall1, 0, 0]
+- [Hunter, hunter5, 6, 2]
+- [Hunter, hunter7, 1, 1]
+- [Hunter, hunter8, 6, 1]
+- [Hunter, hunter9, 6, 3]
+- [Hunter, hunter10, 5, 2]
+- [Hunter, hunter11, 0, 3]
+- [Hunter, hunter12, 7, 3]
+- [Hunter, hunter14, 2, 1]
+- [Hunter, hunter3, 6, 0]
+- [Hunter, hunter15, 2, 0]
+- [Wall, wall2, 5, 3]
+- [Hunter, hunter6, 1, 2]
+- [Post, post1, 0, 1]
+flag: wall1

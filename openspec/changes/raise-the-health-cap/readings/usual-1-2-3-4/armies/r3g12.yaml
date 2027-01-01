@@ -1,0 +1,60 @@
+# r3g12: the champion of generation 12 of run 3, from seed 3
+# 3 Lance 7/14/17/7, 1 Wall 0/10/0/0, 4 Hunter 7/9/14/2, 1 Post 3/19/18/3; the flag on wall1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 7
+  health: 14
+  energy: 17
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 10
+  energy: 0
+  compute: 0
+  rules: []
+- name: Hunter
+  symbol: h
+  attack: 7
+  health: 9
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 19
+  energy: 18
+  compute: 3
+  rules:
+  - when: {id: turn, value: 91}
+    do: {id: force_from_enemy}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 2, 1]
+- [Wall, wall1, 5, 1]
+- [Hunter, hunter1, 6, 0]
+- [Post, post1, 5, 2]
+- [Lance, lance2, 2, 0]
+- [Hunter, hunter2, 7, 1]
+- [Lance, lance3, 1, 1]
+- [Hunter, hunter3, 1, 2]
+- [Hunter, hunter4, 4, 3]
+flag: wall1

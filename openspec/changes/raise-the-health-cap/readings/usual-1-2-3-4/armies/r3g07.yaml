@@ -1,0 +1,58 @@
+# r3g07: the champion of generation 7 of run 3, from seed 3
+# 4 Hunter 4/16/13/2, 1 Warden 9/18/23/3, 3 Turret 7/12/12/0, 1 Vanguard 4/4/16/3; the flag on turret1
+types:
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 16
+  energy: 13
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Warden
+  symbol: w
+  attack: 9
+  health: 18
+  energy: 23
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Turret
+  symbol: T
+  attack: 7
+  health: 12
+  energy: 12
+  compute: 0
+  rules: []
+- name: Vanguard
+  symbol: v
+  attack: 4
+  health: 4
+  energy: 16
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter1, 7, 3]
+- [Warden, warden1, 6, 0]
+- [Turret, turret1, 1, 2]
+- [Vanguard, vanguard1, 3, 1]
+- [Turret, turret2, 2, 1]
+- [Turret, turret3, 4, 0]
+- [Hunter, hunter2, 2, 3]
+- [Hunter, hunter3, 4, 3]
+- [Hunter, hunter4, 3, 3]
+flag: turret1

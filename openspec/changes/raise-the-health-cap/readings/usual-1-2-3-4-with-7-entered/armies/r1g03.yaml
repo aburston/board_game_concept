@@ -1,0 +1,36 @@
+# r1g03: the champion of generation 3 of run 1, from seed 1
+# 2 Warden 4/9/7/3, 7 Hunter 3/18/15/2; the flag on warden1
+types:
+- name: Warden
+  symbol: w
+  attack: 4
+  health: 9
+  energy: 7
+  compute: 3
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Hunter
+  symbol: h
+  attack: 3
+  health: 18
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 2}
+units:
+- [Warden, warden1, 5, 0]
+- [Hunter, hunter1, 1, 1]
+- [Hunter, hunter2, 0, 3]
+- [Hunter, hunter3, 6, 1]
+- [Hunter, hunter4, 0, 2]
+- [Hunter, hunter5, 1, 2]
+- [Hunter, hunter6, 7, 2]
+- [Warden, warden2, 3, 0]
+- [Hunter, hunter7, 7, 0]
+flag: warden1

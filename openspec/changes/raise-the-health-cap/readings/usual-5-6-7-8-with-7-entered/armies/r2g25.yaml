@@ -1,0 +1,81 @@
+# r2g25: the champion of generation 25 of run 2, from seed 6
+# 4 Lance 10/3/15/8, 3 Wall 0/12/0/0, 1 Post 2/11/15/2, 2 Hunter 4/10/7/3, 1 LanceB 10/18/16/7, 1 WallB 0/11/0/0; the flag on wall1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 3
+  energy: 15
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: enemy_within, value: 1}
+    do: {id: force_right}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 12
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 2
+  health: 11
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: turn, value: 55}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 10
+  energy: 7
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+- name: LanceB
+  symbol: '2'
+  attack: 10
+  health: 18
+  energy: 16
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: hold}
+- name: WallB
+  symbol: '3'
+  attack: 0
+  health: 11
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Lance, lance1, 0, 2]
+- [Wall, wall1, 2, 0]
+- [Post, post1, 2, 1]
+- [Lance, lance2, 6, 0]
+- [Lance, lance3, 0, 0]
+- [Lance, lance4, 5, 2]
+- [Wall, wall5, 5, 3]
+- [Wall, wall3, 3, 2]
+- [Hunter, hunter1, 4, 0]
+- [LanceB, lanceb1, 2, 2]
+- [WallB, wallb1, 4, 1]
+- [Hunter, hunter2, 0, 3]
+flag: wall1

@@ -1,0 +1,58 @@
+# r2g44: the champion of generation 44 of run 2, from seed 6
+# 9 Wall 0/12/0/0, 2 Post 4/11/15/2, 5 Hunter 4/10/9/5; the flag on wall1
+types:
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 12
+  energy: 0
+  compute: 0
+  rules: []
+- name: Post
+  symbol: P
+  attack: 4
+  health: 11
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: turn, value: 55}
+    do: {id: sleep_long}
+  - when: {id: always}
+    do: {id: hold}
+- name: Hunter
+  symbol: h
+  attack: 4
+  health: 10
+  energy: 9
+  compute: 5
+  rules:
+  - when: {id: heard, value: rally}
+    do:
+      id: order
+      squad: Post
+      value: goto
+      place: [4, 2]
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 3}
+  - when: {id: nothing_unknown}
+    do: {id: order, squad: Wall, value: back}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+units:
+- [Wall, wall1, 2, 0]
+- [Post, post1, 2, 1]
+- [Wall, wall2, 7, 1]
+- [Wall, wall3, 3, 2]
+- [Hunter, hunter1, 4, 0]
+- [Wall, wall4, 4, 2]
+- [Post, post2, 1, 3]
+- [Hunter, hunter3, 3, 1]
+- [Wall, wall5, 7, 0]
+- [Hunter, hunter2, 2, 2]
+- [Hunter, hunter4, 1, 2]
+- [Hunter, hunter5, 0, 0]
+- [Wall, wall6, 5, 3]
+- [Wall, wall7, 3, 3]
+- [Wall, wall8, 7, 2]
+- [Wall, wall9, 7, 3]
+flag: wall1

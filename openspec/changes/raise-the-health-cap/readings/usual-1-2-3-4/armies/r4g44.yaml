@@ -1,0 +1,76 @@
+# r4g44: the champion of generation 44 of run 4, from seed 4
+# 3 Lance 5/11/8/8, 2 Warden 10/16/25/1, 1 Hunter 8/13/15/4, 1 Post 2/1/14/4, 1 Vanguard 8/19/25/2; the flag on warden1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 11
+  energy: 8
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 10
+  health: 16
+  energy: 25
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+- name: Hunter
+  symbol: h
+  attack: 8
+  health: 13
+  energy: 15
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: carry_flag}
+    do: {id: force_right}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 2
+  health: 1
+  energy: 14
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Vanguard
+  symbol: v
+  attack: 8
+  health: 19
+  energy: 25
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Lance, lance1, 3, 3]
+- [Warden, warden1, 2, 0]
+- [Hunter, hunter1, 2, 3]
+- [Lance, lance3, 7, 2]
+- [Warden, warden2, 1, 1]
+- [Lance, lance4, 4, 2]
+- [Post, post1, 3, 1]
+- [Vanguard, vanguard1, 2, 1]
+flag: warden1

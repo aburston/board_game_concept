@@ -1,0 +1,39 @@
+# r1g14: the champion of generation 14 of run 1, from seed 1
+# 7 Lance 5/15/14/7, 1 Post 4/11/9/4; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 5
+  health: 15
+  energy: 14
+  compute: 7
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 11
+  energy: 9
+  compute: 4
+  rules:
+  - when: {id: number_of_type, value: 4}
+    do: {id: force_explore}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Lance, lance1, 7, 0]
+- [Post, post1, 5, 0]
+- [Lance, lance2, 4, 2]
+- [Lance, lance3, 1, 1]
+- [Lance, lance4, 5, 1]
+- [Lance, lance5, 4, 3]
+- [Lance, lance6, 6, 3]
+- [Lance, lance7, 2, 3]
+flag: post1

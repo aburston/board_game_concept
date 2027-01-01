@@ -6,9 +6,9 @@ Attack reaches 10 and health stops at 10, so every unit there is falls to one bl
 or to two of 5. A unit can be made to strike harder than anything can stand, and none can
 be made to stand. The only answer to a heavy blow is a heavier one, struck first.
 
-The cap binds where play is strongest. When breeding was made to fight plain armies (see
-`give-the-meter-a-bench`), 21 of the 24 armies of its last band came to field soldiers of
-attack 10 and health 10: the most there is of both.
+The cap binds where play is strongest. In the two readings the meter keeps, 16 and 13 of
+the 24 armies of the last band field a unit that strikes with 10 health, the most there
+is, and 39 and 13 in 100 of their units that strike stand there.
 
 And one point past it changes who wins. Two armies of nine soldiers were written that
 differ by one point: attack 6 and energy 14 in both, health 10 in one and 11 in the
@@ -20,10 +20,12 @@ A bigger pool of health, with attack left where it is, gives the game a second a
 and adds no statistic to it. This takes the place of armour, which was proposed as a
 fifth statistic for the same end and is withdrawn.
 
-It has a cost that the first trials hinted at and a trial bred against the bench
-measured: an army that stands still becomes hard to beat, and a third of fights end with
-no winner. As proposed it fails its own judging on the one reading taken that way. See
-How it is judged.
+It was read as its judging asks, on two sets of seeds, and it is not adopted. Three of
+the four things asked of it held. The fourth did not: with the cap, the seat an army sits
+in changed 66 and 191 pairings of 6,105, where today's rules changed 25 and 12 and no
+more than 61 were allowed. The readings also found that the plainest army of the new
+rule, nine soldiers of 11 health that walk to the flag, stands 2nd and 10th of 118, above
+nearly every army bred under it. See How it is judged.
 
 ## What Changes
 
@@ -65,22 +67,120 @@ reading whose champions are short of plain play says nothing of the cap either w
 | Fewer tiers on one set of seeds and not on the other | A third set is read under both rules, and it is kept if it has no fewer on two of the three |
 | Fewer tiers on both, or the seat or the fights with no winner fail | It is not adopted, and this proposal is closed with the readings kept |
 
-Read without a bench, in the first trials below, the seat, the fights with a winner and
-the use made of the room all held, and tiers were fewer on one set of seeds.
+**Read as the table asks, it is not adopted.** The four readings are kept under
+`readings/`. Against the table, on seeds 1 to 4 and then on seeds 5 to 8:
 
-**Read once with a bench, on the first set of seeds, it fails.** That trial was bred with
-every run begun from the whole bench, which was one of four ways of breeding then being
-judged and is not the one kept. Of its fights 66 in 100 had a winner, where today's rules
-bred the same way had 96, and it found two tiers where they found four. The cap has not
-been read under the breeding kept. If the readings this table asks for say the same, the
-cap is not adopted. Nothing of this change is built before they are taken.
+| Asked of the readings with the cap | Today's rules | With the cap | |
+|---|---|---|---|
+| No fewer tiers | 1 and 1 | 2 and 1 | Holds |
+| The seat changes fewer than one pairing in a hundred: no more than 61 of 6,105 | 25 and 12 | 66 and 191 | Fails on both |
+| At least four fights in five have a winner: 9,768 of 12,210 | 10,526 and 10,319 | 10,273 and 10,136 | Holds |
+| Of the last band's units that strike, a tenth or more are above ten health | None | 155 of 181, and 61 of 187 | Holds |
+| Fewer than a third of them stand at twenty | None | 20 of 181, and none of 187 | Holds |
 
-### What was tried
+Neither reading is short of plain play as the meter counts it. The last band won 88 and
+lost 18 of its 120 pairings with the bench on seeds 1 to 4, and won 99 and lost 10 on
+seeds 5 to 8, and it won more than it lost against the armies held back on both. So the
+readings count, the seat fails on both sets of seeds, and by the last row of the table
+the cap is not adopted. Nothing of this change is built.
 
-Two copies of the game were made with one rule changed in each: health up to 20 in one,
-attack no higher than 5 in the other. These are trials, taken from a game that was not
-committed, and their folders are not kept. The armies written by hand for them are,
-under `armies/`.
+The trials taken before the meter had its bench are under What was tried before. One of
+them had a third of its fights without a winner, and the readings do not. That trial was
+bred with every run begun from the whole bench, which is not the breeding kept.
+
+### What the readings found
+
+The game was copied at commit `44960a9` and three lines of it changed: the most health a
+type may have, the largest number the card `my health is below` takes, and the range
+breeding draws health from. `readings/health-to-20.patch` is that change, and
+`readings/README.md` says how a reading is taken again. Each set of seeds was read at the
+usual size by the meter as it is, with its bench and its breeding, and read again with
+the seven armies under `armies/` entered.
+
+Each reading is set beside the reading of today's rules from the same seeds.
+
+| | Today, seeds 1-4 | Today, seeds 5-8 | Health to 20, seeds 1-4 | Health to 20, seeds 5-8 |
+|---|---|---|---|---|
+| Tiers, of 5 | 1 | 1 | 2 | 1 |
+| Fair: pairings the seat changed, of 6,105 | 25 | 12 | 66 | 191 |
+| Of those, each army won one of the two fights | 7 | 7 | 7 | 81 |
+| Decided: fights with a winner, of 12,210 | 10,526 | 10,319 | 10,273 | 10,136 |
+| Fights that stopped after fifty turns in which nothing happened | 1,294 | 1,399 | 1,544 | 1,622 |
+| Champions that never take a flag left undefended, of 100 | 6 | 0 | 2 | 0 |
+| Counters, in 100: among all champions, and in the last band | 15.3, 15.4 | 10.9, 13.9 | 8.9, 13.0 | 14.2, 13.9 |
+| Bench: the last band against the bench, of 120 pairings | won 67, lost 36 | won 86, lost 16 | won 88, lost 18 | won 99, lost 10 |
+| The last band against the armies held back, of 144 | won 72, lost 53 | won 114, lost 26 | won 103, lost 27 | won 95, lost 40 |
+| Turns of a fight that was won: the middle one, and 19 in 20 over by | 13, 61 | 10, 22 | 20, 37 | 16, 43 |
+| Units an army of the last band fields, on average | 13.1 | 16.8 | 7.6 | 11.2 |
+| Of the last band's units that strike, in 100: above ten health | 0 | 0 | 86 | 33 |
+| The same: at the most health there is | 39 | 13 | 11 | 0 |
+| Health of the last band's flag carriers, on average | 8.0 | 6.8 | 16.2 | 14.2 |
+
+Each army entered fought the 117 others from both seats. It is given as pairings won and
+lost with its place of 118, and then as what the 24 champions of the last band won and
+lost of their pairings with it.
+
+| Army | What it fields | Seeds 1-4 | The last band | Seeds 5-8 | The last band |
+|---|---|---|---|---|---|
+| `sturdy` | 9 soldiers 6/11/14/2 that walk to the flag, the flag on a wall of 20 | 95-13, 2nd | 7-16 | 77-29, 10th | 10-13 |
+| `nine-of-eleven` | The same nine, the flag on one of two walls of 10 | 91-17, 9th | 7-16 | 58-49, 59th | 17-7 |
+| `nine-of-ten` | The same, with 10 health | 58-41, 46th | 8-10 | 44-65, 87th | 16-8 |
+| `fort` | 6 hunters 9/11/20/2, the flag walled into a corner by walls of 20 | 70-32, 33rd | 11-10 | 93-18, 4th | 1-23 |
+| `glass` | 10 soldiers 10/4/13/2, the flag on a wall of 20 | 47-51, 60th | 14-10 | 58-43, 47th | 12-5 |
+| `lances-and-post` | 9 Lance 5/8/14/7 that obey a Post 1/5/5/1, which carries the flag | 29-81, 100th | 22-1 | 18-88, 111th | 21-3 |
+| `tanks` | 9 units 4/20/8/0 that stand on the front row and strike back | 9-62, 101st | 16-0 | 14-31, 82nd | 11-0 |
+
+- **The seat is what fails.** Of the 66 pairings it changed on seeds 1 to 4, 59 were won
+  from one seat and had no winner from the other. Of the 191 on seeds 5 to 8, 110 were,
+  and in 81 each army won one fight, 64 of them with both fights won from the second
+  seat. Neither seat is the better over a whole reading: the first won 5,156 fights and
+  the second 5,117 on seeds 1 to 4, and 5,014 and 5,122 on seeds 5 to 8. The pairings
+  gather in families, since the champions of a run are close copies of each other: 16 of
+  the 66 are two champions of one run against eight of another. And it is not only the
+  early champions. Between two of the last band the seat changed 1 and 5 pairings of
+  276, where today's rules changed 3 and none.
+- **The fights did not stall.** 84 and 83 fights in 100 had a winner, against 86 and 85.
+  Two champions of the 200 never take a flag left undefended, where today's readings
+  have six.
+- **Breeding uses the room, and does not pile onto the cap.** Of the last band's units
+  that strike, 155 of 181 and 61 of 187 are above ten health, and 20 and none stand at
+  twenty. Its flag carriers average 16.2 and 14.2 health, against 8.0 and 6.8.
+- **What it breeds beats what today's rules breed.** The last band bred with the cap was
+  fought against the last band bred without it from the same seeds, with the cap in
+  force. It won 404 pairings of 576 and lost 107 on seeds 1 to 4, and won 305 and lost
+  204 on seeds 5 to 8.
+- **Armies are smaller and fights longer.** An army of the last band fields 7.6 and 11.2
+  units, against 13.1 and 16.8. The middle fight that was won lasts 20 and 16 turns,
+  against 13 and 10.
+- **The Lances fall further.** The nine Lances and their Post stand 100th and 111th of
+  118, and the last band lost 1 and 3 of its 24 pairings with them. Under today's rules
+  the same army, on the bench, stands 53rd and 86th of 111.
+- **The plainest army of the new rule stands above nearly everything bred under it.**
+  `sturdy` is 2nd and 10th of 118, and the last band lost 16 and 13 of its 24 pairings
+  with it. `fort` is 4th on seeds 5 to 8, where the last band lost 23 of 24. Against the
+  seven in sum the last band won 85 and lost 63 of 168, and won 88 and lost 59, so it is
+  not short of them as the meter counts. But the bench that every new army fights has
+  no unit above ten health, so no run was held to the plain armies of the cap. Under
+  today's rules the best army in no band stands 16th and 24th of 111.
+- **One point still decides.** The nine soldiers stand 9th and 59th with 11 health, and
+  46th and 87th with 10.
+- **A line that stands still does not win.** `tanks` won 9 and 14 of its 117 pairings
+  and lost 62 and 31, and the rest had no winner. The last band won 16 and 11 of its 24
+  pairings with it and lost none.
+- **Nothing written or bred beats everything.** `sturdy` lost to 13 and 29 armies, and
+  `tanks` is among them both times.
+- **It is not shown to be a deeper game.** The readings found two tiers and one, where
+  today's found one and one. On seeds 5 to 8 the one tier is the second band over the
+  first, and no later band beat the second twice as often as it lost: the last won 79
+  pairings and lost 44. Among all champions 8.9 and 14.2 threes in 100 beat each other in
+  a circle, against 15.3 and 10.9.
+
+### What was tried before
+
+Before the meter had its bench, two copies of the game were made with one rule changed in
+each: health up to 20 in one, attack no higher than 5 in the other. These are trials,
+taken from a game that was not committed, and their folders are not kept. The armies
+written by hand for them are, under `armies/`.
 
 #### Bred without a bench
 
@@ -145,10 +245,12 @@ It is given as pairings won and lost, with how many champions had a better recor
   But Freeplay 14, the one level it never won with Lances, fell 17, 19 and 19 times in
   20, and Freeplay 9, which it won 12 times, held it to 3, 6 and 2.
 
-#### Bred against the bench
+#### Bred against the bench, every run begun from the whole of it
 
-The copy with health up to 20 was then bred as `give-the-meter-a-bench` proposes, on
-seeds 1 to 4, and is set beside today's rules bred the same way.
+The copy with health up to 20 was then bred with every new army fighting the bench and
+every run begun from the whole bench, on seeds 1 to 4, and is set beside today's rules
+bred the same way. That was the breeding then proposed for the meter, and it is not the
+one kept.
 
 | | Today | Health to 20 |
 |---|---|---|
@@ -194,7 +296,7 @@ seeds 1 to 4, and is set beside today's rules bred the same way.
   three of 5. It is the one number that was read.
 - **A point a point.** Dearer health above ten was not needed in the trials. Weight
   already rises with it, and breeding left one unit that strikes in seven, or fewer, at
-  the cap.
+  the cap. In the readings it left one in nine, and none.
 - **Attack is left alone.** The asymmetry comes from the pool growing. Every type there
   is stays legal, where a cap on attack would refuse every type of attack 6 to 10 in
   every save.
@@ -212,7 +314,8 @@ seeds 1 to 4, and is set beside today's rules bred the same way.
 | Attack no higher than 5 | Read, above. It makes the seat matter and refuses stored types |
 | A cap of 15, or of 30 | Not read. The nine that stalled the trial with a bench have 12 health and did as well with 11, so a lower cap above ten is not expected to mend it |
 | More than ten health only for what does not move | The unit that answers the Lances walks, and what stalled the trial with a bench is a line that does not move |
-| The cap together with a rule that ends a quiet fight against whoever held back | Not read. It is a second rule, with its own judging, and may be what a longer pool of health needs |
+| The cap together with a rule that ends a quiet fight against whoever held back | Not read. It is a second rule, with its own judging. The readings did not stall, so it would not mend what failed |
+| The cap read again with `sturdy` and `fort` on the bench | Not read. The bench is what holds breeding to plain play, and under the cap it held it to none of the cap's own. It would be a bench that today's rules cannot have, so the two rules would no longer be read alike |
 | Health above ten at two points a point | Not read. It is what is tried next if every unit goes to the cap |
 
 ### Not included

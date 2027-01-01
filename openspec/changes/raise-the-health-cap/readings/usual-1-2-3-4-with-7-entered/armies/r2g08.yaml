@@ -1,0 +1,39 @@
+# r2g08: the champion of generation 8 of run 2, from seed 2
+# 5 Hunter 5/13/16/4, 3 Post 4/17/9/3; the flag on post2
+types:
+- name: Hunter
+  symbol: h
+  attack: 5
+  health: 13
+  energy: 16
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 4
+  health: 17
+  energy: 9
+  compute: 3
+  rules:
+  - when: {id: heard, value: advance}
+    do: {id: back}
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Hunter, hunter1, 2, 3]
+- [Post, post1, 3, 3]
+- [Hunter, hunter2, 6, 3]
+- [Hunter, hunter3, 2, 1]
+- [Hunter, hunter4, 6, 0]
+- [Hunter, hunter5, 6, 2]
+- [Post, post2, 2, 0]
+- [Post, post3, 5, 3]
+flag: post2

@@ -1,0 +1,27 @@
+# r4g57: the champion of generation 57 of run 4, from seed 4
+# 7 Vanguard 6/20/13/4; the flag on vanguard7
+types:
+- name: Vanguard
+  symbol: v
+  attack: 6
+  health: 20
+  energy: 13
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 2}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Vanguard, vanguard1, 2, 0]
+- [Vanguard, vanguard7, 1, 0]
+- [Vanguard, vanguard2, 5, 2]
+- [Vanguard, vanguard3, 1, 1]
+- [Vanguard, vanguard5, 3, 2]
+- [Vanguard, vanguard4, 4, 2]
+- [Vanguard, vanguard8, 0, 1]
+flag: vanguard7

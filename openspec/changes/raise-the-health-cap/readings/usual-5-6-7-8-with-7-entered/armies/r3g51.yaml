@@ -1,0 +1,86 @@
+# r3g51: the champion of generation 51 of run 3, from seed 7
+# 3 Lance 10/7/17/7, 1 Hunter 6/6/16/4, 4 Vanguard 8/6/15/2, 1 Post 3/14/9/2, 3 Wall 0/2/0/0, 1 WallB 0/7/0/0; the flag on post1
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 7
+  energy: 17
+  compute: 7
+  rules:
+  - when: {id: number_of_type, value: 12}
+    do: {id: order, squad: Vanguard, value: back}
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+- name: Hunter
+  symbol: h
+  attack: 6
+  health: 6
+  energy: 16
+  compute: 4
+  rules:
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: energy_below, value: 31}
+    do: {id: sleep, value: 1}
+  - when: {id: flag_threatened, value: 19}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Vanguard
+  symbol: v
+  attack: 8
+  health: 6
+  energy: 15
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: 31}
+    do: {id: sleep, value: 4}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Post
+  symbol: P
+  attack: 3
+  health: 14
+  energy: 9
+  compute: 2
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: always}
+    do: {id: hold}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 2
+  energy: 0
+  compute: 0
+  rules: []
+- name: WallB
+  symbol: '2'
+  attack: 0
+  health: 7
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Lance, lance1, 2, 1]
+- [Vanguard, vanguard1, 2, 2]
+- [Post, post1, 3, 0]
+- [Hunter, hunter2, 4, 3]
+- [Lance, lance3, 4, 0]
+- [Vanguard, vanguard2, 4, 2]
+- [Lance, lance4, 2, 3]
+- [Wall, wall1, 6, 2]
+- [WallB, wallb1, 3, 2]
+- [Vanguard, vanguard4, 5, 3]
+- [Wall, wall2, 1, 2]
+- [Wall, wall3, 5, 1]
+- [Vanguard, vanguard3, 0, 0]
+flag: post1

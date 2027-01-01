@@ -1,0 +1,35 @@
+# sturdy: an army that was entered
+# 9 Sturdy 6/11/14/2, 1 Wall 0/20/0/0; the flag on wall1
+types:
+- name: Sturdy
+  symbol: s
+  attack: 6
+  health: 11
+  energy: 14
+  compute: 2
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Wall
+  symbol: W
+  attack: 0
+  health: 20
+  energy: 0
+  compute: 0
+  rules: []
+units:
+- [Sturdy, sturdy1, 0, 3]
+- [Sturdy, sturdy2, 1, 3]
+- [Sturdy, sturdy3, 2, 3]
+- [Sturdy, sturdy4, 3, 3]
+- [Sturdy, sturdy5, 4, 3]
+- [Sturdy, sturdy6, 5, 3]
+- [Sturdy, sturdy7, 6, 3]
+- [Sturdy, sturdy8, 7, 3]
+- [Sturdy, sturdy9, 7, 2]
+- [Wall, wall1, 0, 0]
+flag: wall1
