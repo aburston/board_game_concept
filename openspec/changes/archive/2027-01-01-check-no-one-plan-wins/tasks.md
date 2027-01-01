@@ -1,5 +1,7 @@
 # Tasks
 
+Archived on 1 January 2027, and not built. None of these was begun, and none is ticked.
+
 ## 1. One copy of the scattering
 
 - [ ] 1.1 Move `tests/command_check.py` to `matches/command_check.py` and point the tests that read it there; verify `python matches/command_check.py 3 24` prints what it printed, and that `test_command_levels.py` passes unchanged in what it asks

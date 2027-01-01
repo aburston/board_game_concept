@@ -1,5 +1,12 @@
 # Proposal
 
+**Archived on 1 January 2027, and not built.** It came out of an exploration of how to
+make the game deeper, which was closed with no rule adopted. It got no further than this
+proposal, so nothing of it was begun and it changed nothing in the game. It was written
+for the 8 by 8 board, before the game moved to a board of 16 by 16 on which every unit
+sees the squares around it (`double-board-and-sight`). What follows is the proposal as it
+stood. To take it up again, move this folder back to `openspec/changes/add-the-gauntlet`.
+
 ## Why
 
 The campaign teaches a lesson a level, and a player answers each with a formation made

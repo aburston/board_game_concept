@@ -1,5 +1,7 @@
 # Tasks
 
+Archived on 1 January 2027, and not built. None of these was begun, and none is ticked.
+
 ## 1. What a kept fight answers
 
 - [ ] 1.1 Give `kept_turn` in `service/campaign.py` a `whole` that, in a hardcore save, answers as an ordinary save does where the fight's level is won, and as now everywhere else; verify that the same army and formation fought in an ordinary and a hardcore save read the same whole turns once the level is won

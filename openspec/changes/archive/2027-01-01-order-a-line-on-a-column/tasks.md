@@ -1,5 +1,7 @@
 # Tasks
 
+Archived on 1 January 2027, and not built. None of these was begun, and none is ticked.
+
 ## 1. The order
 
 - [ ] 1.1 Before anything else, keep the C every level's shipped solution becomes, and its price, as a test that holds them to what they are; verify it passes on the code as it stands

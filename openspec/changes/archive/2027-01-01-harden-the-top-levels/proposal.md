@@ -1,5 +1,14 @@
 # Proposal
 
+**Archived on 1 January 2027, and not built.** It came out of an exploration of how to
+make the game deeper, which was closed with no rule adopted. It got no further than this
+proposal, so nothing of it was begun and it changed nothing in the game. It was written
+for the 8 by 8 board, before the game moved to a board of 16 by 16 on which every unit
+sees the squares around it (`double-board-and-sight`). The campaign was balanced again for
+that board, so the figures below are of the levels as they were, and would have to be
+taken again. What follows is the proposal as it stood. To take it up again, move this
+folder back to `openspec/changes/harden-the-top-levels`.
+
 ## Why
 
 The top of the campaign is meant to be hard, and it can be walked through. Over twenty

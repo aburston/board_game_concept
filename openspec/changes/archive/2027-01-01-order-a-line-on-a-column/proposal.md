@@ -1,5 +1,13 @@
 # Proposal
 
+**Archived on 1 January 2027, and not built.** It came out of an exploration of how to
+make the game deeper, which was closed with no rule adopted. None of its tasks was begun,
+so it changed nothing in the game, and what it asks of the specifications was not folded
+into them. It was written for the 8 by 8 board, before the game moved to a board of 16 by
+16 on which every unit sees the squares around it (`double-board-and-sight`). The columns
+it numbers from 1 to 8 are that board's. What follows is the proposal as it stood. To take
+it up again, move this folder back to `openspec/changes/order-a-line-on-a-column`.
+
 ## Why
 
 A headquarters can order a squad to form a line on a row and has no way to order one on
