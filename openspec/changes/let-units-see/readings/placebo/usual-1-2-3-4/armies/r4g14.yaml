@@ -1,0 +1,40 @@
+# r4g14: the champion of generation 14 of run 4, from seed 4
+# 5 Hunter 10/10/22/12, 7 Watch 0/3/0/0 sees 1; the flag on watch7
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 22
+  compute: 12
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: fewer_left, squad: Hunter, value: 10}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+- name: Watch
+  symbol: I
+  attack: 0
+  health: 3
+  energy: 0
+  compute: 0
+  sight: 1
+  rules: []
+units:
+- [Hunter, hunter1, 2, 3]
+- [Hunter, hunter2, 1, 2]
+- [Hunter, hunter3, 0, 0]
+- [Hunter, hunter5, 4, 2]
+- [Hunter, hunter7, 5, 0]
+- [Watch, watch1, 5, 1]
+- [Watch, watch3, 7, 2]
+- [Watch, watch4, 2, 1]
+- [Watch, watch5, 2, 2]
+- [Watch, watch7, 2, 0]
+- [Watch, watch2, 4, 0]
+- [Watch, watch6, 6, 0]
+flag: watch7

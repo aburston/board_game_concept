@@ -181,10 +181,9 @@ margins with nobody seeing. And the armies that field a unit that sees hold
 the same share of the mix when it sees nothing: they are in the mix for what
 else they are.
 
-So the judging written down beforehand would have passed a statistic that
-does nothing. It compares two breedings, and two breedings differ by more
-than sight and no sight do. That is said again below, where it matters for
-the next rule to be judged.
+So the judging written down beforehand would pass a statistic that does
+nothing. That was then tried outright, and it did: see *A sight that does
+nothing* below.
 
 ## What seeing was worth to the armies that see
 
@@ -350,20 +349,64 @@ of the reason. The keep has three squares beside it, a wall holds one for
 is nothing for a guard to be told that standing there does not already
 answer.
 
-## How far two readings of one rule differ
+## A sight that does nothing
 
-The two readings with sight differ from each other by more than either
-differs from today's. From seeds 1 to 4 the last band beat today's two
-pairings to one; from seeds 5 to 8 it lost almost three to one. One found two
-tiers and the other one. With nobody seeing they are still that far apart,
-so it is the breeding and not the rule: which lines a run happens on in its
-first generations, and whether it can get off them.
+The blindfold says what seeing is worth to armies once they are bred. It
+does not say what seeing did to the breeding. So the breeding of sight as
+proposed was taken again from seeds 1 to 4 with both seats blindfolded from
+the first fight to the last (48 minutes). A type buys sight at the same
+prices, the breeding is given the same three kinds of fresh type, a sentry
+is never moved, and nobody ever sees anything. It is sight as a statistic
+that costs points and does nothing.
+
+| Figure | Today | Sight as proposed | Sight that does nothing |
+|---|---|---|---|
+| **Fair** | 25 of 6,105 | 6 of 6,105 | 16 of 6,105 |
+| **Decided** | 10,526 of 12,210 (86.2 in 100) | 10,692 of 12,210 (87.6 in 100) | 11,006 of 12,210 (90.1 in 100) |
+| **Tiers** | 1 of 5: band 5 | 2 of 5: bands 3 and 5 | 2 of 5: bands 4 and 6 |
+| **Climb** | 66.7 in 100 (1,723-862) | 71.0 in 100 (1,894-772) | 70.6 in 100 (1,943-809) |
+| **Counters**, the last band | 177 of 1,147 threes (15.4 in 100) | 284 of 1,258 threes (22.6 in 100) | 145 of 1,154 threes (12.6 in 100) |
+| **Best all-rounder** | `r1g38`, 88 and 6 | `r4g44`, 88 and 11 | `r2g57`, 88 and 9 |
+| **Mix** | 14 armies, the largest 10.9 in 100 | 8 armies, the largest 21.7 in 100 | 7 armies, the largest 21.5 in 100 |
+| **Bench**: the last band against the bench | 67 and 36 | 88 and 25 | 76 and 22 |
+| **Bench**: against the armies held back | 72 and 53 | 72 and 66 | 71 and 63 |
+| Champions that field a unit with sight | none to buy | 25 of 100, and 480 points | 51 of 100, and 824 points |
+| The share of the mix that is such armies | none to buy | 42.8 in 100 | 42.6 in 100 |
+| The last band against today's last band, of 576 pairings | | 340 and 170 | 422 and 114 |
+
+A sight that does nothing reads a tier deeper than today's game, as the
+sight that works does. It passes every bar of the judging that was written.
+Twice as many champions carry it as carry the sight that works, and it holds
+the same share of the mix. Its last band beat today's nearly four pairings
+to one. With sight working for both, it beat the last band bred with a
+sight that works by 297 pairings to 196. And when its round robin is fought
+again with the sight working, 311 fights of 12,210 end otherwise, 97 with
+another winner: the tiers are the same two, the climb is 70.6 in 100 still,
+and the counters at the top are the same 145 threes.
+
+So the tier gained on these seeds came with the breeding and not with the
+seeing. Run by run it can be seen how. With sight in the game the breeding
+is given three more kinds of fresh type, so every draw falls differently,
+and none of the four runs has a champion in common with today's from the
+first generation on. Between the sight that works and the sight that does
+nothing, one run is the same armies champion for champion, one is the same
+until generation 32, and two differ from the first generation. What a run
+ends with turns on what it happened on early.
+
+How far that goes can be measured under one rule. The last band of today's
+reading from seeds 5 to 8 won 418 pairings and lost 100 against the last
+band of today's reading from seeds 1 to 4: the same game, the same meter,
+other seeds. Every difference in strength between two breedings in this
+document is inside that.
 
 `matches/RESULTS-DEPTH.md` already says that a difference of this size
 between two sets of rules would mean nothing on one reading each. These
-readings say the same of two, and of the judging written for them. What did
-tell sight from no sight was fighting the same armies under both, and it
-cost a tenth of a reading.
+readings say it of the judging written for them: the bars set a breeding
+under one rule beside a breeding under another, from the same seeds, and the
+same seeds do not make two breedings a pair once anything in the breeding
+is changed. What did tell sight from no sight was fighting the same armies
+under both, and fighting one army with and without it. Each cost a tenth of
+a reading or less.
 
 ## The two plainer rules
 
@@ -424,9 +467,6 @@ by what they found:
 - The rule above, bred from seeds 1 to 4, with its champions that see fought
   again blindfolded, and the champions bred with the swap fought again
   without it.
-- The breeding of sight as proposed from seeds 1 to 4 with every unit
-  blindfolded throughout: a statistic that is bought and does nothing, to say
-  how far two breedings drift apart from a small difference.
 - A third set of seeds, 9 to 12, under today's rules and under sight as
   proposed, which the judging asks for.
 

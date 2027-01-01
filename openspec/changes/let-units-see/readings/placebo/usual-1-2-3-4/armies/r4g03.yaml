@@ -1,0 +1,36 @@
+# r4g03: the champion of generation 3 of run 4, from seed 4
+# 2 Turret 10/3/14/0, 7 Vanguard 9/8/14/4; the flag on vanguard1
+types:
+- name: Turret
+  symbol: T
+  attack: 10
+  health: 3
+  energy: 14
+  compute: 0
+  rules: []
+- name: Vanguard
+  symbol: v
+  attack: 9
+  health: 8
+  energy: 14
+  compute: 4
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: friend_ahead}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: forward}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Turret, turret1, 3, 1]
+- [Vanguard, vanguard1, 7, 0]
+- [Turret, turret2, 5, 0]
+- [Vanguard, vanguard2, 7, 2]
+- [Vanguard, vanguard3, 2, 3]
+- [Vanguard, vanguard4, 7, 1]
+- [Vanguard, vanguard5, 2, 2]
+- [Vanguard, vanguard6, 6, 0]
+- [Vanguard, vanguard7, 3, 0]
+flag: vanguard1

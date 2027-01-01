@@ -1,0 +1,25 @@
+# r4g07: the champion of generation 7 of run 4, from seed 4
+# 7 Hunter 10/10/22/3; the flag on hunter7
+types:
+- name: Hunter
+  symbol: h
+  attack: 10
+  health: 10
+  energy: 22
+  compute: 3
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: to_enemy_flag}
+  - when: {id: always}
+    do: {id: sleep, value: 1}
+units:
+- [Hunter, hunter1, 2, 3]
+- [Hunter, hunter2, 1, 2]
+- [Hunter, hunter3, 4, 0]
+- [Hunter, hunter4, 4, 3]
+- [Hunter, hunter5, 4, 2]
+- [Hunter, hunter6, 7, 0]
+- [Hunter, hunter7, 6, 1]
+flag: hunter7

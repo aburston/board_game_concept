@@ -1,0 +1,66 @@
+# r2g28: the champion of generation 28 of run 2, from seed 2
+# 4 Lance 10/4/22/8, 4 Warden 5/4/7/1, 1 Sentry 3/9/6/3 sees 1, 1 LanceB 9/5/16/9; the flag on warden2
+types:
+- name: Lance
+  symbol: '!'
+  attack: 10
+  health: 4
+  energy: 22
+  compute: 8
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+- name: Warden
+  symbol: w
+  attack: 5
+  health: 4
+  energy: 7
+  compute: 1
+  rules:
+  - when: {id: always}
+    do: {id: sleep_long}
+  - when: {id: number_of_type, value: 7}
+    do: {id: tell, value: retreat}
+- name: Sentry
+  symbol: S
+  attack: 3
+  health: 9
+  energy: 6
+  compute: 3
+  sight: 1
+  rules:
+  - when: {id: always}
+    do: {id: order, squad: Lance, value: flag}
+  - when: {id: flag_threatened, value: 2}
+    do: {id: order, squad: everyone, value: meet}
+  - when: {id: always}
+    do: {id: hold}
+- name: LanceB
+  symbol: '2'
+  attack: 9
+  health: 5
+  energy: 16
+  compute: 9
+  rules:
+  - when: {id: energy_below, value: step_and_strike}
+    do: {id: sleep, value: 1}
+  - when: {id: always}
+    do: {id: obey}
+  - when: {id: always}
+    do: {id: hold}
+units:
+- [Warden, warden1, 2, 1]
+- [Sentry, sentry1, 5, 2]
+- [Warden, warden2, 7, 0]
+- [Warden, warden3, 4, 3]
+- [Lance, lance2, 5, 3]
+- [Lance, lance3, 6, 1]
+- [Lance, lance4, 5, 0]
+- [Lance, lance5, 0, 1]
+- [LanceB, lanceb1, 7, 2]
+- [Warden, warden4, 5, 1]
+flag: warden2
