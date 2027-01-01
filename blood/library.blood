@@ -1,0 +1,17 @@
+/// What the library offers the game's Python.
+namespace bgc
+
+/// Compiles the C program `source`, in UTF-8, and writes the answer to `out` as JSON, as much as
+/// fits. Returns the whole length, so a caller whose buffer was too small can ask again.
+@export("bgc_compile")
+pub fn compile_to(source: [u8], mut out: [u8]) -> u64 {
+    let answer = compile(source)
+    let bytes = std.bytes.of_str(answer)
+    let _ = std.slice.copy_bytes(mut out, bytes.view_of())
+    bytes.len()
+}
+
+/// The answer before there is a compiler: a refusal of every program.
+priv fn compile(_source: [u8]) -> str {
+    "{\"line\": 0, \"message\": \"the compiler is not written yet\"}"
+}

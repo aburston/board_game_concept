@@ -1,0 +1,105 @@
+/// Written by tables.py from the Python. Do not edit.
+namespace bgc
+
+pub const CELL_MIN: i64 = -2147483648
+pub const CELL_MAX: i64 = 2147483647
+pub const MEMORY_CELLS: u64 = 1024
+pub const DATA_DEPTH: u64 = 32
+pub const CALL_DEPTH: u64 = 16
+pub const MAX_LINES: u64 = 4096
+pub const MAX_LINE_TOKENS: u64 = 4096
+pub const MAX_DEPTH: u64 = 64
+
+/// Names a program's own may not take in the machine.
+pub const WORDS: [str; 85] = [
+    "dup",
+    "drop",
+    "swap",
+    "over",
+    "rot",
+    "nip",
+    "tuck",
+    "2dup",
+    "2drop",
+    "2swap",
+    ">r",
+    "r>",
+    "+",
+    "-",
+    "1+",
+    "1-",
+    "negate",
+    "abs",
+    "sign",
+    "min",
+    "max",
+    "*",
+    "/",
+    "mod",
+    "and",
+    "or",
+    "xor",
+    "invert",
+    "=",
+    "<>",
+    "<",
+    ">",
+    "0=",
+    "0<",
+    "@",
+    "!",
+    "if",
+    "else",
+    "then",
+    "begin",
+    "until",
+    "again",
+    "while",
+    "repeat",
+    "exit",
+    "halt",
+    ":",
+    ";",
+    "constant",
+    "variable",
+    "create",
+    "allot",
+    "pos",
+    "health",
+    "energy",
+    "flag?",
+    "me",
+    "turn",
+    "extent",
+    "dist",
+    "my-flag",
+    "enemy-flag",
+    "contact",
+    "map",
+    "enemy-at",
+    "nearest-friend",
+    "nearest-enemy",
+    "nearest-unknown",
+    "say",
+    "recv",
+    "flush",
+    "move",
+    "hold",
+    "sleep",
+    "north",
+    "east",
+    "south",
+    "west",
+    "unknown",
+    "empty",
+    "friend",
+    "enemy",
+    "off-board",
+    "true",
+    "false",
+]
+
+/// The headers `#include` may name.
+pub const UNIT_H: str = "/* unit.h - what a unit's program can see and do.\n *\n * Every function here is one word of the machine and costs what that word\n * costs; a sensor that answers more than one number returns a struct. A\n * square that is not there, a flag that is gone and an enemy that is not\n * where you looked answer -1 in every field.\n */\n#ifndef UNIT_H\n#define UNIT_H\n\n#include <stdbool.h>\n\n/* the directions move() takes */\n#define NORTH 1\n#define EAST 2\n#define SOUTH 3\n#define WEST 4\n\n/* what map() says a square holds: nothing known, nothing, one of mine, an\n * enemy, or no square at all */\n#define UNKNOWN 0\n#define EMPTY 1\n#define FRIEND 2\n#define ENEMY 3\n#define OFF_BOARD 4\n\n/* the longest sleep() a unit may take in one order */\n#define MAX_SLEEP 100\n\nstruct point { int x; int y; };\nstruct size { int w; int h; };\nstruct sighting { int x; int y; int d; };\nstruct contact { int x; int y; int attack; int health; };\nstruct cell { int kind; int turn; };\nstruct enemy { int attack; int health; };\nstruct message { int a; int b; int c; bool ok; };\n\n/* what I am and where I stand */\nstruct point pos(void);\nint health(void);\nint energy(void);\nbool has_flag(void);\nint me(void);\nint turn(void);\nstruct size extent(void);\nint dist(int x, int y);\nstruct point my_flag(void);\nstruct point enemy_flag(void);\nstruct contact contact(void);\n\n/* what my army knows of the board */\nstruct cell map(int x, int y);\nstruct enemy enemy_at(int x, int y);\nstruct sighting nearest_friend(void);\nstruct sighting nearest_enemy(void);\nstruct sighting nearest_unknown(void);\n\n/* the radio: three words to one of my own, by name, or to \"all\" */\nvoid say(const char *to, int a, int b, int c);\nstruct message recv(void);\nvoid flush(void);\n\n/* what I do this turn. halt() and sleep() end the turn's thinking */\nvoid move(int direction);\nvoid hold(void);\n_Noreturn void sleep(int turns);\n_Noreturn void halt(void);\n\n/* arithmetic the machine does in one tick */\nint abs(int n);\nint sign(int n);\nint min(int a, int b);\nint max(int a, int b);\n\n#endif\n"
+pub const STDBOOL_H: str = "#ifndef STDBOOL_H\n#define STDBOOL_H\n#define true 1\n#define false 0\n#endif\n"
+pub const STDINT_H: str = ""

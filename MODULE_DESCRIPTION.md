@@ -495,6 +495,30 @@ vocabulary it unlocks, its opponent and a reference army that wins it.
 `matches/arena.py` plays one doctrine against another and names a shipped
 one by its file's name.
 
+## The Blood compiler, being written
+
+`blood/` holds a second compiler for the units' C, in
+[Blood](https://github.com/anomalyco/blood), which is to give the same answer
+as `domain/compiler.py` for every program. It is not finished and nothing in
+the game uses it: what there is so far is the library, which refuses every
+program, and the tests it will be held to. The plan is
+`openspec/changes/compile-programs-in-blood`.
+
+  * `library.blood` - the one function the library offers.
+  * `tables.blood` - the machine's words and limits and the headers, written
+    from the Python by `python blood/tables.py`. Run it after changing any of
+    them; a test fails until it has been.
+  * `build.py` - fetches the version of Blood that `package.blood` names,
+    checks it is the file expected, and builds the library into `build/blood/`.
+    It needs Clang, and the NDK for `--target android-arm64`.
+
+To build it and compare the two:
+
+    python blood/build.py
+    python -m pytest tests/test_blood_library.py tests/test_blood_compiler.py
+
+Without the library the tests that need it are skipped.
+
 ## Testing
 
 ```
