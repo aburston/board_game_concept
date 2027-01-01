@@ -117,7 +117,7 @@ pub fn part(v: std.json.Value, key: str) -> std.json.Value {
     found.to_owned()
 }
 
-pub fn items(move v: std.json.Value) -> Vec<std.json.Value> {
+pub fn items(v: std.json.Value) -> Vec<std.json.Value> {
     let all: Vec<std.json.Value> = []
     if v is .List { items } { for i in 0..items.len() { all.push(items[i].clone()) } }
     all

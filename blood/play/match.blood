@@ -23,6 +23,8 @@ pub enum Kind {
     Busy
     /// A save changed since the page read it.
     Changed
+    /// Something an account asked for that it cannot have.
+    Account
     /// Not signed in, not allowed, or a password that must be changed first.
     Nobody, NotAllowed, PasswordDue
 }

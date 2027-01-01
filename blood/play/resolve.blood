@@ -317,13 +317,13 @@ priv fn eventful(feed: [bgc.rules.Entry]) -> bool {
 /// Plays a game to its end, handing over each turn as it is resolved. The last is handed over with
 /// how the game ended in it. Setting up, which is turn 0, is all that is done if nobody has
 /// committed.
-pub fn Match.finish(mut m: Match, committed: bool, keep: |Match, Resolved| -> ()) {
+pub fn Match.finish(mut m: Match, committed: bool, keep: |Match, Resolved| -> () fails E) fails E {
     let seen: Map<str, i64> = Map.new()
     let last_eventful: Option<i64> = .None
     loop {
         let .Some(made) = m.resolve(committed) else { return }
         if m.outcome is .Some(_) || made.turn == 0 {
-            keep(m, made)
+            keep(m, made)?
             return
         }
         let turn = made.turn
@@ -344,10 +344,10 @@ pub fn Match.finish(mut m: Match, committed: bool, keep: |Match, Resolved| -> ()
         if stopped is .Some((reason, since)) {
             m.outcome = .Some(Outcome { decided: false, turn, reason: .Some(reason), since })
             made.record = m.record(made.feed, true)
-            keep(m, made)
+            keep(m, made)?
             return
         }
-        keep(m, made)
+        keep(m, made)?
         if !committed || m.seats.is_empty() { return }
     }
 }

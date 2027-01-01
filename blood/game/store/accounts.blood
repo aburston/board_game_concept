@@ -1,0 +1,285 @@
+/// Who may play: accounts, the sessions and tokens they are signed in with, and the seats they hold.
+namespace game.store
+
+/// An account that is made with the store, and has to be given a password before it is used.
+pub const ADMINISTRATOR: str = "admin"
+pub const OBSERVER: str = "observer"
+const SHORTEST_PASSWORD: u64 = 8
+const LONGEST_NAME: u64 = 32
+
+/// How long signing in lasts, and a token made to be kept.
+const SESSION_DAYS: i64 = 30
+const TOKEN_DAYS: i64 = 3650
+
+pub struct Account { pub id: i64, pub name: str, pub kind: str, pub must_change: bool, priv password: str }
+
+pub struct Session { pub label: Option<str>, pub created_at: str, pub expires_at: str }
+
+pub fn Account.is_administrator(a: Account) -> bool { a.kind == "admin" }
+
+pub fn Account.is_observer(a: Account) -> bool { a.kind == "observer" }
+
+priv fn refused(move message: str, kind: bgc.play.Kind) -> bgc.play.No { bgc.play.No { message, kind } }
+
+priv fn accounts_path(home: str) -> str { "$home/accounts.sqlite3" }
+
+/// Reads the accounts, which are made if this is a new home.
+priv fn among<T>(home: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No, E } {
+    found(home)?
+    reading(accounts_path(home), body)?
+}
+
+priv fn changing<T>(home: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No, E } {
+    found(home)?
+    writing(accounts_path(home), ACCOUNT_TABLES, body)?
+}
+
+/// Makes the accounts if there are none, with those of the administrator and the observer.
+priv fn found(home: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    if is_there(accounts_path(home)) { return }
+    if is_there("$home/accounts.yaml") { fail bgc.play.unreadable("the accounts are kept in YAML, which this game cannot read: $home/accounts.yaml") }
+    let (first, second) = (hash_password(ADMINISTRATOR)?, hash_password(OBSERVER)?)
+    writing(accounts_path(home), ACCOUNT_TABLES) { db =>
+        for (name, hash) in [(ADMINISTRATOR, first.clone()), (OBSERVER, second.clone())] {
+            run(mut db, "INSERT OR IGNORE INTO accounts (username, username_key, password_hash, kind, must_change, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                [text(name), text(name), text(hash), text(name), text(stamp(0))])?
+        }
+    }?
+}
+
+/// The time so many days from now, as the store has it. Two of them compare as text does.
+priv fn stamp(days: i64) -> str needs { std.sys.Clock } {
+    let now = std.sys.Clock.wall()
+    std.time.format_civil(std.time.utc(std.time.Timestamp { ns: now.ns + days * 86_400_000_000_000 }), "%Y-%m-%dT%H:%M:%S.%6f+00:00")
+}
+
+// ------------------------------------------------------------ passwords
+
+priv fn random(count: u64) -> Vec<u8> needs { std.sys.Random } fails { bgc.play.No } {
+    std.sys.Random.bytes(count) catch { _ => fail refused("there are no random numbers to be had", .Refused) }
+}
+
+/// A password as it is kept, in the form the Python game's library has: what it was made with, a
+/// salt and the key.
+priv fn hash_password(password: str) -> str needs { std.sys.Random } fails { bgc.play.No } {
+    let salt = ""
+    for b in random(16)? { salt.push(SALT[(b % 62).to_u64()..(b % 62).to_u64() + 1]) }
+    "scrypt:32768:8:1$$$salt$$${key_of(password, salt, 15, 8, 1)}"
+}
+
+const SALT: str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+priv fn key_of(password: str, salt: str, log_n: u8, r: u32, p: u32) -> str {
+    let how = std.crypto.ScryptParams.new(log_n, r, p) catch { _ => return "" }
+    let key = std.crypto.scrypt(password, salt, how, 64) catch { _ => return "" }
+    std.enc.hex_str(key)
+}
+
+priv fn matches(kept: str, password: str) -> bool {
+    let parts = kept.split("$$")
+    if parts.len() != 3 { return false }
+    let how = parts[0].split(":")
+    if how.len() != 4 || how[0] != "scrypt" { return false }
+    let n = std.text.parse_i64(how[1]) ?? 0
+    let log_n: u8 = 0
+    while n > 1 {
+        n /= 2
+        log_n += 1
+    }
+    let key = key_of(password, parts[1], log_n, (std.text.parse_i64(how[2]) ?? 0).to_u32(), (std.text.parse_i64(how[3]) ?? 0).to_u32())
+    !key.is_empty() && std.crypto.ct_eq(key, parts[2])
+}
+
+priv fn password_refusal(password: str) -> Option<str> {
+    let count: u64 = 0
+    for _ in password.chars() { count += 1 }
+    if count < SHORTEST_PASSWORD { .Some("a password must be at least $SHORTEST_PASSWORD characters") } else { .None }
+}
+
+priv fn key_for(name: str) -> str { std.text.lower(name.trim()) }
+
+priv fn name_refusal(given: str) -> Option<str> {
+    let name = given.trim()
+    if name.is_empty() { return .Some("a username cannot be empty") }
+    let count: u64 = 0
+    let spaced = false
+    for c in name.chars() {
+        count += 1
+        if std.text.is_whitespace(c) { spaced = true }
+    }
+    if count > LONGEST_NAME { return .Some("a username cannot be longer than $LONGEST_NAME characters") }
+    if spaced { return .Some("a username cannot contain spaces") }
+    let key = key_for(name)
+    if key == ADMINISTRATOR || key == OBSERVER { return .Some("$name is a reserved name and cannot be registered") }
+    .None
+}
+
+priv fn new_token() -> str needs { std.sys.Random } fails { bgc.play.No } {
+    std.enc.base64_str(random(32)?, .UrlNoPad)
+}
+
+// ------------------------------------------------------------ accounts
+
+const ACCOUNT: str = "SELECT id, username, kind, must_change, password_hash FROM accounts"
+
+priv fn account_in(rows: bsqlite.RowSet) -> Option<Account> {
+    if rows.is_empty() { return .None }
+    .Some(Account {
+        id: int_at(rows, 0, 0) ?? 0, name: text_at(rows, 0, 1) ?? "", kind: text_at(rows, 0, 2) ?? "",
+        must_change: int_at(rows, 0, 3) == .Some(1), password: text_at(rows, 0, 4) ?? "",
+    })
+}
+
+pub fn register(home: str, name: str, password: str) -> Account needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    if name_refusal(name) is .Some(why) { fail refused(why, .Account) }
+    if password_refusal(password) is .Some(why) { fail refused(why, .Account) }
+    let hash = hash_password(password)?
+    changing(home) { db =>
+        if !ask(mut db, "$ACCOUNT WHERE username_key=?", [text(key_for(name))])?.is_empty() { fail refused("${name.trim()} is already taken", .Account) }
+        run(mut db, "INSERT INTO accounts (username, username_key, password_hash, kind, must_change, created_at) VALUES (?, ?, ?, 'player', 0, ?)",
+            [text(name.trim()), text(key_for(name)), text(hash), text(stamp(0))])?
+        let .Some(made) = account_in(ask(mut db, "$ACCOUNT WHERE username_key=?", [text(key_for(name))])?) else { fail refused("the account was not made", .Account) }
+        made
+    }?
+}
+
+/// Signs an account in, and answers the token it is signed in with.
+pub fn sign_in(home: str, name: str, password: str) -> (Account, str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let found = among(home) { db => account_in(ask(mut db, "$ACCOUNT WHERE username_key=?", [text(key_for(name))])?) }?
+    let .Some(account) = found else {
+        // a name nobody has is answered no sooner than a wrong password
+        let _ = hash_password(password)?
+        fail refused("that username and password do not match", .Nobody)
+    }
+    if !matches(account.password, password) { fail refused("that username and password do not match", .Nobody) }
+    (account, mint(home, account.id, .None, SESSION_DAYS)?)
+}
+
+/// Makes a token to be kept and used from elsewhere.
+pub fn make_token(home: str, account: Account, label: Option<str>) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    mint(home, account.id, label, TOKEN_DAYS)?
+}
+
+priv fn mint(home: str, account: i64, label: Option<str>, days: i64) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let token = new_token()?
+    let (now, until) = (stamp(0), stamp(days))
+    changing(home) { db =>
+        run(mut db, "INSERT INTO sessions (token, account_id, label, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", [text(token), int(account), text_or_null(label), text(now), text(until)])?
+    }?
+    token
+}
+
+/// The account a token is for, if it is for one.
+pub fn account_for(home: str, token: str) -> Account needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let now = stamp(0)
+    let found: Option<Account> = if token.is_empty() { .None } else {
+        among(home) { db => account_in(ask(mut db, "$ACCOUNT WHERE id=(SELECT account_id FROM sessions WHERE token=? AND expires_at>?)", [text(token), text(now)])?) }?
+    }
+    let .Some(account) = found else { fail refused("not signed in", .Nobody) }
+    account
+}
+
+pub fn end_token(home: str, token: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    changing(home) { db => run(mut db, "DELETE FROM sessions WHERE token=?", [text(token)])? }?
+}
+
+pub fn sessions_of(home: str, account: Account) -> Vec<Session> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let rows = among(home) { db => ask(mut db, "SELECT label, created_at, expires_at FROM sessions WHERE account_id=? ORDER BY created_at", [int(account.id)])? }?
+    let all: Vec<Session> = []
+    for i in 0..rows.len() { all.push(Session { label: text_at(rows, i, 0), created_at: text_at(rows, i, 1) ?? "", expires_at: text_at(rows, i, 2) ?? "" }) }
+    all
+}
+
+pub fn change_password(home: str, account: Account, current: str, new: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    if !matches(account.password, current) { fail refused("that is not the current password", .NotAllowed) }
+    if password_refusal(new) is .Some(why) { fail refused(why, .Account) }
+    set_password(home, account.id, new)?
+}
+
+/// Gives another account a password, which the administrator may.
+pub fn reset_password(home: str, caller: Account, name: str, new: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    if !caller.is_administrator() { fail refused("only the administrator may set another account's password", .NotAllowed) }
+    if password_refusal(new) is .Some(why) { fail refused(why, .Account) }
+    let .Some(account) = among(home) { db => account_in(ask(mut db, "$ACCOUNT WHERE username_key=?", [text(key_for(name))])?) }? else { fail refused("there is no account named $name", .Account) }
+    set_password(home, account.id, new)?
+}
+
+priv fn set_password(home: str, account: i64, new: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let hash = hash_password(new)?
+    changing(home) { db => run(mut db, "UPDATE accounts SET password_hash=?, must_change=0 WHERE id=?", [text(hash), int(account)])? }?
+}
+
+// ------------------------------------------------------------ what an account may do
+
+pub fn require_usable(account: Account) fails { bgc.play.No } {
+    if account.must_change { fail refused("${account.name} must change its password before doing anything else", .PasswordDue) }
+}
+
+pub fn require_may_act(home: str, account: Account, gameno: str, number: i64) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    require_usable(account)?
+    let may = if number == bgc.play.ADMINISTRATOR {
+        account.is_administrator()
+    } else if number == bgc.play.OBSERVER {
+        account.is_observer() || account.is_administrator()
+    } else {
+        bgc.play.is_player(number) && !account.is_observer() && holder(home, gameno, number)? == .Some(account.id)
+    }
+    if !may { fail refused("${account.name} may not act as ${bgc.play.describe(number)} of game $gameno", .NotAllowed) }
+}
+
+/// The account that holds a seat.
+priv fn holder(home: str, gameno: str, number: i64) -> Option<i64> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    among(home) { db => int_at(ask(mut db, "SELECT account_id FROM memberships WHERE gameno=? AND number=?", [text(gameno), int(number)])?, 0, 0) }?
+}
+
+/// Who holds each seat of a game that is held.
+pub fn seats_of_game(home: str, gameno: str) -> Vec<(i64, str)> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let rows = among(home) { db => ask(mut db, "SELECT m.number, a.username FROM memberships m JOIN accounts a ON a.id=m.account_id WHERE m.gameno=? ORDER BY m.number", [text(gameno)])? }?
+    let all: Vec<(i64, str)> = []
+    for i in 0..rows.len() { all.push((int_at(rows, i, 0) ?? 0, text_at(rows, i, 1) ?? "")) }
+    all
+}
+
+/// The seats an account holds, as games and numbers.
+pub fn seats_of_account(home: str, account: Account) -> Vec<(str, i64)> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let rows = among(home) { db => ask(mut db, "SELECT gameno, number FROM memberships WHERE account_id=? ORDER BY gameno, number", [int(account.id)])? }?
+    let all: Vec<(str, i64)> = []
+    for i in 0..rows.len() { all.push((text_at(rows, i, 0) ?? "", int_at(rows, i, 1) ?? 0)) }
+    all
+}
+
+pub fn claim_seat(home: str, account: Account, gameno: str, number: i64) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    require_usable(account)?
+    if account.is_observer() { fail refused("the observer watches every game and holds a seat in none", .NotAllowed) }
+    if !bgc.play.is_player(number) { fail refused(bgc.play.out_of_range(number), .Account) }
+    let (players, started) = players_of(home, gameno)?
+    if !players.contains(number) { fail refused("game $gameno has no player $number to sit as", .Account) }
+    if started { fail refused("game $gameno has started", .Account) }
+    let now = stamp(0)
+    changing(home) { db =>
+        if !ask(mut db, "SELECT 1 FROM memberships WHERE gameno=? AND number=?", [text(gameno), int(number)])?.is_empty() {
+            fail refused("seat $number of game $gameno is already held", .Account)
+        }
+        run(mut db, "INSERT INTO memberships (gameno, number, account_id, claimed_at) VALUES (?, ?, ?, ?)", [text(gameno), int(number), int(account.id), text(now)])?
+    }?
+}
+
+pub fn release_seat(home: str, account: Account, gameno: str, number: i64) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    require_usable(account)?
+    let .Some(held) = holder(home, gameno, number)? else { fail refused("seat $number of game $gameno is not held", .Account) }
+    if held != account.id { fail refused("seat $number of game $gameno is not ${account.name}'s to give up", .NotAllowed) }
+    if players_of(home, gameno)?.1 { fail refused("game $gameno has started; a seat cannot be given up", .Account) }
+    changing(home) { db => run(mut db, "DELETE FROM memberships WHERE gameno=? AND number=?", [text(gameno), int(number)])? }?
+}
+
+/// A game's players, and whether its first turn has been played.
+pub fn players_of(home: str, gameno: str) -> (Vec<i64>, bool) needs { std.sys.Fs } fails { bgc.play.No } {
+    let all: Vec<i64> = []
+    if !is_there(game_path(home, gameno)) { return (all, false) }
+    let started = reading(game_path(home, gameno)) { db =>
+        let rows = ask(mut db, "SELECT player_number FROM memberships ORDER BY player_number", [])?
+        for i in 0..rows.len() { all.push(int_at(rows, i, 0) ?? 0) }
+        (int_at(ask(mut db, "SELECT turn_no FROM games WHERE id=1", [])?, 0, 0) ?? 0) >= 1
+    }?
+    (all, started)
+}

@@ -1,0 +1,61 @@
+/// The tables of each kind of file. They are those of the Python game, so that either opens the
+/// other's files. A game's board, its players and their types, its units and its commits are as
+/// they stand; `turns`, `turn_events` and `player_events` are kept of every turn.
+namespace game.store
+
+/// `games` has one row. Its `turn_no` is null until the setup is committed, which is turn 0.
+pub const GAME_TABLES: str = r#"CREATE TABLE IF NOT EXISTS games ( id INTEGER PRIMARY KEY CHECK (id = 1), size_x INTEGER, size_y INTEGER,
+    turn_no INTEGER, outcome TEXT );
+CREATE TABLE IF NOT EXISTS eliminated ( player_number INTEGER PRIMARY KEY );
+CREATE TABLE IF NOT EXISTS memberships ( player_number INTEGER PRIMARY KEY CHECK (player_number BETWEEN 1
+    AND 999), budget INTEGER NOT NULL CHECK (budget BETWEEN 1 AND 1000) );
+CREATE TABLE IF NOT EXISTS unit_types ( player_number INTEGER NOT NULL, name TEXT NOT NULL, symbol TEXT
+    NOT NULL, attack INTEGER NOT NULL, health INTEGER NOT NULL, energy INTEGER NOT NULL, compute INTEGER
+    NOT NULL, program TEXT, machine TEXT, sprite TEXT, PRIMARY KEY (player_number, name) );
+CREATE TABLE IF NOT EXISTS units ( id INTEGER PRIMARY KEY, owner INTEGER NOT NULL, name TEXT NOT NULL,
+    type_name TEXT NOT NULL, symbol TEXT NOT NULL, attack INTEGER NOT NULL, health INTEGER NOT NULL,
+    energy INTEGER NOT NULL, type_attack INTEGER NOT NULL, type_health INTEGER NOT NULL, type_energy
+    INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, state INTEGER NOT NULL, direction INTEGER
+    NOT NULL, destroyed INTEGER NOT NULL, on_board INTEGER NOT NULL, flag INTEGER NOT NULL, type_compute
+    INTEGER, meter INTEGER, asleep INTEGER, controller TEXT, sprite TEXT );
+CREATE TABLE IF NOT EXISTS orders ( player_number INTEGER NOT NULL, id INTEGER NOT NULL, owner INTEGER,
+    name TEXT, type_name TEXT, symbol TEXT, attack INTEGER, health INTEGER, energy INTEGER, type_attack
+    INTEGER, type_health INTEGER, type_energy INTEGER, x INTEGER, y INTEGER, state INTEGER, direction
+    INTEGER, destroyed INTEGER, on_board INTEGER, flag INTEGER NOT NULL, type_compute INTEGER, meter
+    INTEGER, asleep INTEGER, controller TEXT, sprite TEXT, PRIMARY KEY (player_number, id) );
+CREATE TABLE IF NOT EXISTS commits ( player_number INTEGER PRIMARY KEY, turn_no INTEGER );
+CREATE TABLE IF NOT EXISTS drafts ( player_number INTEGER PRIMARY KEY, turn_no INTEGER NOT NULL, commands
+    TEXT NOT NULL, sprites TEXT );
+CREATE TABLE IF NOT EXISTS rejections ( player_number INTEGER NOT NULL, turn_no INTEGER NOT NULL, unit
+    TEXT, type_name TEXT, x INTEGER, y INTEGER, reason TEXT );
+CREATE TABLE IF NOT EXISTS sightings ( viewer INTEGER NOT NULL, seen_unit_id INTEGER NOT NULL REFERENCES
+    units(id) ON DELETE CASCADE, PRIMARY KEY (viewer, seen_unit_id) );
+CREATE TABLE IF NOT EXISTS turn_events ( turn_no INTEGER NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT
+    NULL, payload TEXT NOT NULL, PRIMARY KEY (turn_no, seq) );
+CREATE TABLE IF NOT EXISTS flags ( player_number INTEGER PRIMARY KEY, x INTEGER, y INTEGER, standing
+    INTEGER NOT NULL DEFAULT 1 );
+CREATE TABLE IF NOT EXISTS known_types ( player_number INTEGER NOT NULL, owner INTEGER NOT NULL, name TEXT
+    NOT NULL, symbol TEXT NOT NULL, attack INTEGER NOT NULL, health INTEGER NOT NULL, energy INTEGER NOT
+    NULL, first_seen INTEGER, last_seen INTEGER, sprite TEXT, PRIMARY KEY (player_number, owner, name) );
+CREATE TABLE IF NOT EXISTS turns ( turn_no INTEGER PRIMARY KEY, record TEXT NOT NULL );
+CREATE TABLE IF NOT EXISTS player_events ( player_number INTEGER NOT NULL, turn_no INTEGER NOT NULL, seq
+    INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (player_number, turn_no, seq)
+    );
+INSERT OR IGNORE INTO games (id) VALUES (1);"#
+
+/// A campaign's fight is marked as one.
+pub const MARKS: str = "CREATE TABLE IF NOT EXISTS marks (name TEXT PRIMARY KEY)"
+
+pub const ACCOUNT_TABLES: str = r#"CREATE TABLE IF NOT EXISTS accounts ( id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL,
+    username_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, kind TEXT NOT NULL, must_change
+    INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL );
+CREATE TABLE IF NOT EXISTS memberships ( gameno TEXT NOT NULL, number INTEGER NOT NULL, account_id INTEGER
+    NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, claimed_at TEXT NOT NULL, PRIMARY KEY (gameno,
+    number) );
+CREATE INDEX IF NOT EXISTS memberships_by_account ON memberships (account_id);
+CREATE TABLE IF NOT EXISTS sessions ( token TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES
+    accounts(id) ON DELETE CASCADE, label TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL );
+CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions (account_id);"#
+
+/// A campaign, and the list of an account's saves, are each one document.
+pub const DOCUMENT_TABLE: str = "CREATE TABLE IF NOT EXISTS campaign (id INTEGER PRIMARY KEY CHECK (id = 1), document TEXT NOT NULL)"

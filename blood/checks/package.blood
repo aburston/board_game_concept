@@ -2,6 +2,10 @@
 /// `testdata`. Apart from the game, as it has to read files.
 Package {
     name: "checks"
-    caps: [.Fs]
-    deps: [Dep { name: "bgc" }]
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "bgc" }
+        Dep { name: "game", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+        Dep { name: "bsqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
+    ]
 }

@@ -1,0 +1,48 @@
+namespace checks
+
+test "accounts sign in, hold seats and are refused" {
+    provide { std.sys.Host } {
+        at_home { home =>
+            let said: Vec<str> = []
+            let ada = game.store.register(home, " Ada ", "long enough")?
+            assert ada.name == "Ada" && ada.kind == "player" && !ada.must_change
+            for (name, password) in [("ada", "long enough"), ("a b", "long enough"), ("", "long enough"), ("Admin", "long enough"), ("bob", "short")] {
+                let _ = game.store.register(home, name, password) catch { e => {
+                    said.push(e.message)
+                    ada.clone()
+                } }
+            }
+            assert said == ["ada is already taken", "a username cannot contain spaces", "a username cannot be empty", "Admin is a reserved name and cannot be registered", "a password must be at least 8 characters"]
+            let (_, token) = game.store.sign_in(home, "ADA", "long enough")?
+            assert game.store.account_for(home, token)?.id == ada.id
+            let (admin, _) = game.store.sign_in(home, "admin", "admin")?
+            assert admin.must_change
+            game.store.change_password(home, admin, "admin", "admin admin")?
+            let (admin, _) = game.store.sign_in(home, "admin", "admin admin")?
+            game.store.reset_password(home, admin, "Ada", "another one")?
+            let refusals: Vec<bgc.play.Kind> = []
+            let _ = game.store.sign_in(home, "Ada", "long enough") catch { e => {
+                refusals.push(e.kind)
+                (ada.clone(), "")
+            } }
+            let size = bgc.rules.At { x: 8, y: 8 }
+            game.store.create_game(home, "7", size, false)?
+            for number in [1i64, 2] { game.store.change_game(home, "7", 0, .AddPlayer { number, budget: 100 })? }
+            let _ = game.store.commit_game(home, "7", 0)?
+            game.store.claim_seat(home, ada, "7", 2)?
+            game.store.claim_seat(home, admin, "7", 2) catch { e => refusals.push(e.kind) }
+            game.store.require_may_act(home, ada, "7", 2)?
+            for number in [0i64, 1, 1000] { game.store.require_may_act(home, ada, "7", number) catch { e => refusals.push(e.kind) } }
+            assert game.store.seats_of_game(home, "7")? == [(2, "Ada")] && game.store.seats_of_account(home, ada)? == [("7", 2)]
+            game.store.release_seat(home, ada, "7", 2)?
+            let kept = game.store.make_token(home, ada, .Some("phone"))?
+            assert game.store.sessions_of(home, ada)?.len() == 2
+            game.store.end_token(home, kept)?
+            let _ = game.store.account_for(home, kept) catch { e => {
+                refusals.push(e.kind)
+                ada.clone()
+            } }
+            assert refusals == [.Nobody, .Account, .NotAllowed, .NotAllowed, .NotAllowed, .Nobody]
+        }?
+    }
+}

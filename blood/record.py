@@ -7,9 +7,11 @@ It goes when the Python does; what it recorded stays.
 
 import glob
 import json
+import os
 import pathlib
 import random
 import shutil
+import sqlite3
 import sys
 import tempfile
 
@@ -246,7 +248,30 @@ def setup(draw, stock, number, players, size, campaign_):
     yield commands.SetFlag(unit='u1' if draw.random() < .5 else 'u0')
 
 
-def match(seed, stock):
+TABLES = {
+    'games': 'id', 'eliminated': 'player_number', 'memberships': 'player_number',
+    'unit_types': 'player_number, name', 'units': 'id', 'orders': 'player_number, id',
+    'commits': 'player_number', 'drafts': 'player_number', 'rejections': 'rowid',
+    'sightings': 'viewer, seen_unit_id', 'turn_events': 'turn_no, seq',
+    'flags': 'player_number', 'known_types': 'player_number, owner, name',
+    'turns': 'turn_no', 'player_events': 'player_number, turn_no, seq'}
+
+
+def tables_of(home):
+    """Everything in a game's file, with what is written in JSON read."""
+    held = {}
+    with sqlite3.connect(os.path.join(home, 'games', '_1', 'game.sqlite3')) as file:
+        file.row_factory = sqlite3.Row
+        for table, order in TABLES.items():
+            held[table] = [
+                {key: json.loads(value) if value and key in
+                 ('outcome', 'machine', 'controller', 'commands', 'sprites',
+                  'payload', 'record') else value for key, value in dict(row).items()}
+                for row in file.execute(f'SELECT * FROM {table} ORDER BY {order}')]
+    return held
+
+
+def match(seed, stock, tables=False):
     """A game from its first command to its end, as storage was given it."""
     draw = random.Random(f'match {seed}')
     home = tempfile.mkdtemp()
@@ -323,8 +348,9 @@ def match(seed, stock):
             turn.resolve_when_ready(server)
         finally:
             SqliteGameRepository.write_turn = write
-        print(written({'campaign': campaign_, 'done': done}))
-        for row in turns:
+        print(written({'campaign': campaign_, 'done': done,
+                       **({'tables': tables_of(home)} if tables else {})}))
+        for row in [] if tables else turns:
             print(written(row))
     finally:
         shutil.rmtree(home)
@@ -402,6 +428,10 @@ def main():
         stock = programs()
         for seed in range(*map(int, rest)):
             match(seed, stock)
+    elif kind == 'stores':
+        stock = programs()
+        for seed in range(*map(int, rest)):
+            match(seed, stock, tables=True)
     elif kind == 'views':
         views(rest[0], int(rest[1]))
     elif kind == 'prices':
@@ -410,4 +440,5 @@ def main():
         listings()
 
 
-main()
+if __name__ == '__main__':
+    main()

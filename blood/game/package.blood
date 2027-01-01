@@ -1,0 +1,9 @@
+/// The game as it is run: its files, its accounts, the campaign, the server and the commands.
+Package {
+    name: "game"
+    caps: [.Clock, .Fs, .Random, .Stdio, .Env, .Process, .Net, .Scheduler]
+    deps: [
+        Dep { name: "bgc" }
+        Dep { name: "bsqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
+    ]
+}

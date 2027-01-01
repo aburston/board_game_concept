@@ -1,0 +1,83 @@
+/// Files in SQLite: each game has its own, as have the accounts and each campaign.
+namespace game.store
+
+/// How long to wait for somebody else who is writing.
+const PATIENCE: std.time.Duration = std.time.seconds(30)
+
+/// What went wrong with a file, as a player is told of it.
+pub fn trouble(path: str, e: bsqlite.Error) -> bgc.play.No {
+    if e is .Busy { return bgc.play.No { message: "$path is in use: try again", kind: .Busy } }
+    bgc.play.unreadable("could not read $path: ${bsqlite.error_text(e)}")
+}
+
+/// Reads a file as it is at one moment.
+pub fn reading<T>(path: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Fs } fails { bgc.play.No, E } {
+    let db = bsqlite.Database.open(path) catch { e => fail trouble(path, e) }
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(PATIENCE)
+    within(mut db, path, "BEGIN", body)?
+}
+
+/// Does something in a transaction. If it fails the file is closed, which undoes it.
+priv fn within<T>(mut db: bsqlite.Database, path: str, begin: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Fs } fails { bgc.play.No, E } {
+    let _ = db.exec(begin) catch { e => fail trouble(path, e) }
+    let made = body(mut db)?
+    let _ = db.exec("COMMIT") catch { e => fail trouble(path, e) }
+    made
+}
+
+/// Changes a file, all of it or nothing. The file is made with these tables if it is not there.
+pub fn writing<T>(path: str, tables: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Fs } fails { bgc.play.No, E } {
+    let made = !is_there(path)
+    if made { make_room_for(path)? }
+    let db = bsqlite.Database.open_rw_trusted(path) catch { e => fail trouble(path, e) }
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(PATIENCE)
+    for each in [if made { "PRAGMA journal_mode=WAL" } else { "" }, if made { tables.clone() } else { "" }, "PRAGMA foreign_keys=ON"] {
+        if each.is_empty() { continue }
+        let _ = db.exec(each) catch { e => fail trouble(path, e) }
+    }
+    within(mut db, path, "BEGIN IMMEDIATE", body)?
+}
+
+pub fn is_there(path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(path) ?? false }
+
+/// Makes the directory a file is to be in.
+pub fn make_room_for(path: str) needs { std.sys.Fs } fails { bgc.play.No } {
+    let parent = std.path.parent_in(.Posix, path) catch { _ => return }
+    std.sys.Fs.make_dir_all(parent) catch { _ => fail bgc.play.unreadable("could not make $parent") }
+}
+
+pub fn run(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) needs { std.sys.Fs } fails { bgc.play.No } {
+    let _ = db.exec_params(sql, given) catch { e => fail trouble("the file", e) }
+}
+
+pub fn ask(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) -> bsqlite.RowSet needs { std.sys.Fs } fails { bgc.play.No } {
+    db.query_params(sql, given) catch { e => fail trouble("the file", e) }
+}
+
+pub fn int(value: i64) -> bsqlite.OwnedVal { .Int(value) }
+
+pub fn flag(value: bool) -> bsqlite.OwnedVal { .Int(if value { 1 } else { 0 }) }
+
+pub fn text(value: str) -> bsqlite.OwnedVal { bsqlite.OwnedVal.text(value) }
+
+pub fn int_or_null(value: Option<i64>) -> bsqlite.OwnedVal { if value is .Some(n) { .Int(n) } else { .Null } }
+
+pub fn text_or_null(value: Option<str>) -> bsqlite.OwnedVal { if value is .Some(s) { bsqlite.OwnedVal.text(s) } else { .Null } }
+
+pub fn int_at(r: bsqlite.RowSet, row: u64, column: u64) -> Option<i64> {
+    let .Some(cell) = r.cell(row, column) else { return .None }
+    cell.as_i64()
+}
+
+pub fn text_at(r: bsqlite.RowSet, row: u64, column: u64) -> Option<str> {
+    let .Some(cell) = r.cell(row, column) else { return .None }
+    cell.as_str()
+}
+
+/// JSON kept in a column. Nothing reads as null.
+pub fn json_at(r: bsqlite.RowSet, row: u64, column: u64) -> std.json.Value fails { bgc.play.No } {
+    let .Some(held) = text_at(r, row, column) else { return .Null }
+    std.json.Value.parse(held) catch { e => fail bgc.play.unreadable("could not read what was written: ${e.format()}") }
+}

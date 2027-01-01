@@ -2,7 +2,7 @@
 
 - [x] 1.1 Port the unit machine: reading machine code and running a unit. Verified by: every program of the game and made-up ones, run in made-up places, give the same result in both.
 - [x] 1.2 Port the board: moves, contests, sight, each army's map and the events. Verified by: made-up armies fought to the end give the same events and state every turn.
-- [ ] 1.3 Port placement, budget, sprites, the stock army and the wording of events. Verified by: the same answers from both.
+- [x] 1.3 Port placement, budget, sprites, the stock army and the wording of events. Verified by: the same answers from both.
 
 ## 2. The rule language
 
@@ -11,8 +11,8 @@
 
 ## 3. Playing a game
 
-- [ ] 3.1 Port turn resolution, the record, the state hash and how a game ends. Verified by: whole games give the same records and hashes.
-- [ ] 3.2 Port what each seat is shown, and replays. Verified by: the same JSON for every seat of those games.
+- [x] 3.1 Port turn resolution, the record, the state hash and how a game ends. Verified by: whole games give the same records and hashes.
+- [x] 3.2 Port what each seat is shown, and replays. Verified by: the same JSON for every seat of those games.
 
 ## 4. Storage
 
