@@ -39,9 +39,10 @@ in CI, with the `google_apis` image:
 back as a code and a message, and right answers after it. `ctypes.CDLL` finds
 the library by its file name alone when it is in `jniLibs/arm64-v8a`.
 
-So the image CI already uses, `android-35`, can drive the Blood app. Not shown:
-Android 9, for which there is no emulator image CI can run that takes an arm64
-app, and a real arm64 processor, as these translate. Why the page did not open
+So the image CI already uses, `android-35`, can drive the Blood app. The same
+library then worked in a release build on a real arm64 phone with Android 12,
+installed beside the present app. Not shown: Android 9, for which there is no
+emulator image CI can run that takes an arm64 app. Why the page did not open
 on Android 11 was not looked into. The library had already answered by then; an
 old WebView in the image is the likely cause.
 
@@ -154,8 +155,8 @@ API 28.
 - [Every change to the language is made twice] → Accepted for this step. Whether
   the Python compiler can go is decided with the next one.
 - [CI runs the Blood app through the emulator's ARM translation, and on
-  Android 15 alone] → Open it once on a real arm64 phone, with Android 9 if there
-  is one, before the first release.
+  Android 15 alone] → The library has run on a real arm64 phone. Task 8.9 tries
+  Android 9 before the first release.
 - [Progress does not move between the apps] → Say so in the README, which offers
   the Python app first.
 - [Flavours move where Gradle puts the APKs] → The workflow's paths change in the

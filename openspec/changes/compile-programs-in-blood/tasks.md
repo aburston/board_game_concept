@@ -1,6 +1,6 @@
 ## 1. Settle what is not yet known
 
-- [ ] 1.1 Load a Blood library inside the Android app with `ctypes` on an arm64 phone or emulator with Android 9. Verified by: a call's answer, and a trap's message, in the phone's log. If it cannot be done, stop and revise the design. (Done on emulators with Android 11, 15 and 16, which translate arm64: see design.md. Left: a real arm64 phone, and Android 9.)
+- [x] 1.1 Load a Blood library inside the Android app with `ctypes` on an arm64 phone. Verified by: a call's answer, and a trap's message, shown by the phone. (Done on a phone with Android 12, and on emulators: see design.md. Android 9 is 8.9.)
 - [x] 1.2 Find out whether CI's `android-35` x86_64 emulator runs an arm64 build of the app. Verified by: the result, with the emulator's `ro.product.cpu.abilist`, written into design.md.
 
 ## 2. The range of `#if`
@@ -52,6 +52,7 @@
 - [ ] 8.6 Let `drive.cjs` be told which app to drive, and add a walk with both installed and open. Verified by: each scenario of the `android-app` requirements passes in the drive, on the `android-35` emulator.
 - [ ] 8.7 Build the Blood app in the workflow, with the NDK, and publish `board-game-concept-blood.apk` with its notices on `android-latest`. Verified by: both addresses download the new builds, and the Python one's address is unchanged.
 - [ ] 8.8 Describe both apps in the README and `android/README.md`: what differs, which Android each needs, and that saves are separate. Verified by: following the README installs both on one phone.
+- [ ] 8.9 Open the Blood app on Android 9, the oldest it claims to run on, before the first release. Verified by: a level fought on a 64-bit ARM phone with Android 9. If none can be found, raise the oldest Android to one that has been tried.
 
 ## 9. The whole of it
 
