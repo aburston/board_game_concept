@@ -7,10 +7,12 @@
 ## 2. The mark
 
 - [ ] 2.1 Cap each unit's loss in `marksFrom`, keyed by player and name, and give `isMine` both in `play.js` and `level.js`. Verify by running the shipped function under `node` for every figure in the `web-interface` scenarios, including units of one name on both sides and a turn recorded without the health
-- [ ] 2.2 Reword `describeFight` in `board.js` to health lost. Verify in `tests/test_unit_drawing.py` that the words and the drawn figure agree
-- [ ] 2.3 Add the new tests to `SPEC_COVERAGE.md`, and correct any description of the mark in `README.md` and `GAME_RULES.md`. Verify by searching both for it
+- [ ] 2.2 Choose one side in `drawFight` for the skull and the figure, and colour the skull with it in `style.css`. Match `lost` by player and name. Verify in `tests/test_unit_drawing.py` each row of the table in design.md, both sides losing a unit, and a skull with no figure
+- [ ] 2.3 Reword `describeFight` in `board.js` to health lost. Verify in `tests/test_unit_drawing.py` that the words give both sides' losses, and that the side drawn has the same figure
+- [ ] 2.4 Add the new tests to `SPEC_COVERAGE.md`, and correct any description of the mark in `README.md` and `GAME_RULES.md`. Verify by searching both for it
 
 ## 3. Integration
 
 - [ ] 3.1 Verify with the full suite on both backends and every browser walk
 - [ ] 3.2 Verify in a browser that a unit of 3 health destroyed by blows of 10 and 3 is marked with a skull and -3, while the account of the turn still gives 10 and 3
+- [ ] 3.3 Verify in a browser, in the light and dark themes, that an enemy destroyed by a unit that was hurt is marked with the enemy's loss, and that the two colours of skull can be told apart on a square with a unit and on an empty one
