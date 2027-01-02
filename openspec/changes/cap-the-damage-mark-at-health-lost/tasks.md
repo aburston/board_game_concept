@@ -15,6 +15,6 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Verify with the full suite on both backends and every browser walk
+- [x] 3.1 Verify with the full suite on both backends and every browser walk. One walk, `test_the_first_attack_is_explained[ends-mouse-None]`, fails now and then under load, on the code before this change as well: it reads the page after closing a bubble, in the half second before the fight ends
 - [x] 3.2 Verify in a browser that a unit of 3 health destroyed by blows of 10 and 3 is marked with a skull and -3, while the account of the turn still gives 10 and 3 and says once that it was destroyed
 - [x] 3.3 Verify in a browser, in the one (dark) theme the page has, that an enemy destroyed by a unit that was hurt is marked with the enemy's loss, and that the two colours of skull can be told apart on a square with a unit and on an empty one
