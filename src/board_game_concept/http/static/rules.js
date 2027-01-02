@@ -146,8 +146,8 @@ export function goneSaid(vocabulary, part) {
 }
 
 // what the server may say is wrong with a card, as a word on it
-const WARNED = { never: 'never', late: 'too late', unheard: 'unheard',
-                 ignored: 'ignored' };
+const WARNED = { never: 'blocked', late: 'too late', unheard: 'unheard',
+                 ignored: 'ignored', unmet: 'unmet' };
 
 /**
  * What is wrong with a card, or null: the `word` it carries, `why` it does
@@ -175,6 +175,12 @@ export function warningOf(rules, price, index) {
       ? `${first}${always} orders ${squadSaid(above.do.squad)} first, so `
         + 'this order is never given'
       : `${first}${always} ends the turn first, so this is never reached` };
+  }
+  if (kind === 'unmet') {
+    const has = rule.when.id === 'health_below' ? 'health' : 'energy';
+    return { word, why: `this unit never begins a turn with less than `
+      + `${warning.least} ${has}, so this is never so`,
+      mend: `Ask for below ${warning.least + 1} or more` };
   }
   if (kind === 'unheard') {
     const { squad } = rule.when;
@@ -522,7 +528,8 @@ function renderMoves({ element, button }, index, many, moveTo) {
     }));
 }
 
-/** A card itself: what moves it, its two halves, and its push. */
+/** A card itself: its handle, its two halves, its push, what it costs or what
+    is wrong with it, and the arrows that move it. */
 function renderCard(ui, options, index) {
   const { element, button } = ui;
   const { vocabulary, rules, price, costs, open, onOpen } = options;
@@ -547,7 +554,7 @@ function renderCard(ui, options, index) {
                                    title: 'drag to change the order' }, '⋮⋮');
     grip.addEventListener('pointerdown', (event) => drag(
       event, face, index, moveTo, options));
-    face.append(grip, renderMoves(ui, index, rules.length, moveTo));
+    face.append(grip);
   }
   face.append(...renderFace(ui, vocabulary, rule, (side, held) => {
     const out = Boolean(open) && open.side === side;
@@ -576,6 +583,8 @@ function renderCard(ui, options, index) {
         `${priced.test} + ${priced.act}`) : null,
       word ? element('span', { class: 'warn-word' }, word) : null));
   }
+  // last, at the edge a thumb is nearest, and away from the handle
+  if (!open) face.append(renderMoves(ui, index, rules.length, moveTo));
   const press = () => onOpen(open ? null : { index, side: null }, card);
   face.addEventListener('click', (event) => {
     if (!event.target.closest('button, .grip')) press();

@@ -563,8 +563,8 @@ A level is one screen:
   what it costs. A card that gives an order asks who it is for, what they are to
   do and, for some, a row or a square, which you press on a small board. If nobody
   of that squad is on the level's board the card says **gone**, and orders nobody.
-  A card that cannot work where it is says so too: **never** where one above it
-  always comes first, **too late**, **unheard** or **ignored**. Open it to read why,
+  A card that cannot work where it is says so too: **blocked** where one above it
+  always comes first, **unmet** where its figures can never be so, **too late**, **unheard** or **ignored**. Open it to read why,
   and what would mend it. You can fight all the same.
 * **Versions** keep the levels apart. Change a type's blocks or cards on one
   level while another level uses it, and this level gets a version of its own:

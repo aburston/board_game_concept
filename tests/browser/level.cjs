@@ -91,8 +91,17 @@ function hand(page, keys = false, finger = false) {
       const node = control(focus).first();
       // a card is pressed where it has nothing of its own to press
       if (/^card\/\d/.test(focus)) {
-        const { width } = await until(() => node.boundingBox(), focus);
-        return work(node, { position: { x: width - 14, y: 14 } });
+        const x = await until(() => node.evaluate((card) => {
+          const { left, width } = card.getBoundingClientRect();
+          const moves = card.querySelector('.card-moves');
+          if (!moves) return width && width - 14;
+          // midway from the last of its halves or its push to its arrows: a
+          // finger any nearer to one of them is taken to have meant it
+          const last = [...card.querySelectorAll('.card-half, .push')].pop();
+          return width && (last.getBoundingClientRect().right
+            + moves.getBoundingClientRect().left) / 2 - left;
+        }), focus);
+        return work(node, { position: { x, y: 14 } });
       }
       // one that says why it cannot is there to be pressed all the same
       if (await node.getAttribute('aria-disabled') !== 'true') {

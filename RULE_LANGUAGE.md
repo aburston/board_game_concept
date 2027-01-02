@@ -265,7 +265,8 @@ warning: the cards are kept and may be fought with.
 
 | Word | What is wrong |
 |---|---|
-| **never** | A card above it always comes first. That is one with the condition *always*, or the very condition this one has, that either ends the turn - *hold*, *sleep* or *sleep as long as I may* - or, where both are orders, orders the same squad or *everyone*. The first order to a squad on a turn is the only one given. |
+| **blocked** | A card above it always comes first, so it can never be reached. That is one with the condition *always*, the very condition this one has, or the same one with a number that takes this one's in - *my energy is below 5* above *my energy is below 3* - or one its figures make true on every turn, that either ends the turn - *hold*, *sleep* or *sleep as long as I may* - or, where both are orders, orders the same squad or *everyone*. The first order to a squad on a turn is the only one given. |
+| **unmet** | It asks for less energy or health than the unit ever begins a turn with. It rests 2 at the end of every turn, so it always has 2 energy, or all it can hold if that is less, and a unit still standing has 1 health. *A step* and *a step and a strike* are worked out from its figures first. |
 | **too late** | It is a report below *do as I was told*. A unit that is in its place stops there, so its headquarters never hears that it is. |
 | **unheard** | It asks how a squad is, and no unit of that squad reports, or, for *has formed up*, reports in time. |
 | **ignored** | It orders a squad whose cards do not go by orders: it has no *do as I was told* that it could reach. |

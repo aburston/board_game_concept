@@ -1324,3 +1324,11 @@ health lost there, and about the same side as the skull beside it.
 | `web-interface` — A Fallen Unit And The Figure Beside It Are Of One Side | `test_unit_drawing.py`, for who fell and who was hurt, on a square with a unit and on an empty one; `test_fight_marks.py` for somebody watching |
 | `game-persistence` — A Recorded Attack Says What It Landed On | `test_turn_events.py`, in every order the square can hold its units; `test_turn_feed.py` for who is told, and for reading it back from either store |
 | `game-persistence` — A Destruction Is Recorded Once | `test_turn_events.py` |
+
+## Where a card's arrows are, and a card a wider condition hides
+
+| Requirement | Held by |
+|---|---|
+| `web-interface` (the `move-the-card-arrows-to-the-right` change) — A Card Has Arrows That Move It | `campaign_order`: at the right-hand end and in line, on a phone and a wide screen, with costs, with a warning and with neither |
+| `rule-programs`, `command-cards` (the `warn-of-a-card-a-wider-condition-hides` change) — A Rule That Can Never Act Is Known, One Condition Is Known To Take In Another, What A Type's Figures Settle Is Known, A Report That Comes Too Late Is Known | `test_card_warnings.py`: every condition with a number, the wider above and below; what cannot be compared; and lists drawn at random, thought through with and without each card that is hidden; what the figures settle; and a fight, for the least a unit thinks with |
+| `web-interface` (the same change) — A Card That Cannot Work Says So | `test_rule_editor.py` for the words; `campaign_command` (`warned`) for the mark and for mending it |

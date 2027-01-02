@@ -42,7 +42,7 @@ act on some turn.
 #### Scenario: What the game ships
 
 - **WHEN** the solutions of every level, the units given and the stock doctrines are checked
-- **THEN** nothing is said of any of their rules
+- **THEN** nothing is said of any of their rules, but that a unit given in Basics may have one its figures never meet
 
 #### Scenario: Below a wider condition
 
@@ -88,3 +88,31 @@ two conditions that differ to be so.
 
 - **WHEN** "when my energy is below 5, hold" is above "when my health is below 3, sleep 1 turn"
 - **THEN** the lower is not said never to act
+
+### Requirement: What A Type's Figures Settle Is Known
+
+The system SHALL say of a rule that its condition is never met where it asks for less
+energy than 2, or than all the type holds if that is less, or for less health than 1,
+and SHALL say the least the unit has. An amount that is a name SHALL be worked out
+from the type first. A condition that the figures make so on every turn SHALL be
+taken for `always`, as SHALL the first turn or later and no order for one turn.
+
+#### Scenario: Energy a unit always has
+
+- **WHEN** a type that holds 8 energy has the rule "when my energy is below 2, sleep 1 turn"
+- **THEN** the rule is said never to be met, as the unit always has 2
+
+#### Scenario: A named amount
+
+- **WHEN** a type of 4 health and 1 attack has the rule "when my energy is below a step and a strike, sleep 1 turn", which comes to 2
+- **THEN** the rule is said never to be met, and with 9 health and 1 attack it is not
+
+#### Scenario: More than it can hold
+
+- **WHEN** a type that holds 8 energy has "when my energy is below 9, hold" above "always, step forward, not onto my own"
+- **THEN** the lower is said never to act, because of the upper
+
+#### Scenario: The figures are changed
+
+- **WHEN** the energy of that type is raised to 9
+- **THEN** nothing is said of either

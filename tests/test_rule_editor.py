@@ -114,6 +114,8 @@ WARNED = [
     [[_order('Lance'), _order('everyone')],
      [{'rule': 0, 'kind': 'ignored', 'above': None},
       {'rule': 1, 'kind': 'ignored', 'above': None}]],
+    [[rule('energy_below', 'hold', 2)],
+     [{'rule': 0, 'kind': 'unmet', 'above': None, 'least': 2}]],
     # one this page does not know is not drawn
     [[rule('always', 'hold')], [{'rule': 0, 'kind': 'new', 'above': None}]],
 ]
@@ -286,11 +288,11 @@ def test_a_renamed_squad_is_named_so_by_every_card(asked):
 def test_a_card_that_cannot_work_says_why_and_what_would_mend_it(asked):
     _given, answer = asked
     assert answer['warned'] == [
-        [None, 'never: card 1 always orders the Lance squad first, so this '
+        [None, 'blocked: card 1 always orders the Lance squad first, so this '
                'order is never given. Move this above card 1.'],
-        [None, 'never: card 1 orders everyone first, so this order is never '
+        [None, 'blocked: card 1 orders everyone first, so this order is never '
                'given. Move this above card 1.'],
-        [None, 'never: card 1 always ends the turn first, so this is never '
+        [None, 'blocked: card 1 always ends the turn first, so this is never '
                'reached. Move this above card 1.'],
         [None, 'too late: a unit in its place stops at card 1, so '
                'headquarters never hears that it is there. Move this above '
@@ -301,4 +303,6 @@ def test_a_card_that_cannot_work_says_why_and_what_would_mend_it(asked):
          'Give the Lance "always, do as I was told".',
          'ignored: no squad does as it was told, so nobody carries this out. '
          'Give a squad "always, do as I was told".'],
+        ['unmet: this unit never begins a turn with less than 2 energy, so '
+         'this is never so. Ask for below 3 or more.'],
         [None]]

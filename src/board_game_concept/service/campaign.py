@@ -716,12 +716,12 @@ def field_for(name, types, units):
 
 def squads_for(types, units):
     """The rule lists of each squad in a formation, by its name: one for
-    every version of its type that stands there."""
+    every version of its type that stands there, as its figures make it."""
     held = {each['name']: each for each in types}
     squads = {}
     for name in sorted({unit['type'] for unit in units}):
         squads.setdefault(_family(held[name]), []).append(
-            held[name]['rules'])
+            rule_program.as_it_is(held[name]['rules'], held[name]))
     return squads
 
 
@@ -1538,11 +1538,13 @@ class Campaign:
         types = [held for held in document['types'] if held['name'] != name]
         was = next((held for held in document['types']
                     if held['name'] == name), {'name': name})
-        types.append(dict(was, rules=checked))
+        figures = {stat: int(design.get(stat) or 0) for stat in DESIGN}
+        types.append(dict(was, rules=checked) | figures)
         units = self._standing(document, types, key)
         return dict(
             priced(design, checked, unlocked, field_for(name, types, units)),
-            warnings=rule_program.warnings(checked, squads_for(types, units)))
+            warnings=rule_program.warnings(
+                checked, squads_for(types, units), figures))
 
     def army_view(self, key=None):
         """The army as its account designs it, priced for the formation of
@@ -1567,7 +1569,8 @@ class Campaign:
             described['price'] = (
                 dict(rule_program.price(held, held['rules'], field_for(
                     held['name'], document['types'], units)),
-                     warnings=rule_program.warnings(held['rules'], squads))
+                     warnings=rule_program.warnings(
+                         held['rules'], squads, held))
                 if int(held['compute']) > 0 else None)
             types.append(described)
         return {'types': types, 'room': self.room(document),

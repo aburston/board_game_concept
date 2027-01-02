@@ -9,10 +9,10 @@
 **Non-Goals:**
 
 - Cards hidden by several together, such as "energy below 5" and "turn 1 or later" over anything.
-- Conditions that are never so for this unit or this board, such as "I am number 9 of my type" where there are two.
+- Conditions that are never so in this formation or on this board, such as "I am number 9 of my type" where there are two. Those are no figures of the type, and change with the level.
 - A step below the very same step. It is reached, though it does nothing that the first did not.
 - A program written in C.
-- New words, or another look for the mark.
+- Another look for the mark.
 
 ## Decisions
 
@@ -20,9 +20,17 @@
 
 **`_above` asks whether one condition takes in the other.** It is so for `always`, for equal conditions, and for the same id and squad with the numbers the right way round. Both callers, never and too late, have it from there.
 
-**The words stay.** "Card 1 ends the turn first, so this is never reached. Move this above card 1" is as true of a wider condition, and moving it above does mend it.
+**The figures are put in first.** Before anything is compared, `as_it_is` makes each amount that is a name its number, a condition that is so every turn `always`, and one that never is a mark of its own. Everything after is then the comparison there was, and a squad's report that its figures never let it send counts as none.
+
+**What a unit has at the least follows from the rules, and is not fought out.** A turn ends with every unit resting 2 energy, up to what its type holds, and nothing charges a unit more than it has. So when it thinks it has 2, or all it can hold, and at most what its type holds. Its health is from 1 to what its type has. The first turn is 1, and an order is heard the turn after it is given, so "turn 1 or later" and "no order for 1 turn" are always so. Fighting a sample of games out would show only that a card was not reached in those.
+
+**The word is *blocked*, and *unmet* where nothing is in the way.** Both are short enough for the widest card on a phone. The kind the server sends for the first stays `never`.
+
+**The sentences stay.** "Card 1 ends the turn first, so this is never reached. Move this above card 1" is as true of a wider condition, and moving it above does mend it.
 
 **Tried before it was proposed.** In a throwaway copy, random lists were thought through with and without each card newly said never to act. Over 974 such cards, of all eight conditions, the unit did and said the same every time. Nothing the game ships was warned of.
+
+**The units given in Basics keep a card their figures never meet.** The Pawn's and the Scout's sleep when low on energy is one. Those cards cannot be changed, and nothing is said of them on the page already. Taking them out would change what those units cost to think, and so the levels.
 
 ## Risks / Trade-offs
 

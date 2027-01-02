@@ -16,7 +16,7 @@ walk(async (page, { base, username, password, part, keys, phone, second,
                     shots, size, hardcore }) => {
   if (size) await page.setViewportSize({ width: size[0], height: size[1] });
   await signIn(page, base, username, password);
-  const { press, reach, putAway, square, card, control } = hand(
+  const { press, reach, putAway, square, setTo, card, control } = hand(
     page, keys, phone === 'finger');
   let shot = 0;
   /** Nothing scrolls, on this page or any other of what is open. */
@@ -275,7 +275,7 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     };
     await shown('Post');
     await putAway();
-    await warns('2 never');
+    await warns('2 blocked');
     await fits('the cards of a headquarters that stalls');
     // no fight is refused for it, and it stalls
     check(await control('fight').isEnabled(), 'it cannot be fought');
@@ -310,7 +310,7 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await card({ when: { id: 'always' }, do: { id: 'obey' } },
                (await kept(page, '/campaign/vocabulary')).vocabulary);
     await putAway();
-    await warns('3 never');
+    await warns('3 blocked');
     await read(2, /card 2 always ends the turn first, so this is never reached\. Move this above card 2/i);
     await press('rule/up');
     await putAway();
@@ -340,6 +340,47 @@ walk(async (page, { base, username, password, part, keys, phone, second,
     await press('costs');
     await page.locator('.rule-ticks').first().waitFor({ state: 'attached' });
     await fits('the longest card, with its warning and its ticks');
+
+    // below the same condition with a number that takes in its own, and one
+    // that the unit's figures never meet
+    await page.reload();
+    await openLevel(page, base, 'command-6');
+    await shown('Lance');
+    const { vocabulary } = await kept(page, '/campaign/vocabulary');
+    await putAway();
+    for (let left = await page.locator('.rule-card').count(); left;
+      left -= 1) {
+      await press('card/0');
+      await press('rule/remove');
+      await until(async () => await page.locator('.rule-card').count()
+        === left - 1, 'a card taken out');
+      await putAway();
+    }
+    for (const [id, value, act] of [['turn', 5, 'hold'], ['turn', 9, 'forward'],
+      ['energy_below', 2, 'hold']]) {
+      await card({ when: { id, value }, do: { id: act } }, vocabulary);
+    }
+    await putAway();
+    await warns('2 blocked, 3 unmet');
+    await press('costs');
+    await page.locator('.rule-ticks').first().waitFor({ state: 'attached' });
+    await fits('a card another blocks, and one that is never met');
+    await read(2, /never begins a turn with less than 2 energy, so this is never so\. Ask for below 3 or more/i);
+    await putAway();
+    await read(1, /card 1 ends the turn first, so this is never reached\. Move this above card 1/i);
+    await press('rule/up');
+    await putAway();
+    await warns('3 unmet');
+    // and what is said follows the unit's figures
+    await card({ when: { id: 'energy_below', value: 14 }, do: { id: 'hold' } },
+               vocabulary);
+    await card({ when: { id: 'always' }, do: { id: 'forward' } }, vocabulary);
+    await putAway();
+    await warns('3 unmet');
+    await setTo('energy', 13);
+    await warns('3 unmet, 5 blocked');
+    await setTo('energy', 14);
+    await warns('3 unmet');
     return;
   }
 
