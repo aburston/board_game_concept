@@ -6,7 +6,7 @@ this is here to judge it by and to come back to when it is ready for real use.
 
 ## What is different from the Python game
 
-- **One program.** `bgc` is the server and all three commands, about 4 MB, and
+- **One program.** `bgc` is the server and all three commands, about 8 MB, and
   needs nothing installed beside it but the page's files.
 - **Linux, macOS and 64-bit ARM Android.** Only Linux has been tried. Blood builds
   for Android 9 and later, and not for 32-bit phones.
