@@ -23,7 +23,8 @@ of its own, 45680, so the two can be on one phone. They share no saves.
    shown on the app's licences screen. Look it over when the version of Blood in
    `build.sh` changes.
  * `drive.cjs` - the installed app driven on a device through adb, and compared
-   with the program on a desktop.
+   with the program on a desktop. An emulator on a PC needs `for-emulator.sh`
+   run first, which says why.
 
 ## The signing key
 

@@ -71,6 +71,10 @@ jobs:
     - uses: actions/setup-node@v4
       with:
         node-version: '22'
+    - name: Have it run on a PC's emulator
+      run: |
+        sudo apt-get install -y patchelf > /dev/null
+        ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" android/for-emulator.sh
     - name: Build it twice, for the emulator
       working-directory: android
       run: |
@@ -121,7 +125,7 @@ jobs:
         app=io.github.aburston.boardgameconcept.blood
         lib=$(adb shell dumpsys package $app | sed -n 's/.*legacyNativeLibraryDir=//p' | tr -d '\r' | head -1)
         adb shell getprop ro.product.cpu.abilist
-        adb shell "ls -lR $lib; run-as $app sh -c 'sleep 3 | $(adb shell ls $lib/*/libbgc.so | tr -d '\r') app --base-path files; echo ended with \$?'" || true
+        adb shell "ls -lR $lib; run-as $app sh -c 'sleep 3 | BOARD_GAME_PAGES=code_cache/pages $(adb shell ls $lib/*/libbgc.so | tr -d '\r') app --base-path files; echo ended with \$?'" || true
         adb logcat -d | grep -iE 'BoardGameConcept|libbgc|AndroidRuntime|chromium' | tail -200
         tail -50 /tmp/emulator.log
     - uses: actions/upload-artifact@v4
