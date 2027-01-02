@@ -22,6 +22,10 @@ priv fn tell(home: str, port: u16, key: str) needs { std.sys.Clock, std.sys.Fs, 
 
 priv fn serve_app(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Random, std.sys.Stdio, std.tasks.Tasks } {
     let usage = "--base-path DIR [--port PORT]"
+    if asks_help(args) {
+        say("usage: bgc app $usage")
+        return 0
+    }
     let o = Options.read(args, ["--base-path", "--port"], []) catch { e => return misused("bgc app", usage, e) }
     let port = if o.value("--port") is .Some(told) { std.text.parse_i64(told) catch { _ => APP_PORT.to_i64() } } else { APP_PORT.to_i64() }
     let home = o.value("--base-path") ?? default_home()
@@ -29,8 +33,12 @@ priv fn serve_app(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys
         say("! ${e.message}")
         return 1
     } }
+    let .Some(pages) = pages() else {
+        say("! $NO_PAGES")
+        return 1
+    }
     let house = game.web.House { home: home.clone(), multiplayer: false, one_player: true }
-    let serving = game.serve.Serving { house, pages: pages(), key: key.clone() }
+    let serving = game.serve.Serving { house, pages, key: key.clone() }
     scope {
         let listening = fork {
             let input = Input.new()

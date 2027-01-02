@@ -36,7 +36,7 @@
 </main>
 <script type="module">
 // the parts of the page's own that make sound
-const from = '../../src/board_game_concept/http/static';
+const from = '../../pages';
 const engine = Object.fromEntries(await Promise.all(
   ['beat', 'sounds', 'sound', 'themes', 'soundtrack'].map(
     async (name) => [name, await import(`${from}/${name}.js`)])));

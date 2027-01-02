@@ -179,6 +179,32 @@ test('what was written is there when the server is started again', async () => {
   await second.stop();
 });
 
+test('what the Python game kept in YAML is refused by name and left alone', async () => {
+  const home = aHome();
+  const keep = (name) => {
+    fs.mkdirSync(path.dirname(path.join(home, name)), { recursive: true });
+    fs.writeFileSync(path.join(home, name), 'old');
+  };
+  keep('accounts/accounts.yaml');
+  const other = await serve({ home });
+  const who = { username: 'admin', password: 'admin' };
+  const refused = async (answer, name) => {
+    assert.ok(answer.status >= 400);
+    assert.match(answer.body.error, /YAML/);
+    assert.ok(answer.body.error.includes(name), answer.body.error);
+  };
+  await refused(await other.ask(null, 'POST', '/sessions', who), 'accounts/accounts.yaml');
+  assert.deepEqual(fs.readdirSync(home), ['accounts']);
+  fs.rmSync(path.join(home, 'accounts'), { recursive: true });
+  keep('games/_7/data/board.yaml');
+  const where = '/games/7/players/0/views/board';
+  await refused(await other.ask('admin', 'GET', where), 'games/_7/data/board.yaml');
+  const account = await other.account('ada');
+  keep(`campaigns/${account}/campaign.yaml`);
+  await refused(await other.ask('ada', 'GET', '/campaign'), 'campaign.yaml');
+  await other.stop();
+});
+
 test('a server that cannot start says why', () => {
   const { port } = new URL(s.base);
   for (const [words, why] of [[['--port', port], /another program may have it/],

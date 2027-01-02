@@ -339,7 +339,11 @@ walk(async (page, { base, username, password, seat, part, quiet, loser,
     });
     await page.reload();
     await speaker.waitFor();
-    await key('m');
+    // the key does nothing until the page knows who is there
+    await until(async () => {
+      await key('m');
+      return await speaker.getAttribute('aria-label') === 'settings, sound is off';
+    }, 'the sound to be turned off');
     await page.goto(`${base}/#/campaign`);
     await page.locator('.place:visible').first().waitFor();
     check(await speaker.getAttribute('aria-label') === 'settings, sound is off',

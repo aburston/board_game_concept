@@ -39,6 +39,8 @@ pub fn Options.read(args: [str], valued: [str], flags: [str]) -> Options fails {
     o
 }
 
+pub fn asks_help(args: [str]) -> bool { args.to_vec().contains("--help") || args.to_vec().contains("-h") }
+
 pub fn Options.value(o: Options, name: str) -> Option<str> {
     let found: Option<str> = .None
     for each in o.given { if each.0 == name { found = .Some(each.1.clone()) } }

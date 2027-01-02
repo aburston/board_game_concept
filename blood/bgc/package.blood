@@ -3,5 +3,4 @@ Package {
     // no clock, file, network or random number: a turn is a pure function
     // of the board and the orders, and the compiler holds this to it
     caps: []
-    ffi: Ffi { symbols: ["bgc_*"] }
 }

@@ -3,7 +3,7 @@
 #
 #     ./build.sh                 for this machine: build/bgc
 #     ./build.sh android-arm64   for the Android app: build/android-arm64/bgc
-#     ./build.sh test [WORDS]    runs the tests written in Blood
+#     ./build.sh test [-k WORD]  runs the tests written in Blood
 #     ./build.sh blood ARGS...   runs Blood itself, among the sources
 #
 # Blood is fetched once, from its own release, into build/toolchain, and is not
@@ -65,4 +65,10 @@ case "${1:-}" in
 esac
 mkdir -p "$(dirname "$out")"
 # for any processor of the kind, not only ones as new as this
-BLOOD_CPU=generic "$blood" build commands.main --release "${target[@]}" -o "$out"
+BLOOD_CPU=generic "$blood" build commands.main --release ${target[@]+"${target[@]}"} -o "$out"
+if [ ${#target[@]} = 0 ]; then
+  # the names its commands can be called by
+  for name in bgcapiserver bgcserver bgcclient bgcobserver; do
+    ln -sf bgc "$here/build/$name"
+  done
+fi

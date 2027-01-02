@@ -117,6 +117,11 @@ jobs:
     - name: What the phone said
       if: failure()
       run: |
+        # the game on its own, as the app starts it
+        app=io.github.aburston.boardgameconcept.blood
+        lib=$(adb shell dumpsys package $app | sed -n 's/.*legacyNativeLibraryDir=//p' | tr -d '\r' | head -1)
+        adb shell getprop ro.product.cpu.abilist
+        adb shell "ls -lR $lib; run-as $app sh -c 'sleep 3 | $(adb shell ls $lib/*/libbgc.so | tr -d '\r') app --base-path files; echo ended with \$?'" || true
         adb logcat -d | grep -iE 'BoardGameConcept|libbgc|AndroidRuntime|chromium' | tail -200
         tail -50 /tmp/emulator.log
     - uses: actions/upload-artifact@v4

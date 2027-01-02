@@ -15,30 +15,37 @@ the last setup is committed the game is resolved to its end at once, every
 turn of it is written down, and what is left is a record to watch turn by
 turn - at a prompt with `show turn`, or in a browser as a replay.
 
+This is the game written in [Blood](https://github.com/anomalyco/blood), a
+language that compiles to machine code, with its page in JavaScript. It is kept
+on a branch of its own: Blood is young and changes often, and the game on
+`master` is in Python. `BLOOD_PORT_PLAN.md` says what differs and how to bring
+this up to a newer Blood.
+
 # Install
 
-From the project root:
+It builds on Linux, and on a Mac with Apple Silicon. It needs Clang and curl,
+and nothing else:
 
 ```
-python3 -m venv venv
-source venv/bin/activate
-pip install .
+./build.sh
+export PATH="$PWD/build:$PATH"
 ```
 
-That's it. Every dependency comes with the install, and four console
-scripts land on your `$PATH`: `bgcapiserver`, `bgcserver`, `bgcclient`,
-`bgcobserver`. On Ubuntu, `sudo apt-get install python3-pip
-python3.12-venv` first if you don't have them.
+`build.sh` fetches the release of Blood the game is written for, checks that it
+is the one expected, and keeps it in `build/`, where the game is put too. That
+is one program, `bgc`, and four names for what it does: `bgcapiserver`,
+`bgcserver`, `bgcclient` and `bgcobserver`. `bgc client` is the same as
+`bgcclient`.
 
-For working on the code, use `pip install -e '.[dev]'` — the `-e`
-installs in place, `[dev]` pulls in the linter.
+To keep it somewhere else, copy `build/bgc` and the folder `pages` to the same
+place, and link the names to `bgc` if you want them.
 
 # Run over HTTP
 
 The three CLI roles talk to a REST server (`bgcapiserver`); with no
 `--server` and no `BOARD_GAME_SERVER` set, the roles probe for one on
-`http://127.0.0.1:45678`. Naming a `--backend` or `--server` explicitly
-skips the probe.
+`http://127.0.0.1:45678`. Naming a `--server` skips the probe, and so does
+`BOARD_GAME_NO_REDIRECT=1`, which keeps to the games in this directory.
 
 ```
 $ bgcapiserver &
@@ -50,28 +57,16 @@ $ bgcclient 1 2                # player 2
 $ bgcobserver 1                # observer
 ```
 
-Without `BOARD_GAME_SERVER` (or `--server URL` on a role), each binary
-opens the game directory itself and runs its own local flow — the CLI
-behaviour that pre-dated the HTTP tier is unchanged. The storage backend
-is chosen by `BOARD_GAME_BACKEND` (or `--backend`); SQLite is the
-default, YAML is the readable-file alternative.
+Without `BOARD_GAME_SERVER` (or `--server URL` on a role) and with no server
+there, each opens the game directory itself.
 
-## Storage backends
+Only `http://` servers can be named. For one behind TLS, reach it through a
+tunnel, or play in a browser.
 
-Two backends behind the same `GameRepository` port:
-
-- **SQLite** (default) — one file per game at
-  `games/_<gameno>/game.sqlite3`. Real tables; `held()` is a
-  transaction; `read_view` runs the visibility join. This is what a
-  real deployment uses.
-- **YAML** — the readable-file backend. One YAML file per thing under
-  `games/_<gameno>/data/` and `games/_<gameno>/players/`. Available
-  for tests (byte-diff coverage), or for an operator who wants to
-  `cat` the game state. Pick with `--backend yaml` or
-  `BOARD_GAME_BACKEND=yaml`.
-
-Pick one at startup and stay with it: a game written by one backend is
-not readable by the other, and there is no migration between them.
+A game is one SQLite file, `games/_<gameno>/game.sqlite3`. Files of the Python
+game's SQLite storage are read as they are, and so are its accounts and
+campaigns, with one exception: a game begun before units had sprites has to be
+opened once with the Python game first. Its readable YAML storage is not read.
 
 ## Point budgets
 
@@ -103,11 +98,11 @@ Delete the game directory and start a new one.
 
 # The web interface
 
-Install it and start it. That is the whole of the setup:
+Build it and start it. That is the whole of the setup:
 
 ```
-$ pip install .
-$ bgcapiserver
+$ ./build.sh
+$ build/bgcapiserver
 bgcapiserver: http://127.0.0.1:45678/
   games and accounts in /home/you/games
     /home/you/games/games/
@@ -124,7 +119,7 @@ read the source to find any of that out.
 ## Where it keeps things
 
 **The directory you start it in**, unless you say otherwise — `games/` and
-either `accounts.sqlite3` or `accounts/` beside each other.
+`accounts.sqlite3` beside each other.
 
 That is fine when you run it in a directory you keep games in, and a trap when
 you don't: an installed command is run from wherever you happen to be, so
@@ -145,11 +140,9 @@ One page, and it is a client of the same JSON API the command-line roles use
 — there is no route that exists only for the browser. Sign in, take a seat
 from the lobby, design your units, and play.
 
-**No build step and no package manager.** Everything under
-`src/board_game_concept/http/static/` is a plain file served as it was
-written: the board is one `<svg>` and a unit moves by a change of `transform`,
-so the animation is a CSS transition rather than a library. The repository
-stays one language with one toolchain.
+**The page has no build step and no package manager.** Everything under
+`pages/` is a plain file served as it was written: the board is one `<svg>` and a unit moves by a change of `transform`,
+so the animation is a CSS transition rather than a library.
 
 Every type is drawn as a **sprite**, a small picture in its own colours, on the
 board and wherever it is listed. You pick one of 64 when you design a
@@ -302,8 +295,9 @@ apart, and `M` turns all sound off and on. Your browser remembers both. A fight
 or a replay waits while settings is open. The browser
 allows no sound until you have pressed something on the page.
 
-To hear every theme and every sound on its own, run `python -m http.server` in this directory
-and open <http://localhost:8000/tests/browser/listen.html>.
+To hear every theme and every sound on its own, serve this directory with any
+web server, such as `npx http-server -p 8000`, and open
+<http://localhost:8000/tests/walks/listen.html>.
 
 If the server stops answering — restarted under an open tab, a laptop closed,
 a network gone — the page says so and keeps trying, backing off as it goes,
@@ -370,18 +364,23 @@ one your guests are on.
 
 ### Hosting from an Android phone
 
-The server itself runs on a phone. Every dependency is pure Python, so it
-installs without a compiler. Install [Termux](https://termux.dev/) from
-F-Droid — the Play Store build is abandoned and its `pip` no longer works —
-then:
+The server itself runs on a phone with a 64-bit ARM processor and Android 9 or
+later. It is built on a computer, with the
+[Android NDK](https://developer.android.com/ndk/downloads):
 
 ```
-$ pkg install python git
-$ git clone https://github.com/aburston/board_game_concept
-$ cd board_game_concept
-$ pip install .
+$ ANDROID_NDK_HOME=/path/to/ndk ./build.sh android-arm64
+```
+
+Put `build/android-arm64/bgc` and the folder `pages` on the phone. Install
+[Termux](https://termux.dev/) from F-Droid, give it storage with
+`termux-setup-storage`, and then, with both in the phone's downloads:
+
+```
+$ mkdir -p ~/bgc && cp -r ~/storage/downloads/{bgc,pages} ~/bgc
+$ chmod +x ~/bgc/bgc
 $ export BOARD_GAME_HOME=~/board-games
-$ bgcapiserver --host 0.0.0.0
+$ ~/bgc/bgc apiserver --host 0.0.0.0
 ```
 
 The banner and the code appear on the phone's own screen, and that is what
@@ -398,8 +397,7 @@ without both it will:
    settings. Otherwise Android stops it anyway after a while in the
    background.
 
-An iPhone cannot host this way — nothing keeps a Python server running in the
-background there — but it joins a laptop or an Android host like any other
+An iPhone cannot host, but it joins a laptop or an Android host like any other
 phone.
 
 ### If nobody can reach it
@@ -436,29 +434,33 @@ address, not the Wi-Fi's; name the Wi-Fi address with `--host` instead.
 ## Playing on an Android phone
 
 The campaign is also an app: one file, with everything it needs inside it. It
-needs no other app, no account and no network, then or later. On the phone,
-open this link, or point its camera at the code from another screen:
+needs no other app, no account and no network, then or later.
 
-**[Download the Android app](https://github.com/aburston/board_game_concept/releases/download/android-latest/board-game-concept.apk)**
+It is called **Blood – Board Game Concept**, with a dark red icon, and can be on
+the same phone as the Python game's app. They share nothing: each has its own
+saves.
 
-![A QR code of the download link](art/android-app.svg)
+Every push builds it. Open the newest run of **Android app** under the
+repository's **Actions**, signed in to GitHub, and download
+`board-game-concept-blood-android` from the foot of it: a zip with
+`board-game-concept-blood.apk` inside.
 
- 1. **Open the downloaded file.** Android asks before installing anything that
+ 1. **Open the APK on the phone.** Android asks before installing anything that
     did not come from its store.
  2. **Allow it.** Tap **Settings** in what it says and turn on **Allow from
-    this source** - for the browser, or whatever opened the file, and not for
-    the whole phone. Go back and tap **Install**. If Play Protect says it does
-    not know the app, tap **More details** and then **Install anyway**.
+    this source** - for whatever opened the file, and not for the whole phone.
+    Go back and tap **Install**. If Play Protect says it does not know the app,
+    tap **More details** and then **Install anyway**.
  3. **Open it.** It asks which of your three saves to play. There is nothing to
     sign in to.
 
-It wants Android 7 or later on a 64-bit ARM phone, which is nearly any phone
+It wants Android 9 or later on a 64-bit ARM phone, which is nearly any phone
 of the last several years. A phone that has gone years without updates to its
 **Android System WebView** may need that updated first.
 
-To update it, install it again from the same link: the new one goes over the
-old one and your saves are kept. Uninstalling the app deletes them.
-Android's settings show which build you have, under the app's version.
+A newer build goes over the old one and your saves are kept. Uninstalling the
+app deletes them. Android's settings show which build you have, under the app's
+version.
 
 The app is the single-player game, and answers to nothing outside the phone:
 there is no multiplayer in it for now. To host a game from a
@@ -466,18 +468,15 @@ phone, use Termux, as in
 [Hosting from an Android phone](#hosting-from-an-android-phone).
 
 Whose work is in it, and on what terms, is under **Licences**: press and hold
-the app's icon. The same text is
-[beside the download](https://github.com/aburston/board_game_concept/releases/download/android-latest/THIRD_PARTY_NOTICES.txt).
+the app's icon.
 
 `android/README.md` says how it is built.
 
 ## Serving it properly
 
-`bgcapiserver` runs Flask's development server, which is fine for a laptop or
-a club and not for anything else. Each player waiting for a turn holds a
-server thread for the length of the long-poll budget, so a host serving more
-than a few people wants `gunicorn` or `uwsgi` in front of the same app — and
-TLS, as below.
+`bgcapiserver` speaks plain HTTP. For anything reachable beyond one network put
+TLS in front of it, with a proxy such as Caddy or nginx: passwords and tokens
+cross the wire in clear otherwise.
 
 # The campaign
 
@@ -695,15 +694,8 @@ entitled to is unchanged too. What changed is that a number now has to be
 proved rather than asserted.
 
 Accounts live beside the `games/` tree rather than inside any game, because a
-person outlives every game they play in. **They are kept in the same backend
-the games are**, chosen by the same `--backend` or `BOARD_GAME_BACKEND`: a
-SQLite deployment keeps them in `accounts.sqlite3`, a YAML one in three files
-under `accounts/`. A deployment is one thing or the other; there is no mixture.
-
-Under the YAML backend the password hashes are in a readable file. They are
-scrypt and are not reversible, but a file walks off more easily than a table
-does, so `accounts/` is created `0700` and its files `0600` — keep them that
-way, or run the SQLite backend, which is the default.
+person outlives every game they play in. They are kept in `accounts.sqlite3`,
+with each password as a scrypt hash.
 
 ## First run
 
@@ -834,7 +826,7 @@ $ bgcclient 1 2
 ```
 
 A role started against a server with **no token and nobody at the terminal** —
-a pipe, a script, `matches/` — says a token is needed and exits rather than
+a pipe or a script — says a token is needed and exits rather than
 opening a session it cannot act through.
 
 **Playing locally needs no account at all.** Without `BOARD_GAME_SERVER` the
@@ -873,8 +865,7 @@ comfortable sharing, and tell people what it shows.
 
 ## Keeping it
 
-The account store — `accounts.sqlite3` or `accounts/`, depending on the
-backend — sits beside `games/` and is worth backing up with it. Losing it
+The account store, `accounts.sqlite3`, sits beside `games/` and is worth backing up with it. Losing it
 makes every game unreachable over HTTP while leaving the games themselves
 perfectly intact — a membership names a seat rather than being part of one —
 so the recovery is to recreate the accounts and claim the seats again.
@@ -884,107 +875,51 @@ so the recovery is to recreate the accounts and claim the seats again.
    binds `127.0.0.1` by default. A home or club Wi-Fi is a trusted network,
    and [playing in the same room](#playing-in-the-same-room) on one needs
    nothing more than `--host 0.0.0.0`; anything reachable beyond one wants
-   TLS in front of it, and a real WSGI server rather than Flask's
-   development one.
-
-## Which compiler
-
-The C that units are programmed in is compiled by the game, and there are two
-compilers that do it: one in Python, which is always there, and one in
-[Blood](https://github.com/anomalyco/blood), a language that compiles to
-machine code. They give the same answer for every program. **You do not need
-the Blood one, and `pip install` does not fetch or build it.**
-
-If you are running from a checkout on Linux or on a Mac with Apple Silicon, and
-have Clang, `python blood/build.py` builds it, and the game uses it from then
-on. `BOARD_GAME_COMPILER` says otherwise:
-
-| `BOARD_GAME_COMPILER` | Programs are compiled by |
-|---|---|
-| not set | Blood if its library is there and newer than its source, and Python if not |
-| `python` | Python |
-| `blood` | Blood, and the server does not start without it |
-
-`bgcapiserver` says which it is using as it starts.
-`BOARD_GAME_BLOOD_LIBRARY` names the library's file, if you keep it somewhere
-else.
+   TLS in front of it.
 
 # Working on the code
 
-For an editable install (the commands run the source in `src/` rather than
-a copy of it) plus the linter used in CI:
+`blood/` holds the game, in four packages: `bgc`, the rules and nothing that can
+read a file or a clock; `game`, where games are kept and served; `commands`, the
+program; and `checks`, the tests that hold them to recorded answers.
+`MODULE_DESCRIPTION.md` says what is in each. `pages/` is the page and
+`android/` the app.
+
+The tests are in Blood where they are about the game, and in Node 22.15 or later
+where they work from outside:
 
 ```
-pip install -e '.[dev]'
+./build.sh test                                   # everything in Blood
+./build.sh test -k recorded                       # or the tests with a word in their name
+node --test "tests/commands/*.test.cjs"           # what the commands say
+node --test "tests/server/*.test.cjs"             # the server, and the app's
+node --test tests/pages/                          # the page's own code
+node tests/walks/run.cjs                          # the page in a browser
+node tests/walks/run.cjs saves                    # or the walks with a word in their name
 ```
 
-The test suite wants `pytest`:
+The commands, the server and the walks are tried on the program in `build/`, so
+build it first.
+The walks need Playwright and its browser where Node can find them:
+`npm install --prefix ~/browser playwright@1.63.0`, its `playwright install
+chromium`, and `NODE_PATH=~/browser/node_modules`.
 
-```
-pip install pytest
-pytest                          # whole suite (YAML backend by default)
-BOARD_GAME_BACKEND=sqlite pytest   # same suite over SQLite
-pytest tests/test_basic.py      # or one file
-```
+While you work, `./build.sh blood test` is quicker than `./build.sh test`: it
+compiles without optimising, and runs again only the tests an edit can have
+changed. The tests that play recorded games whole are too slow for it, and say
+so.
 
-`tests/test_browser_walks.py` serves a deployment on a local port and
-walks the web interface in a real browser, with the scripts under
-`tests/browser/`. It needs Node with Playwright and its browser installed,
-and is skipped, saying so, where they are not. The GitHub builds install both
-and fail if the browser does not open.
+What a command says is recorded in `tests/commands/sessions.txt`. After a change
+that is meant, `UPDATE=1 node --test tests/commands/sessions.test.cjs` records it
+again, to be read through before it is kept.
 
-The suite runs the installed commands when they are on your path and falls
-back to the module files when they are not, so it passes either way — but
-`tests/test_cli_installation.py` skips unless you have installed the package,
-and that is the file that proves the commands work at all.
-
-**Install editable, not plain, while you are working.** A `pip install .`
-copies the source into `site-packages`, and the suites that drive the roles
-as subprocesses — `tests/test_cli_*_surface.py` and
-`tests/test_server_client_integration.py` — then run that copy rather than
-what you have just edited. They go green against the code you replaced, which
-looks exactly like passing. `pip install -e` points them at `src/`.
-
-## Playing a series
-
-`matches/` plays games between doctrines through the real roles - one
-`bgcserver` that registers the seats and commits, one `bgcclient` per seat
-that sets its army up and commits, and the record read back through the
-same client once the game has resolved. A doctrine is a file under
-`src/board_game_concept/campaign/doctrines/` (the campaign fights the same files): the types it fields with their four statistics, the
-program each type's units run, where its units stand and which carries the
-flag - or nothing but programs, for a doctrine that keeps the stock army
-and only tells it how to think. Once both seats have committed there is
-nothing left for anybody to decide: the game plays itself to its end, and
-the harness writes down what the record says. A game is played on the
-game's own defaults: nothing names a board size or a budget, so it is the
-16 x 16 board, 320 points a seat, and the stock army each seat opens with.
-
-```
-python matches/arena.py --game 221 --p1 flag_hunt --p2 lancers   # one game; a shipped
-                        # doctrine by name, or a path to a file
-matches/series.sh                                        # games 221-240
-PARALLEL=4 matches/series.sh 225 226                     # some, at once
-```
-
-Each game writes `matches/logs/game_<n>.log` - each seat's setup, the
-board after every turn, what every turn did, every refusal, the outcome and
-the final units - beside the roles' transcripts and a turn-by-turn history
-in JSON. The series are written up in `matches/RESULTS-*.md`; the current
-one is `matches/RESULTS-PROGRAMS-IN-C.md`, and the earlier ones say at their
-head which rules they were played under. `tests/test_match_harness.py`
-checks every doctrine's army and programs against the game's own rules
-without playing a game; `pytest -m slow tests/test_match_harness.py` plays
-a short game through the real roles as well.
-
-`python matches/basics.py` measures how hard each level of the campaign's Basics
-is: the share of two hundred formations, drawn from what the level allows, that
-win it. `tests/test_campaign_basics.py` holds the shares it answers and that each
-is less than the last.
+The matches the rules were settled by are written up in
+`matches/RESULTS-*.md`, each saying which rules it was played under. What played
+them was part of the Python game and is not here.
 
 # Console scripts
 
-Installing the package puts one command on your path per role:
+There is one command for each role:
 
   * `bgcclient <gameno> <player_number>` → runs the player client interface
   * `bgcserver -g <gameno>` → runs the game server/admin interface
@@ -1030,7 +965,7 @@ You get line editing and within-session history with it: arrow keys, Ctrl-A,
 and up-arrow to recall what you typed before.
 
 None of this happens when a session's input is not a terminal. Driven by a pipe
-or a file — which is how the test suite drives every role — a session prompts
+or a file — which is how the tests drive every role — a session prompts
 and answers exactly as it always has, with no editing and nothing but its own
 output in the transcript.
 
@@ -1041,15 +976,6 @@ source completions/bgc.bash            # bash
 source completions/bgc.zsh             # zsh, after compinit
 ```
 
-Then `bgcclient <TAB>` offers the game numbers under `games/`, a second `<TAB>`
-offers the players registered in that game, and `bgcserver -g <TAB>` offers
-game numbers. They are files to source; installing the package still puts three
-commands on your path and nothing else.
-
-The standalone test harness has no command of its own — it is developer tooling
-rather than something an installed game needs, so run it as a module:
-
-```
-python -m board_game_concept.test_suite
-```
-
+Then `bgcclient <TAB>` offers the games there are, a second `<TAB>` offers the
+players registered in that game, and `bgcserver -g <TAB>` offers games. They ask
+`bgc list`, so `bgc` has to be on your path.

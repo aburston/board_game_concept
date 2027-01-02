@@ -37,7 +37,7 @@ priv fn changing<T>(home: str, body: |mut bsqlite.Database| -> T fails E) -> T n
 /// Makes the accounts if there are none, with those of the administrator and the observer.
 priv fn found(home: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
     if is_there(accounts_path(home)) { return }
-    if is_there("$home/accounts.yaml") { fail bgc.play.unreadable("the accounts are kept in YAML, which this game cannot read: $home/accounts.yaml") }
+    if is_there("$home/accounts/accounts.yaml") { fail bgc.play.unreadable("the accounts are kept in YAML, which this game cannot read: $home/accounts/accounts.yaml") }
     let (first, second) = (hash_password(ADMINISTRATOR)?, hash_password(OBSERVER)?)
     writing(accounts_path(home), ACCOUNT_TABLES) { db =>
         for (name, hash) in [(ADMINISTRATOR, first.clone()), (OBSERVER, second.clone())] {

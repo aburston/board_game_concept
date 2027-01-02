@@ -3,15 +3,37 @@ namespace commands
 
 const PORT: u16 = 45678
 
-/// The directory of the page's files: what it is told, or beside the program, or here.
-priv fn pages() -> str needs { std.sys.Env, std.sys.Fs } {
-    if std.sys.Env.var("BOARD_GAME_PAGES") is .Some(told) { return told }
-    if std.sys.Env.arg0_bytes() is .Some(b) {
-        let beside = "${folder_of(b.into_str_lossy())}/pages"
-        if game.store.is_there(beside) { return beside }
+/// The directory of the page's files: what it is told, or near the program, or here. Nothing
+/// where there is none.
+priv fn pages() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("BOARD_GAME_PAGES") is .Some(told) { return .Some(told) }
+    let folder = program_folder()
+    for near in ["$folder/pages", "$folder/../pages", "pages"] {
+        if game.store.is_there("$near/index.html") { return .Some(near.clone()) }
     }
-    "pages"
+    .None
 }
+
+/// Where the program is, and not a link to it: by the path it was called by, or by looking where
+/// the shell did.
+priv fn program_folder() -> str needs { std.sys.Env, std.sys.Fs } {
+    let .Some(b) = std.sys.Env.arg0_bytes() else { return "." }
+    let path = b.into_str_lossy()
+    if !path.contains("/") {
+        let called = path.clone()
+        for folder in (std.sys.Env.var("PATH") ?? "").split(":") {
+            if !path.contains("/") && game.store.is_there("$folder/$called") { path = "$folder/$called" }
+        }
+    }
+    // a link may lead to another
+    for _ in 0..8 {
+        let .Some(to) = (try std.sys.Fs.read_link(path)).ok() else { break }
+        path = if to.starts_with("/") { to.clone() } else { "${folder_of(path)}/$to" }
+    }
+    folder_of(path)
+}
+
+const NO_PAGES: str = "the page's files are not beside the program; set BOARD_GAME_PAGES to the directory they are in"
 
 /// The addresses to give out for what a server is bound to.
 priv fn addresses(host: std.sys.Ipv4Addr) -> Vec<std.sys.Ipv4Addr> needs { std.sys.Net } {
@@ -52,15 +74,23 @@ priv fn misused(program: str, usage: str, e: Misuse) -> u8 needs { std.sys.Stdio
 
 priv fn serve(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio, std.tasks.Tasks } {
     let usage = "[--host HOST] [--port PORT] [--base-path DIR] [--one-player] [--no-multiplayer]"
+    if asks_help(args) {
+        say("usage: bgcapiserver $usage")
+        return 0
+    }
     let o = Options.read(args, ["--host", "--port", "--base-path"], ["--one-player", "--no-multiplayer"]) catch { e => return misused("bgcapiserver", usage, e) }
     let host = std.sys.Ipv4Addr.parse(o.value("--host") ?? "127.0.0.1") catch { _ => return misused("bgcapiserver", usage, Misuse { message: "--host takes an address, such as 0.0.0.0" }) }
     let port = PORT.to_i64()
     if o.value("--port") is .Some(told) { port = std.text.parse_i64(told) catch { _ => -1 } }
     if port < 0 || port > 65535 { return misused("bgcapiserver", usage, Misuse { message: "--port takes a number up to 65535" }) }
+    let .Some(pages) = pages() else {
+        warn("bgcapiserver: $NO_PAGES")
+        return 1
+    }
     let home = o.value("--base-path") ?? default_home()
     let house = game.web.House { home: home.clone(), multiplayer: !o.has("--no-multiplayer"), one_player: o.has("--one-player") }
     let fresh = !game.store.is_there("$home/accounts.sqlite3")
-    let served: Option<()> = try { game.serve.run(game.serve.Serving { house, pages: pages() }, host.bits(), port.to_u16()) { handle => announce(home, host, handle.port(), fresh) }? }
+    let served: Option<()> = try { game.serve.run(game.serve.Serving { house, pages }, host.bits(), port.to_u16()) { handle => announce(home, host, handle.port(), fresh) }? }
     if served is .Some(_) { return 0 }
     warn("bgcapiserver: could not listen on port $port: another program may have it")
     1

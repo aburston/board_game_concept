@@ -457,7 +457,12 @@ async function main() {
 }
 
 main().then(() => process.exit(0), (error) => {
-  try { picture('failed'); } catch { /* the device is gone */ }
   console.error(error);
+  try {
+    picture('failed');
+    const shown = [...words().matchAll(/ (?:text|content-desc)="([^"]+)"/g)];
+    console.error(`on the screen: ${shown.map(([, each]) => each).join(' | ')}`);
+    console.error(shell('ps -A -o USER,PID,S,NAME,ARGS | grep -E "boardgame|bgc"'));
+  } catch (silent) { console.error(`and then: ${silent.message}`); }
   process.exit(1);
 });

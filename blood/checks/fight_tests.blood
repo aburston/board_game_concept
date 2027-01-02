@@ -2,8 +2,9 @@ namespace checks
 
 priv fn field(c: std.json.Cursor, name: str) -> Option<str> fails { std.json.Bad } { c.opt_str(name)? }
 
-/// A board with the types and units of a recorded setup.
-priv fn board_of(setup: str) -> bgc.rules.Board fails { std.json.Bad, bgc.Refusal } {
+/// A board with the types and units of a recorded setup, the units put down from the one numbered
+/// `first` on and then from the start.
+priv fn board_of(setup: str, first: u64 = 0) -> bgc.rules.Board fails { std.json.Bad, bgc.Refusal } {
     let c = std.json.Cursor.new(setup)
     let b = bgc.rules.Board.new(c.i64_or("x", 0)?, c.i64_or("y", 0)?)?
     let types = c.field("types")?
@@ -14,11 +15,16 @@ priv fn board_of(setup: str) -> bgc.rules.Board fails { std.json.Bad, bgc.Refusa
             compute: t.i64_or("compute", 0)?, source: field(t, "program")?,
         })?)
     }
-    let units = c.field("units")?
-    while units.next_elem()? is .Some(u) {
+    let units: Vec<(i64, u64, str, bgc.rules.At, bool)> = []
+    let listed = c.field("units")?
+    while listed.next_elem()? is .Some(u) {
         let at = bgc.rules.At { x: u.i64_or("x", 0)?, y: u.i64_or("y", 0)? }
-        let id = b.deploy(u.i64_or("player", 0)?, u.u64_or("type", 0)?, u.str_or("name", "")?, at)?
-        b.units[id].flag = u.bool_or("flag", false)?
+        units.push((u.i64_or("player", 0)?, u.u64_or("type", 0)?, u.str_or("name", "")?, at, u.bool_or("flag", false)?))
+    }
+    for i in 0..units.len() {
+        let u = units[(i + first) % units.len()].clone()
+        let id = b.deploy(u.0, u.1, u.2.clone(), u.3)?
+        b.units[id].flag = u.4
     }
     b
 }
@@ -64,3 +70,34 @@ priv fn replay(file: str) needs { std.sys.Clock, std.sys.Fs } fails { std.sys.Io
 }
 
 test "recorded fights are fought again alike" { provide { std.sys.Host } { replay("fights.jsonl")? } }
+
+/// How every unit stands, whichever was put down first.
+priv fn standing(b: bgc.rules.Board) -> str {
+    let all: Vec<str> = []
+    for u in b.units {
+        all.push("${u.player} ${u.name} ${u.at.x} ${u.at.y} ${u.health} ${u.energy} ${u.destroyed} ${u.on_board}")
+    }
+    all.sort()
+    std.text.join(all, "\n")
+}
+
+test "a turn does not depend on the order units were put down in" {
+    provide { std.sys.Host } {
+        let fight: u64 = 0
+        for line in lines_of("fights.jsonl")? {
+            if !line.starts_with("{\"x\":") { continue }
+            fight += 1
+            let boards: Vec<bgc.rules.Board> = []
+            for first in [0u64, 1, 3] { boards.push(board_of(line, first)?) }
+            for turn in 1i64..=20 {
+                let wanted = ""
+                for i in 0..boards.len() {
+                    let _ = boards[i].play(turn)
+                    let stood = standing(boards[i])
+                    if i == 0 { wanted = stood } else { same("fight $fight turn $turn", stood, wanted) }
+                }
+            }
+        }
+        assert fight > 0
+    }
+}
