@@ -85,6 +85,10 @@ class Session:
     def setNewGame(self, new_game):
         raise NotImplementedError
 
+    def hidesFlags(self):
+        """Whether an enemy flag has to be found in this game."""
+        raise NotImplementedError
+
     def getUnprocessedMoves(self):
         raise NotImplementedError
 
@@ -183,6 +187,9 @@ class LocalSession(Session):
 
     def setNewGame(self, new_game):
         return self._game.setNewGame(new_game)
+
+    def hidesFlags(self):
+        return self._game.hidesFlags()
 
     def getUnprocessedMoves(self):
         return self._game.getUnprocessedMoves()
@@ -421,6 +428,10 @@ class HttpSession(Session):
     def getNewGame(self):
         return self._require_state()['new_game']
 
+    def hidesFlags(self):
+        # a server of before flags were hidden says nothing, and shows them
+        return bool(self._require_state().get('flags_hidden'))
+
     def setNewGame(self, new_game):
         # `SetNewGame` is a command like any other on the HTTP tier so the
         # wire has one shape - `service/commands.py::SetNewGame` is the
@@ -466,7 +477,8 @@ class HttpSession(Session):
                         'sprite': entry.get('sprite'),
                         'attack': entry['attack'],
                         'health': entry['health'],
-                        'energy': entry['energy']}
+                        'energy': entry['energy'],
+                        'sight': entry.get('sight', 1)}
             listed = self._get_list('/players').get('players', [])
             self._players = {
                 number: {'number': number, 'types': types_by_player.get(

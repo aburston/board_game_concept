@@ -21,6 +21,26 @@ The system SHALL show, on any board drawn during a fight or a replay, each flag'
 - **WHEN** a fight is shown on a screen 360 by 640
 - **THEN** the supply can be read and nothing scrolls
 
+### Requirement: Healing And Sight Are Explained Where They Are First Met
+
+Where a turn being shown for the first time carries an account of healing or of sight, the fight SHALL wait on it and speech bubbles over the board SHALL explain it as they explain the first attack: for healing, what hurt the unit and whether it was healed, whom the flag heals, where and when not, and the supply; for sight, how far the unit sees against most, and that what one unit sees the whole army knows. What is told of SHALL be marked on the board meanwhile.
+
+#### Scenario: The level about guarding
+
+- **WHEN** a player fights the fourth level of Basics unchanged
+- **THEN** the fight waits when a unit is first hurt, and bubbles say why it was not healed and what the flag heals
+- **AND** it waits again when one is first healed, and says what the supply paid for it
+
+#### Scenario: The level that brings the Scout
+
+- **WHEN** a player fights the sixth level of Basics unchanged
+- **THEN** the fight waits when the Scout first sees an enemy, with the squares it sees marked, and two bubbles explain its sight and who now knows
+
+#### Scenario: On a phone
+
+- **WHEN** either is gone through at 360 by 640
+- **THEN** each bubble is whole, the unit it points at is in sight and nothing scrolls
+
 ### Requirement: What A Unit Sees Is Shown When It Is Chosen
 
 The system SHALL mark, when a player chooses one of their own units on a board, every square that unit would see from where it stands.

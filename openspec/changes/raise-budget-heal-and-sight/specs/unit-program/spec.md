@@ -65,7 +65,8 @@ SHALL no longer hold one remembered there.
 `pos ( -- x y )`, `health`, `energy`, `flag?` (-1 if I carry the flag),
 `me` (my number among my type's units), `turn`, `extent ( -- w h )` and
 `dist ( x y -- n )`, the Manhattan distance from my square, SHALL cost 1
-tick. `supply ( -- n )`, what the army's flag has left to heal with, SHALL cost 1.
+tick. `flag-supply ( -- n )`, what the army's flag has left to heal with, and
+`flags-left ( -- n )`, how many enemy flags stand, found or not, SHALL each cost 1.
 `my-flag` and `enemy-flag ( -- x y )`, giving -1 -1 if there is none the army
 knows of,
 and `contact ( -- x y attack health )`, giving -1 -1 -1 -1 if I fought
@@ -93,8 +94,13 @@ nothing last turn, SHALL cost 2.
 
 #### Scenario: Reading the supply
 
-- **WHEN** a program runs `supply` after its flag has healed four units from a supply of 9
+- **WHEN** a program runs `flag-supply` after its flag has healed four units from a supply of 9
 - **THEN** the stack holds 5
+
+#### Scenario: Telling a hidden flag from a fallen one
+
+- **WHEN** one enemy flag stands, the army has not found it, and a program runs `enemy-flag` and `flags-left`
+- **THEN** the first gives -1 -1 and the second 1
 
 ### Requirement: Thinking Is Paid For Through The Meter
 

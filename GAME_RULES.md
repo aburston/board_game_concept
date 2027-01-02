@@ -68,7 +68,7 @@ added once the game has started.
 
 **R2.3.1 The point budget.** Each player is registered with a **point budget**,
 which is what bounds the army they may deploy (**R2.9**). It is an integer from
-**1 to 1000**, and is **320** where the administrator does not name one - what
+**1 to 1000**, and is **480** where the administrator does not name one - what
 the default army (**R2.13**) costs, and 12 points over, so that a player can
 change what they were given without first taking something back. Two
 players of the same game may be given different budgets. A budget is fixed at
@@ -76,7 +76,7 @@ registration: nothing in play raises or lowers it. A player file may carry a
 `budget:` key; one that does not gets the default.
 
 **R2.4 Unit types.** Each player defines their own unit types with
-`add type <name> <symbol> <attack> <health> <energy> [<compute>]`:
+`add type <name> <symbol> <attack> <health> <energy> [<compute> [<sight>]]`:
 
 | Field | Rule |
 |---|---|
@@ -85,7 +85,8 @@ registration: nothing in play raises or lowers it. A player file may carry a
 | `attack` | integer, **0 to 10** |
 | `health` | integer, **1 to 10** |
 | `energy` | integer, **0 to 100** |
-| `compute` | integer, **0 to 10**; 0 when left out |
+| `compute` | integer, **0 to 20**; 0 when left out |
+| `sight` | integer, **1 to 6**; 1 when left out |
 
 A type also has a **sprite**, the picture the web interface draws its units
 as. It is one of a fixed set, chosen in the armoury; a type that names none, as
@@ -96,8 +97,8 @@ program can.
 **Attack 0 is allowed, with or without energy.** With no energy it is a wall
 (**R2.10**): health standing on a square. With energy and compute it is a
 **scout** — it goes where it likes and strikes nothing, and it is priced
-accordingly, since what it costs is `attack + health + energy + compute`
-(**R2.9**) and its attack is nothing.
+accordingly, since what it costs is its statistics added up (**R2.9**) and its
+attack is nothing.
 
 **Compute 0 is a type with no controller.** It runs no program, gives no
 order and never moves of its own accord: it holds its square, and with an
@@ -123,7 +124,7 @@ A type is rejected at the moment it is defined, not later during play. Types are
 private to the player who defined them: an opponent learns of one only by
 fighting a unit of it (**R6.2**).
 
-**R2.5 What the four statistics mean.**
+**R2.5 What the five statistics mean.**
 - **attack** — damage dealt per attack, *and* the energy that attack costs.
 - **health** — total damage the unit absorbs before it is destroyed, *and* the
   energy each of its moves costs (**R4.3**). Health is paid for twice over:
@@ -134,6 +135,9 @@ fighting a unit of it (**R6.2**).
 - **compute** — how much the unit's controller may think in a turn, and how
   cheaply: a hundred ticks a turn per point, and a hundred ticks of thinking
   per point for one energy (**R10.3**). 0 is no controller at all.
+- **sight** — how far the unit sees: every square within that many of it,
+  diagonals counting as one (**R6.2**). Everything has 1, the squares touching
+  it, and pays nothing for it.
 
 **R2.6 Deploying units.** `add unit <type> <name> <x> <y>` creates one unit as a
 copy of one of your own types, at those coordinates. It is refused if:
@@ -169,9 +173,10 @@ nothing is asked of you again: there are no orders to give, because every
 order from here on is a controller's. There is no way to reinforce later.
 
 **R2.9 What a unit costs.** A type costs `attack + health + energy + compute`
-points, so `add type Cross X 1 10 10` costs **21** and `add type Runner r 2 4
-10 5` costs **21** too. The cheapest type a player can define costs 3 and the
-dearest costs 130. Defining a type is free, and so is writing its program;
+points, and **2 more for each square of sight past the first**, so `add type
+Cross X 1 10 10` costs **21**, `add type Runner r 2 4 10 5` costs **21** too, and
+a Runner that sees three squares costs 25. The cheapest type a player can define
+costs 1, a wall of one health, and the dearest costs 150. Defining a type is free, and so is writing its program;
 **deploying** is what spends. Each unit deployed costs its type's price again,
 so four Crosses cost 84 of a 100-point budget and a fifth is refused.
 
@@ -234,16 +239,16 @@ cost nothing until you deploy one (**R2.9**), you may redefine any of them
 under its own name, add your own alongside, and never deploy the ones you do
 not want.
 
-| Name | Symbol | Attack | Health | Energy | Compute | Cost | Move fare | Program |
-|---|---|---|---|---|---|---|---|---|
-| Wall | `W` | 0 | 10 | 0 | 0 | 10 | 3 | none: no controller |
-| Scout | `o` | 0 | 2 | 12 | 6 | 20 | 1 | explorer: walks at the nearest unknown square, round whatever is in the way, and gives up on one it cannot get nearer to |
-| Pawn | `p` | 1 | 4 | 2 | 3 | 10 | 1 | vanguard: steps at the enemy's edge when it can afford to, never onto its own |
-| Runner | `r` | 2 | 4 | 10 | 5 | 21 | 1 | hunter: walks at the enemy flag |
-| Line | `L` | 3 | 6 | 12 | 4 | 25 | 2 | hunter |
-| Lance | `!` | 8 | 2 | 10 | 4 | 24 | 1 | hunter |
-| Keep | `K` | 1 | 10 | 5 | 8 | 24 | 3 | warden: sleeps, and strikes back when woken |
-| Heavy | `H` | 5 | 10 | 15 | 4 | 34 | 3 | hunter |
+| Name | Symbol | Attack | Health | Energy | Compute | Sight | Cost | Move fare | Program |
+|---|---|---|---|---|---|---|---|---|---|
+| Wall | `W` | 0 | 10 | 0 | 0 | 1 | 10 | 3 | none: no controller |
+| Scout | `o` | 0 | 2 | 12 | 6 | 6 | 30 | 1 | explorer: walks at the nearest unknown square, round whatever is in the way, and gives up on one it cannot get nearer to |
+| Pawn | `p` | 1 | 4 | 2 | 3 | 1 | 10 | 1 | vanguard: steps at the enemy's edge when it can afford to, never onto its own |
+| Runner | `r` | 2 | 4 | 10 | 5 | 1 | 21 | 1 | hunter: walks at the enemy flag, and looks for it while it is hidden (**R6.5**) |
+| Line | `L` | 3 | 6 | 12 | 4 | 1 | 25 | 2 | hunter |
+| Lance | `!` | 8 | 2 | 10 | 4 | 1 | 24 | 1 | hunter |
+| Keep | `K` | 1 | 10 | 5 | 8 | 1 | 24 | 3 | warden: sleeps, and strikes back when woken |
+| Heavy | `H` | 5 | 10 | 15 | 4 | 1 | 34 | 3 | hunter |
 
 Every type with compute carries a default program (**R10**), written to fit
 its cap on every turn, so that a player who changes nothing fields an army
@@ -251,39 +256,37 @@ that plays. `show program <type>` lists any of them; `set program <type>
 <file>` replaces one.
 
 *The array.* In a **two-player** game each player also opens their seat with
-sixteen of those units already deployed in their own half (**R2.6a**), and
-their flag (**R2.11**) already on the left-hand Keep. It costs **308** of the
-320-point budget. Both players get the same layout, mirrored, reading from
+twenty-two of those units already deployed in their own half (**R2.6a**), and
+their flag (**R2.11**) already on the left-hand Keep. It costs **468** of the
+480-point budget. Both players get the same layout, mirrored, reading from
 each player's own edge inwards, in the middle eight columns of the board -
 columns 4 to 11 of the default one, with four free on either side:
 
 ```
-    depth 1   p  p  L  H  H  L  p  p      the rank that goes, nearest the enemy
+    depth 2   .  r  !  L  L  !  r  .      the rank that meets the enemy
+    depth 1   p  p  L  H  H  L  p  p      the slow rank, close behind it
     depth 0   r  o  W  K  K  W  o  r      the rank that follows, the flag, and its walls
 ```
 
-Both rows are **symmetric about the middle of the board**: what stands in one
+Every row is **symmetric about the middle of the board**: what stands in one
 column stands in its mirror. There is no reason for one flank to be stronger
 than the other before anybody has moved. It is why there are two Keeps —
-eight columns leave no middle square for one — and why the Lance is in the
-catalogue but not in the opening array: four pairs a row is eight pairs, and
-eight pairs of eight different types come to more than the budget.
+eight columns leave no middle square for one.
 
-The slow units stand in **front**, which is the opposite of chess, because a
+The slow units stand **forward**, which is the opposite of chess, because a
 unit's reach is its energy divided by its move fare (**R4.3**). A Heavy has
 five moves in it and a strike costs five more, so one deployed at the back of
 your half arrives at the fighting line with nothing left to fight with. A
 Runner has ten moves. The units that can afford to travel are the ones that
 can start further back.
 
-Everything in the front rank has a program that leaves it - the Pawns
-advance, the Lines and Heavies hunt - so nothing behind it is boxed in: the
-Runners and Scouts follow the front rank out as the squares in front of
-them clear. The Walls stand in the back rank beside the Keeps, where what a
-wall cannot do, move, is what a flag's flanks want. The first array had the
-Walls in front and the Lines behind, and the first programmed series showed
-what that fielded: two Heavies walked out alone and twelve units stood
-boxed in for the rest of the game.
+Everything in the two forward ranks has a program that leaves it - the Pawns
+advance, the Runners, Lines, Lances and Heavies hunt - so nothing behind is
+boxed in: the Runners and Scouts at the back follow as the squares in front of
+them clear. The Scouts are the army's eyes, seeing six squares where everything
+else sees one, and flags are hidden (**R6.5**). The Walls stand in the back rank
+beside the Keeps, where what a wall cannot do, move, is what a flag's flanks
+want.
 
 *When you get no army.* The array is deployed only where it can stand as it
 is: a game of exactly two players, on a board with room for it inside your own
@@ -335,7 +338,7 @@ turn resolves, every unit's direction is cleared and its state returns to
 by a controller that chose not to, that halted, that is asleep, or that has
 none - stays where it is.
 
-**R3.4 A turn resolves in six phases, in this order:**
+**R3.4 A turn resolves in seven phases, in this order:**
 1. **Thinking** — every awake controller runs its type's program against the
    board *as the turn began*, as its army knew it (**R6.9**), and gives its
    unit's order, says what it says and sleeps if it chooses to. One snapshot
@@ -347,10 +350,12 @@ none - stays where it is.
    the turn began*, and then every move is applied at once. Squares that end up
    holding more than one unit are collected.
 4. **Combat** — every one of those squares is fought out to a conclusion.
-5. **The map** — every army's map is updated from where its units stand and
-   what they fought (**R6.9**), and every unit struck is woken (**R10.6**).
-6. **Rest** — every unit still standing gets 2 energy back, whatever it did
+5. **Rest** — every unit still standing gets 2 energy back, whatever it did
    (**R3.9**).
+6. **Healing** — every flag heals the hurt units near it (**R3.11**).
+7. **The map** — every army's map is updated from where its units stand, what
+   they see and what they fought (**R6.9**), and every unit struck is woken
+   (**R10.6**).
 
 Because destinations are decided before any move is applied, the outcome of a
 turn never depends on the order the units happen to be held in. Every phase
@@ -427,6 +432,30 @@ recorded with the board, with each player's view, with each turn of the
 record and with each player's list of refused orders, so every record says
 which turn it describes. The administrator's commit that ends setup is turn 0
 of the record: the board as it was before anybody's army reached it.
+
+**R3.11 A flag heals the units near it.** At the end of every turn, after units
+have rested, each standing flag gives **1 health** back to every hurt unit of its
+own army within **2 squares** of it, diagonals counting as one. A unit is never
+healed past the health its type was designed with. The unit carrying the flag is
+not healed by it, and nor is a type designed with no energy: a Wall that is
+chipped stays chipped.
+
+- **It is paid for from a supply.** A flag begins with a supply of **9** and
+  spends 1 on each unit it heals. The supply is the flag's own and nothing to do
+  with its carrier's energy.
+- **All or none.** With more hurt units in reach than the supply would pay for,
+  none of them is healed. Crowding the flag with the wounded gets nobody mended:
+  bring them in as there is room.
+- **An enemy close by stops it.** A flag heals nobody on a turn that ends with
+  an enemy within **2 squares** of it, whether or not that enemy can fight. A unit
+  of a player who is out of the game stops nothing.
+- **It refills slowly.** While the supply is below 9 it rises by 1 every
+  **sixteenth** turn, counted from the turn that took it below 9, enemy or no
+  enemy.
+
+You are told what your flag healed, what it has left and why it could not. An
+enemy flag's supply is told to you only while its carrier is in contact
+(**R6.2**). Healing is nothing happening as far as **R7.7** is concerned.
 
 ---
 
@@ -647,39 +676,51 @@ plays:**
 
 **R6.1 You always see your own units,** wherever they are.
 
-**R6.2 You see an enemy unit by fighting it or by being beside it.** Either is
+**R6.2 You see an enemy unit by fighting it or by having it in sight.** Either is
 contact. Two units have fought when they *contest a square*, whether by one
 walking into the other or in a head-on collision (**R4.9**) - and whether or
 not either can land a blow: two Scouts that collide have met, though neither
-strikes. And every unit standing at the end of a turn sees the **eight squares
-around it**, diagonals included: an enemy on one of them is shown to you, and
-you to its player. Walls see, and so do sleeping units.
+strikes. And every unit standing at the end of a turn sees every square within
+its **sight** (**R2.5**), diagonals counting as one, whatever stands between: the
+eight squares around it for most, and six squares every way for a Scout. An enemy
+on one of them is shown to you. It sees you only if you are within *its* sight,
+so a Scout can watch what has no idea it is there. Walls see, and so do sleeping
+units.
 
 Seeing is not fighting. It costs nothing, wakes nobody (**R10.6**) and is not
 what `contact` answers. Units move one square a turn, all at once, so two that
-walk at each other with a single free square between them still meet unseen.
+walk at each other with a single free square between them still meet unseen,
+where neither sees further than one.
 
-Contact also reveals that unit's **type**, with the attack, health and energy
-its owner designed it with - and **nothing of how it thinks**: not its
+Contact also reveals that unit's **type**, with the attack, health, energy and
+sight its owner designed it with - and **nothing of how it thinks**: not its
 compute, not its program, not what its controller did. A type's controller
 is its owner's to read and the observer's, and nobody else's, in the record
 as everywhere.
 
 **R6.3 Visibility is not cumulative.** Every unit's record of what it has seen is
 wiped at the start of each turn's resolution. An enemy you met last turn and
-neither fought nor have beside you this turn drops off your board and out of `show units`.
+neither fought nor have in sight this turn drops off your board and out of `show units`.
 
 **R6.4 The server publishes each player a view** of what they may see, and that
 view is the *only* board the client is given — it never reads the record of
 every unit. A unit met by several of your units is still named once.
 
-**R6.5 A flag is the one thing shown without contact.** Every player is shown
-which square each flag stands on and which player it belongs to, whoever they
-have met (**R2.11**). Nothing else about the unit carrying it is shown — not
-its name, its type, its symbol or its statistics — until contact discloses
-them the way contact discloses any unit's (**R6.2**). You know where to go,
-not what you will meet. A flag whose carrier has been destroyed is reported as
-fallen and stands on no square.
+**R6.5 An enemy's flag has to be found.** You are told whose flags still stand,
+and not where. A flag is found when one of your units sees its square or fights
+its carrier (**R6.2**), and from then on your whole army knows that square. What
+you know is where it was last found: if it moves out of sight your map keeps the
+old square, until one of your units can see that square with no flag on it, and
+then it has to be found again. Finding a flag says nothing of the unit that
+carries it beyond what contact discloses of any unit. A flag whose carrier has
+been destroyed is reported as fallen, to everybody, and stands on no square.
+
+Your own flag is always known to you. The observer and the administrator know
+every flag, and so does everybody once a game is resolved (**R6.10**).
+
+Two kinds of game **show** their flags, each to everybody, whoever they have met:
+the early levels of the campaign - Basics, Workshop 1 to 5 and Hacker 1 to 5 - and
+a game set up before flags could be hidden.
 
 **R6.6 The observer sees everything** — all units, all squares, all types,
 regardless of ownership or contact.
@@ -692,20 +733,21 @@ your view for that turn only, and drops out like any other contact (**R6.3**).
 **R6.9 Your army shares one map, and fills it only by standing, fighting and
 looking about.** Every army keeps a map of the board, one per player, read by
 every controller of that army (**R10.4**) and written by nobody's program: a
-square one of your units stands on or beside at the end of a turn (**R6.2**)
-is known empty from then on, stamped with the turn it was last stood on or
+square one of your units stands on or has in sight at the end of a turn
+(**R6.2**) is known empty from then on, stamped with the turn it was last stood on or
 seen; an enemy one of your units fought or saw this turn is known where it
 stands at the end of the turn, with its type's attack and health and the turn
 it was met; every other square is unknown. Nothing reveals a square none of
-your units has been on or beside, and a controller that wants to know what is
+your units has been on or seen, and a controller that wants to know what is
 there has to go and find out. The map is updated once a turn, after combat
 (**R3.4**), so a controller reads what its army knew at the end of the
-previous turn. Your own units are always on it, and every flag (**R6.5**). A
+previous turn. Your own units are always on it, and every flag that is shown or
+has been found (**R6.5**). A
 compute-0 unit's fight feeds the map like any other's: it has no controller,
 but it is still one of your units.
 
-A remembered enemy stays where it was met until one of your units stands on or
-beside that square and finds it gone, or meets it again somewhere else: the
+A remembered enemy stays where it was met until one of your units has that
+square in sight and finds it gone, or meets it again somewhere else: the
 map does not forget, and it is not told when an enemy walks away. A unit that
 has been destroyed reports nothing more.
 
@@ -720,8 +762,9 @@ controllers were reading.
 **R6.11 A hardcore save of the campaign is the exception to R6.10.** Its fights
 are shown, and studied afterwards, as your army knew them and never whole: your
 own units, the enemies met on that very turn (**R6.2**), a mark where one was
-met before (**R6.9**), and the flags (**R6.5**). Before a fight the flag is all that
-is shown of the opponent. What meeting a unit disclosed is kept for the whole
+met before (**R6.9**), and the flags it knew of (**R6.5**). Before a fight the flag
+is all that is shown of the opponent, and on a level that hides flags not even
+that. What meeting a unit disclosed is kept for the whole
 replay: its type and what it was built with, and where it stood and what it had
 left on each turn you met it, including one you destroyed at once. The rules
 themselves are the same.
@@ -741,7 +784,7 @@ whole log (**R6.6**).
 
 Whose units an entry is about is what decides this, not the names in it. Two
 players may hold a unit of one name (**R2.7**) - the default army gives them
-sixteen - and each is told only about their own, in the account of a turn and
+twenty-two - and each is told only about their own, in the account of a turn and
 in the list of what it refused alike.
 
 ---
@@ -913,7 +956,7 @@ because it rounds up.
 |---|---|---|
 | Defining a type | nothing — but a type that thinks must be designed holding at least its movement cost in energy, or it could never afford one move | **R2.4** |
 | Writing a program | nothing; the program is paid for as it runs | **R10.1** |
-| Deploying a unit | **points**: `attack + health + energy + compute`, its type's price | **R2.9** |
+| Deploying a unit | **points**: `attack + health + energy + compute`, and 2 for each square of sight past the first: its type's price | **R2.9** |
 | — a unit that is destroyed | nothing back; there are no refunds | **R2.9** |
 | A move onto an empty square | **a quarter of the unit's maximum health, rounded up**, in energy | **R4.3** |
 | A move onto an occupied square | **the same fare**, whatever it walks into | **R4.4** |
@@ -929,6 +972,7 @@ because it rounds up.
 | — a turn asleep | **nothing**: a sleeping controller does not run, and the unit recovers like any other | **R10.6** |
 | The end of every turn, for every unit standing on the board | **gains 2 energy**, whatever it did during the turn, never above the energy its type was designed with | **R3.9** |
 | — a destroyed unit, or a type designed with no energy | **gains nothing** | **R3.9** |
+| A health given back by the flag | **1 of the flag's supply** of 9, which rises by 1 every sixteenth turn while it is short | **R3.11** |
 
 Three things follow from the table that are worth stating out loud, because
 they decide how the game is played and none of them is obvious from any single
@@ -1096,7 +1140,8 @@ energy for the move it was about to order; the move is then refused
 (**R4.5**) and reported.
 
 **R10.4 What a controller sees.** Its own unit, the turn, the board's extent,
-where the flags stand, the enemy it fought last turn, and its army's shared
+where the flags it knows of stand (**R6.5**), what its own flag has left to heal
+with (**R3.11**), the enemy it fought last turn, and its army's shared
 map (**R6.9**) as it stood at the end of the previous turn. Nothing else: no
 other unit's order, nothing of any square its army has not stood on, fought on
 or seen. Every controller of an army reads the same snapshot, taken before any of
@@ -1229,10 +1274,11 @@ accept that a fight then depends on it rather than on the two units alone.
 | R2.9 | `point-budget` | `domain/budget.py`, `service/games.py`, `service/turn.py` |
 | R2.10 | `unit-types` | `domain/unit.py` (`UnitType.__init__`, `exchangeAttacks`) |
 | R2.13 | `default-army` | `domain/army.py`, `tests/test_default_army.py` |
+| R3.11 | `flag-healing` | `domain/board.py` (`_heal`), `tests/test_flag_healing.py` |
 | R3.1–R3.10 | `turn-commit`, `game-persistence`, `game-outcome` | `service/turn.py` (`resolve_game`, `turn_record`), `domain/board.py` (`commit`, `_think`, `_rest`) |
 | R4.1–R4.10 | `unit-movement` | `domain/unit.py` (`planMove`), `domain/board.py` (`_move`) |
 | R5.1–R5.11 | `combat-resolution` | `domain/unit.py` (`exchangeAttacks`, `resolveContest`, `resolveCollision`) |
-| R6.1–R6.10 | `visibility`, `unit-program` | `storage/serialise.py`, `service/game.py`, `domain/army_map.py`, `service/replay.py` |
+| R6.1–R6.10 | `visibility`, `flag-carrier`, `unit-program` | `storage/serialise.py`, `service/game.py`, `domain/army_map.py`, `service/replay.py` |
 | R7.1–R7.6 | `game-outcome` | `service/turn.py`, `cli/*.py` |
 | R8 | `game-server`, `player-client`, `game-observer` | `cli/roles.py`, `cli/grammar.py`, `cli/show.py` |
 | R9 | nothing of its own — it restates the rules above | `tests/test_cost_table.py` |

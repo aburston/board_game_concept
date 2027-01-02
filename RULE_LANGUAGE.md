@@ -90,28 +90,30 @@ square one of your own stands on.
 | action | ![](art/rules/sleep.svg) | sleep *N* turns | 1 | 2 | Sleep for 1 to 100 turns. A sleeping unit does not think and does not pay for thought; it is woken early by a fight on its square. |
 | action | ![](art/rules/hold.svg) | hold | 2 | 2 | Stand on this square, awake. Settles the turn. |
 | action | ![](art/rules/forward.svg) PUSH | step forward, even onto my own | 2 | 83 | The same as *step forward, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
-| action | ![](art/rules/to_enemy_flag.svg) | step towards the enemy flag, not onto my own | 3 | 140 | One step towards the nearest enemy flag: along the longer of the two gaps first, and along the other when that way is taken by one of your own or the edge. Passes on when neither will do, and when no enemy flag is left. |
+| action | ![](art/rules/to_enemy_flag.svg) | step towards the enemy flag, not onto my own | 3 | 140 | One step towards the nearest enemy flag your army knows of: along the longer of the two gaps first, and along the other when that way is taken by one of your own or the edge. Passes on when neither will do, when no enemy flag is left, and while none has been found. |
 | action | ![](art/rules/to_enemy_flag.svg) PUSH | step towards the enemy flag, even onto my own | 3 | 156 | The same as *step towards the enemy flag, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | ![](art/rules/left.svg) | step left, not onto my own | 3 | 75 | One step to the unit's left, as it faces the enemy's edge of the board. Passes on when one of your own is on that square, or the board ends there. An enemy on it is stepped onto, which is a fight. |
 | action | ![](art/rules/left.svg) PUSH | step left, even onto my own | 3 | 83 | The same as *step left, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | ![](art/rules/right.svg) | step right, not onto my own | 3 | 75 | One step to the unit's right, as it faces the enemy's edge of the board, with the same care as a step left. |
 | action | ![](art/rules/right.svg) PUSH | step right, even onto my own | 3 | 83 | The same as *step right, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
-| condition | ![](art/rules/no_enemy_flag.svg) | no enemy flag is left | 3 | 6 | Holds when there is no enemy flag on the board to walk at. |
+| condition | ![](art/rules/no_enemy_flag.svg) | no enemy flag is left | 3 | 4 | Holds when there is no enemy flag on the board, found or not. |
 | condition | ![](art/rules/carry_flag.svg) | I carry the flag | 4 | 2 | Holds while the unit is carrying your flag. |
 | condition | ![](art/rules/fought.svg) | I fought last turn | 4 | 9 | Holds when the unit was in a fight on its square the turn before, whoever began it. |
 | action | ![](art/rules/sleep_long.svg) | sleep as long as I may | 4 | 2 | Sleep for 100 turns, the longest the game allows, or until a fight on its square wakes it. |
 | action | ![](art/rules/to_my_flag.svg) | step towards my flag, not onto my own | 4 | 140 | One step towards your own flag, chosen as a step towards the enemy flag is. Passes on for the unit that carries the flag, which is already there. |
 | action | ![](art/rules/to_my_flag.svg) PUSH | step towards my flag, even onto my own | 4 | 156 | The same as *step towards my flag, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
+| condition | ![](art/rules/supply_below.svg) | my flag's supply is below *N* | 4 | 4 | Holds when your flag can heal fewer than the number, 1 to 9, before it runs out (see below). It is how a hurt unit decides whether going home is worth the walk. |
 | condition | ![](art/rules/friend_ahead.svg) | one of my own is ahead of me | 5 | 42 | Holds when the next square towards the enemy's edge has one of your own units on it. |
 | condition | ![](art/rules/number_of_type.svg) | I am number *N* of my type | 5 | 4 | Holds for one unit of the type: number 1 is the first of the type's units, number 2 the next, up to 16. It is how units of one type are given different jobs. |
 | condition | ![](art/rules/health_below.svg) | my health is below *N* | 5 | 4 | Holds when the unit's health is less than a number from 1 to 10. |
 | action | ![](art/rules/back.svg) | step back, not onto my own | 5 | 77 | One step towards your own edge of the board, with the same care as a step forward: never onto one of your own. |
 | action | ![](art/rules/back.svg) PUSH | step back, even onto my own | 5 | 85 | The same as *step back, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
+| condition | ![](art/rules/flag_not_found.svg) | no enemy flag has been found | 6 | 14 | Holds while an enemy flag still stands and your army does not know where. It never holds on a level that shows its flags. |
 | action | ![](art/rules/explore.svg) | explore, not onto my own | 6 | 246 | One careful step towards the nearest square your army knows nothing of. It always settles the turn: when there is nothing left to find, or it has got no nearer for twenty turns, the unit sleeps as long as it may. |
 | action | ![](art/rules/explore.svg) PUSH | explore, even onto my own | 6 | 338 | The same as *explore, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | condition | ![](art/rules/nothing_unknown.svg) | nothing unknown is left | 6 | 9 | Holds when your army's map has no unknown square. |
 | condition | ![](art/rules/enemy_within.svg) | an enemy is known within *N* squares | 6 | 30 | Holds when the nearest enemy on your army's map is within 1 to 18 steps of the unit. |
-| condition | ![](art/rules/flag_within.svg) | the enemy flag is within *N* squares | 6 | 29 | Holds when the nearest enemy flag is within 1 to 18 steps of the unit. |
+| condition | ![](art/rules/flag_within.svg) | the enemy flag is within *N* squares | 6 | 29 | Holds when the nearest enemy flag your army knows of is within 1 to 18 steps of the unit. |
 | action | ![](art/rules/to_enemy.svg) | step towards the nearest known enemy, not onto my own | 6 | 144 | One step towards the nearest enemy on your army's map, chosen as a step towards a flag is. Passes on when the army knows of no enemy. |
 | action | ![](art/rules/to_enemy.svg) PUSH | step towards the nearest known enemy, even onto my own | 6 | 160 | The same as *step towards the nearest known enemy, not onto my own*, with one difference: a square one of your own stands on is taken too. A friend that moves off it this turn makes way; one that does not is fought, the two of you striking each other. |
 | action | ![](art/rules/from_enemy.svg) | step away from the nearest known enemy, not onto my own | 6 | 131 | One careful step directly away from the nearest enemy on your army's map. Passes on when the army knows of none, or no careful step leads away. |
@@ -156,7 +158,20 @@ the type's attack together.
 
 **Known.** Your army shares one map. A square is known when any of your units
 has seen it, and an enemy is known where one was last seen; it may have moved
-since.
+since. How far a unit sees is its type's sight: every square within that many of
+it, diagonals counting as one.
+
+**A flag to find.** From Workshop 6 on, and wherever the map says *flag hidden*,
+an enemy's flag is not on your army's map until one of your units has had it in
+sight or fought its carrier. From then on every unit knows where it was last
+seen. Until then *step towards the enemy flag* passes on, so an army wants a card
+that looks: *step forward*, *explore*, or a Scout with sight to spare.
+
+**Your flag's supply.** At the end of a turn your flag gives 1 health back to each
+hurt unit of yours within two squares, except the one carrying it, and spends 1 of
+its supply on each. It begins with 9. With more hurt units there than it can pay
+for it heals none of them, and it heals nobody while an enemy is within two
+squares of it. The supply comes back at 1 every sixteen turns.
 
 **A signal.** One of four words: *alarm*, *advance*, *retreat*, *rally*. They
 mean what your rules make them mean. A signal told on one turn is heard on
@@ -177,10 +192,15 @@ it rests when it cannot afford a step and a strike.
 
 1. when my energy is below a step and a strike, sleep 1 turn
 2. always, step towards the enemy flag, not onto my own
-3. always, sleep 1 turn
+3. when no enemy flag has been found, step forward, not onto my own
+4. when no enemy flag has been found, explore, not onto my own
+5. always, sleep 1 turn
 
-The third rule is what the hunter does when the second passes on: boxed in,
-it rests a turn rather than stand awake.
+The third and fourth are how it looks for a flag that is hidden: the second passes
+on while nobody has found one, so it crosses the board and then goes wherever
+nobody has looked. They are offered from the level that hides flags, and do
+nothing where they are shown. The last is what the hunter does when the rest pass
+on: boxed in, it rests a turn rather than stand awake.
 
 **Explorer** walks at the nearest unknown square and fights nothing.
 
@@ -241,7 +261,7 @@ headquarters' own among them. A card whose squad has nobody on the board says
 
 | Icon | Order | Level | What the squad does |
 |---|---|---|---|
-| ![](art/rules/order_flag.svg) | take their flag | 1 | Walk at the nearest enemy flag. |
+| ![](art/rules/order_flag.svg) | take their flag | 1 | Walk at the nearest enemy flag your army knows of. While none has been found there is no way on, so the cards below this one are where a squad is told to look. |
 | ![](art/rules/order_hold.svg) | hold | 1 | Stand where it is. |
 | ![](art/rules/order_guard.svg) | guard my flag | 2 | Go to within a step of your own flag, and stand there. |
 | ![](art/rules/order_line.svg) | form a line on row *R* | 3 | Go to the nearest free square of that row and stand there, stepping aside where its own is taken. |

@@ -199,7 +199,7 @@ ships with a program. These are good starting points to read and adapt:
 
 | Program | Used by | What it does |
 |---|---|---|
-| hunter | Runner, Line, Lance, Heavy | Walks towards the nearest enemy flag, going round its own units. Rests if it can't afford a step and a strike. |
+| hunter | Runner, Line, Lance, Heavy | Walks towards the nearest enemy flag, going round its own units, and looks for it while none has been found: across the board, then wherever nobody has looked. Rests if it can't afford a step and a strike. |
 | explorer | Scout | Walks towards the nearest unknown square, sidesteps obstacles, and gives up after 20 turns without progress. |
 | vanguard | Pawn | Steps towards the enemy's edge of the board, never onto a friend. |
 | warden | Keep | `sleep(MAX_SLEEP);`. It wakes only when struck. |
@@ -561,7 +561,7 @@ number returns a struct. Here it is, as the game ships it:
  *
  * Every function here is one word of the machine and costs what that word
  * costs; a sensor that answers more than one number returns a struct. A
- * square that is not there, a flag that is gone and an enemy that is not
+ * square that is not there, a flag that is gone or not found and an enemy that is not
  * where you looked answer -1 in every field.
  */
 #ifndef UNIT_H
@@ -605,6 +605,8 @@ struct size extent(void);
 int dist(int x, int y);
 struct point my_flag(void);
 struct point enemy_flag(void);
+int flag_supply(void);
+int flags_left(void);
 struct contact contact(void);
 
 /* what my army knows of the board */
@@ -670,27 +672,31 @@ what `map()` answers in `kind`. `MAX_SLEEP` (100) is the longest sleep.
 | `struct size extent(void)` | the board's width `w` and height `h` |
 | `int dist(int x, int y)` | how many steps from my square to `(x, y)`: the Manhattan distance, `|dx| + |dy|` |
 | `struct point my_flag(void)` | where my player's flag stands, or −1 −1 if there is none: every carrier destroyed, or the flag not yet designated. It does not care whether I am the carrier; `has_flag()` does |
-| `struct point enemy_flag(void)` | where the nearest enemy flag stands, or −1 −1. Every flag's square is public knowledge: this does not come from the map. With more than one enemy flag, the nearest is chosen as [section 9](#9-determinism-and-tie-breaking) says |
+| `struct point enemy_flag(void)` | where the nearest enemy flag **my army knows of** stands, or −1 −1. Most games hide flags: one is known once a unit of yours has had it in sight, and then to the whole army, where it was last seen. Where a game shows its flags, every one of them is known from the start. With more than one enemy flag, the nearest is chosen as [section 9](#9-determinism-and-tie-breaking) says |
+| `int flags_left(void)` | how many enemy flags still stand, found or not. `enemy_flag().x < 0 && flags_left() > 0` is a flag that has still to be found |
+| `int flag_supply(void)` | how many more units my own flag can heal: 9 to begin with, 1 less for each health it gives back. 0 once my flag has fallen |
 | `struct contact contact(void)` | the enemy I fought on my square last turn: where it stood when the fight began, `x` and `y`, and its **designed** `attack` and `health`; −1 in every field if I fought nobody. This is what wakes a sleeper, and what a sleeper reads first |
 
 ### 5.3 What my army knows of the board
 
 The shared map is the army's knowledge of the board. A square becomes known
-only when one of your units stands on it, fights on it, or ends a turn beside
-it. Nothing further off is sensed. For each square the map holds one of five kinds:
+only when one of your units stands on it, fights on it, or ends a turn with
+it in sight. Nothing further off is sensed. For each square the map holds one of five kinds:
 
 | `kind` | Meaning | `turn` with it |
 |---|---|---|
 | `UNKNOWN` | No unit of yours has stood, fought or looked here | −1 |
-| `EMPTY` | A unit of yours stood here or beside it, and nothing was met since | the turn it was last stood on or seen |
+| `EMPTY` | A unit of yours stood here or had it in sight, and nothing was met since | the turn it was last stood on or seen |
 | `FRIEND` | One of your units stands here now | the current turn |
 | `ENEMY` | An enemy was fought or seen here | the turn it was last met |
 | `OFF_BOARD` | The coordinates are outside the board | −1 |
 
-Every unit sees the eight squares around it at the end of a turn, so an enemy
-beside one of yours is on the map next turn, though `contact()` answers only
+Every unit sees the squares within its type's **sight** at the end of a turn,
+diagonals counting as one: the eight around it for a sight of 1, and every
+square within six for the stock Scout. So an enemy in sight of one of yours is
+on the map next turn, though `contact()` answers only
 for one you fought. A remembered enemy stays on the map until one of your
-units stands on that square or beside it and finds it gone. The map is not told when an enemy
+units has that square in sight and finds it gone. The map is not told when an enemy
 walks away, so check the `turn` a cell carries to judge how stale a sighting
 is.
 
@@ -945,7 +951,9 @@ listing, so you can see the operation's price in its context.
 | `struct size extent(void)` | 1 | `board = extent();` | 5 | the board's width and height |
 | `int dist(int x, int y)` | 1 | `x = dist(3, 4);` | 5 | how many steps from me to a square |
 | `struct point my_flag(void)` | 2 | `p = my_flag();` | 6 | where my flag stands, or -1 -1 |
-| `struct point enemy_flag(void)` | 2 | `p = enemy_flag();` | 6 | where the nearest enemy flag stands, or -1 -1 |
+| `struct point enemy_flag(void)` | 2 | `p = enemy_flag();` | 6 | where the nearest enemy flag my army knows of stands, or -1 -1 |
+| `int flag_supply(void)` | 1 | `x = flag_supply();` | 3 | how many more my flag can heal |
+| `int flags_left(void)` | 1 | `x = flags_left();` | 3 | how many enemy flags still stand, found or not |
 | `struct contact contact(void)` | 2 | `fight = contact();` | 10 | the enemy I fought last turn, or -1 in every field |
 | `struct cell map(int x, int y)` | 3 | `here = map(3, 4);` | 9 | what my army knows of a square, and from which turn |
 | `struct enemy enemy_at(int x, int y)` | 3 | `foe = enemy_at(3, 4);` | 9 | the enemy my army remembers on a square, or -1 -1 |
@@ -1391,21 +1399,27 @@ the Runner (`NEED` 3: a fare of 1 plus an attack of 2):
 ```c
 #include <unit.h>
 
-/* hunter: walk at the nearest enemy flag, round my own units, and fight
- * whatever I walk into. I set out only when I can afford a step and the
- * strike that may follow it, so that I arrive able to fight; when I cannot,
- * or when my own units stand both ways round, I rest a turn.
+/* hunter: walk at the nearest enemy flag my army knows of, round my own
+ * units, and fight whatever I walk into. While none has been found I look for
+ * one: across the board down my own column, then wherever nobody has looked.
+ * I set out only when I can afford a step and the strike that may follow it,
+ * so that I arrive able to fight; when I cannot, or when my own units stand
+ * both ways round, I rest a turn.
  *
  * NEED is a step's fare plus my attack; target() is what I walk at. */
 
 #define NEED 3
+#define PATIENCE 4      /* turns I wait behind my own before I go round */
 
 int way_x;      /* -1 west, 0 level, 1 east: towards the flag */
 int way_y;      /* -1 north, 0 level, 1 south */
 int row_gap;    /* how far along the row the flag is */
 int col_gap;    /* how far down the column */
+int ahead;      /* -1 north, 1 south: the way to their edge */
+int waited;     /* turns I have stood behind my own while looking */
+bool crossed;   /* have I looked down my own column? */
 
-/* what I walk at: a square, or x below 0 when there is none left */
+/* what I walk at: a square, or x below 0 when I know of none */
 struct point target(void) { return enemy_flag(); }
 
 /* a turn's rest: it costs nothing, and the way may be clear next turn */
@@ -1426,6 +1440,25 @@ void aim(struct point flag) {
     way_y = sign(col_gap);
 }
 
+/* where I look while no flag has been found: the far end of my own column,
+ * then the nearest square my army knows nothing of */
+struct point search(void) {
+    struct point goal = pos();
+    int far = extent().h - 1;
+    if (ahead == 0) ahead = goal.y * 2 < far ? 1 : -1;
+    int edge = ahead > 0 ? far : 0;
+    if (goal.y == edge || waited > PATIENCE) crossed = true;
+    if (crossed) {
+        struct sighting unknown = nearest_unknown();
+        goal.x = unknown.x;
+        goal.y = unknown.y;
+    } else {
+        goal.y = edge;
+        waited++;                           /* forgotten when I step */
+    }
+    return goal;
+}
+
 /* step along the row towards the flag, unless one of mine is there. On a
  * level row the square looked at is my own, which is mine, so the other
  * axis is tried instead. */
@@ -1437,13 +1470,20 @@ void try_row(void) {
 /* step down the column towards the flag, unless one of mine is there */
 void try_col(void) {
     struct point me = pos();
-    if (!mine(me.x, me.y + way_y)) step(way_y > 0 ? SOUTH : NORTH);
+    if (!mine(me.x, me.y + way_y)) {
+        waited = 0;
+        step(way_y > 0 ? SOUTH : NORTH);
+    }
 }
 
 int main(void) {
     if (energy() < NEED) rest();
     struct point flag = target();
-    if (flag.x < 0) rest();                 /* nothing left to hunt */
+    if (flag.x < 0) {
+        if (flags_left() == 0) rest();      /* nothing left to hunt */
+        flag = search();
+        if (flag.x < 0) rest();             /* nowhere left to look */
+    }
     aim(flag);
     if (abs(row_gap) < abs(col_gap)) {      /* the shorter axis first */
         try_col();
@@ -1457,12 +1497,15 @@ int main(void) {
 ```
 
 Read it from `main` up. A hunter that cannot afford a step and a strike
-rests. One with no enemy flag to go at rests. Otherwise `aim()` works out
-which way the flag is along each axis and how far, keeping both in globals,
-and the hunter tries the shorter axis first, then the other, each only if the
-square it would step onto is not one of its own. `step()` is `move(); halt();`,
-so the first step that is allowed ends the run; if both are blocked, the
-hunter rests. The straight run costs 269 ticks against a Runner's cap of 500,
+rests. One that knows of no flag asks `flags_left()` whether there is one to
+find: with none left it rests, and otherwise `search()` gives it somewhere to
+look, the far end of its own column first and then the nearest square its army
+knows nothing of. It waits a few turns behind its own before it gives up on the
+column. Then `aim()` works out which way the square it is going to is along each
+axis and how far, keeping both in globals, and the hunter tries the shorter axis
+first, then the other, each only if the square it would step onto is not one of
+its own. `step()` is `move(); halt();`, so the first step that is allowed ends
+the run; if both are blocked, the hunter rests. The straight run costs 388 ticks against a Runner's cap of 500,
 and every default program is held within its cap on every turn of a
 stock-army game by `tests/test_default_army.py`.
 
@@ -1558,6 +1601,7 @@ for number, text, ticks, function in compiled.lines:
 # turn 5, an 8 x 8 board, I am player 1; friends by name -> square;
 # flags by player number -> square; the army's map; my own edge row
 snapshot = Snapshot(5, 8, 8, 1, {'guard1': (3, 3)}, {2: (4, 7)}, ArmyMap(), edge=0)
+# known_flags={} would make it a flag not yet found; supply=9 is my own flag's
 
 me = {'x': 3, 'y': 3, 'health': 4, 'energy': 10, 'flag': False, 'number': 0}
 memory, inbox = {}, [(1, 6, 1)]                 # persisted between calls by you
@@ -1633,7 +1677,7 @@ Things to look for:
 7. **`contact()` and `enemy_at()` report designed statistics,** not the
    health an enemy has left.
 8. **The map is memory beyond one square.** An enemy further off stays where
-   it was met until you stand on its square or beside it. Check the `turn` in a `map()` cell for the age of
+   it was met until one of yours has its square in sight. Check the `turn` in a `map()` cell for the age of
    a sighting.
 9. **`nearest_friend()` excludes your own square;** `my_flag()` does not care
    whether you are the carrier. Use `has_flag()` for that.

@@ -146,6 +146,11 @@ def main(argv=None):
             replay.final()
         elif out_of_it:
             print(f"player {player_number} is out of the game")
+        elif data.hidesFlags():
+            # said before anything is committed, as an army with nothing to
+            # look with may never find what it came for
+            print("flags are hidden in this game: a unit has to see one to "
+                  "find it")
 
         # anything of this player's own that could not be put back when their
         # draft was restored, said before they are asked for anything else

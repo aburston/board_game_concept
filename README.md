@@ -81,16 +81,17 @@ argument:
 
 ```
 bgcserver> add player 1 150     # 150 points to spend
-bgcserver> add player 2         # the default: 320
+bgcserver> add player 2         # the default: 480
 ```
 
 A budget is an integer from 1 to 1000 and is fixed for the life of the
-game. A type costs the sum of its four statistics — `add type Cross X 1
-10 10 2` costs 23, the 2 being its compute — and every unit deployed
+game. A type costs the sum of its statistics — `add type Cross X 1
+10 10 2` costs 23, the 2 being its compute — with sight at 2 points for
+each square a unit sees past the first, and every unit deployed
 from it costs that again, so a 100-point budget buys four Crosses and
 refuses a fifth. Defining a type is free; deploying is what spends, and a
 destroyed unit is not refunded. The stock army a seat opens with costs
-308 of the default 320. `show types` prints each type's `COST` and
+468 of the default 480. `show types` prints each type's `COST` and
 `show players` prints your `BUDGET`, `SPENT` and `LEFT`.
 
 A player file handed to `load player` may carry a `budget:` key; one
@@ -216,9 +217,14 @@ armoury, and the armoury says the setup is committed rather than offering
 forms whose every answer would be refused.
 
 One of your units carries your flag, designated during setup and fixed when
-you commit it. Every player can see which square each flag is on and whose it
-is, whoever they have met — and nothing else about the unit standing there, so
-you know where to go rather than what you will meet. Lose your carrier and you
+you commit it. An enemy's is hidden until one of your units has it in sight or
+fights its carrier; from then on your whole army knows where it was last seen,
+and nothing else about the unit standing there. The early levels of the campaign
+show every flag instead. Your own flag heals: at the end of each turn it gives 1
+health back to every hurt unit of yours within two squares but the one carrying
+it, spending 1 of its supply of 9 on each. It heals nobody if it cannot pay for
+all of them, nor while an enemy is within two squares, and its supply comes back
+at 1 every sixteen turns. Lose your carrier and you
 are out of the game: your units stay where they are as terrain, their
 controllers stopped and striking nothing, and the last player left wins. A
 setup without a carrier is refused, because a player who cannot lose a flag
@@ -317,7 +323,7 @@ program` lists it with the ticks each line costs; `show turn <n>` is one turn
 of the record as the replay draws it, `show turn <n> known` the board as your
 army knew it, and `next` and `prev` step through the record. `show events` is
 the account of what the turns did, `show designs` the enemy designs you have
-met, `show flags` where every flag is, `show units` the statistics of every
+met, `show flags` where every flag you know of is and what yours has left to heal with, `show units` the statistics of every
 unit you can see, `set flag` the designation the armoury makes with a button,
 and `remove player` the seat the administrator's screen removes with another.
 A test holds the two to each other, so a view added to one and not the other
@@ -491,7 +497,7 @@ stars, army and formations, and nothing done in one touches another. The game
 opens by asking which to play: **PLAY** goes to the level that save has got to,
 and **NEW GAME** begins one in an empty save. There is nothing to press to save.
 **HARDCORE** begins one where you see only what your units see: the opponent's
-half is unknown before a fight but for where their flag stands, and an enemy is shown only on a turn one of
+half is unknown before a fight, but for where their flag stands on the levels that show flags, and an enemy is shown only on a turn one of
 your units meets it. **Study it** afterwards to read everything you learned of
 the enemies you met. A save stays hardcore until it is cleared, and is hardcore
 still if you clear it while playing it.
@@ -510,9 +516,13 @@ sixteen levels and each of the others eight:
   given. Their blocks and cards are there to be read and cannot be changed: a
   level is won by where the units stand, which carries the flag and, from the
   fifth, which of them you take. It goes from one Pawn to a whole army of
-  sixteen, each level adding one type and harder than the last.
+  twenty-two, each level adding one type and harder than the last. Speech bubbles
+  over the board explain the first attack, what a flag heals on the level that is
+  about guarding one, and how far a Scout sees on the level that brings it.
 * **Workshop** is where you design your own, from a single unit walking at a
-  flag post to the whole stock army at the full 320 points.
+  flag post to the whole stock army at the full 480 points. From the
+  sixth level on the opponent's flag is hidden and has to be found, and a type may
+  be given further sight to find it with.
 * **Command** has one unit give the others their orders. Each level brings the
   cards for something an army cannot do without them: a squad for each job,
   forming a line and going from it together, a second wave when the first is
@@ -929,14 +939,14 @@ looks exactly like passing. `pip install -e` points them at `src/`.
 `bgcserver` that registers the seats and commits, one `bgcclient` per seat
 that sets its army up and commits, and the record read back through the
 same client once the game has resolved. A doctrine is a file under
-`src/board_game_concept/campaign/doctrines/` (the campaign fights the same files): the types it fields with their four statistics, the
+`src/board_game_concept/campaign/doctrines/` (the campaign fights the same files): the types it fields with their five statistics, the
 program each type's units run, where its units stand and which carries the
 flag - or nothing but programs, for a doctrine that keeps the stock army
 and only tells it how to think. Once both seats have committed there is
 nothing left for anybody to decide: the game plays itself to its end, and
 the harness writes down what the record says. A game is played on the
 game's own defaults: nothing names a board size or a budget, so it is the
-16 x 16 board, 320 points a seat, and the stock army each seat opens with.
+16 x 16 board, 480 points a seat, and the stock army each seat opens with.
 
 ```
 python matches/arena.py --game 221 --p1 flag_hunt --p2 lancers   # one game; a shipped

@@ -29,8 +29,11 @@ when to go home, and what to spend on knowing.
 - **The campaign is brought up to it.** Levels at the full budget move to 480, the scripted
   opponents are built up to it and search for a hidden flag, and every level is proven
   winnable again with its targets set afresh. Levels with small budgets keep them.
-- **Programs and cards can use it.** A program can read its flag's supply. Two cards are
-  added: `my flag's supply is below N` and `no enemy flag has been found`.
+- **The tutorials teach it.** The level of Basics about guarding a flag and the level that
+  brings the Scout stop when the thing first happens, and speech bubbles over the board spell
+  out how healing works and how far a unit sees, as they already do for the first attack.
+- **Programs and cards can use it.** A program can read its flag's supply and how many enemy
+  flags stand. Two cards are added: `my flag's supply is below N` and `no enemy flag has been found`.
 
 ### What is already known
 
@@ -70,20 +73,20 @@ are a reason to try the rules and not a proof of them.
 - `flag-carrier`: a flag is shown to whoever has found it, and where flags are shown to everyone
 - `turn-commit`: healing has its place in the order of a turn
 - `game-outcome`: a flag's supply is part of the state that may repeat
-- `unit-program`: the map learns from as far as each unit sees, `enemy-flag` answers with a flag that has been found, and a word reads the supply
-- `program-language`: `unit.h` declares the function that reads the supply
+- `unit-program`: the map learns from as far as each unit sees, `enemy-flag` answers with a flag that has been found, and two words read the supply and how many flags stand
+- `program-language`: `unit.h` declares the functions that read the supply and the flags left
 - `rule-programs`: cards about a flag that has not been found and about the supply, and a hunter that searches
 - `command-cards`: an order to take a flag not yet found passes on
 - `default-army`: the Scout's sight, hunters that search, and an array of twenty-two units for 468 points
 - `campaign-ladder`: which levels hide flags, what a briefing tells on them, when sight may be bought, and how much a doctrine fields
-- `campaign-basics`: the last level opens with the full array, and given types have the stock sight
+- `campaign-basics`: the last level opens with the full array, given types have the stock sight, and the fourth and sixth levels carry an account of healing and of sight
 - `campaign-army`: sight may be bought once level 6 of Workshop is open
 - `campaign-hacker`: a level's own types have a sight, which no step holds back
 - `campaign-hardcore`: a hidden flag is not told before a fight, nor during it until it is found
 - `player-client`: `add type` takes a sight, and `show flags` tells only flags that are known
 - `cli-output`: how a flag that has not been found is listed
 - `game-persistence`: a type's sight, a flag's supply and what each seat knows of the flags are stored
-- `web-interface`: sight is set and priced with the other statistics, and the supply, the reach of healing and flags not yet found are shown
+- `web-interface`: sight is set and priced with the other statistics, and the supply, the reach of healing and flags not yet found are shown, and bubbles explain healing and sight
 
 ## Impact
 

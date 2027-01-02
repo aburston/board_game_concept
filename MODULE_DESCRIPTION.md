@@ -107,16 +107,18 @@ touching the parts that do not care.
   formation - which number each squad goes by, and who is to be reported to -
   and that is the `Field` a program is made for.
 - **`army_map.py`** - `ArmyMap`, the board as one army knows it, shared by
-  its units: the squares friendly units have stood on and the enemies they
-  have fought where they fought them, each stamped with the turn. Filled by
-  standing and fighting and by nothing else; what a program reads with
+  its units: the squares friendly units have stood on or had in sight, the
+  enemies they have met where they met them, each stamped with the turn, and the
+  enemy flags they have found. Filled by standing, seeing and fighting and by
+  nothing else; what a program reads with
   `map()` and `nearest_friend()`, `nearest_enemy()` and `nearest_unknown()`.
 - **`army.py`** - what a new game and a newly registered player start with:
   the default board, the catalogue of eight types each with a program that
   fits its compute - the hunter, the vanguard, the explorer and the warden -
-  and the sixteen-unit stock array, described by depth from the player's own
-  edge: a front rank whose programs all leave it, and a back rank that
-  follows, with the Walls beside the Keeps.
+  and the twenty-two-unit stock array, described by depth from the player's own
+  edge: two forward ranks whose programs all leave them, and a back rank that
+  follows, with the Walls beside the Keeps. The stock hunters look for a flag
+  nobody has found.
 - **`sprites.py`** - the names of the sprites a type may be drawn with, the
   rule for a type that names none, and a unit's number among its type's.
   Decoration only: nothing that resolves a turn reads it. The pictures are in
@@ -134,8 +136,11 @@ touching the parts that do not care.
   visibility bookkeeping, `settle`, which applies the deployments of a setup
   and nothing else, and `commit`, which resolves a turn: the radio is
   delivered, every controller thinks and gives its unit's order, every unit
-  moves, combat is resolved in every contested square, the maps are brought
-  up to date and the turn is recorded. It also answers who carries each
+  moves, combat is resolved in every contested square, units rest, each flag
+  heals the hurt units near it from a supply of its own (`_heal`, with
+  `HEAL_REACH`, `HEAL_BLOCK`, `SUPPLY` and `REFILL`), what every unit sees is
+  settled, the maps are brought up to date and the turn is recorded. It also
+  answers who carries each
   player's flag and whose has fallen, read off the board rather than from a
   list that could disagree with it.
 - **`events.py`** - what happened while a turn was resolved. `Board.commit`
@@ -207,7 +212,7 @@ not know how it is drawn.
   and to what the campaign sets: one more type for each step won, and only
   the vocabulary unlocked. A step not yet arranged is given a proposed
   formation - the step before's, then the newest type on the free squares of
-  the default array's two ranks while the budget pays. `fight` refuses a
+  the default array's three ranks while the budget pays. `fight` refuses a
   step not open and a formation over its step's budget or types or with no
   flag carrier; otherwise it makes a two-seat game on the default board,
   marked as a campaign fight, fields the opponent in seat 1 and the

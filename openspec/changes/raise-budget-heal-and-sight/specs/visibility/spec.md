@@ -122,3 +122,22 @@ memory, stamped with the turn.
 
 - **WHEN** another seat, or an enemy controller, reads anything the game offers
 - **THEN** nothing of this player's map is in it
+
+### Requirement: Programs Are Never Disclosed
+
+The system SHALL never show a type's program, its compute or its units'
+controller traces to any seat but its owner. Contact SHALL disclose a type's
+attack, health, energy and sight, and nothing of how its units
+think. The observer MAY read every seat's traces and programs, as it reads
+everything.
+
+#### Scenario: The type of an enemy just fought
+
+- **WHEN** a player's unit fights an enemy and its type is disclosed
+- **THEN** the disclosure holds its attack, health, energy and sight
+- **AND** neither its compute nor its program
+
+#### Scenario: The replay withholds the other seat's thinking
+
+- **WHEN** a seat reads any turn of the record
+- **THEN** it reads no other seat's traces, programs or compute

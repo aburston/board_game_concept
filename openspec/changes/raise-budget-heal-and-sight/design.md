@@ -99,9 +99,25 @@ order to take a flag nobody knows of passes on, so a soldier's next card can exp
 ### How stock hunters search
 
 They share the Scout's idea, `nearest_unknown`, but a crowd sent to the same nearest square
-moves as one. Each goes by its own number to a lane first. The Lance and the Heavy can think
-40 ticks a turn, which the search has to fit. If it cannot, their compute rises and the
-array's cost is worked out again.
+moves as one. Each crosses the board down its own column first, which the array has already
+spread, waits a few turns behind its own rather than bunch, and only then goes to the nearest
+unknown square. It fits the 400 ticks of the Lance and the Heavy, so no cost changed.
+
+### Two words, not one
+
+A flag that has fallen and a flag that has not been found both answer -1 to `enemy_flag()`,
+and a hunter should rest at the first and search at the second. So a program can also ask
+`flags_left()`. The word for the supply is `flag_supply()`, as `supply` was too likely to be a
+name a player's own program already uses.
+
+### Basics explains healing and sight as they happen
+
+The first attack is already explained by stopping the fight and pointing at the units. The
+same bubbles are used on the fourth level, which is about guarding, and the sixth, which
+brings the Scout. Healing is told in two stops, since the hurt and the mending are on
+different turns: where a unit is first hurt, and where one is first healed. The numbers come
+from the server's record of that fight, so they are true wherever the units were put. The
+fourth level was made again so that both are seen when it is fought as it opens.
 
 ### The stock array gains a third rank
 
@@ -117,6 +133,10 @@ are the default by rule. Each opponent offered at the default budget is built up
 `retune-for-the-larger-board`: fight every shipped solution, mend those that fail, and set
 turn and tick targets from what they take. Solutions are mended before targets, so that no
 target is loosened to hide a solution that no longer works.
+
+The second half of Freeplay runs from the easiest, and hiding flags changed which that is:
+armies that sit round their flag are now the hardest. The eight were put in a new order. A
+level's key stays with its army, so a star already won stays with the opponent it was won from.
 
 ## Risks / Trade-offs
 

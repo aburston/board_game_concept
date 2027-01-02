@@ -24,7 +24,7 @@
 - [ ] 3.1 Add the healing phase to `Board.commit` after rest, with reach, supply, refill and the distance that stops it as named constants. Verify every scenario of `flag-healing` in a new `test_flag_healing.py`, including a fight and a healing in one turn, all or none, and the 36th and 52nd turns of the refill
 - [ ] 3.2 Keep the supply and its clock in the saved game, the record and the state compared. Verify a round trip on both backends, that two idle armies with full supplies still stop on turn 2, and that `test_determinism.py` passes with units held in another order
 - [ ] 3.3 Tell each player what their flag healed, its supply and why it stopped, and an enemy's supply only in contact. Verify in `test_turn_events.py` that no other seat is told, and that healing does not reset the quiet count
-- [ ] 3.4 Add the word `supply` and `int supply(void)`. Verify its cost and answer in `test_program_executor.py` and `test_c_compiler.py`
+- [ ] 3.4 Add the words `flag-supply` and `flags-left`, and `int flag_supply(void)` and `int flags_left(void)`. Verify its cost and answer in `test_program_executor.py` and `test_c_compiler.py`
 - [ ] 3.5 Add a rule on healing to `GAME_RULES.md` and the function to `PROGRAMMING_GUIDE.md`. Verify that the guide's tests pass
 
 ## 4. Cards
@@ -53,6 +53,7 @@
 - [ ] 6.7 Do the same for Command. Verify with `test_command_levels.py` that each is won with its cards and not without them
 - [ ] 6.8 Do the same for Freeplay and Hacker. Verify with `test_campaign_command.py` and `test_campaign_hacker.py`
 - [ ] 6.9 Rewrite the lessons and hints that say the flag is always known, and tell of healing in Basics 4, and of searching and buying sight in Workshop 6. Verify by searching the files for the old words and reading all three
+- [ ] 6.10 Account for healing on the fourth level of Basics and for sight on the sixth, and lay both out so that each is seen when fought as it opens. Verify in `test_campaign_basics.py` that the numbers are the record's, from the opening formation and from others
 
 ## 7. Web and Android
 
@@ -61,7 +62,8 @@
 - [ ] 7.3 Show the supply, the reach, units healed and why healing stopped. Verify in a browser walk, and with colour turned off in a screenshot
 - [ ] 7.4 Draw only flags that are known, and say in words when one is not found, while preparing, showing and studying a level. Verify for an ordinary and a hardcore save
 - [ ] 7.5 Fit twenty-two units a side and the new marks at 360 by 640. Verify with `campaign_fits.cjs` that nothing scrolls
-- [ ] 7.6 Build the Android app and run its walk. Verify with `android/drive.cjs`, and that `android/reference.py` agrees with the server
+- [ ] 7.6 Explain healing and sight in speech bubbles where the account is given. Verify with `campaign_teaches.cjs` at 360 by 640 and 1280 by 720 that each says the right thing, points at the right unit, fits, and can be gone through from the keyboard
+- [ ] 7.7 Build the Android app and run its walk. Verify with `android/drive.cjs`, and that `android/reference.py` agrees with the server
 
 ## 8. The whole product
 
