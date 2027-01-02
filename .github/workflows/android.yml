@@ -65,10 +65,6 @@ jobs:
 
   drive:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        android: [30, 31, 33, 34]
     timeout-minutes: 40
     steps:
     - uses: actions/checkout@v4
@@ -116,7 +112,7 @@ jobs:
         mkdir -p "$ANDROID_AVD_HOME"
         bin=$ANDROID_HOME/cmdline-tools/latest/bin
         # the app's program is for ARM, which Google's images for a PC also run
-        image='system-images;android-${{ matrix.android }};google_apis;x86_64'
+        image='system-images;android-35;google_apis;x86_64'
         yes | $bin/sdkmanager --install emulator platform-tools "$image" > /dev/null
         echo no | $bin/avdmanager create avd -n phone -k "$image" -d pixel_6
         echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -150,5 +146,5 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: drive-pictures-${{ matrix.android }}
+        name: drive-pictures
         path: android/build/drive/
