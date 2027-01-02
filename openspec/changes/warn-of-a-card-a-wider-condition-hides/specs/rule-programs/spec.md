@@ -42,7 +42,7 @@ act on some turn.
 #### Scenario: What the game ships
 
 - **WHEN** the solutions of every level, the units given and the stock doctrines are checked
-- **THEN** nothing is said of any of their rules, but that a unit given in Basics may have one its figures never meet
+- **THEN** nothing is said of any of their rules
 
 #### Scenario: Below a wider condition
 

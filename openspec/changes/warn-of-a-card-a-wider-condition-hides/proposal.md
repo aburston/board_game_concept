@@ -13,6 +13,7 @@ The warnings are a linter for cards: each is certain from the cards and the figu
 - The word on a card that one above it keeps from acting is **blocked** and no longer **never**, which said little until the card was opened.
 - A report below such a card that is `do as I was told` is marked **too late** on the same terms.
 - The sentence on a blocked card that is open, and what it says would mend it, are the ones there are now.
+- The Pawn and the Scout given in Basics lose the one card each that could never act.
 - It is a warning, as now: nothing is stopped from being kept or fought.
 
 ## Capabilities

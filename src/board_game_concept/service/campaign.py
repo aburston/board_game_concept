@@ -354,13 +354,17 @@ def command_levels():
 
 def _given_type(new):
     """A stock type as a level gives it: the catalogue's statistics, and one
-    of the rule language's own doctrines for its rules."""
+    of the rule language's own doctrines for its rules, without any of them
+    that its figures mean can never act: nobody can take one out of it."""
     for name, symbol, attack, health, energy, compute, _c in army.CATALOGUE:
         if name == new['type']:
             break
     else:
         raise ValueError(f"there is no stock type called {new['type']}")
     rules = rule_program.doctrine(new['rules']) if new.get('rules') else []
+    dead = {each['rule'] for each in rule_program.warnings(
+        rules, {}, {'attack': attack, 'health': health, 'energy': energy})}
+    rules = [rule for index, rule in enumerate(rules) if index not in dead]
     return {'name': name, 'symbol': symbol, 'attack': attack,
             'health': health, 'energy': energy, 'compute': compute,
             'sprite': sprite_for(name, attack, energy),

@@ -309,12 +309,8 @@ def test_nothing_the_game_ships_is_warned_of():
         types = setup['types']
         squads = service.squads_for(types, setup['units'])
         for held in types:
-            found = rules_of.warnings(held['rules'], squads, held)
-            # a unit given in Basics has one card its figures never meet.
-            # Nobody can change it, and the page says nothing of it
-            if level.given is not None:
-                found = [each for each in found if each['kind'] != UNMET]
-            assert not found, (level.key, held['name'])
+            assert not rules_of.warnings(held['rules'], squads, held), (
+                level.key, held['name'])
             lists += 1
     for offered in rules_of.doctrines():
         assert not rules_of.warnings(offered['rules'], {})
