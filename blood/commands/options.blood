@@ -1,0 +1,58 @@
+/// What a command was given: words, and options with their values.
+namespace commands
+
+pub struct Options { pub words: Vec<str>, pub given: Vec<(str, str)>, pub flags: Vec<str> }
+
+/// What is wrong with how a command was called.
+pub struct Misuse { pub message: str }
+
+/// Reads arguments. `valued` are the options that take a value, as `--port 1` or `--port=1`.
+pub fn Options.read(args: [str], valued: [str], flags: [str]) -> Options fails { Misuse } {
+    let o = Options { words: [], given: [], flags: [] }
+    let at: u64 = 0
+    while at < args.len() {
+        let arg = args[at].clone()
+        at += 1
+        if !arg.starts_with("--") {
+            o.words.push(arg)
+            continue
+        }
+        let name = arg.clone()
+        let value: Option<str> = .None
+        if (try std.text.find(arg, "=")).ok() is .Some(i) {
+            name = arg[0..i].clone()
+            value = .Some(arg[i + 1..arg.len()].clone())
+        }
+        if flags.to_vec().contains(name) && value is .None {
+            o.flags.push(name.clone())
+        } else if valued.to_vec().contains(name) {
+            if value is .None {
+                if at >= args.len() { fail Misuse { message: "argument $name: expected one argument" } }
+                value = .Some(args[at].clone())
+                at += 1
+            }
+            o.given.push((name.clone(), value ?? ""))
+        } else {
+            fail Misuse { message: "unrecognized arguments: $arg" }
+        }
+    }
+    o
+}
+
+pub fn Options.value(o: Options, name: str) -> Option<str> {
+    let found: Option<str> = .None
+    for each in o.given { if each.0 == name { found = .Some(each.1.clone()) } }
+    found
+}
+
+pub fn Options.has(o: Options, name: str) -> bool { o.flags.contains(name) }
+
+priv fn say(text: str) needs { std.sys.Stdio } { std.sys.Stdio.write_out("$text\n") catch { _ => () } }
+
+priv fn warn(text: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln(text) }
+
+/// Where the games are kept, unless a command is told.
+pub fn default_home() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("BOARD_GAME_HOME") ?? ""
+    if home.is_empty() { "." } else { home }
+}

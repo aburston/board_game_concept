@@ -491,7 +491,7 @@ def walk(first, last):
         if looks:
             a.ask('GET', f'{at}/fights/latest')
             turns = a.ask('GET', f'{at}/fights/first_win/turns')['turns']
-            for turn_ in turns[::max(1, len(turns) // 5)]:
+            for turn_ in turns[::max(1, len(turns) // (30 if place < 9 else 5))]:
                 a.ask('GET', f'{at}/fights/latest/turns/{turn_}' + ('?known=1' if turn_ % 2 else ''))
             for each in setup['types'][:2]:
                 a.ask('GET', f"{at}/fights/latest/programs/{each['name']}")

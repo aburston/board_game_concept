@@ -1,0 +1,75 @@
+/// `bgc apiserver`: serves the game.
+namespace commands
+
+const PORT: u16 = 45678
+
+/// The directory of the page's files: what it is told, or beside the program, or here.
+priv fn pages() -> str needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("BOARD_GAME_PAGES") is .Some(told) { return told }
+    if std.sys.Env.arg0_bytes() is .Some(b) {
+        let beside = "${folder_of(b.into_str_lossy())}/pages"
+        if game.store.is_there(beside) { return beside }
+    }
+    "pages"
+}
+
+/// The addresses to give out for what a server is bound to.
+priv fn addresses(host: std.sys.Ipv4Addr) -> Vec<std.sys.Ipv4Addr> needs { std.sys.Net } {
+    if host.bits() != 0 { return [host] }
+    let all: Vec<std.sys.Ipv4Addr> = []
+    let found: Vec<std.sys.Ipv4Addr> = std.sys.Net.local_addrs() catch { _ => return all }
+    for each in found { if each.bits() >> 24 != 127 { all.push(each) } }
+    all
+}
+
+priv fn announce(home: str, host: std.sys.Ipv4Addr, port: u16, fresh: bool) needs { std.sys.Net, std.sys.Stdio } {
+    let all = addresses(host)
+    for each in all { warn("bgcapiserver: http://${each.text()}:$port/") }
+    if all.is_empty() {
+        warn("bgcapiserver: bound to every interface on port $port, but could not tell which address to give out")
+        warn("  find it under Wi-Fi or hotspot in the phone's settings, or with `ip addr` on a laptop, and open http://<that address>:$port/")
+    }
+    warn("  games and accounts in $home")
+    warn("    $home/games/")
+    warn("    $home/accounts.sqlite3")
+    warn("  set $$BOARD_GAME_HOME to keep them somewhere else")
+    if fresh {
+        warn("  sign in as admin / admin, or observer / observer - each must change its password before it can do anything")
+        warn("  change it here in a browser, or with `login` at the prompt of any of bgcserver, bgcclient and bgcobserver")
+    }
+    warn("")
+}
+
+priv fn misused(program: str, usage: str, e: Misuse) -> u8 needs { std.sys.Stdio } {
+    warn("usage: $program $usage")
+    warn("$program: error: ${e.message}")
+    2
+}
+
+priv fn serve(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio, std.tasks.Tasks } {
+    let usage = "[--host HOST] [--port PORT] [--base-path DIR] [--one-player] [--no-multiplayer]"
+    let o = Options.read(args, ["--host", "--port", "--base-path"], ["--one-player", "--no-multiplayer"]) catch { e => return misused("bgcapiserver", usage, e) }
+    let host = std.sys.Ipv4Addr.parse(o.value("--host") ?? "127.0.0.1") catch { _ => return misused("bgcapiserver", usage, Misuse { message: "--host takes an address, such as 0.0.0.0" }) }
+    let port = PORT.to_i64()
+    if o.value("--port") is .Some(told) { port = std.text.parse_i64(told) catch { _ => -1 } }
+    if port < 0 || port > 65535 { return misused("bgcapiserver", usage, Misuse { message: "--port takes a number up to 65535" }) }
+    let home = o.value("--base-path") ?? default_home()
+    let house = game.web.House { home: home.clone(), multiplayer: !o.has("--no-multiplayer"), one_player: o.has("--one-player") }
+    let fresh = !game.store.is_there("$home/accounts.sqlite3")
+    let served: Option<()> = try { game.serve.run(game.serve.Serving { house, pages: pages() }, host.bits(), port.to_u16()) { handle => announce(home, host, handle.port(), fresh) }? }
+    if served is .Some(_) { return 0 }
+    warn("bgcapiserver: could not listen on port $port: another program may have it")
+    1
+}
+
+priv fn folder_of(path: str) -> str {
+    let parts: Vec<str> = []
+    for part in path.split("/") { parts.push(part.clone()) }
+    if parts.len() < 2 { "." } else { std.text.join(parts[0..parts.len() - 1].to_vec(), "/") }
+}
+
+priv fn last_part(path: str) -> str {
+    let last = ""
+    for part in path.split("/") { last = part.clone() }
+    last
+}

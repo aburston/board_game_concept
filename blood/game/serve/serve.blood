@@ -81,7 +81,10 @@ layer Everything: http.Exchange {
         b.add_with_plan(.Put, "/*rest", 3, .Worker {})?
         b.add_with_plan(.Delete, "/*rest", 4, .Worker {})?
     }
-    fn handle(_meta: http.RequestMeta, mut _req: http.Request, _body: http.CompletedBody) -> http.Outcome { .Reply(http.Response.status(405)) }
+    // a path that climbs out of where it is, or something nobody asks a server of games
+    fn handle(_meta: http.RequestMeta, mut _req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        .Reply(http.Response.bytes(404, std.bytes.of_str(game.web.nowhere().body)).with_content_type("application/json"))
+    }
 }
 
 /// Serves until told to stop. `ready` is told the port, which the system chooses when it is 0.

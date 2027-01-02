@@ -231,9 +231,9 @@ priv fn Match.mine(m: Match) -> u64 fails { No } {
 
 priv fn Match.add_type(mut m: Match, name: str, symbol: str, stats: [i64; 4], program: Option<str>, sprite: Option<str>) fails { No } {
     if !m.setting_up { fail m.closed("types") }
-    let seat = m.mine()?
     let wanted = bgc.rules.Wanted { name: name.clone(), symbol: symbol.clone(), attack: stats[0], health: stats[1], energy: stats[2], compute: stats[3], source: program.clone(), sprite: sprite.clone() }
     let made = bgc.rules.Design.new(wanted) catch { e => fail said("error adding unit type: ", e) }
+    let seat = m.mine()?
     let known = m.type_of(seat, name)
     let .Some(board) = m.board.take() else { fail no("board must be loaded in order to add types") }
     let id = board.designs.len()

@@ -398,8 +398,8 @@ priv fn write_account(records: [std.json.Value], mut j: bgc.rules.Json) {
         if whose.kind == "thought" && thought.is_null() { thought = d.clone() }
         if whose.kind == "refused" { refused = true }
     }
-    let way = bgc.play.words(thought, "order") ?? ""
-    let ordered = way == "north" || way == "east" || way == "south" || way == "west"
+    let way = bgc.play.number(thought, "order") ?? 0
+    let ordered = way >= 1 && way <= 4
     let struck = false
     for blow in blows { if blow.unit == name { struck = true } }
     let (fare, charged, attack) = (bgc.cards.move_fare(n(mine, "type_health")), n(thought, "energy"), n(mine, "attack"))

@@ -1,9 +1,28 @@
+/// The commands of the game, all in one program: `bgc client 1 2` is the same as `bgcclient 1 2`
+/// where `bgcclient` is another name for the program.
 namespace commands
 
-pub fn main() needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio } {
+const NAMES: [str; 1] = ["apiserver"]
+
+const USAGE: str = "usage: bgc <command> [options]
+
+  apiserver  serve the game to browsers, and to the other commands
+"
+
+pub fn main() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio } {
     let args = std.os.args()
-    let house = game.web.House { home: args[0].clone() }
-    try {
-        provide { std.tasks.Tasks = std.tasks.PoolTasks } { game.serve.run(game.serve.Serving { house, pages: args[1].clone() }, 0x7f000001, 45999) { handle => std.sys.Stdio.eprintln("port ${handle.port()}") }? }
-    } catch { _ => std.sys.Stdio.eprintln("could not serve") }
+    let called = if std.sys.Env.arg0_bytes() is .Some(b) { last_part(b.into_str_lossy()) } else { "" }
+    let command = ""
+    for name in NAMES { if called == "bgc$name" { command = name.clone() } }
+    if command.is_empty() && args.len() > 0 {
+        command = args[0].clone()
+        args = args[1..args.len()].to_vec()
+    }
+    match command {
+        "apiserver" => provide { std.tasks.Tasks = std.tasks.PoolTasks } { serve(args) },
+        _ => {
+            warn(USAGE)
+            2
+        },
+    }
 }
