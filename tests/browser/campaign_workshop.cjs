@@ -184,6 +184,25 @@ walk(async (page, { base, username, veteran, password }) => {
   check(await control('card/add').count() === 0,
         'a type that cannot think is offered cards');
 
+  // --- signed out of as soon as something is changed, on a slow connection:
+  // it is kept first, and nothing is drawn of a level that is gone
+  const slow = async (route) => {
+    await new Promise((done) => { setTimeout(done, 400); });
+    await route.continue();
+  };
+  await until(async () => (await army(page)).types[0].compute === 0,
+              'no compute kept');
+  await page.route('**/campaign/**', slow);
+  const last = await figure('energy') - 1;
+  await press('energy/lower');
+  await signOut(page);
+  await page.waitForTimeout(1000);
+  await page.unroute('**/campaign/**', slow);
+  await signIn(page, base, username, password);
+  await openLevel(page, base, 1);
+  check(await figure('energy') === last,
+        `changed and signed out, the energy is ${await figure('energy')}`);
+
   // --- another player, with two levels won: a third type fills the army
   await signOut(page);
   await signIn(page, base, veteran, password);

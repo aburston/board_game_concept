@@ -14,7 +14,7 @@ import * as api from './api.js';
 import { play as playSound } from './sound.js';
 import { isCovered } from './covered.js';
 import { putSettingsAway } from './settings.js';
-import { abandon, redrawBeside } from './level.js';
+import { abandon, redrawBeside, settled } from './level.js';
 import { isWriting, readCosts } from './program-editor.js';
 import { renderSaves, loadSaves } from './saves.js';
 import { SHUFFLE, wantMusic } from './soundtrack.js';
@@ -479,6 +479,8 @@ export function render() {
     next is not left where this one was. */
 export function signOutButton() {
   return button('sign-out', 'sign out', async () => {
+    // what was just changed is kept first: nobody may keep it after
+    await settled();
     await api.signOut();
     api.forgetSave();
     leaving();
