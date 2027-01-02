@@ -2586,10 +2586,11 @@ seat SHALL lead to where a player arrives.
 
 ### Requirement: A Card That Cannot Work Says So
 
-A card in the workshop that can never act, that asks about a squad that does not
-report, that reports too late, or whose order nobody carries out SHALL say so on its face by a word as well as by
-its look. Opened, it SHALL say in a sentence what is in its way, naming the card by
-its number or the squad by its name, and what would mend it. A reader SHALL be told
+A card in the workshop that can never act, whose unit's figures never meet it, that
+asks about a squad that does not report, that reports too late, or whose order nobody
+carries out SHALL say so on its face by a word as well as by its look. Opened, it
+SHALL say in a sentence what is in its way, naming the card by its number, the squad
+by its name or the least the unit has, and what would mend it. A reader SHALL be told
 the same with the card.
 
 #### Scenario: An order that is never given
@@ -2601,6 +2602,16 @@ the same with the card.
 
 - **WHEN** a card with a warning is reached from the keyboard, or opened in a window of 360 by 640
 - **THEN** a reader is told what is in its way, and nothing on the screen scrolls
+
+#### Scenario: A card another blocks
+
+- **WHEN** a card can never act because of one above it
+- **THEN** the word on its face is "blocked"
+
+#### Scenario: A card the figures rule out
+
+- **WHEN** a unit that holds 14 energy has the card "when my energy is below 2, sleep 1 turn"
+- **THEN** the word on its face is "unmet", and opened it says that the unit never begins a turn with less than 2 energy
 
 ### Requirement: A Card's Warning Follows The Army And Stops Nothing
 
@@ -2976,10 +2987,15 @@ While the board is zoomed in on, dragging it SHALL move the view, and a small ma
 
 ### Requirement: A Card Has Arrows That Move It
 
-Every card in a type's list that can be changed SHALL show an up and a down arrow, each
-of which moves it one place, without opening it and keeping it in sight. An arrow that
-cannot move its card SHALL stay where it is, greyed out, and do nothing. Dragging and the
-keyboard SHALL move cards as well.
+Every card in a type's list that can be changed SHALL show an up and a down
+arrow at its right-hand end, each of which moves it one place, without opening it
+and keeping it in sight. An arrow that cannot move its card SHALL stay where it is,
+greyed out, and do nothing. Dragging and the keyboard SHALL move cards as well.
+
+#### Scenario: Where the arrows are
+
+- **WHEN** a player looks at a list in which one card has its cost shown, one a warning and one neither
+- **THEN** the arrows are the last thing at the right of every card, one above the other and in line from card to card, with the cost and the warning to their left
 
 #### Scenario: Moving a card up
 
