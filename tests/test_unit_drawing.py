@@ -263,7 +263,7 @@ def test_a_fight_covers_none_of_a_survivors_blocks(draw, fallen, taken):
         assert all(_apart(box, block) for block in blocks), box
     assert len(_classed(clash, 'skull')) == len(fallen)
     if taken:
-        assert f'{taken} health lost here' in _title(unit)
+        assert f'cost {taken} health here' in _title(unit)
 
 
 def test_a_fight_on_an_empty_square_shows_the_loss(draw):
@@ -320,8 +320,8 @@ def test_the_words_for_a_fight_give_both_sides(draw):
     root = draw([_unit()], mine=1,
                 marks=[_mark(taken=2, dealt=5, fallen=['o1'])])
     said = _title(_classed(root, 'unit')[0])
-    assert '2 health lost here this turn' in said
-    assert '5 health lost by others' in said
+    assert 'cost 2 health here this turn' in said
+    assert 'cost others 5 health' in said
     assert 'o1 destroyed here' in said
 
 

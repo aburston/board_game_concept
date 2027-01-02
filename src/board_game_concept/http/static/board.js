@@ -1043,9 +1043,11 @@ export function describeUnit(unit, own, hint) {
 
 function describeFight(mark) {
   if (!mark) return '';
+  // never "lost": a fight being shown does not say how it ends, and that is
+  // a word it ends in
   const said = [];
-  if (mark.taken) said.push(`${mark.taken} health lost here this turn`);
-  if (mark.dealt) said.push(`${mark.dealt} health lost by others`);
+  if (mark.taken) said.push(`cost ${mark.taken} health here this turn`);
+  if (mark.dealt) said.push(`cost others ${mark.dealt} health`);
   if (mark.fallen.length) {
     said.push(`${mark.fallen.join(', ')} destroyed here`);
   }

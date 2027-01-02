@@ -10,7 +10,7 @@
 - [x] 2.1 Cap each unit's loss in `marksFrom`, keyed by player and name, and give `isMine` both in `play.js` and `level.js`. Verify by running the shipped function under `node` for every figure in the `web-interface` scenarios, including units of one name on both sides and a turn recorded without the health
 - [x] 2.2 Keep each fallen unit once in `marksFrom`, by player and name. Verify under `node` with a record that repeats a destruction, and that two players' fallen units of one name are both kept
 - [x] 2.3 Choose one side in `drawFight` for the skull and the figure, and colour the skull with it in `style.css`. Match `lost` by player and name. Verify in `tests/test_unit_drawing.py` each row of the table in design.md, both sides losing a unit, and a skull with no figure
-- [x] 2.4 Reword `describeFight` in `board.js` to health lost. Verify in `tests/test_unit_drawing.py` that the words give both sides' losses, and that the side drawn has the same figure
+- [x] 2.4 Reword `describeFight` in `board.js` to what the fight cost in health. Verify in `tests/test_unit_drawing.py` that the words give both sides' losses, and that the side drawn has the same figure
 - [x] 2.5 Add the new tests to `SPEC_COVERAGE.md`, and correct any description of the mark in `README.md` and `GAME_RULES.md`. Verify by searching both for it
 
 ## 3. Integration

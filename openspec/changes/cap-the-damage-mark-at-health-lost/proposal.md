@@ -9,7 +9,7 @@ A unit is also recorded as destroyed again for every blow that lands after the o
 ## What Changes
 
 - The figure marked on a square is the health units lost there. A unit's share of it is never more than the health it had when it was struck.
-- The words given when the square is pointed at or read out use the same figure, and call it health lost.
+- The words given when the square is pointed at or read out use the same figure, and say what the fight cost in health.
 - The cap is applied to each unit before the square is added up, so two units hurt on one square still both count.
 - The skull and the figure are always about the same side. Where a unit of the seat's own fell, they are the seat's loss. Where only others fell, they are the others' loss, even if the seat was hurt there too.
 - The skull takes the colour of its figure: one colour for the seat's own loss, another for the others'.

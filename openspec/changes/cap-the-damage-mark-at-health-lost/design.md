@@ -65,9 +65,9 @@ Turns already recorded hold the repeats, so `marksFrom` also keeps each fallen u
 
 *Rejected: announcing every destruction after the last blow of the exchange.* It would also stop an account saying a unit is destroyed before giving its own blow, but it reorders every account of a fight, which was not asked for.
 
-### Say "health lost"
+### Say what it cost in health
 
-"3 damage taken" beside an account reading "attacks pawn for 10" looks like a contradiction. `describeFight` says "3 health lost here this turn" for the seat's own units and "5 health lost by others" for the rest. The text of the `attacked` event is not changed.
+"3 damage taken" beside an account reading "attacks pawn for 10" looks like a contradiction. `describeFight` says "cost 3 health here this turn" for the seat's own units and "cost others 5 health" for the rest. It does not say "lost": a fight being shown may not tell how it ends, and the walk that holds it to that reads every word on the page. The text of the `attacked` event is not changed.
 
 ## Risks / Trade-offs
 
