@@ -95,8 +95,11 @@ walk(async (page, { base, username, veteran, password }) => {
   check(await page.locator('.rule-card').count() === 1
     && await page.locator('.stats, .tabs').count() === 0,
         'the card being changed has not the workshop to itself');
+  // which for so small a unit is no more than it always has, and is said so
+  const unmet = '; unmet: this unit never begins a turn with less than 2 '
+    + 'energy, so this is never so. Ask for below 3 or more';
   await until(async () => same(await sentences(page), [
-    'when my energy is below a step and a strike, sleep 1 turn']),
+    `when my energy is below a step and a strike, sleep 1 turn${unmet}`]),
               'the first card reading as it was built');
   check(await page.locator('.rule-card .card-half').nth(0)
     .locator('.rule-value').innerText() === 'step + strike'
@@ -119,7 +122,7 @@ walk(async (page, { base, username, veteran, password }) => {
         `the card pointed at reads "${await said(page.locator('.saying'))}"`);
   check(await control('card/0').getAttribute('aria-label')
     === 'rule 1 of 2: when my energy is below a step and a strike, '
-      + 'sleep 1 turn', 'a reader is not told the card\'s place and sentence');
+      + `sleep 1 turn${unmet}`, 'a reader is not told the card\'s place and sentence');
 
   // --- compute, with cards to run
   await setTo('compute', 1);

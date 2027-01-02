@@ -920,7 +920,7 @@ def test_a_basics_level_is_briefed_arranged_and_fought(bea):
             brief['exact']) == ('Basics', 1, None, True)
     [pawn] = brief['given']
     assert (pawn['name'], pawn['sprite'], pawn['cost']) == ('Pawn', 'pawn', 10)
-    assert len(pawn['sentences']) == len(pawn['rules']) == 4
+    assert len(pawn['sentences']) == len(pawn['rules']) == 3
     # what the opponent thinks with is nobody's to read
     said = json.dumps(brief['opponent'])
     assert 'compute' not in said and 'program' not in said

@@ -30,7 +30,7 @@
 
 **Tried before it was proposed.** In a throwaway copy, random lists were thought through with and without each card newly said never to act. Over 974 such cards, of all eight conditions, the unit did and said the same every time. Nothing the game ships was warned of.
 
-**A unit given in Basics is given no card that can never act.** The Pawn's and the Scout's sleep when low on energy were two. They come from the stock doctrines, which are right for other units, so the doctrines stay and `_given_type` leaves out what the figures of the type rule out. Every level of Basics was fought before and after, as it opens and as it is solved: each ended the same way on the same turn with the same stars, for 1 to 4 in 100 fewer ticks. A fight that is kept has its own copy of the cards.
+**A unit given in Basics is given no card that can never act.** The Pawn's and the Scout's sleep when low on energy were two. They come from the stock doctrines, which are right for other units, so the doctrines stay and `_given_type` leaves out what the figures of the type rule out. Every level of Basics was fought before and after, as it opens and as it is solved: each ended the same way on the same turn with the same stars, for 1 to 4 in 100 fewer ticks. Of the 200 formations drawn for each, the share that wins moved by half a point in 100 on levels 4, 5 and 8, as the Pawn's meter fills on other turns, and each level is still harder than the last. A fight that is kept has its own copy of the cards.
 
 ## Risks / Trade-offs
 
