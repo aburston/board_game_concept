@@ -17,4 +17,4 @@
 
 ## 3. Together
 
-- [ ] 3.1 Run the whole suite, browser walks included, and verify that it passes
+- [x] 3.1 Run the whole suite, browser walks included, and verify that it passes
