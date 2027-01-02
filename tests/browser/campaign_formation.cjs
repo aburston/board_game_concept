@@ -1,8 +1,9 @@
 // A formation is arranged on the level's own board, and an enemy read there.
 //
-// It is filled in when the level is opened, with its cost and the opponent's
+// It has one unit when the level is opened, with its cost and the opponent's
 // half greyed. A unit is dragged, picked up and put down, taken back and
-// placed by choosing a square; the flag is given to another; a formation over
+// placed by choosing a square; every unit is taken back at once, by mouse
+// and by key; the flag is given to another; a formation over
 // its points or with nobody carrying the flag says so, says how to mend it
 // and offers no fight. An enemy that is chosen shows its attack, health and
 // energy and nothing of how it thinks.
@@ -19,7 +20,7 @@ walk(async (page, { base, username, password, enemies }) => {
     `.board .unit.mine[data-x="${x}"][data-y="${y}"]`);
   const fight = page.locator('.fight');
 
-  // --- as it was filled in
+  // --- as it was proposed
   await mine(7, 15).waitFor();
   check((await said(page.locator('.budget p'))) === '3 left of 20 points',
         `the budget reads "${await said(page.locator('.budget p'))}"`);
@@ -135,11 +136,52 @@ walk(async (page, { base, username, password, enemies }) => {
               'nobody carrying the flag being said');
   check(await fight.isDisabled(), 'a fight is offered with no flag');
 
-  // --- filled in again
+  // --- put back as it began
   await press('reset');
   await mine(7, 15).waitFor();
   await control('reset').waitFor({ state: 'detached' });
-  check(!(await fight.isDisabled()), 'it cannot be fought as it was filled in');
+  check(!(await fight.isDisabled()), 'it cannot be fought as it was proposed');
+
+  // --- every unit taken back at one press, and nothing asked
+  page.on('dialog', (dialog) => {
+    check(false, `it asks "${dialog.message()}"`);
+  });
+  for (const way of [press, hand(page, true).press]) {
+    await square(5, 13);
+    await until(async () => (await formation(page, 1)).units.length === 2,
+                'a second unit placed');
+    check(await control('clear').getAttribute('aria-label')
+      === 'take every unit back', 'a reader is not told what Clear does');
+    await way('clear');
+    await until(async () => (await formation(page, 1)).units.length === 0,
+                'the board cleared');
+    check(await page.locator('.board .unit.mine').count() === 0,
+          'a unit is still drawn');
+    check((await said(page.locator('.budget p'))) === '20 left of 20 points',
+          `cleared, the budget reads "${
+            await said(page.locator('.budget p'))}"`);
+    check((await said(line)).startsWith('No unit is on the board'),
+          `cleared, the line reads "${await said(line)}"`);
+    check(await fight.isDisabled(), 'a fight is offered with no units');
+    check(await control('clear').count() === 0,
+          'an empty board can be cleared');
+    check(await page.evaluate(() => document.activeElement.dataset.focus)
+      === 'board', 'the keyboard is left nowhere');
+    check((await army(page)).types.length === 1, 'the type went too');
+    // it is still clear when it is come back to
+    await page.goto(`${base}/#/campaign`);
+    await page.locator('.map').waitFor();
+    await openLevel(page, base, 1);
+    await control('reset').waitFor();
+    check(await page.locator('.board .unit.mine').count() === 0,
+          'the units came back by themselves');
+    check(await control('reset').getAttribute('aria-label')
+      === 'put back the formation this level began with',
+          'a reader is not told what Reset does');
+    await press('reset');
+    await mine(7, 15).waitFor();
+    await control('reset').waitFor({ state: 'detached' });
+  }
 
   // --- and as it was left, when it is come back to
   await square(7, 15);

@@ -262,6 +262,8 @@ def test_an_exact_set_is_moved_and_neither_added_to_nor_taken_from(beginner):
             lambda: beginner.take_back(key(4), 'pawn1'),
             lambda: beginner.arrange(key(4), [
                 {'type': 'Pawn', 'x': 4, 'y': 12}], None),
+            # which is how a level is cleared
+            lambda: beginner.arrange(key(4), [], None),
             lambda: beginner.arrange(key(4), [
                 dict(unit, type='Pawn') for unit in opened['units']],
                 'pawn1')):

@@ -247,6 +247,13 @@ walk(async (page, { base, username, password, part, keys, phone, programs,
       await page.locator('.small-map').waitFor();
       await fits('a study zoomed in beside the code');
     }
+    // every tool there is, before a fight is begun again
+    await press('try');
+    await reach('board');
+    for (const tool of ['hint', 'study', 'clear', 'reset']) {
+      await control(tool).waitFor();
+    }
+    await fits('every tool beside the code');
     return;
   }
 

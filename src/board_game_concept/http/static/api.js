@@ -291,6 +291,9 @@ export const readFormation = (key) => get(`${stepPath(key)}/formation`);
 
 export const proposeFormation = (key) => remove(`${stepPath(key)}/formation`);
 
+export const clearFormation = (key) =>
+  put(`${stepPath(key)}/formation`, { units: [], flag: null });
+
 export const placeUnit = (key, type, x, y) =>
   post(`${stepPath(key)}/formation/units`, { type, x, y });
 

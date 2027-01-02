@@ -2035,21 +2035,6 @@ class Campaign:
         return sum(costs.get(unit['type'], 0) for unit in units)
 
     @staticmethod
-    def _fill_squares():
-        """The squares of the default array's two ranks in the player's
-        seat: the array's own columns first and then the flanks, and in
-        either the front rank first, each rank from the middle columns
-        outward."""
-        columns = sorted(range(SIZE_X),
-                         key=lambda x: (abs(2 * x - (SIZE_X - 1)), x))
-        depths = sorted({depth for depth, _x, _type, _name in army.ARRAY},
-                        reverse=True)
-        written = {x for _depth, x, _type, _name in army.ARRAY}
-        return [(x, _depth_row(PLAYER_SEAT, depth))
-                for middle in (True, False) for depth in depths
-                for x in columns if (x - FIRST_COLUMN in written) == middle]
-
-    @staticmethod
     def _flag_square():
         """The square the default array's flag carrier stands on."""
         for depth, x, _type, name in army.ARRAY:
@@ -2061,12 +2046,10 @@ class Campaign:
         """A formation for a step its account has not arranged.
 
         The formation of the step before, in the versions this step has been
-        given, then units of the type most recently added on the free
-        squares of the default array's two ranks
-        for as long as the step's budget pays for another. The first step's
-        is one unit on the default array's flag square, carrying the flag.
-        Never over the step's budget or its types. A level of Basics is
-        proposed as it opens.
+        given, and nothing more: what the larger budget leaves is the
+        player's to spend. The first step's is one unit on the default
+        array's flag square, carrying the flag. Never over the step's budget
+        or its types. A level of Basics is proposed as it opens.
         """
         if challenge.given is not None:
             return copy.deepcopy(challenge.opens_with)
@@ -2105,37 +2088,10 @@ class Campaign:
                 units.append(dict(unit, type=type_name))
                 used.add(type_name)
                 spent += cost_of(types[type_name])
-        newest = self._newest(offered, swaps, before)
-        taken = {(unit['x'], unit['y']) for unit in units}
-        for x, y in self._fill_squares():
-            if (x, y) in taken:
-                continue
-            if not fits(newest['name']):
-                break
-            name = self._unit_name(newest, units)
-            units.append({'type': newest['name'], 'name': name,
-                          'x': x, 'y': y})
-            taken.add((x, y))
-            used.add(newest['name'])
-            spent += cost_of(newest)
         flag = before.get('flag')
         if flag not in {unit['name'] for unit in units}:
             flag = None
         return {'units': units, 'flag': flag}
-
-    @staticmethod
-    def _newest(offered, swaps, before):
-        """What a step's proposal is filled in with: the type most recently
-        added, in the version made on this step, or else the one the step
-        before uses, or else the first the army holds."""
-        family = _family(offered[-1])
-        versions = {held['name']: held for held in offered
-                    if _family(held) == family}
-        for name in (list(reversed(swaps.values()))
-                     + [unit['type'] for unit in reversed(before['units'])]):
-            if name in versions:
-                return versions[name]
-        return next(iter(versions.values()))
 
     def _formation(self, document, challenge):
         """A step's formation: as arranged, or proposed."""

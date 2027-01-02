@@ -777,6 +777,11 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 /* beside an editor, which leaves the least for a study's line */
 .level.in-code .level-bar .scrubber { min-width: 1.75rem; }
 .level.in-code .level-bar .refusal, .level.in-code .level-bar .picked { font-size: 0.9rem; line-height: 1.2; }
+/* and while a formation is being changed, which has the most tools beside it */
+.level.in-code .level-bar.building .line { font-size: 0.85rem; line-height: 1.15; gap: 0.3rem; }
+.level.in-code .level-bar.building .line button { padding: 0.2rem 0.35rem; font-size: 0.8rem; }
+.level.in-code .level-bar.building .board-tools { gap: 0.25rem; }
+.level.in-code .level-bar.building .board-tools button { padding-inline: 0.2rem; }
 .level.in-code:has(.small-map) .level-bar .line .muted { display: none; }
 .level.in-code .small-map { width: 2rem; height: 2rem; }
 .level.in-code .level-bar.studying .zoom { padding-inline: 0.2rem; }
@@ -790,6 +795,9 @@ button[aria-disabled="true"] { opacity: 0.45; }
    word everywhere: the tools beside a level's line, a study's bar, which has the
    most in it, the way out of an open card, and what turns a page */
 .level-bar .board-tools button, .level-bar.studying button, .shop .put-away, .turn-page { flex-direction: column; gap: 0.1rem; font-size: 0.8rem; line-height: 1.1; padding: 0.3rem 0.5rem; }
+/* five of them, or four and the small map, leave the least for the line */
+.level-bar .board-tools:has(> :nth-child(5)) { gap: 0.25rem; }
+.level-bar .board-tools:has(> :nth-child(5)) button { padding-inline: 0.2rem; }
 .level-bar.studying .line button.small { padding: 0.05rem 0.5rem; font-size: 0.72rem; }
 
 /* an attack explained: a bubble beside the unit it is about, with a sum in it.

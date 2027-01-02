@@ -169,5 +169,33 @@ walk(async (page, { base, username, password, sizes, short }) => {
       await press('close');
     }
     await press('try');
+
+    // --- every tool there is beneath the board, and the small map beside them
+    await control('board').waitFor();
+    if (narrow && await control('flip').innerText() === 'BOARD') {
+      await press('flip');
+    }
+    for (const tool of ['hint', 'study', 'clear', 'reset', 'zoom']) {
+      check(await control(tool).isVisible(), `at ${size} there is no ${tool}`);
+    }
+    await fits('every tool');
+    await press('zoom');
+    await page.locator('.board .square[data-x="7"][data-y="12"]').click();
+    await page.locator('.small-map').waitFor();
+    await fits('every tool and the small map');
+    if (process.env.WALK_SHOTS) {
+      await page.screenshot({ path: `${process.env.WALK_SHOTS}/tools-${width}x${
+        height}.png` });
+    }
+    await page.locator('.board .unit.mine').first().click();
+    await page.locator('.line.picked').waitFor();
+    await fits('every tool, and a unit picked up');
+    await press('zoom');
+    await press('clear');
+    await control('clear').waitFor({ state: 'detached' });
+    await fits('a cleared board');
+    await press('reset');
+    await control('reset').waitFor({ state: 'detached' });
+    await fits('a board put back');
   }
 });

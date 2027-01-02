@@ -62,12 +62,8 @@ def test_every_shipped_army_stands_in_the_middle_at_its_own_depth(level):
         assert stands == written
 
 
-def test_the_middle_is_filled_first_and_the_flanks_are_open(tmp_path):
+def test_the_flanks_are_open(tmp_path):
     campaign = a_campaign(tmp_path)
-    squares = campaign._fill_squares()
-    assert len(squares) == len(set(squares)) == 32
-    assert {(x, y) for x, y in squares[:16]} == {
-        (x, y) for x in range(4, 12) for y in (14, 15)}
     campaign.add_type(RUNNER, [FORWARD])
     for column in (0, 15):
         campaign.place('1', 'Runner', column, 8)

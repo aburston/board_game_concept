@@ -206,8 +206,8 @@ not know how it is drawn.
   to what any type is held to by building the type, as `define_type` does,
   and to what the campaign sets: one more type for each step won, and only
   the vocabulary unlocked. A step not yet arranged is given a proposed
-  formation - the step before's, then the newest type on the free squares of
-  the default array's two ranks while the budget pays. `fight` refuses a
+  formation - the step before's as far as the budget and the types allow, with
+  nothing added to it. One that is cleared is kept with no units. `fight` refuses a
   step not open and a formation over its step's budget or types or with no
   flag carrier; otherwise it makes a two-seat game on the default board,
   marked as a campaign fight, fields the opponent in seat 1 and the

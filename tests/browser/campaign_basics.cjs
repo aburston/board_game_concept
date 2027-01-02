@@ -132,6 +132,8 @@ walk(async (page, { base, username, password, levels, first, how }) => {
       ({ name, x, y }) => `${name} ${x} ${y}`).sort().join();
     const before = await placed();
     const free = level.free;
+    check(await control('clear').count() === (exact ? 0 : 1),
+          `${what} ${exact ? 'can' : 'cannot'} be cleared`);
     if (exact) {
       // nothing is added to it and nothing taken away
       check(await page.locator('.to-place .tab').count() === 0,

@@ -22,7 +22,7 @@ from board_game_concept.service.commands import AddType
 from board_game_concept.service.errors import GameError, NotAuthorised
 from board_game_concept.storage.campaign_store import make_campaign_store
 
-from conftest import past_basics
+from conftest import past_basics, past_hacker, past_workshop
 from game_harness import DEFAULT_BACKEND, GameHarness
 
 BACKENDS = ('yaml', 'sqlite')
@@ -338,39 +338,67 @@ def test_an_empty_army_proposes_nothing(campaign):
     assert formation['refusal'] == 'a unit must carry the flag'
 
 
-def test_a_new_type_fills_in_the_next_steps_formation(campaign):
-    """The step before's formation, then the newest type on the default
-    array's ranks, the front rank first and from the middle outward, for as
-    long as the budget pays: 45 points hold a 17-point Runner and one
-    25-point Lance."""
-    having_won(campaign, 1)
-    campaign.add_type(RUNNER, FORWARD)
-    campaign.add_type(LANCE, RESTING)
-    formation = campaign.formation('2')
-    assert squares(formation) == {'runner1': (7, 15), 'lance1': (7, 14)}
-    assert formation['flag'] == 'runner1'
-    assert formation['cost'] == 42 <= formation['budget'] == 45
-    assert formation['refusal'] is None
-
-
-def test_the_fill_goes_from_the_middle_of_the_front_rank_outward(campaign):
+@pytest.mark.parametrize('hardcore', [False, True])
+def test_a_new_step_begins_with_the_step_befores_units_and_no_others(
+        campaign, hardcore):
+    """However cheap the newest type is, and however much is left."""
+    if hardcore:
+        index = campaign.store.read_index(campaign.account_id)
+        campaign.store.write_index(campaign.account_id,
+                                   dict(index, hardcore=[1]))
+        campaign = service.Campaign(campaign.store, campaign.account_id)
+        assert campaign.briefing('1')['hardcore']
     having_won(campaign, 1)
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(dict(WALL, name='Peg', health=1), None)
     formation = campaign.formation('2')
-    pegs = [(unit['x'], unit['y']) for unit in formation['units']
-            if unit['type'] == 'Peg']
-    assert pegs[:8] == [(7, 14), (8, 14), (6, 14), (9, 14),
-                        (5, 14), (10, 14), (4, 14), (11, 14)]
-    # the back rank next, with the flag carrier's square left alone
-    assert pegs[8:15] == [(8, 15), (6, 15), (9, 15), (5, 15), (10, 15),
-                          (4, 15), (11, 15)]
-    # then outside the middle eight columns, from the front rank again
-    assert pegs[15:] == [(3, 14), (12, 14), (2, 14), (13, 14), (1, 14),
-                         (14, 14), (0, 14), (15, 14), (3, 15), (12, 15),
-                         (2, 15), (13, 15), (1, 15), (14, 15), (0, 15),
-                         (15, 15)][:len(pegs) - 15]
-    assert formation['cost'] == 17 + len(pegs)
+    assert squares(formation) == {'runner1': (7, 15)}
+    assert formation['flag'] == 'runner1'
+    assert formation['cost'] == 17 and formation['budget'] == 45
+    assert formation['refusal'] is None and not formation['arranged']
+
+
+def test_every_chapter_begins_a_level_with_the_units_before_it(campaign):
+    past_workshop(campaign, command=len(service.command_levels()))
+    past_hacker(campaign, 1)
+    campaign.add_type(RUNNER, FORWARD)
+    campaign.add_type(dict(WALL, name='Peg', health=1), None)
+    stood = {'runner1': (4, 12), 'runner2': (5, 12)}
+    units = [{'type': 'Runner', 'x': 4, 'y': 12},
+             {'type': 'Runner', 'x': 5, 'y': 12}]
+    hacker = service.hacker_levels()
+    campaign.add_own_type(hacker[1].key, dict(WALL, name='Peg', health=1))
+    for before, after in (
+            (service.ladder()[-1], service.command_levels()[0]),
+            (service.command_levels()[0], service.command_levels()[1]),
+            (service.command_levels()[-1], service.harder_levels()[0]),
+            (hacker[0], hacker[1])):
+        campaign.arrange(before.key, units, 'runner2')
+        opened = campaign.formation(after.key)
+        assert not opened['arranged']
+        assert squares(opened) == stood, after.key
+        assert opened['flag'] == 'runner2'
+        assert opened['cost'] < opened['budget']
+
+
+def test_a_cleared_formation_stays_empty_until_it_is_put_back(tmp_path):
+    for backend in BACKENDS:
+        campaign = having_won(a_campaign(tmp_path / backend, backend), 1, 2)
+        campaign.add_type(RUNNER, FORWARD)
+        campaign.arrange('1', [{'type': 'Runner', 'x': 4, 'y': 12}], 'runner1')
+        campaign.arrange('3', [{'type': 'Runner', 'x': 5, 'y': 12}], 'runner1')
+        others = [campaign.formation(key) for key in '13']
+        army = [held['name'] for held in campaign.army()]
+        began = campaign.formation('2')
+        cleared = campaign.arrange('2', [], None)
+        assert cleared['units'] == [] and cleared['flag'] is None
+        assert cleared['cost'] == 0 and cleared['arranged']
+        again = a_campaign(tmp_path / backend, backend)
+        assert again.formation('2') == cleared
+        assert cleared['refusal'] == 'a unit must carry the flag'
+        assert [again.formation(key) for key in '13'] == others
+        assert [held['name'] for held in again.army()] == army
+        assert again.propose('2') == began == again.formation('2')
 
 
 def a_ladder(monkeypatch, budgets):
@@ -385,23 +413,17 @@ def a_ladder(monkeypatch, budgets):
     return made
 
 
-def test_the_proposal_at_step_five_is_built_up_from_the_steps_before(
+def test_the_proposal_at_step_five_goes_back_to_the_first(
         campaign, monkeypatch):
     a_ladder(monkeypatch, (20, 45, 75, 110, 160))
     having_won(campaign, 1, 2, 3, 4)
-    peg = dict(WALL, health=5)             # five points a unit
     for name in 'ABCDE':
-        campaign.add_type(dict(peg, name=name, symbol=name.lower()))
-    one = campaign.formation('1')
-    assert squares(one) == {'a1': (7, 15)} and one['flag'] == 'a1'
-    five = campaign.formation('5')
-    # step one's unit, and the newest type alone filling every free square
-    # of the two ranks as far as the budget goes: 31 squares at five points
-    # is 155 of 160, and five more for step one's
-    assert five['types_used'] == ['A', 'E']
-    assert five['flag'] == 'a1'
-    assert len(five['units']) == 32
-    assert five['cost'] == 160 and five['refusal'] is None
+        campaign.add_type(dict(WALL, health=5, name=name,
+                               symbol=name.lower()))
+    for step in '12345':
+        proposed = campaign.formation(step)
+        assert squares(proposed) == {'a1': (7, 15)}
+        assert proposed['flag'] == 'a1' and proposed['refusal'] is None
 
 
 def test_a_proposal_copies_what_the_step_before_was_left_as(
@@ -415,12 +437,10 @@ def test_a_proposal_copies_what_the_step_before_was_left_as(
                            {'type': 'B', 'x': 5, 'y': 12},
                            {'type': 'C', 'x': 6, 'y': 12}], 'b1')
     five = campaign.formation('5')
-    assert five['types_used'] == ['A', 'B', 'C', 'E']
+    assert five['types_used'] == ['A', 'B', 'C']
     assert five['flag'] == 'b1'
-    assert {name: square for name, square in squares(five).items()
-            if not name.startswith('e')} == {
-                'a1': (4, 12), 'b1': (5, 12), 'c1': (6, 12)}
-    assert len(five['units']) == 3 + 29      # 15 points, and 145 of 160
+    assert squares(five) == {'a1': (4, 12), 'b1': (5, 12), 'c1': (6, 12)}
+    assert five['cost'] == 15 and five['budget'] == 160
 
 
 def test_a_proposal_is_never_over_its_steps_budget_or_types(
@@ -433,9 +453,9 @@ def test_a_proposal_is_never_over_its_steps_budget_or_types(
     campaign.arrange('2', [{'type': 'Runner', 'x': 4, 'y': 15},
                            {'type': 'Lance', 'x': 5, 'y': 15}], 'runner1')
     three = campaign.formation('3')
-    # 30 points pay for the Runner and one nine-point Peg and no Lance
-    assert three['types_used'] == ['Peg', 'Runner']
-    assert three['cost'] == 26 <= three['budget']
+    # 30 points pay for the Runner and no Lance, and nothing takes its place
+    assert squares(three) == {'runner1': (4, 15)}
+    assert three['cost'] == 17 <= three['budget']
 
 
 def test_a_formation_is_kept_as_it_was_left(campaign):
@@ -1662,7 +1682,11 @@ def test_a_step_that_was_won_fights_the_same_whatever_is_edited_since(
 
 def test_a_step_not_arranged_is_proposed_with_its_own_version(runners):
     """A dearer unit is fewer of them, and not a formation over budget."""
+    budget = runners.formation('5')['budget']
+    runners.arrange('4', [{'type': 'Runner', 'x': x, 'y': 14}
+                          for x in range(budget // 17)], 'runner1')
     was = runners.formation('5')
+    assert len(was['units']) == budget // 17
     made = runners.change_type('Runner', {'energy': 40}, step='5')
     now = runners.formation('5')
     assert made['name'] == 'Runner-II'
@@ -1745,7 +1769,7 @@ def test_a_type_removed_on_a_step_is_kept_for_the_others(runners):
     runners.change_type('Runner', {'health': 6}, step='2')
     assert types_on(runners, '1') == ['Runner']
     runners.add_type(LANCE, FORWARD)
-    assert types_on(runners, '5') == ['Lance']
+    assert runners.formation('5')['units'] == []
     # and with the last of them it goes
     runners.remove_type('Runner', step='1')
     runners.remove_type('Runner-II', step='2')
