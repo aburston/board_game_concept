@@ -243,10 +243,15 @@ def test_a_remembered_enemy_is_not_a_sprite(draw):
     assert 't3' in [node.get('textContent') for node in _all(memory)]
 
 
+def _mark(taken=0, dealt=0, fallen=(), lost=(), x=1, y=1):
+    return {'x': x, 'y': y, 'taken': taken, 'dealt': dealt,
+            'fallen': list(fallen), 'lost': list(lost)}
+
+
 @pytest.mark.parametrize('fallen', [[], ['o1']])
 @pytest.mark.parametrize('taken', [0, 3, 12])
 def test_a_fight_covers_none_of_a_survivors_blocks(draw, fallen, taken):
-    mark = {'x': 1, 'y': 1, 'taken': taken, 'dealt': 0, 'fallen': fallen}
+    mark = _mark(taken=taken, fallen=fallen, lost=fallen)
     root = draw([_unit(**FULLEST)], mine=1, marks=[mark])
     clash, = _classed(root, 'clash')
     unit, = _classed(root, 'unit')
@@ -258,16 +263,66 @@ def test_a_fight_covers_none_of_a_survivors_blocks(draw, fallen, taken):
         assert all(_apart(box, block) for block in blocks), box
     assert len(_classed(clash, 'skull')) == len(fallen)
     if taken:
-        assert f'{taken} damage taken here' in _title(unit)
+        assert f'{taken} health lost here' in _title(unit)
 
 
 def test_a_fight_on_an_empty_square_shows_the_loss(draw):
-    mark = {'x': 0, 'y': 2, 'taken': 0, 'dealt': 12, 'fallen': ['o1']}
+    mark = _mark(dealt=12, fallen=['o1'], x=0, y=2)
     clash, = _classed(draw([], mine=1, marks=[mark]), 'clash')
     assert _classed(clash, 'skull') and _classed(clash, 'damage')
     for left, top, right, bottom in _boxes(clash):
         assert left >= 1.4 and top >= 1.4
         assert right <= SQUARE - 1.4 and bottom <= SQUARE - 1.4
+
+
+# what was lost on each side and who fell, and then the picture, whether it is
+# in this seat's colour, and the figure beside it
+SIDES = [
+    (_mark(taken=3, fallen=['r1'], lost=['r1']), 'skull', True, 3),
+    (_mark(taken=2, dealt=5, fallen=['o1']), 'skull', False, 5),
+    (_mark(taken=3, dealt=5, fallen=['r1', 'o1'], lost=['r1']),
+     'skull', True, 3),
+    (_mark(taken=2, dealt=5), 'blades', True, 2),
+    (_mark(dealt=5), 'blades', False, 5),
+    (_mark(taken=2, fallen=['o1']), 'skull', False, None),
+]
+
+
+@pytest.mark.parametrize('held', [True, False])
+@pytest.mark.parametrize('mark, picture, own, figure', SIDES)
+def test_the_picture_and_the_figure_are_of_one_side(
+        draw, held, mark, picture, own, figure):
+    def drawn(one):
+        clash, = _classed(draw([_unit()] if held else [], mine=1,
+                               marks=[one]), 'clash')
+        return clash
+
+    def is_mine(node):
+        return 'mine' in node['attributes']['class'].split()
+
+    clash = drawn(mark)
+    shown, = _classed(clash, picture)
+    assert not _classed(clash, {'skull': 'blades', 'blades': 'skull'}[picture])
+    if picture == 'skull':
+        assert is_mine(shown) == own
+    figures = _classed(clash, 'damage')
+    if figure is None:
+        assert not figures
+        return
+    assert is_mine(figures[0]) == own
+    # the digits are shapes, so they are read by drawing that figure alone
+    alone = drawn(_mark(taken=figure, fallen=mark['fallen'],
+                        lost=mark['fallen']))
+    assert _boxes(figures[0]) == _boxes(_classed(alone, 'damage')[0])
+
+
+def test_the_words_for_a_fight_give_both_sides(draw):
+    root = draw([_unit()], mine=1,
+                marks=[_mark(taken=2, dealt=5, fallen=['o1'])])
+    said = _title(_classed(root, 'unit')[0])
+    assert '2 health lost here this turn' in said
+    assert '5 health lost by others' in said
+    assert 'o1 destroyed here' in said
 
 
 def test_the_cursor_is_outside_the_frame_and_the_choice_in_its_corners(draw):

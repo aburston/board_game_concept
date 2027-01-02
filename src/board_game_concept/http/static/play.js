@@ -154,9 +154,7 @@ function renderReplayBoard(game, record) {
   const card = element('div', { class: 'card' });
   const watching = game.number === 1000 || game.number === 0;
   const units = unitsOf(record);
-  const ours = new Set(units.filter((unit) => unit.player === game.number)
-    .map((unit) => unit.name));
-  const fought = marksFrom(record.events, (name) => ours.has(name));
+  const fought = marksFrom(record.events, ownedBy(units, game.number));
   const flags = flagsOf(record, units);
   const known = record.known ? knownMap(record) : null;
 
@@ -401,15 +399,37 @@ export function isOutAt(record, number) {
 }
 
 /**
+ * Whether a unit an event names is this player's.
+ *
+ * Two players may give a unit the same name, so it is the owner the event
+ * carries that decides it. An attack recorded before it carried one has only
+ * the name to go by.
+ */
+export function ownedBy(units, number) {
+  const names = new Set(units.filter((unit) => unit.player === number)
+    .map((unit) => unit.name));
+  return (name, player) => (player === undefined || player === null
+    ? names.has(name) : Number(player) === Number(number));
+}
+
+/**
  * Where the turn was fought, by square.
  *
- * Keyed `x,y`, each holding what to say about that square: how much damage
- * was dealt on it, and which units fell there. A square nobody fought on is
- * not in the map, so the board draws nothing on it.
+ * Keyed `x,y`, each holding what to say about that square: the health this
+ * seat's units lost on it (`taken`) and everybody else's (`dealt`), and which
+ * units fell there, `lost` being this seat's own among them. A square nobody
+ * fought on is not in the map, so the board draws nothing on it.
+ *
+ * No unit loses more than it had, whatever was landed on it, so the blows are
+ * added up for each unit first. Its health is recorded as each exchange
+ * began, and the greatest of those is what it brought to the square. A turn
+ * recorded before that was has only the damage to go by.
  */
 export function marksFrom(entries, isMine) {
   const mine = isMine || (() => false);
   const marks = new Map();
+  const struck = new Map();
+  const felled = new Set();
   for (const entry of entries || []) {
     if (!entry.fighting) continue;
     const { x, y } = entry.detail || {};
@@ -418,15 +438,29 @@ export function marksFrom(entries, isMine) {
     const mark = marks.get(key)
       || { x, y, taken: 0, dealt: 0, fallen: [], lost: [] };
     if (entry.kind === 'attacked') {
-      const damage = Number(entry.detail.damage) || 0;
-      if (mine(entry.detail.target)) mark.taken += damage;
-      else mark.dealt += damage;
+      const { target, target_player: player, target_health: health,
+              damage } = entry.detail;
+      const unit = `${key} ${player ?? ''}/${target}`;
+      const blows = struck.get(unit)
+        || { mark, own: mine(target, player), damage: 0, health: 0 };
+      blows.damage += Number(damage) || 0;
+      blows.health = Math.max(blows.health, health ?? Infinity);
+      struck.set(unit, blows);
     }
     if (entry.kind === 'destroyed') {
-      mark.fallen.push(entry.detail.unit);
-      if (mine(entry.detail.unit)) mark.lost.push(entry.detail.unit);
+      // a turn recorded before a destruction was said once repeats it
+      const { unit, players: player } = entry.detail;
+      const fell = `${key} ${player ?? ''}/${unit}`;
+      if (!felled.has(fell)) {
+        felled.add(fell);
+        mark.fallen.push(unit);
+        if (mine(unit, player)) mark.lost.push(unit);
+      }
     }
     marks.set(key, mark);
+  }
+  for (const { mark, own, damage, health } of struck.values()) {
+    mark[own ? 'taken' : 'dealt'] += Math.min(damage, health);
   }
   return marks;
 }

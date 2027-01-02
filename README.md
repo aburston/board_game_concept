@@ -186,8 +186,10 @@ account of the turn in the order it happened — who engaged whom, every
 attack and the damage it dealt, and every unit destroyed — and, for your own
 units, what their controllers thought: the order each gave, the ticks it
 spent and the energy that cost it. The squares that were fought on are
-marked on the board itself, with what the fighting cost you there and where
-a unit fell.
+marked on the board itself, with the health lost there and a skull where a
+unit fell. The two are always about one side: red for your own loss, and grey
+where only others fell. A unit counts for no more than the health it had,
+however hard it was struck.
 
 That account is the server's, not the browser's. It is written for each seat
 when the turn resolves, out of what that seat could see while it was being

@@ -44,7 +44,7 @@ const watch = (page) => page.evaluate(() => {
       seen.frames.push({ turn, at, time, moving, between, marked: mark
         && window.getComputedStyle(mark).visibility === 'visible',
         words: [...board.querySelectorAll('title')].some(
-          (each) => /damage|fought|destroyed/.test(each.textContent)) });
+          (each) => /health lost|fought|destroyed/.test(each.textContent)) });
     }
     requestAnimationFrame(look);
   };

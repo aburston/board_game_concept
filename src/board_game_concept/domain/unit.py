@@ -304,7 +304,9 @@ class UnitType:
 
     def incomingAttack(self, attack, events=None):
         self.health = self.health - attack
-        if self.health <= 0:
+        if self.health <= 0 and not self.destroyed:
+            # said once: the blows of an exchange land together, and the ones
+            # after the fatal one do not destroy it again
             self.destroyed = True
             if events is not None:
                 events.append(Event('destroyed', unit=self.name,
@@ -525,11 +527,17 @@ def exchangeAttacks(contestants, events=None, out=(), struck=None,
                     continue
                 struck.add((_mark(unit), _mark(target)))
                 blows.append((unit, target))
+        # what each is struck on is its health as the exchange begins, read
+        # before any blow lands: they land together, so what one of them left
+        # for the next is only the order a list holds them in
+        health = {_mark(unit): unit.health for unit in standing}
         for unit, target in blows:
             if events is not None:
                 events.append(Event(
                     'attacked', unit=unit.name, target=target.name,
-                    damage=unit.attack, players=owners(unit, target)))
+                    damage=unit.attack, target_health=health[_mark(target)],
+                    target_player=_mark(target)[0],
+                    players=owners(unit, target)))
             target.incomingAttack(unit.attack, events)
 
     for unit in contestants:

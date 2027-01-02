@@ -125,6 +125,38 @@ def test_a_seat_is_told_what_happened_to_its_own_units():
     assert kinds(mine) == ['attacked']
 
 
+def test_the_health_a_blow_was_struck_on_goes_with_the_blow():
+    """To whoever is told of the blow, and to nobody else. The sentence still
+    gives the blow's full strength."""
+    made = entries_of(Event('attacked', unit='o1', target='x1', damage=10,
+                            target_health=3, target_player=1,
+                            players=owned_by('o1', 'x1')))
+    assert made[0]['text'] == 'o1 attacks x1 for 10'
+    for number in (1, 2):
+        told, = turn_feed.for_seat(made, number)
+        assert told['detail']['target_health'] == 3
+        assert told['detail']['target_player'] == 1
+    assert turn_feed.for_seat(made, 3) == []
+
+
+def test_a_fight_reads_back_as_it_was_recorded(tmp_path):
+    """From whichever store: both details are numbers on the way out."""
+    harness = GameHarness(str(tmp_path))
+    harness.create(4, 4, [1, 2], budget=200)
+    harness.publish_setup(1, [('Heavy', 'H', 10, 10, 40)],
+                          [('Heavy', 'big', 0, 1)])
+    harness.publish_setup(2, [('Pawn', 'P', 1, 3, 40)],
+                          [('Pawn', 'small', 0, 2)])
+    harness.resolve()
+    harness.turn({1: [('big', UnitType.SOUTH)]})
+    feed = harness.repository().read_turn_events(2)
+    assert sorted((d['target'], d['damage'], d['target_health'],
+                   d['target_player'])
+                  for d in (entry['detail'] for entry in feed
+                            if entry['kind'] == 'attacked')) == [
+        ('big', 1, 10, 1), ('small', 10, 3, 2)]
+
+
 def test_a_seat_is_not_told_about_a_fight_between_units_it_cannot_see():
     """Two other players meeting out of sight is not this seat's news.
 

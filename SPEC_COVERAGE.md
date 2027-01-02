@@ -1312,3 +1312,15 @@ would have drawn.
 made a fight one exchange a turn, and the harness's two attack tests were
 updated to a lethal single strike alongside `tests/test_basic.py`.
 Whether the harness is worth keeping alongside pytest at all is open.
+
+## What a fought-over square is marked with
+
+The `cap-the-damage-mark-at-health-lost` change made the figure on a square the
+health lost there, and about the same side as the skull beside it.
+
+| Requirement | Held by |
+|---|---|
+| `web-interface` — Where The Fighting Was Is Marked On The Board | `test_fight_marks.py`, which runs the shipped `marksFrom` under `node` for the cap, units of one name on both sides, and a turn recorded before; `test_unit_drawing.py` for the words |
+| `web-interface` — A Fallen Unit And The Figure Beside It Are Of One Side | `test_unit_drawing.py`, for who fell and who was hurt, on a square with a unit and on an empty one; `test_fight_marks.py` for somebody watching |
+| `game-persistence` — A Recorded Attack Says What It Landed On | `test_turn_events.py`, in every order the square can hold its units; `test_turn_feed.py` for who is told, and for reading it back from either store |
+| `game-persistence` — A Destruction Is Recorded Once | `test_turn_events.py` |

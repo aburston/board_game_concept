@@ -23,7 +23,7 @@ import { isCovered, uncovered } from './covered.js';
 import { renderBoard, describeUnit, isLarge, knownAt, partAround,
          renderSmallMap, wholeSquares } from './board.js';
 import { partWith, zoomGestures } from './zooming.js';
-import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
+import { unitsOf, flagsOf, knownMap, marksFrom, ownedBy } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
 import { bubblesOf, placeBubble, renderBubble, sayBubble } from './explain.js';
@@ -1126,10 +1126,8 @@ function onTheBoard() {
     : level.record;
   if (record) {
     const units = unitsOf(record);
-    const ours = new Set(units.filter((unit) => unit.player === OURS)
-      .map((unit) => unit.name));
     return { units, turn: record.turn, flags: flagsOf(record, units),
-             marks: marksFrom(record.events, (name) => ours.has(name)),
+             marks: marksFrom(record.events, ownedBy(units, OURS)),
              known: record.hardcore ? knownMap(record) : null };
   }
   const drawn = (types, player) => (unit) => {
