@@ -10,10 +10,11 @@ const USAGE: str = "usage: bgc <command> [options]
   server     set up a game between players
   client     play a seat of a game
   observer   watch a game
+  app        serve one player, inside an app that starts it
 
 Each says more with --help, and can be called by a name of its own if the program has it: bgcserver is `bgc server`."
 
-pub fn main() -> u8 needs { std.sys.Clock, std.sys.Dns, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio, std.sys.TlsRoots, std.sys.Tty } {
+pub fn main() -> u8 needs { std.sys.Clock, std.sys.Dns, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Random, std.sys.Stdio, std.sys.TlsRoots, std.sys.Tty } {
     let args = std.os.args()
     let called = if std.sys.Env.arg0_bytes() is .Some(b) { last_part(b.into_str_lossy()) } else { "" }
     let command = ""
@@ -27,6 +28,7 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Dns, std.sys.Env, std.sys.Fs,
         let near = http.ClientFetchConfig { allow_http: true, allow_private_ips: true }
         return provide { tls.Disabled, http.DnsLookup, http.ClientFetch(near) } { run_role(r, args) }
     }
+    if command == "app" { return provide { std.tasks.Tasks = std.tasks.PoolTasks } { serve_app(args) } }
     if command == "apiserver" { return provide { std.tasks.Tasks = std.tasks.PoolTasks } { serve(args) } }
     if command == "help" || command == "--help" || command == "-h" {
         say(USAGE)

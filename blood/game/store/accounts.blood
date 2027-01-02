@@ -283,3 +283,29 @@ pub fn players_of(home: str, gameno: str) -> (Vec<i64>, bool) needs { std.sys.Cl
     }?
     (all, started)
 }
+
+// ------------------------------------------------------------ the app
+
+/// Who plays in the app, which has one player.
+const APP_PLAYER: str = "player"
+
+/// What the app's own tokens are labelled, so that the next can end the last.
+const APP_LABEL: str = "app"
+
+/// Something nobody can guess.
+pub fn secret() -> str needs { std.sys.Random } fails { bgc.play.No } { new_token()? }
+
+/// Signs the app's player in, who is made the first time, and answers the token. The accounts
+/// everybody knows the passwords of are given others, because other apps can reach the server.
+pub fn sign_in_app(home: str) -> str needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let (due, seen) = among(home) { db =>
+        let ids: Vec<i64> = []
+        let rows = ask(mut db, "SELECT id FROM accounts WHERE must_change=1", [])?
+        for i in 0..rows.len() { if int_at(rows, i, 0) is .Some(id) { ids.push(id) } }
+        (ids, account_in(ask(mut db, "$ACCOUNT WHERE username_key=?", [text(APP_PLAYER)])?))
+    }?
+    for id in due { set_password(home, id, secret()?)? }
+    let player = if seen is .Some(a) { a } else { register(home, APP_PLAYER, secret()?)? }
+    changing(home) { db => run(mut db, "DELETE FROM sessions WHERE account_id=? AND label=?", [int(player.id), text(APP_LABEL)])? }?
+    make_token(home, player, .Some(APP_LABEL.clone()))?
+}

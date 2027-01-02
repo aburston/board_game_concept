@@ -11,7 +11,7 @@ pub fn at_a_terminal() -> bool needs { std.sys.Stdio } { std.sys.Stdio.is_tty(0)
 priv fn put(text: str) needs { std.sys.Stdio } { std.sys.Stdio.write_out(text) catch { _ => () } }
 
 /// The next line there is, without its end, or nothing at the end of everything.
-priv fn Input.plain(mut input: Input) -> Option<str> needs { std.sys.Stdio } {
+pub fn Input.plain(mut input: Input) -> Option<str> needs { std.sys.Stdio } {
     loop {
         for i in 0..input.held.len() {
             if input.held.byte(i) != '\n' { continue }

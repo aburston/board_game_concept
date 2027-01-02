@@ -1,0 +1,46 @@
+/// `bgc app`: the server inside an app, for its one player.
+///
+/// The app starts this and reads a line from it: the address, the token that proves the player and
+/// the key that proves the app, with a space between. It has another line, with another token, for
+/// each line it sends. When it ends, or closes what it writes to, this ends too.
+///
+/// Nothing but this machine can reach the server, but that is every other app on it too, so a
+/// request without the key is answered by nothing at all.
+namespace commands
+
+/// Always the same one, for a browser keeps what it is told by address, and the port is in it. Not
+/// the port of the other server, or of the app that has the Python game.
+const APP_PORT: u16 = 45680
+
+priv fn tell(home: str, port: u16, key: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } {
+    let token = game.store.sign_in_app(home) catch { e => {
+        say("! ${e.message}")
+        return
+    } }
+    say("http://127.0.0.1:$port/ $token $key")
+}
+
+priv fn serve_app(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Random, std.sys.Stdio, std.tasks.Tasks } {
+    let usage = "--base-path DIR [--port PORT]"
+    let o = Options.read(args, ["--base-path", "--port"], []) catch { e => return misused("bgc app", usage, e) }
+    let port = if o.value("--port") is .Some(told) { std.text.parse_i64(told) catch { _ => APP_PORT.to_i64() } } else { APP_PORT.to_i64() }
+    let home = o.value("--base-path") ?? default_home()
+    let key = game.store.secret() catch { e => {
+        say("! ${e.message}")
+        return 1
+    } }
+    let house = game.web.House { home: home.clone(), multiplayer: false, one_player: true }
+    let serving = game.serve.Serving { house, pages: pages(), key: key.clone() }
+    scope {
+        let listening = fork {
+            let input = Input.new()
+            while input.plain() is .Some(_) { tell(home, port.to_u16(), key) }
+            std.sys.Process.exit(0)
+        }
+        let _: Option<()> = try { game.serve.run(serving, 0x7f000001, port.to_u16()) { _ => tell(home, port.to_u16(), key) }? }
+        say("! port $port on this device is already in use by another app; close it and try again")
+        std.sys.Process.exit(1)
+        std.tasks.Task.join_ok(move listening)
+    }
+    1
+}
