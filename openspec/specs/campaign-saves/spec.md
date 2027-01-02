@@ -56,11 +56,6 @@ SHALL be the same after the game or the server is started again.
 - **WHEN** a player wins a level in save 2 and closes the game straight after the result is shown
 - **THEN** opening it again shows save 2 as the one last played, with that win and its stars
 
-#### Scenario: Either backend
-
-- **WHEN** the same requests about saves are made of a deployment on each backend
-- **THEN** both give the same answers
-
 ### Requirement: The Saves Can Be Told Apart
 
 An account SHALL be able to read its three saves without changing which is being

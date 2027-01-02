@@ -160,9 +160,8 @@ account SHALL be refused as any unproven request is.
 
 ### Requirement: A Campaign Is Kept With Its Account
 
-A campaign SHALL be kept in the storage backend the deployment keeps its
-accounts and games in, SHALL be restored when the server is started again,
-and SHALL answer the same under either backend. A change to a campaign SHALL
+A campaign SHALL be kept beside the accounts and games of the deployment, and
+SHALL be restored when the server is started again. A change to a campaign SHALL
 be written whole or not at all, and two requests changing one campaign SHALL
 be applied one after the other.
 
@@ -170,11 +169,6 @@ be applied one after the other.
 
 - **WHEN** the server is stopped and started
 - **THEN** every campaign has the army, formations, open steps, scores and kept fights it had
-
-#### Scenario: Either backend
-
-- **WHEN** the same campaign requests are made of a deployment on each backend
-- **THEN** both give the same answers
 
 ### Requirement: A Kept Fight Shows What A Seat Is Shown
 

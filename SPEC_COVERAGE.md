@@ -53,8 +53,8 @@ characters, which most of these do by design: the text says why the rule is
 what it is, and the scenarios say what it does.)
 
 The specs are those of the game, whatever it is written in, and were written
-beside the Python one. Where this differs, the change `port-game-to-blood` under
-`openspec/changes/` says how.
+beside the Python one. What the move to Blood changed in them is in
+`openspec/changes/archive/2027-01-02-port-game-to-blood/`.
 
 ## How it is tested
 

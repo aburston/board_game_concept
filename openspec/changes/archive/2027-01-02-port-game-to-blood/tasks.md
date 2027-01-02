@@ -35,7 +35,7 @@
 
 ## 8. The app
 
-- [ ] 8.1 Start the Blood server from the Android app, with its own ID, name, icon and port 45680. Verified by: a level is won on an emulator and on a phone.
+- [x] 8.1 Start the Blood server from the Android app, with its own ID, name, icon and port 45680. Verified by: a level is won on an emulator and on a phone.
 - [x] 8.2 Write the notices for what the app now carries, and build it in CI. Verified by: the APK downloads and installs beside the Python one.
 
 ## 9. Retiring Python

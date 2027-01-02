@@ -2,25 +2,24 @@
 
 ## Purpose
 
-All game state lives in YAML files on disk. The filesystem is also the transport
-between the server and its clients: players publish orders by writing files, and
-the server publishes results the same way. Multiple games coexist, separated by
-game number.
+All game state lives in SQLite, one file to a game. The file is also the
+transport between the server and its clients: players publish orders by writing
+to it, and the server publishes results the same way. Multiple games coexist,
+separated by game number.
 
 ## Requirements
 
 ### Requirement: Game Directory Layout
 
-The system SHALL store each game under a directory keyed by game number, split
-into shared game data and per-player files. Whatever the system needs to hold a
+The system SHALL store each game in one file, under a directory keyed by game
+number, which holds both the shared game data and each player's. Whatever the system needs to hold a
 game SHALL be kept where nothing that classifies a game's files by name will
 read it.
 
 #### Scenario: Resolving game paths
 
 - **WHEN** a game with a given number is opened
-- **THEN** shared data is read from and written to `games/_<gameno>/data`
-- **AND** per-player files are read from and written to `games/_<gameno>/players`
+- **THEN** everything of it is read from and written to `games/_<gameno>/game.sqlite3`
 
 #### Scenario: Creating a game directory
 
@@ -110,11 +109,11 @@ loaded.
 #### Scenario: Saving board configuration
 
 - **WHEN** a game is saved
-- **THEN** the board dimensions are written to `data/board.yaml`
+- **THEN** the board dimensions are written with the game's shared data
 
 #### Scenario: Loading board configuration
 
-- **WHEN** a game is loaded and `data/board.yaml` exists
+- **WHEN** a game is loaded that has board dimensions
 - **THEN** a board of the stored dimensions is created
 
 #### Scenario: Missing board configuration for a player
@@ -183,7 +182,7 @@ an order, and a restored unit SHALL NOT be treated as waiting to be deployed.
 #### Scenario: Saving units
 
 - **WHEN** the server saves a game
-- **THEN** every unit's player, type, name, symbol, attack, health, energy, coordinates, state, direction, destroyed flag, on-board flag, and whether it carries its player's flag are written to `data/units.yaml`
+- **THEN** every unit's player, type, name, symbol, attack, health, energy, coordinates, state, direction, destroyed flag, on-board flag, and whether it carries its player's flag are written with the game's shared data
 
 #### Scenario: Restoring the carrier
 
@@ -192,7 +191,7 @@ an order, and a restored unit SHALL NOT be treated as waiting to be deployed.
 
 #### Scenario: Restoring units
 
-- **WHEN** a game is loaded and `data/units.yaml` exists
+- **WHEN** a game is loaded that has units
 - **THEN** each unit is recreated on the board with its stored health, energy, destroyed flag, and on-board flag
 
 #### Scenario: A restored unit is not waiting to deploy
@@ -217,7 +216,7 @@ an order, and a restored unit SHALL NOT be treated as waiting to be deployed.
 
 ### Requirement: Order Publication
 
-The system SHALL have players publish pending orders as a per-player file that
+The system SHALL have players publish pending orders as a per-player record that
 the server consumes when resolving a turn, and SHALL apply each order to the
 unit it names rather than to whatever occupies the square. A player SHALL publish
 orders only for units in play: a destroyed unit SHALL NOT be published as an
@@ -237,9 +236,9 @@ turn cannot erase them.
 #### Scenario: Player publishes orders
 
 - **WHEN** a player commits
-- **THEN** their pending orders are written to `players/<number>_units.yaml`
-- **AND** a marker file `players/commit_<number>` records that they have committed
-- **AND** the marker records the turn they committed for
+- **THEN** their pending orders are written as that player's
+- **AND** it is recorded that they have committed
+- **AND** the record has the turn they committed for
 
 #### Scenario: Determining who has committed
 
@@ -263,13 +262,13 @@ turn cannot erase them.
 
 - **WHEN** the server resolves a turn
 - **THEN** it applies each player's pending orders according to unit state: deploying units in `INITIAL`, moving units in `MOVING`, and leaving units in `NOP` in place
-- **AND** it removes the pending order files afterwards
+- **AND** it removes the pending orders afterwards
 
 #### Scenario: Orders are removed only once the turn is published
 
 - **WHEN** the server resolves a turn
 - **THEN** it writes the turn number, each player's file and refusals, the record of every unit, and every player's view
-- **AND** only then removes the pending order files
+- **AND** only then removes the pending orders
 
 #### Scenario: Seeding the next turn does not erase it
 
@@ -326,7 +325,7 @@ and not committed it has an open turn, not an unresolved one.
 
 #### Scenario: Detecting an unresolved commit
 
-- **WHEN** a player loads a game and their own pending order file still exists
+- **WHEN** a player loads a game and their own pending orders are still there
 - **THEN** the game data reports unprocessed moves
 
 #### Scenario: Loading while a turn is being resolved
@@ -344,11 +343,11 @@ and not committed it has an open turn, not an unresolved one.
 
 ### Requirement: Draft Persistence
 
-The system SHALL store each session's uncommitted work in a per-session file
-under the game's players directory, separate from the orders that session has
-published. The file SHALL record the turn the work was drafted for.
+The system SHALL store each session's uncommitted work in a per-session record
+of the game, separate from the orders that session has published. It SHALL
+record the turn the work was drafted for.
 
-A draft file SHALL be read only for the session that owns it. Loading a game
+A draft SHALL be read only for the session that owns it. Loading a game
 SHALL NOT read another session's draft, in the same way that a client reads its
 own view rather than the shared record of all units.
 
@@ -358,57 +357,57 @@ published orders.
 #### Scenario: Writing a draft
 
 - **WHEN** a session carries out an action without committing
-- **THEN** the action is written to that session's draft file under `games/_<gameno>/players`
-- **AND** the file records the turn it was drafted for
+- **THEN** the action is written to that session's draft
+- **AND** the draft records the turn it was drafted for
 
 #### Scenario: Reading a draft back
 
-- **WHEN** a game is loaded and the loading session's draft file exists and names the current turn
+- **WHEN** a game is loaded and the loading session's draft exists and names the current turn
 - **THEN** the actions it holds are applied to the game the session sees
 
 #### Scenario: A session does not read another's draft
 
 - **WHEN** a game is loaded
-- **THEN** no draft file belonging to another player is read
+- **THEN** no draft belonging to another player is read
 - **AND** the administrator's session reads no player's draft
 
 #### Scenario: Committing removes the draft
 
 - **WHEN** a player commits
-- **THEN** their draft file is removed
+- **THEN** their draft is removed
 - **AND** their published orders hold the work it held
 
 #### Scenario: A game with no draft
 
-- **WHEN** a game is loaded and the loading session has no draft file
+- **WHEN** a game is loaded and the loading session has no draft
 - **THEN** the game loads as though the draft were empty
 - **AND** nothing is reported as missing
 
 ### Requirement: Per-Player View Persistence
 
-The system SHALL write each player a file describing what that player can
-currently see, and a client SHALL load that file as the only board it holds. A
+The system SHALL write each player a view describing what that player can
+currently see, and a client SHALL load that view as the only board it holds. A
 client SHALL NOT read the shared record of all units.
 
 #### Scenario: Writing player views
 
 - **WHEN** the server finishes resolving a turn
-- **THEN** it writes each player's visible units to `players/<number>_units_seen.yaml`
+- **THEN** it writes each player's visible units as that player's view
 
 #### Scenario: Loading a player view
 
-- **WHEN** a client loads a game and its own view file exists
-- **THEN** a board is built from that file and used for everything the client shows
+- **WHEN** a client loads a game and its own view exists
+- **THEN** a board is built from that view and used for everything the client shows
 
 #### Scenario: A client does not read the shared unit record
 
 - **WHEN** a client loads a game
-- **THEN** it does not read `data/units.yaml`
+- **THEN** it does not read the record of every unit
 
-#### Scenario: A client does not read other players' files
+#### Scenario: A client does not read other players' records
 
 - **WHEN** a client loads a game
-- **THEN** it does not read another player's `players/<number>.yaml`
+- **THEN** it does not use another player's record
 - **AND** the enemy types it knows of come from its own view
 
 ### Requirement: Board Size Validated Before Saving
@@ -426,7 +425,7 @@ dimensions.
 
 The system SHALL stop rather than continue with partially parsed game data.
 
-#### Scenario: Unparseable YAML
+#### Scenario: An unreadable game
 
 - **WHEN** a game file cannot be parsed
 - **THEN** the error is reported and the process exits
@@ -439,45 +438,39 @@ The system SHALL stop rather than continue with partially parsed game data.
 ### Requirement: Rejected Order Publication
 
 The system SHALL publish the orders it refused while resolving a turn as a
-per-player file the client reads, so that a player learns why an order of theirs
+per-player record the client reads, so that a player learns why an order of theirs
 had no effect. This SHALL cover every order that did not do what it said,
 including one refused while being applied and one that failed while the turn was
-being resolved. The file SHALL be written for every player on every resolved
+being resolved. It SHALL be written for every player on every resolved
 turn, and SHALL name the turn it describes, so it always describes the turn just
 resolved.
 
 #### Scenario: An order is refused
 
 - **WHEN** the server refuses one of a player's orders while resolving a turn
-- **THEN** it writes that order to `players/<number>_rejected.yaml`
+- **THEN** it writes that order to that player's rejections
 - **AND** records the unit's name, type, coordinates, and the reason it was refused
 - **AND** records the turn number the refusal belongs to
 
 #### Scenario: A move that failed while the turn was resolved
 
 - **WHEN** a unit's move is not carried out because it cannot pay, or because it would leave the board
-- **THEN** that order is written to the ordering player's rejection file with the reason
+- **THEN** that order is written to the ordering player's rejections with the reason
 
 #### Scenario: A contest that ended undecided
 
 - **WHEN** a contest ends with more than one unit undestroyed
-- **THEN** each contestant is written to its owner's rejection file, recording that the contest was undecided and the square it was fought over
+- **THEN** each contestant is written to its owner's rejections, recording that the contest was undecided and the square it was fought over
 
 #### Scenario: No orders were refused
 
 - **WHEN** the server resolves a turn without refusing any of a player's orders
-- **THEN** `players/<number>_rejected.yaml` is written with no entries
+- **THEN** that player's rejections for the turn are empty
 
 #### Scenario: Rejections do not accumulate
 
 - **WHEN** the server resolves a turn
-- **THEN** the file it writes replaces the previous turn's rejections rather than adding to them
-
-#### Scenario: Rejected orders are not player files
-
-- **WHEN** the client scans the players directory to load player data
-- **THEN** it skips the rejection files
-- **AND** reads them separately
+- **THEN** what it writes replaces the previous turn's rejections rather than adding to them
 
 #### Scenario: A refused order leaves no unit behind
 
@@ -526,7 +519,7 @@ can be read back rather than inferred from the position it left.
 #### Scenario: An added record does not need the game to be remade
 
 - **WHEN** a game made before turn events were recorded is opened
-- **THEN** the store gains the tables or files they are kept in
+- **THEN** the store gains the tables they are kept in
 - **AND** nothing already stored is changed
 
 ### Requirement: Turn Number And Outcome Persistence
@@ -586,7 +579,7 @@ as the turn left them, the flags, the turn's events and each seat's share of
 them, each player's map as it stood after the turn, and every controller's
 trace, against the turn's number, and SHALL keep every turn's record for the
 life of the game. A session SHALL be able to read any turn's record by its
-number, and the record SHALL be the same whichever backend holds it.
+number.
 
 #### Scenario: A turn's record is written
 
@@ -597,11 +590,6 @@ number, and the record SHALL be the same whichever backend holds it.
 
 - **WHEN** a session asks for turn 7 of a game resolved to turn 40
 - **THEN** the board, units, flags, events and the traces that session is entitled to are read as they were after turn 7
-
-#### Scenario: The record survives both backends alike
-
-- **WHEN** the same game is resolved under each backend
-- **THEN** each turn's record reads the same from either
 
 ### Requirement: A Game Set Up Before Controllers Cannot Be Opened
 
@@ -633,29 +621,39 @@ of every unit in it.
 - **WHEN** a turn of a resolved game is read back
 - **THEN** each unit in it has the sprite it was deployed with
 
-### Requirement: A Game Saved Before Sprites Still Opens
+### Requirement: A Game Saved Before Sprites Is Not Opened
 
-The system SHALL open a game whose record holds no sprites, on either
-backend, and SHALL give each of its types and units the sprite that
-`unit-sprites` gives a type naming none. Opening it SHALL change nothing else
-in it. What makes an older game unreadable for other reasons SHALL still do so.
+The system SHALL refuse to open a game whose store has no place for sprites, and
+SHALL change nothing in it. The Python game adds what is missing when it opens
+one, and a game it has opened SHALL open here.
 
-#### Scenario: A game in setup
+#### Scenario: An older game
 
-- **WHEN** a game saved before sprites existed is opened during setup
-- **THEN** it opens, its types have sprites, and setup can go on and be saved
+- **WHEN** a game saved before sprites existed is opened
+- **THEN** the error is reported
+- **AND** the game is as it was
 
-#### Scenario: A resolved game
+#### Scenario: One the Python game has opened since
 
-- **WHEN** a game resolved before sprites existed is opened
-- **THEN** every turn of its record can be replayed with a sprite for each unit
+- **WHEN** the Python game has opened it and it is then opened here
+- **THEN** it opens, and its types and units have sprites
 
-#### Scenario: Two sessions open it at once
+### Requirement: Games Are Kept In SQLite
 
-- **WHEN** two sessions open the same older game at the same moment
-- **THEN** both open it
+The system SHALL keep games, accounts and campaigns in SQLite, and in nothing else. It SHALL open those the Python game kept in SQLite, and the Python game SHALL be able to open what it writes.
 
-#### Scenario: A game with no compute
+#### Scenario: A campaign from the Python game
 
-- **WHEN** a game whose stored types carry no compute is opened
-- **THEN** it is refused as before
+- **WHEN** a directory with a campaign the Python game saved in SQLite is opened
+- **THEN** its saves, armies, formations and stars are as they were
+
+#### Scenario: Going back
+
+- **WHEN** a campaign played on here is opened by the Python game
+- **THEN** the Python game shows what was done here
+
+#### Scenario: A game kept in YAML
+
+- **WHEN** a directory holds a game or an account kept in YAML
+- **THEN** the system says that it cannot read it and where it is
+- **AND** nothing in the directory is changed
