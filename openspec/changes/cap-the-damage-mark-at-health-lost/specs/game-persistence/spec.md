@@ -26,3 +26,25 @@ exchange are listed in.
 
 - **WHEN** a seat has no unit in an attack
 - **THEN** that attack, and the health recorded with it, is not in that seat's record
+
+### Requirement: A Destruction Is Recorded Once
+
+The system SHALL record the destruction of a unit once, however many blows
+landed on it in the exchange that destroyed it. Every one of those blows SHALL
+still be recorded as an attack.
+
+#### Scenario: More blows than it took
+
+- **WHEN** a unit of 3 health is struck for 10 and for 3 in one exchange
+- **THEN** both attacks are recorded
+- **AND** its destruction is recorded once
+
+#### Scenario: Several units destroyed in one exchange
+
+- **WHEN** two units are destroyed in one exchange
+- **THEN** the destruction of each is recorded once
+
+#### Scenario: Units of one name on both sides
+
+- **WHEN** two players' units of the same name destroy each other
+- **THEN** two destructions are recorded, one for each player's unit

@@ -52,6 +52,11 @@ player is looking at.
 - **WHEN** the square is pointed at or read out
 - **THEN** the health lost is given for each side that lost any, the side marked on the square with the same figure
 
+#### Scenario: A fallen unit is named once
+
+- **WHEN** a square is described where a unit fell, and the turn's record repeats its destruction
+- **THEN** that unit is named once among those destroyed there
+
 #### Scenario: A turn recorded without the health of the units struck
 
 - **WHEN** a turn recorded before attacks carried that health is replayed

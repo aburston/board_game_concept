@@ -13,7 +13,7 @@ Two constraints matter. Nothing in a resolution may depend on the order a list h
 **Non-Goals:**
 
 - The figure is a side's total on the square, not the loss of the unit that fell: where one unit falls and another of its side is hurt, both are counted.
-- `destroyed` is recorded again for each further blow on a unit already at zero, so a unit can be named twice as destroyed on a square. That is a separate defect, left as it is.
+- The account of a turn already recorded still repeats a destruction. Recorded turns are not rewritten, and the page shows the account the server wrote.
 - The health kept for a destroyed unit still goes below zero.
 
 ## Decisions
@@ -56,6 +56,14 @@ The skull is given the class `mine` with its figure, in the colours the figure a
 *Rejected: both figures on the square.* A square is about 21 pixels wide on a phone, and the mark often shares it with a unit.
 
 *Rejected: changing only the skull's colour.* A skull beside a figure is read as one fact, whatever the colours.
+
+### Record a destruction where the unit crosses zero
+
+`incomingAttack` appends `destroyed` whenever a blow leaves health at zero or below, and so again for each blow after the fatal one. It appends it only where the unit was not destroyed already. The health goes on being reduced, as now. The other place that destroys a unit, the ring in `resolveContest`, takes only units still standing and cannot repeat one.
+
+Turns already recorded hold the repeats, so `marksFrom` also keeps each fallen unit once, by player and name, in `fallen` and in `lost`.
+
+*Rejected: announcing every destruction after the last blow of the exchange.* It would also stop an account saying a unit is destroyed before giving its own blow, but it reorders every account of a fight, which was not asked for.
 
 ### Say "health lost"
 
