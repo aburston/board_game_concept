@@ -31,6 +31,21 @@ jobs:
       run: |
         yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' > /dev/null
         ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" ./build.sh android-arm64
+    - uses: actions/cache@v4
+      with:
+        path: build/android-9
+        key: android-9-${{ hashFiles('android/on-android-libraries.sh') }}
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Run the phone's program on Android's own libraries
+      run: |
+        sudo apt-get update > /dev/null
+        sudo apt-get install -y qemu-user e2fsprogs unzip > /dev/null
+        android/on-android-libraries.sh --help > /dev/null
+        node --test tests/server/app.test.cjs
+      env:
+        BOARD_GAME_PROGRAM: ${{ github.workspace }}/android/on-android-libraries.sh
     - name: Build the app
       working-directory: android
       run: >
@@ -50,6 +65,10 @@ jobs:
 
   drive:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [30, 31, 33, 34]
     timeout-minutes: 40
     steps:
     - uses: actions/checkout@v4
@@ -97,7 +116,7 @@ jobs:
         mkdir -p "$ANDROID_AVD_HOME"
         bin=$ANDROID_HOME/cmdline-tools/latest/bin
         # the app's program is for ARM, which Google's images for a PC also run
-        image='system-images;android-35;google_apis;x86_64'
+        image='system-images;android-${{ matrix.android }};google_apis;x86_64'
         yes | $bin/sdkmanager --install emulator platform-tools "$image" > /dev/null
         echo no | $bin/avdmanager create avd -n phone -k "$image" -d pixel_6
         echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -131,5 +150,5 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: drive-pictures
+        name: drive-pictures-${{ matrix.android }}
         path: android/build/drive/

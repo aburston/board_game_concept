@@ -25,6 +25,9 @@ of its own, 45680, so the two can be on one phone. They share no saves.
  * `drive.cjs` - the installed app driven on a device through adb, and compared
    with the program on a desktop. An emulator on a PC needs `for-emulator.sh`
    run first, which says why.
+ * `on-android-libraries.sh` - the phone's program on a PC, on Android's own
+   libraries and with no phone round it. CI runs the tests of the app's server
+   through it.
 
 ## The signing key
 
