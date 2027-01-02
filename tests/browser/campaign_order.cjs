@@ -43,6 +43,35 @@ walk(async (page, { base, username, many, password }) => {
   check(await arrows(page) === '-d,ud,u-', `they become ${await arrows(page)}`);
   check(await page.locator('.put-away').count() === 0, 'an arrow opened a card');
 
+  // --- where they are: at the right-hand end and in line, whatever is before
+  // them, one above the other, and the handle at the other end
+  const standing = async (at, what) => {
+    const wrong = await at.evaluate(() => {
+      const seen = [...document.querySelectorAll('.rule-card')]
+        .filter((card) => card.getClientRects().length);
+      const edges = new Set();
+      const found = [];
+      for (const card of seen) {
+        const parts = [...card.children];
+        const box = (node) => node.getBoundingClientRect();
+        const moves = card.querySelector('.card-moves');
+        const [up, down] = [...moves.children].map(box);
+        edges.add(Math.round(box(moves).right));
+        if (parts[0].className !== 'grip') found.push('no handle first');
+        if (parts.some((part) => part !== moves
+          && box(part).right > box(moves).left)) found.push('not last');
+        if (box(card).right - box(moves).right > 12) found.push('not at the edge');
+        if (up.bottom > down.top || up.left !== down.left) {
+          found.push('not one above the other');
+        }
+      }
+      if (!seen.length || edges.size !== 1) found.push('not in line');
+      return found;
+    });
+    check(!wrong.length, `${what}: the arrows are ${wrong.join(', ')}`);
+  };
+  await standing(page, 'on cards with nothing at the end');
+
   // --- a mouse: the third above the first
   const middle = async (at, index, what) => {
     const box = await until(() => at.locator(what).nth(index).boundingBox(),
@@ -132,6 +161,20 @@ walk(async (page, { base, username, many, password }) => {
     await openLevel(touch, base, 8);
     const { reach } = hand(touch);
     const all = (await order(touch)).split(',');
+    // with what each costs, and a word on some
+    await reach('costs');
+    await touch.locator('[data-focus="costs"]').tap();
+    await touch.locator('.rule-ticks').first().waitFor({ state: 'attached' });
+    check(await touch.locator('.warn-word').count() > 0, 'no card has a word');
+    for (const size of [{ width: 360, height: 640 },
+                        { width: 1280, height: 800 },
+                        { width: 360, height: 740 }]) {
+      await touch.setViewportSize(size);
+      for (let index = 0; index < 16; index += 1) {
+        await reach(`card/${index}`);
+        await standing(touch, `card ${index + 1} at ${size.width}`);
+      }
+    }
     // by an arrow, over the edge of a page and back
     await reach('card/0');
     const second = await touch.locator('.rule-card').evaluateAll((cards) => (

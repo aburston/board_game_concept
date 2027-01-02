@@ -748,7 +748,9 @@ function drawLabel(group, unit, showPlayers) {
 
 /**
  * What was fought on a square: blades, or a skull where a unit fell, and the
- * damage. Large in the middle of a square nobody holds, and on a plate over
+ * health lost. Both are about one side, in its colour: this seat where a unit
+ * of its own fell, or where nobody fell and it was hurt, and the others
+ * otherwise. Large in the middle of a square nobody holds, and on a plate over
  * the sprite's foot on one somebody does, clear of every block.
  */
 function drawFight(mark, held) {
@@ -756,9 +758,12 @@ function drawFight(mark, held) {
     : { y: 0, height: SQUARE, pixel: 2 };
   const group = svg('g', { class: `clash${held ? ' held' : ''}`,
                            transform: placeOf(mark.x, mark.y) });
-  // what it cost this seat, not what was exchanged: a player reads a board
-  // for what happened to them
-  const cost = mark.taken || mark.dealt;
+  // a skull beside a figure is read as one fact, so the side is chosen first.
+  // Where only others fell and this seat was told of no blow on them the
+  // skull stands alone, rather than beside what this seat lost
+  const own = mark.fallen.length ? mark.lost.length > 0 : mark.taken > 0;
+  const cost = own ? mark.taken : mark.dealt;
+  const side = own ? ' mine' : '';
   const picture = mark.fallen.length ? MARKS.skull : MARKS.blades;
   const size = held ? pixel : pixel * (cost ? 1 : 1.5);
   const wide = picture[0].length * size;
@@ -774,10 +779,10 @@ function drawFight(mark, held) {
   }
   group.append(drawPicture(picture, start,
                            middle - (picture.length * size) / 2, size,
-                           mark.fallen.length ? 'skull' : 'blades'));
+                           mark.fallen.length ? `skull${side}` : 'blades'));
   if (cost) {
     const at_ = start + wide + 2 * pixel;
-    const lost = svg('g', { class: 'damage' + (mark.taken ? ' mine' : '') });
+    const lost = svg('g', { class: `damage${side}` });
     lost.append(svg('rect', { x: at_, y: middle - digits / 2,
                               width: 2 * digits, height: digits }));
     lost.append(drawNumber(cost, at_ + 3 * digits, middle - 2.5 * digits,
@@ -1038,9 +1043,11 @@ export function describeUnit(unit, own, hint) {
 
 function describeFight(mark) {
   if (!mark) return '';
+  // never "lost": a fight being shown does not say how it ends, and that is
+  // a word it ends in
   const said = [];
-  if (mark.taken) said.push(`${mark.taken} damage taken here this turn`);
-  if (mark.dealt) said.push(`${mark.dealt} dealt`);
+  if (mark.taken) said.push(`cost ${mark.taken} health here this turn`);
+  if (mark.dealt) said.push(`cost others ${mark.dealt} health`);
   if (mark.fallen.length) {
     said.push(`${mark.fallen.join(', ')} destroyed here`);
   }

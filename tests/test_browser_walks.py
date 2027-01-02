@@ -592,10 +592,10 @@ def lines_of(meter, charged, step, strike, theirs):
 
 # a square for each way the first attack can go
 WAYS = [{'square': square, 'bubbles': lines_of(*held)} for square, held in (
-    ([7, 15], ((84, 96, 180), 0, 1, 1, 1)),
-    ([6, 14], ((156, 99, 255), 0, 0, 1, 1)),
-    ([5, 15], ((252, 99, 51), 1, 0, 1, 1)),
-    ([7, 14], ((288, 96, 84), 1, 1, 0, 2)))]
+    ([7, 15], ((56, 92, 148), 0, 1, 1, 1)),
+    ([6, 14], ((100, 95, 195), 0, 0, 1, 1)),
+    ([10, 12], ((216, 95, 11), 1, 0, 1, 1)),
+    ([7, 14], ((264, 92, 56), 1, 1, 0, 2)))]
 
 
 @pytest.mark.parametrize('part, how, squares', [

@@ -95,8 +95,11 @@ walk(async (page, { base, username, veteran, password }) => {
   check(await page.locator('.rule-card').count() === 1
     && await page.locator('.stats, .tabs').count() === 0,
         'the card being changed has not the workshop to itself');
+  // which for so small a unit is no more than it always has, and is said so
+  const unmet = '; unmet: this unit never begins a turn with less than 2 '
+    + 'energy, so this is never so. Ask for below 3 or more';
   await until(async () => same(await sentences(page), [
-    'when my energy is below a step and a strike, sleep 1 turn']),
+    `when my energy is below a step and a strike, sleep 1 turn${unmet}`]),
               'the first card reading as it was built');
   check(await page.locator('.rule-card .card-half').nth(0)
     .locator('.rule-value').innerText() === 'step + strike'
@@ -119,7 +122,7 @@ walk(async (page, { base, username, veteran, password }) => {
         `the card pointed at reads "${await said(page.locator('.saying'))}"`);
   check(await control('card/0').getAttribute('aria-label')
     === 'rule 1 of 2: when my energy is below a step and a strike, '
-      + 'sleep 1 turn', 'a reader is not told the card\'s place and sentence');
+      + `sleep 1 turn${unmet}`, 'a reader is not told the card\'s place and sentence');
 
   // --- compute, with cards to run
   await setTo('compute', 1);
@@ -180,6 +183,25 @@ walk(async (page, { base, username, veteran, password }) => {
   await page.locator('.no-controller').waitFor();
   check(await control('card/add').count() === 0,
         'a type that cannot think is offered cards');
+
+  // --- signed out of as soon as something is changed, on a slow connection:
+  // it is kept first, and nothing is drawn of a level that is gone
+  const slow = async (route) => {
+    await new Promise((done) => { setTimeout(done, 400); });
+    await route.continue();
+  };
+  await until(async () => (await army(page)).types[0].compute === 0,
+              'no compute kept');
+  await page.route('**/campaign/**', slow);
+  const last = await figure('energy') - 1;
+  await press('energy/lower');
+  await signOut(page);
+  await page.waitForTimeout(1000);
+  await page.unroute('**/campaign/**', slow);
+  await signIn(page, base, username, password);
+  await openLevel(page, base, 1);
+  check(await figure('energy') === last,
+        `changed and signed out, the energy is ${await figure('energy')}`);
 
   // --- another player, with two levels won: a third type fills the army
   await signOut(page);

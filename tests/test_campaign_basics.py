@@ -26,7 +26,7 @@ import basics as measuring  # noqa: E402
 # how many in a hundred of the sample `matches/basics.py` draws win each
 # level. It is what "harder than the last" is held to, and is measured again
 # below: a change that moves one is to be looked at, and written here
-SHARES = (99.0, 82.0, 46.5, 38.0, 30.5, 21.0, 17.0, 13.0)
+SHARES = (99.0, 82.0, 46.5, 37.5, 31.0, 21.0, 17.0, 13.5)
 
 EIGHT = range(1, 9)
 
@@ -413,8 +413,8 @@ def test_the_first_attack_is_accounted_for(tmp_path, backend):
     beginner.fight(key(1))
     held, _turns = accounts(beginner, 1)
     assert held == {9: {
-        'compute': {'compute': 3, 'before': 84, 'ticks': 96, 'cap': 300,
-                    'charged': 0, 'after': 180},
+        'compute': {'compute': 3, 'before': 56, 'ticks': 92, 'cap': 300,
+                    'charged': 0, 'after': 148},
         'energy': {'before': 2, 'thinking': 0,
                    'step': {'fare': 1, 'ordered': True, 'paid': True},
                    'strike': {'cost': 1, 'paid': True},
@@ -480,8 +480,8 @@ def test_the_account_is_true_wherever_the_unit_began(tmp_path):
                 'player', 'unit', 'type', 'before', 'after', 'most', 'blows'}
             way = (step['paid'], strike['paid'], energy['thinking'])
             ways[way] = ways.get(way, 0) + 1
-    assert ways == {(True, True, 0): 27, (False, True, 0): 18,
-                    (False, True, 1): 10, (True, False, 1): 9}
+    assert ways == {(True, True, 0): 26, (False, True, 0): 21,
+                    (False, True, 1): 7, (True, False, 1): 10}
 
 
 def test_what_a_level_explains_is_something_the_game_knows():

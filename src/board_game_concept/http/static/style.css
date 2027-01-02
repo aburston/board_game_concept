@@ -486,7 +486,7 @@ kbd {
 /* the units are still on their way to it */
 .board.arriving .clash { visibility: hidden; }
 .board .clash .plate { fill: var(--page); }
-.board .clash .blades, .board .clash .skull { fill: var(--warn); }
+.board .clash .blades { fill: var(--warn); }
 
 /* the feed. One line per thing that happened, fighting picked out from
    manoeuvring, because a player scans this for the blows first */
@@ -506,7 +506,8 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .past-turn h3 { font-size: 0.95rem; margin: 0.2rem 0; }
 /* damage this seat took is its own colour: what it cost you and what you
    cost them are different questions and used to be one number */
-.board .clash .damage { fill: var(--ink-soft); }
+.board .clash .damage, .board .clash .skull { fill: var(--ink-soft); }
+.board .clash .skull.mine { fill: var(--danger); }
 .board .clash .damage.mine { fill: var(--danger); font-weight: 600; }
 
 
@@ -935,8 +936,10 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .rule-card.before { box-shadow: 0 -5px 0 var(--focus); }
 .rule-card.after { box-shadow: 0 5px 0 var(--focus); }
 .grip { align-self: stretch; display: grid; place-items: center; flex: none; width: 1.3rem; margin-inline: -0.4rem -0.2rem; color: var(--ink-soft); letter-spacing: -3px; font-size: 0.75rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-/* one above the other, and no higher than what is beside them */
-.card-moves { align-self: stretch; flex: none; width: 1.6rem; margin-block: -0.1rem; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; }
+/* one above the other, and no higher than what is beside them, at the right
+   edge whether or not there is a cost or a word before them */
+.card-moves { align-self: stretch; flex: none; width: 1.6rem; margin-block: -0.1rem; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; margin-left: auto; }
+.card-end + .card-moves { margin-left: 0; }
 .card-move { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border-width: 1px; }
 .card-half { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.2rem; border: 2px solid transparent; background: none; }
 .card-half.out { border-color: var(--accent); }

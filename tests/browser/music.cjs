@@ -10,6 +10,8 @@ const { walk, check, signIn, turnShown,
         settingsShut } = require('./walk.cjs');
 const { hand, openLevel, until } = require('./level.cjs');
 
+// a turn is timed as it is put on the page. The next frame after that is as far
+// off as the machine is busy, which says nothing of the beat
 const watch = (page) => page.evaluate(() => {
   performance.clearMarks();
   const seen = [];
@@ -23,8 +25,9 @@ const watch = (page) => page.evaluate(() => {
     if (turn !== null && (!last || last.turn !== turn)) {
       seen.push({ turn, at: performance.now() });
     }
-    requestAnimationFrame(look);
   };
+  new MutationObserver(look).observe(document.body, {
+    childList: true, subtree: true, characterData: true });
   look();
 });
 const marks = (page, start) => page.evaluate((wanted) => performance

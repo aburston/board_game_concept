@@ -186,8 +186,10 @@ account of the turn in the order it happened — who engaged whom, every
 attack and the damage it dealt, and every unit destroyed — and, for your own
 units, what their controllers thought: the order each gave, the ticks it
 spent and the energy that cost it. The squares that were fought on are
-marked on the board itself, with what the fighting cost you there and where
-a unit fell.
+marked on the board itself, with the health lost there and a skull where a
+unit fell. The two are always about one side: red for your own loss, and grey
+where only others fell. A unit counts for no more than the health it had,
+however hard it was struck.
 
 That account is the server's, not the browser's. It is written for each seat
 when the turn resolves, out of what that seat could see while it was being
@@ -561,8 +563,8 @@ A level is one screen:
   what it costs. A card that gives an order asks who it is for, what they are to
   do and, for some, a row or a square, which you press on a small board. If nobody
   of that squad is on the level's board the card says **gone**, and orders nobody.
-  A card that cannot work where it is says so too: **never** where one above it
-  always comes first, **too late**, **unheard** or **ignored**. Open it to read why,
+  A card that cannot work where it is says so too: **blocked** where one above it
+  always comes first, **unmet** where its figures can never be so, **too late**, **unheard** or **ignored**. Open it to read why,
   and what would mend it. You can fight all the same.
 * **Versions** keep the levels apart. Change a type's blocks or cards on one
   level while another level uses it, and this level gets a version of its own:

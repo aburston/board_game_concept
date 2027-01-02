@@ -23,7 +23,7 @@ import { isCovered, uncovered } from './covered.js';
 import { renderBoard, describeUnit, isLarge, knownAt, partAround,
          renderSmallMap, wholeSquares } from './board.js';
 import { partWith, zoomGestures } from './zooming.js';
-import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
+import { unitsOf, flagsOf, knownMap, marksFrom, ownedBy } from './play.js';
 import { markPicture, ruleIcon, spritePicture } from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
 import { bubblesOf, placeBubble, renderBubble, sayBubble } from './explain.js';
@@ -269,6 +269,7 @@ export function abandon() {
 }
 
 async function keepAll() {
+  const held = state.campaign;
   let all = true;
   do {
     sending = true;
@@ -284,8 +285,8 @@ async function keepAll() {
       } catch (error) {
         // what was to come after it was built on it
         waiting.length = 0;
-        if (error.saveChanged) {
-          // there is nothing to go back to: the screen is about to be another
+        if (error.saveChanged || state.campaign !== held) {
+          // there is nothing to go back to: the screen is another, or about to be
           sending = false;
           return false;
         }
@@ -297,7 +298,7 @@ async function keepAll() {
     try {
       await readAgain(changes);
     } catch (error) {
-      if (error.saveChanged) return false;
+      if (error.saveChanged || state.campaign !== held) return false;
       if (!waiting.length) {
         hold(kept.army, kept.formation);
         // where every change was kept, only the reading of it was not
@@ -1126,10 +1127,8 @@ function onTheBoard() {
     : level.record;
   if (record) {
     const units = unitsOf(record);
-    const ours = new Set(units.filter((unit) => unit.player === OURS)
-      .map((unit) => unit.name));
     return { units, turn: record.turn, flags: flagsOf(record, units),
-             marks: marksFrom(record.events, (name) => ours.has(name)),
+             marks: marksFrom(record.events, ownedBy(units, OURS)),
              known: record.hardcore ? knownMap(record) : null };
   }
   const drawn = (types, player) => (unit) => {

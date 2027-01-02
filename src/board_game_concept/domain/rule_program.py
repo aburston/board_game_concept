@@ -30,6 +30,7 @@ from collections import namedtuple
 from . import compiler
 from .army import DEFAULT_SIZE_X
 from .program import MAX_SLEEP, TICKS_PER_COMPUTE, ProgramError, cap
+from .unit import UnitType
 
 # how many rules a program may hold
 MAX_RULES = 16
@@ -71,14 +72,17 @@ ORDER = 'order'         # one of ORDERS, with the place it needs if any
 # helper functions that C calls; `settles` says whether the action may end
 # the turn's thinking (every action but telling, ordering and reporting may);
 # and `squad` whether it names a squad, which its words
-# and its code take before the argument
+# and its code take before the argument. `widens` is for a condition with a
+# number that holds more often the larger it is, GROWS, or the smaller,
+# SHRINKS; 0 is for any other, two of which are never compared
 Entry = namedtuple('Entry', 'kind id words step argument code needs settles '
-                            'squad', defaults=(False,))
+                            'squad widens', defaults=(False, 0))
+GROWS, SHRINKS = 1, -1
 
 
-def _condition(id_, words, step, code, argument=None, needs=()):
+def _condition(id_, words, step, code, argument=None, needs=(), widens=0):
     return Entry(CONDITION, id_, words, step, argument, code, tuple(needs),
-                 False)
+                 False, widens=widens)
 
 
 def _action(id_, words, step, code, argument=None, needs=(), settles=True):
@@ -113,7 +117,7 @@ VOCABULARY = (
     _condition('always', 'always', 1, 'true'),
     _FORWARD,
     _condition('energy_below', 'my energy is below {}', 1, 'energy() < {}',
-               Argument(AMOUNT, 1, 100)),
+               Argument(AMOUNT, 1, 100), widens=GROWS),
     _action('sleep', 'sleep {}', 1, 'sleep({});',
             Argument(NUMBER, 1, MAX_SLEEP)),
     # --- step 2: a second type, and a unit that stands its ground
@@ -137,7 +141,7 @@ VOCABULARY = (
     _condition('number_of_type', 'I am number {} of my type', 5,
                'me() == {} - 1', Argument(NUMBER, 1, 16)),
     _condition('health_below', 'my health is below {}', 5, 'health() < {}',
-               Argument(NUMBER, 1, 10)),
+               Argument(NUMBER, 1, 10), widens=GROWS),
     *_moves('back', 'step back', 5, 'back'),
     # --- step 6: the map, and scouting
     *_moves('explore', 'explore', 6, 'explore'),
@@ -145,10 +149,10 @@ VOCABULARY = (
                'nearest_unknown().d < 0'),
     _condition('enemy_within', 'an enemy is known within {} squares', 6,
                'enemy_within({})', Argument(NUMBER, 1, 18),
-               needs=['enemy_within']),
+               needs=['enemy_within'], widens=GROWS),
     _condition('flag_within', 'the enemy flag is within {} squares', 6,
                'flag_within({})', Argument(NUMBER, 1, 18),
-               needs=['flag_within']),
+               needs=['flag_within'], widens=GROWS),
     *_moves('to_enemy', 'step towards the nearest known enemy', 6,
             'to_enemy'),
     *_moves('from_enemy', 'step away from the nearest known enemy', 6,
@@ -211,7 +215,7 @@ COMMAND = (
     _action('obey', 'do as I was told', 9, 'obey();', needs=['obey']),
     # --- level 3: together, by the clock
     _condition('turn', 'it is turn {} or later', 11, 'turn() >= {}',
-               Argument(NUMBER, 1, 100)),
+               Argument(NUMBER, 1, 100), widens=SHRINKS),
     # --- level 4: together, when they are ready
     _action('report', 'report to headquarters', 12, 'report();',
             needs=['report'], settles=False),
@@ -220,16 +224,16 @@ COMMAND = (
     # --- level 5: again, when the first of them are spent
     Entry(CONDITION, 'fewer_left', '{} has fewer than {} left', 13,
           Argument(NUMBER, 1, 16), 'fewer_left({}, {})', ('fewer_left',),
-          False, True),
+          False, True, GROWS),
     # --- level 7: home, when it is home that is attacked
     _condition('flag_threatened',
                'the nearest enemy is within {} squares of my flag', 15,
                'flag_threatened({})', Argument(NUMBER, 1, 20),
-               needs=['flag_threatened']),
+               needs=['flag_threatened'], widens=GROWS),
     # --- level 8: what to do when nobody says
     _condition('silence', 'I have heard no order for {} turns', 16,
                'turn() - told_at >= {}', Argument(NUMBER, 1, 100),
-               needs=['hear']),
+               needs=['hear'], widens=SHRINKS),
     _condition('no_orders', 'I have no orders', 16, 'standing == 0',
                needs=['hear']),
 )
@@ -1368,20 +1372,65 @@ NEVER = 'never'         # one above it always comes first
 LATE = 'late'           # a report no unit in its place gets as far as
 UNHEARD = 'unheard'     # asks about a squad that does not say
 IGNORED = 'ignored'     # an order to a squad that does not carry out any
+UNMET = 'unmet'         # asks for a figure its type never has
+
+# what stands for the condition of a rule that is UNMET, which no list holds
+_NOT_EVER = {'id': UNMET}
 
 # the actions that end a turn whatever it is like: any other may find that it
 # cannot be done, and pass on
 _ENDS = ('hold', 'sleep', 'sleep_long')
 
 
+def _least(id_, design):
+    """The least a unit of a type can have when it thinks of what a condition
+    asks. Each turn ends with a rest, and none is charged more than it has,
+    so its energy is a rest's at the least, or all its type may hold."""
+    return (1 if id_ == 'health_below'
+            else min(UnitType.REST_GAIN, int(design['energy'])))
+
+
+def as_it_is(rules, design):
+    """A type's rules as its figures make them, for `warnings`: an amount
+    that is a name is its number, a condition that holds every turn is
+    `always`, and one that never does is `_NOT_EVER`."""
+    def so(when):
+        if when['id'] in ('turn', 'silence'):
+            # the first turn is 1, and an order is heard the turn after
+            return {'id': 'always'} if when['value'] <= 1 else when
+        if when['id'] not in ('energy_below', 'health_below'):
+            return when
+        below = amount(when['value'], design)
+        if below <= _least(when['id'], design):
+            return _NOT_EVER
+        if below > int(design[when['id'].split('_')[0]]):
+            return {'id': 'always'}
+        return dict(when, value=below)
+    return [dict(rule, when=so(rule['when'])) for rule in rules]
+
+
+def _takes_in(wide, narrow):
+    """Whether one condition holds on every turn that another does. A
+    condition has one answer in a turn, so `always` and the very same one do;
+    and so does one that asks the same thing, of the same squad if of any,
+    with a number that takes in the other's. An amount that is still a name,
+    as no type was given to work it out from, is not compared."""
+    if wide == {'id': 'always'} or wide == narrow:
+        return True
+    if any(wide.get(part) != narrow.get(part) for part in ('id', 'squad')):
+        return False
+    widens = CONDITIONS[wide['id']].widens
+    values = wide['value'], narrow['value']
+    return (widens != 0 and all(isinstance(value, int) for value in values)
+            and (values[0] - values[1]) * widens >= 0)
+
+
 def _above(rules, index, stops):
     """The first rule above this one whose action `stops` it and whose
-    condition holds whenever this one's does, or None. A condition has one
-    answer in a turn, so that is `always` and the very same one."""
-    when = rules[index]['when']
+    condition holds whenever this one's does, or None."""
     return next((
         number for number, above in enumerate(rules[:index])
-        if above['when'] in ({'id': 'always'}, when)
+        if _takes_in(above['when'], rules[index]['when'])
         and stops(above['do'])), None)
 
 
@@ -1407,7 +1456,8 @@ def _late(rules, index):
 def _any_rule(lists, wanted):
     """Whether any of these rule lists has a rule that may act and that
     `wanted(rules, index)` is true of."""
-    return any(_kept_from(rules, index) is None and wanted(rules, index)
+    return any(rules[index]['when'] != _NOT_EVER
+               and _kept_from(rules, index) is None and wanted(rules, index)
                for rules in lists for index in range(len(rules)))
 
 
@@ -1417,18 +1467,30 @@ def _heeds(rules, index):
             or rules[index]['when']['id'] in ('no_orders', 'silence'))
 
 
-def warnings(rules, squads):
+def warnings(rules, squads, design=None):
     """What is wrong with the rules that cannot work, at most one thing of
     each, as `{'rule', 'kind', 'above'}`: the number of the rule from 0, what
     is wrong, and for `NEVER` and `LATE` the rule that is in its way.
 
     `squads` holds, by the name of each squad in the formation, the rule lists
-    of its types there. A rule about a squad that is not there is left out:
+    of its types there, and `design` is the figures of the type these are the
+    rules of. Rules that were given with no figures are judged by themselves:
+    those of a squad are as `as_it_is` has them. An `UNMET` warning has the
+    `least` its type ever has.
+
+    A rule about a squad that is not there is left out:
     that is what is to be said of it."""
+    asked = rules
+    if design is not None:
+        rules = as_it_is(rules, design)
     found = []
     for index, rule in enumerate(rules):
         named = [part['squad'] for part in rule.values() if 'squad' in part]
         if any(squad != EVERYONE and squad not in squads for squad in named):
+            continue
+        if rule['when'] == _NOT_EVER:
+            found.append({'rule': index, 'kind': UNMET, 'above': None,
+                          'least': _least(asked[index]['when']['id'], design)})
             continue
         for kind, above in ((NEVER, _kept_from(rules, index)),
                             (LATE, _late(rules, index))):

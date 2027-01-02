@@ -162,7 +162,9 @@ walk(async (page, { base, username, password }) => {
   await page.route('**/campaign/**', slow);
   await press('looks');
   // what is chosen in it is still chosen when an answer draws the screen again
-  await control('looks/name').selectText();
+  // an answer that comes as it is being chosen draws another in its place
+  await until(() => control('looks/name').selectText({ timeout: 1000 })
+    .then(() => true, () => false), 'the name chosen');
   await page.evaluate(async () => (await import('/static/app.js')).set({}));
   await page.keyboard.type('Dash');
   check(await control('looks/name').inputValue() === 'Dash',

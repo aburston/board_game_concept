@@ -1,7 +1,10 @@
 """What `Board.commit` reports about the turn it just resolved."""
 
+import itertools
+
 from board_game_concept import Board, Player, UnitType
 from board_game_concept.domain import describe
+from board_game_concept.domain.unit import exchangeAttacks
 
 
 def kinds(events):
@@ -71,11 +74,13 @@ def test_a_contest_reports_every_attack_and_who_held_the_square():
 
     assert 'engaged' in kinds(events)
     assert 'contested' in kinds(events)
-    assert {'unit': 'a1', 'target': 'd1', 'damage': 4} in without_owners(
+    assert {'unit': 'a1', 'target': 'd1', 'damage': 4,
+            'target_health': 4, 'target_player': 2} in without_owners(
         events, 'attacked')
     assert owned(events, 'attacked') == ['1,2', '1,2'], (
         'an attack is both players\' business')
-    assert {'unit': 'd1', 'target': 'a1', 'damage': 2} in without_owners(
+    assert {'unit': 'd1', 'target': 'a1', 'damage': 2,
+            'target_health': 5, 'target_player': 1} in without_owners(
         events, 'attacked')
     assert without_owners(events, 'destroyed') == [{'unit': 'd1'}]
     assert owned(events, 'destroyed') == ['2'], 'the unit that fell was theirs'
@@ -214,3 +219,58 @@ def test_a_unit_woken_by_a_blow_reads_as_one():
     from board_game_concept.domain.events import record
     assert record('woken', {'unit': 'keep1', 'players': '1'})['text'] == \
         'keep1 is woken by the blow'
+
+
+def _standing(number, name, attack, health):
+    """A unit in a fight, able to pay for its strikes."""
+    made = UnitType('T', 'T', attack, health, 40)
+    made.setName(name)
+    made.setPlayer(Player(number))
+    return made
+
+
+def _struck(events):
+    """What each blow landed, and on what, in no order."""
+    return sorted((d['unit'], d['target'], d['damage'], d['target_health'],
+                   d['target_player']) for d in detail(events, 'attacked'))
+
+
+def test_every_blow_says_the_health_it_was_struck_on():
+    """Whatever order the square holds its units in."""
+    for order in itertools.permutations(range(3)):
+        units = [_standing(1, 'pawn', 1, 3), _standing(2, 'heavy', 8, 10),
+                 _standing(2, 'runner', 3, 10)]
+        events = []
+        exchangeAttacks([units[index] for index in order], events)
+        assert _struck(events) == [
+            ('heavy', 'pawn', 8, 3, 1), ('heavy', 'runner', 8, 10, 2),
+            ('pawn', 'heavy', 1, 10, 2), ('pawn', 'runner', 1, 10, 2),
+            ('runner', 'heavy', 3, 10, 2), ('runner', 'pawn', 3, 3, 1)]
+
+
+def test_a_second_exchange_says_what_the_first_left():
+    unit = _standing(1, 'pawn', 0, 5)
+    events, struck = [], set()
+    exchangeAttacks([unit, _standing(2, 'a', 2, 9)], events, struck=struck)
+    exchangeAttacks([unit, _standing(2, 'b', 10, 9)], events, struck=struck)
+    assert _struck(events) == [('a', 'pawn', 2, 5, 1),
+                               ('b', 'pawn', 10, 3, 1)]
+
+
+def test_a_unit_struck_past_its_end_is_destroyed_once():
+    events = []
+    exchangeAttacks([_standing(1, 'pawn', 1, 3), _standing(2, 'heavy', 8, 9),
+                     _standing(2, 'runner', 3, 10)], events)
+    assert detail(events, 'destroyed') == [{'unit': 'pawn', 'players': '1'}]
+    assert len([d for d in detail(events, 'attacked')
+                if d['target'] == 'pawn']) == 2, 'both blows are still told'
+
+
+def test_units_destroyed_together_are_each_told_once():
+    """Two players' units of one name among them, which are two units."""
+    events = []
+    exchangeAttacks([_standing(1, 'pawn', 5, 3), _standing(2, 'pawn', 5, 3),
+                     _standing(3, 'other', 5, 3)], events)
+    assert sorted((d['unit'], d['players'])
+                  for d in detail(events, 'destroyed')) == [
+        ('other', '3'), ('pawn', '1'), ('pawn', '2')]
