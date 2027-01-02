@@ -22,11 +22,19 @@ import { SPRITES, STATISTICS, ruleIcon, spritePicture, statisticIcon }
 const ui = { element, button, relabel };
 
 const RANGES = { attack: [0, 10], health: [1, 10], energy: [0, 100],
-                 compute: [0, 20] };
+                 compute: [0, 20], sight: [1, 6] };
 
 // what a new type is begun with: lawful, cheap enough for the first level,
 // and with no cards, so it stands where it is put
-const START = { attack: 1, health: 2, energy: 4, compute: 1 };
+const START = { attack: 1, health: 2, energy: 4, compute: 1, sight: 1 };
+
+// what a point of each is charged, where it is not one
+const PRICE = { sight: 2 };
+
+/** The statistics that may be set on this level: sight is brought by a later
+    one, and until then there is nothing to set. */
+const settable = () => Object.keys(STATISTICS).filter((statistic) => (
+  statistic !== 'sight' || inCode() || state.campaign.army.most_sight > 1));
 
 // what is studied where it is no unit, but the list of the enemies met
 const MET = 'met';
@@ -479,7 +487,7 @@ function changeType(drawn, changes, focus) {
   change(`${name}/${Object.keys(changes).join()}`,
     (now) => sendChange(level, now, changes), () => {
       if (first in STATISTICS) {
-        const by = changes[first] - type[first];
+        const by = (changes[first] - type[first]) * (PRICE[first] || 1);
         type.cost += by;
         for (const unit of deployed(name)) {
           unit.cost += by;
@@ -540,7 +548,8 @@ function squadsFor(type) {
            standing: [...formation.units.map(at(true)),
                       // a hardcore save is told of the flag alone
                       ...(briefing.opponent.units
-                        || [briefing.opponent.flag]).map(at(false))] };
+                        || [briefing.opponent.flag].filter(Boolean))
+                        .map(at(false))] };
 }
 
 /** What the cards of a type are drawn with, all of them or one. */
@@ -584,7 +593,7 @@ const opener = (what, focus) => () => {
 
 function renderStatistics(type) {
   const statistics = element('div', { class: 'stats' });
-  for (const statistic of Object.keys(STATISTICS)) {
+  for (const statistic of settable()) {
     statistics.append(renderStatistic(type, statistic));
   }
   return statistics;
@@ -598,15 +607,15 @@ function renderCoded(type) {
   const { formation, level, army } = state.campaign;
   const { name } = type;
   const left = formation.budget - formation.cost;
-  const figures = button(null, Object.keys(STATISTICS).map((statistic) => (
+  const figures = button(null, settable().map((statistic) => (
     element('span', { class: `figure-of ${statistic}` },
             statisticIcon(statistic), String(type[statistic])))).concat(
     element('span', { class: left < 0 ? 'left over' : 'left' },
             left < 0 ? `${-left} over` : `${left} left`)),
   opener('numbers'), { bare: 'choice', class: 'figures', 'data-focus': 'numbers',
     title: 'Change these', 'aria-label': `change the numbers: ${
-      Object.entries(STATISTICS).map(([key, { word }]) => (
-        `${word.toLowerCase()} ${type[key]}`)).join(', ')}; ${
+      settable().map((key) => (
+        `${STATISTICS[key].word.toLowerCase()} ${type[key]}`)).join(', ')}; ${
       left < 0 ? `${-left} points over` : `${left} points left`}` });
   if (type.compute < 1) {
     return [renderName(type), figures,
@@ -844,8 +853,10 @@ function renderStatistic(type, statistic) {
       pips.append(pip);
     }
   }
+  const price = PRICE[statistic];
   const row = element('div', { class: `stat ${statistic}`, role: 'group',
-                               title: word, 'aria-label': `${word} ${value}` });
+                               title: price ? `${word}: ${price} points for `
+                                 + 'each square past the first' : word, 'aria-label': `${word} ${value}` });
   row.append(statisticIcon(statistic), pips,
              element('strong', { class: 'figure' }, String(value)),
              by(-1, 'less', 'lower'), by(1, 'add', 'raise'));
@@ -951,7 +962,7 @@ function renderEnemy(name) {
       element('strong', { class: 'name' }, type.name),
       element('span', { class: 'tag' }, 'theirs')), paged(`enemy/${name}`, [
     statisticRows({ attack: type.attack, health: type.health,
-                    energy: type.energy }),
+                    energy: type.energy, sight: type.sight }),
     element('p', { class: 'small muted not-shown' },
       'How it thinks is not shown.')]))];
 }
@@ -1018,7 +1029,7 @@ function renderMet() {
       element('strong', { class: 'name' }, type),
       element('span', { class: 'small muted' }, `×${units.length} met`)),
     statisticRows({ attack: units[0].attack, health: units[0].health,
-                    energy: units[0].energy }),
+                    energy: units[0].energy, sight: units[0].sight }),
     ...units.map((unit) => {
       const last = unit.seen[unit.seen.length - 1];
       const on = unit.seen.map((seen) => seen.turn).join(', ');
@@ -1050,13 +1061,13 @@ function renderEnemyMet(unit, record) {
   const seen = now || before[before.length - 1] || unit.seen[0];
   const rows = [
     statisticRows({ attack: unit.attack, health: seen.health,
-                    energy: seen.energy },
+                    energy: seen.energy, sight: unit.sight },
     { health: unit.health, energy: unit.energy }),
     now ? null : element('p', { class: 'notice small' },
       `Not seen on this turn. This is how it was on turn ${seen.turn}.`),
     element('p', { class: 'small' },
-      `Built with attack ${unit.attack}, health ${unit.health} and energy ${
-        unit.energy}.`),
+      `Built with attack ${unit.attack}, health ${unit.health}, energy ${
+        unit.energy} and sight ${unit.sight}.`),
     ...unit.seen.map((each) => element('p', {}, button('traces',
       `Turn ${each.turn} at (${each.x}, ${each.y}): ${asMet(each)}`,
       () => studyMet(unit, each.turn),
@@ -1123,7 +1134,7 @@ function renderStudied() {
   const all = () => [head, paged(`study/${level.studied}`, made)];
   if (unit) {
     made.push(statisticRows({ attack: unit.attack, health: unit.health,
-                              energy: unit.energy },
+                              energy: unit.energy, sight: unit.type_sight },
     { health: unit.type_health, energy: unit.type_energy }));
   } else {
     made.push(element('p', { class: 'notice small' },

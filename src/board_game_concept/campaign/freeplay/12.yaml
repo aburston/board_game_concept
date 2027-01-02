@@ -1,7 +1,7 @@
-# Level 12 of Freeplay, open to an army that has won Command.
+# Level 14 of Freeplay, open to an army that has won Command.
 #
 # Eight Troopers at home. Whoever comes alone meets all of them.
-level: 12
+level: 14
 name: The Marshal
 asks: Come from two sides at a guarded flag.
 opponent:

@@ -1,7 +1,7 @@
-# Level 14 of Freeplay, open to an army that has won Command.
+# Level 13 of Freeplay, open to an army that has won Command.
 #
 # The long wall of Command with two Heavies behind the gap you make.
-level: 14
+level: 13
 name: The Long Watch
 asks: Get through a wall that is watched.
 opponent:

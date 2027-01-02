@@ -1,8 +1,8 @@
-# Level 10 of Freeplay, open to an army that has won Command.
+# Level 12 of Freeplay, open to an army that has won Command.
 #
 # The first enemy that is commanded: its Marshal turns the Troopers on whoever
 # comes near the flag, and a Stalker is out for your headquarters meanwhile.
-level: 10
+level: 12
 name: The Home Guard
 asks: Break a defence that answers.
 opponent:

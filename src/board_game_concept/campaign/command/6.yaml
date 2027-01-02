@@ -1,6 +1,6 @@
 # Level six of Command: round both sides.
 #
-# Six Walls packed in front of the Keep, and points for five soldiers: far too few
+# Four Walls packed in front of the Keep, and points for five soldiers: far too few
 # to go through. But the squares beside the Keep are empty. A soldier told to take
 # the flag walks at it the short way, into the Walls. What the level adds is the
 # order to go to a square first.
@@ -16,7 +16,7 @@ targets: {points: 206, turns: 21, ticks: 41100}
 types: 4
 opponent:
   name: The Wedge
-  doctrine: six Walls packed before a Keep that carries the flag; none of them moves, and its sides are open
+  doctrine: four Walls packed before a Keep that carries the flag; none of them moves, and its sides are open
   rebuild: true
   types:
     - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}

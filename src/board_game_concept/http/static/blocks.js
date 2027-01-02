@@ -155,7 +155,7 @@ export function statisticRow(statistic, value, full) {
 
 /**
  * A thing's statistics, a row to each, attack above health above energy above
- * compute. `built` is the design it is measured against, where it has one.
+ * compute above sight. `built` is the design it is measured against, where it has one.
  *
  * One that is not known is left out rather than drawn as nothing: an enemy's
  * compute is not told to anybody, so nothing is said of it.
@@ -166,8 +166,9 @@ export function statisticRows(thing, built) {
   for (const statistic of Object.keys(STATISTICS)) {
     const value = thing[statistic];
     if (value === null || value === undefined) continue;
-    // attack is what a thing was built with, and never less
-    const full = built && statistic !== 'attack' ? built[statistic] : null;
+    // attack and sight are what a thing was built with, and never less
+    const full = built && !['attack', 'sight'].includes(statistic)
+      ? built[statistic] : null;
     rows.append(statisticRow(statistic, Math.max(0, value), full));
   }
   return rows;

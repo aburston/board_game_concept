@@ -24,11 +24,12 @@
   --third: #9fe8ff;
   --fourth: #d8ff5a;
 
-  /* the four statistics, wherever one is drawn */
+  /* the five statistics, wherever one is drawn */
   --attack: #ff9a3c;
   --health: #ff4d4d;
   --energy: #ffe14d;
   --compute: #a99bff;
+  --sight: #6fe3e1;
 
   /* what may be pressed or has been chosen, what wants attention, and what
      has gone wrong. None of them is a player's */
@@ -197,6 +198,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .icon.health { fill: var(--health); }
 .icon.energy { fill: var(--energy); }
 .icon.compute { fill: var(--compute); }
+.icon.sight { fill: var(--sight); }
 .statistics { display: grid; gap: 5px; }
 .statistic { display: flex; align-items: center; gap: 8px; }
 .statistic .blocks { flex: 0 1 auto; min-width: 0; }
@@ -357,6 +359,7 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .blocks.health { --block: var(--health); }
 .blocks.energy { --block: var(--energy); }
 .blocks.compute { --block: var(--compute); }
+.blocks.sight { --block: var(--sight); }
 .blocks .lit, .blocks .ten, .blocks .nothing { fill: var(--block); }
 .blocks .empty { fill: none; stroke: var(--block); }
 
@@ -565,6 +568,18 @@ ul.feed li.deployed, ul.feed li.moved, ul.feed li.joined { border-left-color: va
 .board.known .square.out-of-play { cursor: default; }
 .board.known .square.remembered { fill: var(--theirs-soft); }
 .board .remembered-enemy { pointer-events: none; }
+/* what a flag heals and what a chosen unit sees are outlines over the squares,
+   dotted for the one and dashed for the other, and take no press */
+.board .heals, .board .sees, .board .healed { pointer-events: none; }
+.board .heals rect.area { fill: none; stroke: var(--health); stroke-width: 1.6; stroke-dasharray: 1.6 5; stroke-linecap: square; opacity: 0.75; }
+.board .heals.stopped rect.area { opacity: 0.35; }
+.board .heals .plate, .board .healed .plate { fill: var(--page); }
+.board .heals text { fill: var(--health); font-family: var(--mono); font-weight: 700; font-size: 11px; }
+.board .sees { fill: none; stroke: var(--sight); stroke-width: 2; stroke-dasharray: 9 5; }
+.board .healed .heart, .board .heals .heart { fill: var(--health); }
+.flag-says { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 0.3rem; min-width: 0; font-size: 0.85rem; line-height: 1.1; }
+.flag-says > span { white-space: nowrap; }
+.flag-says .healed { width: 14px; height: 12px; fill: var(--health); margin-right: 3px; vertical-align: -1px; }
 .board .remembered-enemy text { fill: var(--theirs); font-family: var(--mono); font-weight: 700; }
 .board .remembered-enemy .met { font-weight: 400; fill: var(--ink-soft); }
 
@@ -799,6 +814,7 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .explains.compute { --about: var(--compute); }
 .explains.energy { --about: var(--energy); }
 .explains.health { --about: var(--health); }
+.explains.sight { --about: var(--sight); }
 .explains .bubble-body { display: grid; gap: 0.35rem; border-radius: 0; padding: 0.4rem 0.6rem; overflow: visible; }
 .explains .bubble-tail { border-color: var(--about); }
 .explains.after .bubble-tail, .explains.before .bubble-tail { top: calc(var(--tail, 50%) - 9px); }
@@ -898,6 +914,7 @@ button[aria-disabled="true"] { opacity: 0.45; }
 .stat.health .on { background: var(--health); border-color: var(--health); }
 .stat.energy .on { background: var(--energy); border-color: var(--energy); }
 .stat.compute .on { background: var(--compute); border-color: var(--compute); }
+.stat.sight .on { background: var(--sight); border-color: var(--sight); }
 .step { width: 2rem; padding: 0.15rem 0; font-weight: 700; line-height: 1.3; }
 .budget { display: grid; gap: 0.25rem; }
 .budget .budget-blocks > span { width: 10px; height: 12px; }

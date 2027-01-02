@@ -26,7 +26,8 @@ import { isCovered } from './covered.js';
 import * as api from './api.js';
 import { state, set, say, loadSeat, element, button, link,
          linkButton } from './app.js';
-import { renderBoard } from './board.js';
+import { renderBoard, sightOf } from './board.js';
+import { markPicture } from './sprites.js';
 import { lookAt, zoomable, zoomOut } from './zooming.js';
 import { play as playSound } from './sound.js';
 import { namedSprite, statisticKey, statisticRows } from './blocks.js';
@@ -157,7 +158,9 @@ function renderReplayBoard(game, record) {
   const ours = new Set(units.filter((unit) => unit.player === game.number)
     .map((unit) => unit.name));
   const fought = marksFrom(record.events, (name) => ours.has(name));
-  const flags = flagsOf(record, units);
+  const flags = flagsOf(record);
+  const chosen = units.find((unit) => unit.player === game.number
+    && state.selected.includes(`${unit.player}/${unit.name}`));
   const known = record.known ? knownMap(record) : null;
 
   // the board, and over it the bubble that says what the chosen unit did
@@ -168,6 +171,8 @@ function renderReplayBoard(game, record) {
     selected: state.selected,
     cursor: state.cursor,
     marks: fought,
+    healed: healedOn(record),
+    sees: chosen && { ...chosen, sight: sightOf(chosen) },
     flags,
     watching,
     known,
@@ -356,27 +361,49 @@ export function unitsOf(record) {
   }));
 }
 
-/** Where every flag stands after a turn: on the unit that carries it. */
-export function flagsOf(record, units) {
-  const flags = [];
-  const seen = new Set();
-  for (const unit of units) {
-    if (!unit.flag) continue;
-    seen.add(unit.player);
-    flags.push({ player: unit.player, x: unit.x, y: unit.y, standing: true });
+/** Every flag the record knows the square of after a turn, with what it has
+    left to heal with, where that is known, and why it could not heal. */
+export function flagsOf(record) {
+  const stopped = new Map((record.events || [])
+    .filter((entry) => entry.kind === 'heal_stopped')
+    .map((entry) => [String(entry.detail.players), entry.detail.reason]));
+  return (record.flags || []).filter(
+    (flag) => flag.standing && flag.x !== null && flag.x !== undefined).map(
+    (flag) => ({ ...flag, stopped: stopped.get(String(flag.player)) || null }));
+}
+
+/** The units a flag healed on a turn, by their keys on a board. */
+export const healedOn = (record) => new Set((record.events || [])
+  .filter((entry) => entry.kind === 'healed')
+  .map((entry) => `${entry.detail.players}/${entry.detail.unit}`));
+
+/**
+ * A seat's flag in a few words: what it has left to heal with, how many it
+ * healed on the turn or why it could not, and whether an enemy's has still to
+ * be found.
+ */
+export function renderFlagSays(record, seat) {
+  const own = flagsOf(record).find((flag) => flag.player === seat);
+  const lost = (record.flags || []).some((flag) => flag.player !== seat
+    && flag.standing && flag.found === false);
+  const healed = [...healedOn(record)].filter(
+    (key) => key.startsWith(`${seat}/`)).length;
+  const made = element('span', { class: 'flag-says' });
+  if (own && own.supply !== null && own.supply !== undefined) {
+    made.append(element('span', { class: 'supply',
+      title: `Your flag can give back ${own.supply} more health` },
+    markPicture('healed'),
+    element('span', { class: 'said' }, 'your flag has '),
+    element('strong', {}, String(own.supply)),
+    element('span', { class: 'said' }, ' left to heal with')));
+    if (healed) made.append(element('span', {}, `${healed} healed`));
+    if (own.stopped) {
+      made.append(element('span', {}, own.stopped === 'enemy'
+        ? 'enemy too near' : 'too many hurt'));
+    }
   }
-  // a flag the record's legend names on a square no listed unit holds is
-  // one the board view drew from the flags file; it is drawn from the rows
-  const board = record.board || {};
-  (board.legend || []).forEach((entry) => {
-    if (entry.type !== 'flag' || seen.has(entry.player)) return;
-    (board.rows || []).forEach((row, y) => row.forEach((cell, x) => {
-      if (cell === entry.symbol) {
-        flags.push({ player: entry.player, x, y, standing: true });
-      }
-    }));
-  });
-  return flags;
+  if (lost) made.append(element('span', {}, 'flag not found'));
+  return made.childNodes.length ? made : null;
 }
 
 /**
@@ -467,7 +494,7 @@ function renderTraces(game, record) {
   if (!watching) {
     card.append(element('p', { class: 'small muted' },
       'Your own controllers. Nothing of another seat\'s thinking is shown: '
-      + 'contact discloses a type\'s attack, health and energy and nothing '
+      + 'contact discloses a type\'s attack, health, energy and sight and nothing '
       + 'of how it thinks.'));
   }
   const chosen = state.selected[0] || null;
@@ -617,6 +644,7 @@ function renderUnitStats(unit) {
     `attack ${unit.attack}`,
     `health ${of(unit.health, unit.type_health)}`,
     `energy ${of(unit.energy, unit.type_energy)}`,
+    sightOf(unit) ? `sight ${sightOf(unit)}` : null,
     unit.x !== null && unit.x !== undefined ? `at (${unit.x}, ${unit.y})`
                                              : null,
     unit.flag ? 'carries the flag' : null,
@@ -881,7 +909,8 @@ function rosterTable(units) {
       // against what it was built with. The record holds no compute for a
       // unit, so there is none here to tell
       element('td', {}, statisticRows(
-        { attack: unit.attack, health: unit.health, energy: unit.energy },
+        { attack: unit.attack, health: unit.health, energy: unit.energy,
+          sight: sightOf(unit) },
         { health: unit.type_health, energy: unit.type_energy })),
       element('td', { class: 'small' },
         unit.x === null || unit.y === null
@@ -897,6 +926,18 @@ function rosterTable(units) {
 function renderTurnReport(game, record) {
   const card = element('div', { class: 'card' });
   card.append(element('h2', {}, `What happened on turn ${record.turn}`));
+  for (const flag of (record.flags || []).filter((each) => each.standing)) {
+    const whose = flag.player === game.number ? 'Your flag'
+      : `Player ${flag.player}'s flag`;
+    const known = flag.supply !== null && flag.supply !== undefined;
+    if (flag.found === false) {
+      card.append(element('p', { class: 'small' },
+                          `${whose} has not been found.`));
+    } else if (known) {
+      card.append(element('p', { class: 'small' },
+                          `${whose} has ${flag.supply} left to heal with.`));
+    }
+  }
 
   const refused = record.rejected || [];
   if (refused.length) {

@@ -1,19 +1,21 @@
 # Level six: scouting before striking.
 #
 # Two Heavies strike whatever comes within two squares of them. The Scout
-# walks into squares nobody has seen and strikes nothing; a row further
-# forward it is what the Heavies come out for, and the way behind them is
-# open.
+# sees six squares and strikes nothing; out ahead it is what the Heavies come
+# out for, and the way behind them is open. What it sees is explained on the
+# turn it first finds somebody from further off than anybody else could.
 level: 6
 name: Find the Way
 asks: Two Heavies lie in wait. Send the Scout out to find them.
+explains: sight
 lesson: >-
-  A Scout strikes nothing. It walks into squares your army has not seen, and
-  shares what it finds. Their Heavies wait beside the flag and go for
-  whatever comes close, so let that be the Scout and not your Lines. Set it
-  out in front, near the middle, and watch which way they go.
-budget: 220
-targets: {points: 210, turns: 20, ticks: 13600}
+  Your other units see only the squares touching them. A Scout sees six
+  squares every way, and whatever one unit sees, all of them know. It strikes
+  nothing. Their Heavies wait beside the flag and go for whatever comes
+  close, so let that be the Scout and not your Lines. It opens at the back,
+  where it sees little: set it out in front.
+budget: 240
+targets: {points: 210, turns: 18, ticks: 13800}
 new: {type: Scout, rules: explorer}
 opponent:
   name: Lying in Wait
@@ -37,7 +39,7 @@ opens_with:
     - [Line, line1, 2, 1]
     - [Keep, keep1, 3, 1]
     - [Runner, runner1, 4, 1]
-    - [Scout, scout1, 5, 1]
+    - [Scout, scout1, 4, 0]
     - [Pawn, pawn2, 7, 1]
     - [Runner, runner2, 0, 0]
     - [Line, line2, 3, 0]
@@ -50,7 +52,7 @@ reference:
     - [Line, line1, 2, 1]
     - [Keep, keep1, 3, 1]
     - [Runner, runner1, 4, 1]
-    - [Scout, scout1, 4, 2]
+    - [Scout, scout1, 1, 5]
     - [Pawn, pawn2, 7, 1]
     - [Runner, runner2, 0, 0]
     - [Line, line2, 3, 0]

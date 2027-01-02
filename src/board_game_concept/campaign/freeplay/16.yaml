@@ -1,7 +1,7 @@
-# Level 16 of Freeplay, open to an army that has won Command.
+# Level 11 of Freeplay, open to an army that has won Command.
 #
 # A commanded army with two hunters ahead of it, and little time before both come.
-level: 16
+level: 11
 name: The Headhunters
 asks: Outlast an army that is after your orders.
 opponent:

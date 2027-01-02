@@ -756,7 +756,7 @@ export const DIGITS = {
   9: ['###', '#.#', '###', '..#', '##.'],
 };
 
-// the four statistics: a sword, a heart, a bolt and a chip. The word each
+// the five statistics: a sword, a heart, a bolt, a chip and an eye. The word each
 // stands for goes with it wherever it is drawn
 export const STATISTICS = {
   attack: { word: 'Attack', rows: [
@@ -771,11 +771,16 @@ export const STATISTICS = {
   compute: { word: 'Compute', rows: [
     '.#.##.#.', '########', '.#....#.', '##.##.##',
     '##.##.##', '.#....#.', '########', '.#.##.#.'] },
+  sight: { word: 'Sight', rows: [
+    '........', '..####..', '.#....#.', '#..##..#',
+    '#..##..#', '.#....#.', '..####..', '........'] },
 };
 
 // what is drawn on a square that is not a unit: a player's flag, blades where
-// units fought and lived, and a skull where one fell
+// units fought and lived, a skull where one fell, and a heart with a cross cut
+// in it on one its flag has healed
 export const MARKS = {
+  healed: ['.##.##.', '###.###', '##...##', '.##.##.', '..###..', '...#...'],
   flag: ['##..', '####', '####', '##..', '#...', '#...'],
   blades: ['#.....#', '##...##', '.##.##.', '..###..',
            '.##.##.', '#.#.#.#', '.#...#.'],
@@ -1094,6 +1099,16 @@ export const ICONS = {
     '.e..ee......', '.eee........', '.e.....#...#',
     '.e.....##.##', '.e......###.', '.e.......#..',
     '.e......###.', '.......##.##', '.......#...#'],
+  flag_not_found: [
+    '.eee........', '.e..ee......', '.e....e.....',
+    '.e..ee......', '.eee........', '.e.....ooo..',
+    '.e....oo.oo.', '.e.......oo.', '.e......oo..',
+    '.e......o...', '............', '........o...'],
+  supply_below: [
+    '.mmm........', '.mmmmm......', '.mmmmmm.....',
+    '.mmmmm......', '.mmm........', '.m.......#..',
+    '.m.hh.hh.#..', '.m.hhhhh.#..', '.m..hhh#####',
+    '.m...h..###.', '.........#..', '............'],
   nothing_unknown: [
     '.oooo.......', 'oo..oo......', '....oo......',
     '...oo.......', '..oo........', '.......#...#',

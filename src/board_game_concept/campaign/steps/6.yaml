@@ -6,21 +6,24 @@
 # the Heavies are nowhere near the Lines' road. What the step adds is the
 # map: units can explore, and a rule can ask about enemies known within so
 # many squares, and step towards or away from the nearest one - so an army
-# can fight what stands beside it before it walks on.
+# can fight what stands beside it before it walks on. It is also the first
+# level that hides flags, and the one that lets a type see further than a
+# square: the solution's Scout finds the Keep and the others go to it.
 step: 6
 name: Out of Sight
-asks: You cannot see what guards the flag. Look first.
+asks: Their flag is hidden. Find it, then take it.
 lesson: >-
-  Every unit knows where the enemy flag stands, but not what stands round
-  it. What one unit sees, its whole army knows. A rule can ask whether an
-  enemy or the enemy flag is known within so many squares, and a unit can
-  explore, step towards the nearest enemy, or step away from it - so an
-  army can deal with what it meets before it walks on.
+  From here on flags are hidden: nobody knows where the enemy's is until one
+  of yours sees it, and then all of you do. When no enemy flag has been
+  found, step forward, and then explore. A type may now see further than a
+  square, at 2 points for each square more: one Scout that sees six finds
+  what ten soldiers walk past. A rule can also ask about enemies known
+  within so many squares, and step towards or away from the nearest.
 budget: 240
 targets: {points: 233, turns: 22, ticks: 13100}
 types: 6
 unlocks: [explore, force_explore, nothing_unknown, enemy_within, flag_within,
-          to_enemy, force_to_enemy, from_enemy, force_from_enemy]
+          to_enemy, force_to_enemy, from_enemy, force_from_enemy, flag_not_found]
 opponent:
   name: Out of Sight
   doctrine: a Keep that walks its own edge with the flag, away from the enemy, two Heavies that strike whatever comes within two squares, and three Lines that hunt the enemy flag

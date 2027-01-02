@@ -56,6 +56,7 @@ import threading
 from .. import campaign as content
 from ..storage import deployment
 from ..domain import Player, UnitType, army, placement, rule_program
+from ..domain.board import HEAL_REACH, REFILL, SUPPLY
 from ..domain.unit import type_cost
 from ..domain.compiler import compile as compile_program
 from ..domain.events import players_in
@@ -103,13 +104,14 @@ GIVEN = 'basics-'
 # level of Basics is measured with. The order is by how many of the seven
 # beat it, and then by the share of the sample that did:
 #
-#   Advance 5, 30%      Bulwark 5, 29.5%    Garrison 3, 22%
-#   Runners 3, 1.5%     Heavies 1, 1.5%     Fugitive 0, 10.5%
-#   Lancers 0, 6%       Executioner 0, 1%
+#   Runners 3, 32%      Advance 2, 41%      Heavies 2, 36%
+#   Lancers 1, 32%      Executioner 0, 28.5%
+#   Fugitive 0, 28%     Garrison 0, 12%     Bulwark 0, 2.5%
 #
+# The last two send nobody for a flag, so to beat them is to find theirs.
 # Screen is not among them: it plays as Advance does with two units moved
-OPEN_FIGHTS = ('advance', 'bulwark', 'garrison', 'runners', 'heavies',
-               'fugitive', 'lancers', 'executioner')
+OPEN_FIGHTS = ('runners', 'advance', 'heavies', 'lancers', 'executioner',
+               'fugitive', 'garrison', 'bulwark')
 
 # how a fight ended, for the player
 WON = 'won'
@@ -132,7 +134,8 @@ UNREADABLE = 'unreadable'
 
 # what a level of Basics may have explained while it is fought
 FIRST_ATTACK = 'first attack'
-EXPLAINED = (FIRST_ATTACK,)
+HEALING = 'healing'
+EXPLAINED = (FIRST_ATTACK, HEALING, 'sight')
 
 MAX_NAME = 24
 
@@ -290,14 +293,21 @@ def _asks_of(data):
 
 def _explains_of(data):
     """What a level of Basics has explained. An attack is explained between the
-    only two units there are."""
+    only two units there are, and sight by a unit that has more of it than
+    the rest."""
     explains = data.get('explains')
     if explains is None:
         return None
     if explains not in EXPLAINED:
         raise ValueError(f"{_called(data)} explains {explains!r}, which is "
                          f"none of {', '.join(EXPLAINED)}")
-    if (data.get('budget') is not None or any(
+    if explains == SIGHT and not any(
+            sight > UnitType.MIN_SIGHT and unit[0] == name
+            for name, *_, sight, _program in army.CATALOGUE
+            for unit in data['reference']['units']):
+        raise ValueError(f"{_called(data)} explains sight, and gives "
+                         f"nothing that sees far")
+    if explains == FIRST_ATTACK and (data.get('budget') is not None or any(
             len(side['units']) != 1
             for side in (data['opens_with'], _opponent_of(data)))):
         raise ValueError(f"{_called(data)} explains an attack, and is not "
@@ -475,11 +485,13 @@ def doctrines():
     return tuple(offered)
 
 
-def harder_level_from(data, base=content.DOCTRINES):
-    """One of Freeplay's harder levels from its file's content."""
+def harder_level_from(data, kept=None, base=content.DOCTRINES):
+    """One of Freeplay's harder levels from its file's content. What it is
+    `kept` under is the number of its file, which stays as it is when the
+    order changes: a save holds what was won by it."""
     number = int(data['level'])
     return Challenge(
-        key=f'{FREEPLAY}-{number}', chapter=FREEPLAY, number=number,
+        key=f'{FREEPLAY}-{kept or number}', chapter=FREEPLAY, number=number,
         name=str(data['name']), lesson=str(data['opponent']['doctrine']),
         budget=Player.DEFAULT_BUDGET, types=None, unlocks=(),
         opponent=_opponent_of(data), base=base,
@@ -494,12 +506,14 @@ def harder_levels():
     and then by how many of forty the same units won with a stock doctrine or
     one order to charge:
 
-      The Sortie 41, 1       The Home Guard 40, 0    The Captain 34, 0
-      The Marshal 22, 0      The Reserve 20, 4       The Long Watch 20, 0
-      The Breakout 10, 0     The Headhunters 8, 0
+      The Sortie 72, 16      The Captain 50, 9       The Headhunters 28, 2
+      The Home Guard 25, 4   The Long Watch 11, 4    The Marshal 9, 0
+      The Breakout 4, 10     The Reserve 4, 3
     """
-    return tuple(harder_level_from(content.read_freeplay(number))
-                 for number in content.freeplay_numbers())
+    return tuple(sorted(
+        (harder_level_from(content.read_freeplay(number), number)
+         for number in content.freeplay_numbers()),
+        key=lambda level: level.number))
 
 
 def _coded(types, base):
@@ -749,6 +763,93 @@ def squads_for(types, units):
 
 def cost_of(design):
     return type_cost(*(int(design[stat]) for stat in DESIGN))
+
+
+def _flag_in(record):
+    """The player's flag as a turn left it, with its supply, or None."""
+    return next((flag for flag in record.get('flags') or []
+                 if int(flag['player']) == PLAYER_SEAT), None)
+
+
+def healing_of(before, record):
+    """What a turn did, or did not do, for the player's hurt units: the flag
+    that heals, one unit that is hurt and what became of it, how many are, and
+    the supply. None where nobody is hurt but the unit with the flag, which
+    never heals itself, or where nobody carries one. Without `before` there is
+    only what the turn itself says."""
+    mine = {unit['name']: unit for unit in record['units']
+            if int(unit['player']) == PLAYER_SEAT and not unit['destroyed']}
+    carried = _flag_in(record)
+    flag = next((unit for unit in mine.values() if carried
+                 and (unit['x'], unit['y']) == (carried['x'], carried['y'])),
+                None)
+    if flag is None:
+        return None
+
+    def told(kind):
+        return [event['detail'] for event in record.get('events') or []
+                if event['kind'] == kind
+                and PLAYER_SEAT in players_in(event['detail'])]
+
+    healed = {detail['unit'] for detail in told('healed')}
+    hurt = [unit for unit in mine.values()
+            if unit is not flag and (unit['name'] in healed
+                                     or unit['health'] < unit['type_health'])]
+    if not hurt:
+        return None
+
+    def away(unit):
+        return max(abs(unit['x'] - flag['x']), abs(unit['y'] - flag['y']))
+
+    near = [unit for unit in hurt if away(unit) <= HEAL_REACH]
+    unit = min(hurt, key=lambda each: (each['name'] not in healed,
+                                       away(each), each['name']))
+    stopped = told('heal_stopped')
+    why = ('healed' if healed else 'far' if not near
+           else stopped[0]['reason'] if stopped else 'far')
+    was = next((each['health'] for each in (before or record)['units']
+                if int(each['player']) == PLAYER_SEAT
+                and each['name'] == unit['name']), unit['health'])
+    return {'healing': True, 'why': why, 'reach': HEAL_REACH,
+            'flag': {'player': PLAYER_SEAT, 'unit': flag['name'],
+                     'type': flag['type']},
+            'hurt': {'player': PLAYER_SEAT, 'unit': unit['name'],
+                     'type': unit['type'], 'away': away(unit),
+                     'before': was, 'after': unit['health'],
+                     'most': unit['type_health'],
+                     'gained': int(unit['name'] in healed),
+                     'blows': [int(blow['damage'])
+                               for blow in _struck(record)
+                               if blow['target'] == unit['name']
+                               and PLAYER_SEAT in players_in(blow)]},
+            'count': len(healed) or len(near),
+            'supply': {'before': int((_flag_in(before or record)
+                                       or carried)['supply']),
+                       'after': int(carried['supply']),
+                       'most': SUPPLY, 'refill': REFILL}}
+
+
+def sight_of(record):
+    """Who of the player's sees further than a square, and the nearest of
+    the opponent's it has found from further off than that. None where nobody
+    has."""
+    standing = [unit for unit in record['units'] if not unit['destroyed']]
+    found = [
+        (away, unit['name'], other['name'], unit, other)
+        for unit in standing if int(unit['player']) == PLAYER_SEAT
+        for other in standing if int(other['player']) != PLAYER_SEAT
+        for away in [max(abs(unit['x'] - other['x']),
+                         abs(unit['y'] - other['y']))]
+        if UnitType.MIN_SIGHT < away <= int(unit.get('type_sight') or UnitType.MIN_SIGHT)]
+    if not found:
+        return None
+    away, _name, _other, unit, other = min(found, key=lambda each: each[:3])
+    return {'sight': int(unit['type_sight']), 'away': away,
+            'usual': UnitType.MIN_SIGHT,
+            'seer': {'player': PLAYER_SEAT, 'unit': unit['name'],
+                     'type': unit['type']},
+            'seen': {'player': OPPONENT_SEAT, 'unit': other['name'],
+                     'type': other['type']}}
 
 
 def _struck(record):
@@ -2759,8 +2860,8 @@ class Campaign:
         resolved game: the whole board, what the turn did, and the player's
         own units' traces - each with what the turn did with every rule of
         the program the unit ran. Nothing of the opponent's controllers. Where
-        the level has its first attack explained, that turn has an `account`
-        of it. In a hardcore save it is the board as the player's army knew it
+        the level has something explained, the turn it is seen on has an
+        `account` of it. In a hardcore save it is the board as the player's army knew it
         and what its own units took part in, whatever `known` asks for."""
         entry = self._kept(key, which)
         repository = self._repository(entry['fight'])
@@ -2773,8 +2874,11 @@ class Campaign:
             view = replay.turn_view(record, PLAYER_SEAT, False, known=known)
             view['events'] = self._seen(record)
         view['hardcore'] = self._hardcore
-        if self.challenge(key).explains == FIRST_ATTACK:
-            account = self._first_attack(repository, record)
+        explains = self.challenge(key).explains
+        if explains:
+            account = {FIRST_ATTACK: self._first_attack,
+                       HEALING: self._first_healing,
+                       SIGHT: self._first_sight}[explains](repository, record)
             if account:
                 view['account'] = account
         fought = {held['name']: held for held in entry.get('types') or []}
@@ -2802,14 +2906,44 @@ class Campaign:
         """The account of a turn, if it is the first a blow was struck on."""
         if not _struck(record):
             return None
-        before = None
-        for turn in repository.turn_numbers():
-            if turn >= int(record['turn']):
-                break
-            before = repository.read_turn(turn)
-            if _struck(before):
-                return None
-        return account_of(before, record)
+        earlier = Campaign._earlier(repository, record)
+        if any(_struck(each) for each in earlier):
+            return None
+        return account_of(earlier[-1], record)
+
+    @staticmethod
+    def _earlier(repository, record):
+        """The records of every turn before one, in order."""
+        return [repository.read_turn(turn)
+                for turn in repository.turn_numbers()
+                if turn < int(record['turn'])]
+
+    @staticmethod
+    def _first_healing(repository, record):
+        """The account of a turn, if it is the first that leaves one of the
+        player's units hurt, or the first that heals one."""
+        account = healing_of(None, record)
+        if account is None:
+            return None
+        earlier = Campaign._earlier(repository, record)
+        before = [healing_of(None, each) for each in earlier]
+        met = any(before)
+        if met and (account['why'] != 'healed'
+                    or any(each and each['why'] == 'healed'
+                           for each in before)):
+            return None
+        return dict(healing_of(earlier[-1], record), again=met)
+
+    @staticmethod
+    def _first_sight(repository, record):
+        """The account of a turn, if it is the first on which one of the
+        player's units sees further than a square and finds somebody."""
+        account = sight_of(record)
+        if account is None or any(
+                sight_of(each)
+                for each in Campaign._earlier(repository, record)):
+            return None
+        return account
 
     @staticmethod
     def _seen(record):

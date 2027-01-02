@@ -1,20 +1,24 @@
 # Level four: who carries the flag, and what stands before it.
 #
-# Two Runners hunt the flag, which opens on a Pawn at the front. On the Keep
-# behind it, it outlasts them.
+# Three Runners hunt the flag, which opens on a Pawn at the front. On the Keep
+# at the back it outlasts them, and what was hurt beside it mends once they
+# are gone: the first hurt unit, and the first that is healed, are explained.
 level: 4
 name: Guard the Flag
-asks: Two Runners want your flag. Who should carry it?
+asks: Three Runners want your flag. Who should carry it?
+explains: healing
 lesson: >-
   Their Runners go straight for your flag, wherever it is. Your Pawn carries
-  it, out in front, and falls to two blows. The Keep has the most health of
-  your units and stays where it is put. Press a unit to give it the flag, and
-  leave something between it and the Runners.
-targets: {turns: 19, ticks: 5500}
+  it, out in front, and falls to two blows. A Keep has the most health of
+  your units and stays where it is put. Press one to give it the flag, and
+  stand the other just ahead of it. The flag heals, too: each turn it gives
+  one health back to every hurt unit of yours within two squares, unless an
+  enemy is that close.
+targets: {turns: 20, ticks: 4500}
 new: {type: Keep, rules: warden}
 opponent:
-  name: Two Raiders
-  doctrine: two Runners that hunt the enemy flag, and a small Keep at home carrying their own
+  name: Three Raiders
+  doctrine: three Runners that hunt the enemy flag, and a small Keep at home carrying their own
   rebuild: true
   types:
     - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
@@ -22,21 +26,22 @@ opponent:
   units:
     - [Runner, runner1, 3, 1]
     - [Runner, runner2, 4, 1]
+    - [Runner, runner3, 2, 1]
     - [Keep, keep1, 3, 0]
   flag: keep1
 opens_with:
   units:
     - [Line, line1, 2, 1]
-    - [Pawn, pawn1, 3, 1]
-    - [Runner, runner1, 4, 1]
+    - [Pawn, pawn1, 3, 2]
     - [Line, line2, 5, 1]
     - [Keep, keep1, 3, 0]
+    - [Keep, keep2, 4, 0]
   flag: pawn1
 reference:
   units:
     - [Line, line1, 2, 1]
-    - [Pawn, pawn1, 3, 1]
-    - [Runner, runner1, 4, 1]
+    - [Pawn, pawn1, 3, 2]
     - [Line, line2, 5, 1]
     - [Keep, keep1, 3, 0]
+    - [Keep, keep2, 3, 1]
   flag: keep1

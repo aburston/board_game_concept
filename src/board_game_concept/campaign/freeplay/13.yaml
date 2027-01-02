@@ -1,7 +1,7 @@
-# Level 13 of Freeplay, open to an army that has won Command.
+# Level 16 of Freeplay, open to an army that has won Command.
 #
 # A wall, a guard and a counterattack, each of which needs something kept back.
-level: 13
+level: 16
 name: The Reserve
 asks: Break the wall before the reserve comes.
 opponent:

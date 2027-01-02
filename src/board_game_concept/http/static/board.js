@@ -415,6 +415,9 @@ export function renderSmallMap(board, units, zoom, mine, onPress) {
  * which record it is, `began` when the turn was shown, and `arrival` how long
  * its units take to come. `zoom` is the part in view, its top left square and
  * its size, where it is not the whole, and `aim` the part a press would show.
+ * `sees` is a unit whose sight is to be marked, `{x, y, sight}`, and `healed`
+ * the keys of the units a flag healed on the turn. A flag with a `supply` is
+ * drawn with what it heals, and with `stopped` where it could not.
  * `onPinch` is told the part two fingers bring into view, and when they let go.
  */
 export function renderBoard(board, units, options) {
@@ -561,6 +564,12 @@ export function renderBoard(board, units, options) {
     root.append(group);
   }
 
+  for (const flag of flags) {
+    if (flag.supply !== null && flag.supply !== undefined) {
+      root.append(drawHealing(board, flag));
+    }
+  }
+
   const frame = frameFor(settings.turn, wantsStillness());
   for (const unit of units) {
     if (unit.x === null || unit.y === null) continue;
@@ -636,6 +645,22 @@ export function renderBoard(board, units, options) {
     root.append(drawFight(mark, Boolean(unitAt(units, mark.x, mark.y))));
   }
 
+  for (const unit of units) {
+    if (unit.x === null || !(settings.healed || new Set()).has(
+      `${unit.player}/${unit.name}`)) continue;
+    const group = svg('g', { class: 'healed',
+                             transform: placeOf(unit.x, unit.y) });
+    group.append(svg('rect', { class: 'plate', x: SQUARE - 14, y: 2,
+                               width: 11, height: 10 }),
+                 drawPicture(MARKS.healed, SQUARE - 13, 3, 1.3, 'heart'));
+    root.append(group);
+  }
+
+  if (settings.sees) {
+    const { x, y, sight } = settings.sees;
+    root.append(svg('rect', { class: 'sees', ...areaOf(board, x, y, sight) }));
+  }
+
   // the cursor: an outline outside a unit's frame and thicker than one, so it
   // is not mistaken for it and does not depend on colour to be seen
   if (settings.cursor) {
@@ -658,6 +683,34 @@ export function renderBoard(board, units, options) {
   // once it is on the page, and before it is painted
   if (slide) queueMicrotask(() => setSliding(root, slide));
   return root;
+}
+
+/** Every square of the board within so many of one, as a rectangle. */
+function areaOf(board, x, y, reach) {
+  const [left, top] = [Math.max(0, x - reach), Math.max(0, y - reach)];
+  const [right, bottom] = [Math.min(board.size_x, x + reach + 1),
+                           Math.min(board.size_y, y + reach + 1)];
+  return { x: PAD + left * SQUARE, y: PAD + top * SQUARE,
+           width: (right - left) * SQUARE, height: (bottom - top) * SQUARE };
+}
+
+// how far a flag heals, as `HEAL_REACH` of the server's board has it
+const HEALS = 2;
+
+/** The squares a flag heals, with what it has left to heal with in a corner
+    and a cross beside that where it could not. */
+function drawHealing(board, flag) {
+  const area = areaOf(board, flag.x, flag.y, HEALS);
+  const said = `${flag.supply}${flag.stopped ? '×' : ''}`;
+  const group = svg('g', { class: `heals${flag.stopped ? ' stopped' : ''}` });
+  const wide = 14 + said.length * 7;
+  const text = svg('text', { x: area.x + 13, y: area.y + 11 });
+  text.textContent = said;
+  group.append(svg('rect', { class: 'area', ...area }),
+    svg('rect', { class: 'plate', x: area.x + 1, y: area.y + 1,
+                  width: wide, height: 13 }),
+    drawPicture(MARKS.healed, area.x + 3, area.y + 4, 1.2, 'heart'), text);
+  return group;
 }
 
 function placeOf(x, y) {
@@ -1020,6 +1073,7 @@ export function describeUnit(unit, own, hint) {
     `attack ${unit.attack}`,
     `health ${Math.max(0, unit.health)}${outOf(unit.type_health)}`,
     `energy ${Math.max(0, unit.energy)}${outOf(unit.type_energy)}`,
+    ...(sightOf(unit) ? [`sight ${sightOf(unit)}`] : []),
   ];
   // the one thing about a unit a player cannot read off the drawing, and
   // which used to be a paragraph under the board
@@ -1035,6 +1089,9 @@ export function describeUnit(unit, own, hint) {
   return `${sentence}. Click it, or press Enter over it, to read what its `
     + 'controller did this turn.';
 }
+
+/** How far a unit sees, as a record or a list of units tells it, or null. */
+export const sightOf = (unit) => unit.type_sight || unit.sight || null;
 
 function describeFight(mark) {
   if (!mark) return '';

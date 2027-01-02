@@ -1,8 +1,8 @@
 # Step eight: the whole stock army.
 #
-# The army every multiplayer seat is handed, sixteen units in the default
-# deployment, with the programs the catalogue gives it: the Runners, Lines
-# and Heavies hunt the enemy flag, the Pawns advance, the Scouts explore,
+# The army every multiplayer seat is handed, twenty-two units in the
+# default deployment, with the programs the catalogue gives it: the Runners, Lines,
+# Lances and Heavies hunt the enemy flag, the Pawns advance, the Scouts explore,
 # the Keeps hold until struck. Nothing new is unlocked; the step is every
 # lesson at once, at the budget every multiplayer army has. Winning it
 # opens the shipped doctrines as fights of their own.
@@ -11,8 +11,9 @@ name: Flag Hunt
 asks: A full army. Use everything you have.
 lesson: >-
   This is the army every player is handed, with the programs the game
-  gives it, at the full budget. Nothing new is unlocked: every rule you
-  have is the answer.
+  gives it, at the full budget. Its flag is hidden, as every flag is from
+  here on, so send eyes ahead of your strikers and keep your hurt near your
+  own flag. Nothing new is unlocked: every rule you have is the answer.
 budget: 480
 targets: {points: 469, turns: 24, ticks: 28500}
 types: 8

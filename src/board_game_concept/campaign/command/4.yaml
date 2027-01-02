@@ -1,6 +1,6 @@
 # Level four of Command: the line says when it is ready.
 #
-# Five Walls, so it takes seven Lances, and seven take a while to form up: how
+# Six Walls, so it takes seven Lances, and seven take a while to form up: how
 # long depends on where each began. A turn picked in advance is too soon or too
 # late. What the level adds is the report, and the question it answers.
 level: 4
@@ -16,7 +16,7 @@ targets: {points: 279, turns: 25, ticks: 38200}
 types: 3
 opponent:
   name: The Bastion
-  doctrine: five Walls before a Keep that carries the flag; none of them moves, and each strikes back
+  doctrine: six Walls before a Keep that carries the flag; none of them moves, and each strikes back
   rebuild: true
   types:
     - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}

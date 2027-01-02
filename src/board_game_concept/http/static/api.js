@@ -342,9 +342,10 @@ export const removePlayer = (number) =>
   ({ kind: 'remove_player', number });
 
 export const addType = (name, symbol, attack, health, energy, compute,
-                        sprite) =>
+                        sprite, sight) =>
   ({ kind: 'add_type', name, symbol, attack, health, energy,
      compute: compute === undefined ? 0 : compute,
+     ...(sight ? { sight } : {}),
      // left out when none was picked, and the server gives the type one
      ...(sprite ? { sprite } : {}) });
 

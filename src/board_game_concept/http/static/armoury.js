@@ -174,8 +174,7 @@ async function clearBoard(game, mine) {
 /**
  * Which of this player's units carries their flag.
  *
- * Everybody can see where a flag is, and losing its carrier is losing the
- * game, so choosing which unit holds it is the last decision of a setup and
+ * Losing its carrier is losing the game, so choosing which unit holds it is the last decision of a setup and
  * the one that cannot be taken back afterwards. A setup without one cannot
  * be committed, which this says before the button rather than after it.
  */
@@ -183,9 +182,17 @@ function renderFlag(game) {
   const card = element('div', { class: 'card' });
   card.append(element('h2', {}, 'The flag'));
   card.append(element('p', { class: 'small muted' },
-    'One of your units carries your flag. Every player can see which square '
-    + 'it is on — not what stands there — and if it is destroyed you are out '
-    + 'of the game. It cannot be moved to another unit once you commit.'));
+    `One of your units carries your flag. ${game.flags_hidden
+      ? 'Nobody is told where it is: an enemy has to see it to find it, and '
+        + 'your army has to find theirs'
+      : 'Every player can see which square it is on, but not what stands '
+        + 'there'}. If it is destroyed you are out of the game. It cannot be `
+    + 'moved to another unit once you commit.'));
+  card.append(element('p', { class: 'small muted' },
+    'The flag heals. Each turn it gives one health back to every hurt unit of '
+    + 'yours within two squares, for one of its supply of 9 each. It heals '
+    + 'nobody while an enemy is within two squares, or when more are hurt than '
+    + 'it has supply for.'));
 
   const mine = (game.units || []).filter(
     (unit) => unit.player === game.number);
@@ -469,8 +476,12 @@ function nextSeat(registered) {
 
 function costOf(type) {
   return Number(type.attack) + Number(type.health) + Number(type.energy)
-    + Number(type.compute || 0);
+    + Number(type.compute || 0) + sightCost(type.sight);
 }
+
+// sight is free to one square, and two points for each past it, as the
+// server's `SIGHT_PRICE` has it
+const sightCost = (sight) => 2 * Math.max(0, Number(sight || 1) - 1);
 
 function me(game) {
   return (game.players || []).find(
@@ -529,11 +540,13 @@ function renderDesigner(game) {
   // is exempt from needing the energy to move
   const compute = bind('Compute (0–20)', 'number', 'compute',
                        { min: 0, max: 20 });
+  const sight = bind('Sight (1–6)', 'number', 'sight', { min: 1, max: 6 });
 
   const cost = element('strong', {}, '3');
   const price = element('p', { class: 'small' }, 'Costs ', cost, ' points — ',
     element('span', { class: 'muted' },
-            'attack + health + energy + compute'));
+            'attack + health + energy + compute + 2 for each square of sight '
+            + 'past the first'));
   const thinking = element('p', { class: 'small muted' });
 
   // the cost moves as the design is chosen: this is what makes the trade
@@ -541,7 +554,7 @@ function renderDesigner(game) {
   const recost = () => {
     const total = Number(attack.input.value || 0)
       + Number(health.input.value || 0) + Number(energy.input.value || 0)
-      + Number(compute.input.value || 0);
+      + Number(compute.input.value || 0) + sightCost(sight.input.value);
     cost.textContent = String(total);
     const left = Number(me(game).left);
     price.classList.toggle('unaffordable',
@@ -555,7 +568,7 @@ function renderDesigner(game) {
       : 'With compute 0 it has no controller: it runs no program, holds its '
         + 'square and strikes back when struck.';
   };
-  for (const stat of [attack, health, energy, compute]) {
+  for (const stat of [attack, health, energy, compute, sight]) {
     stat.input.addEventListener('input', recost);
   }
 
@@ -567,7 +580,8 @@ function renderDesigner(game) {
     element('div', { class: 'grow' }, attack.label),
     element('div', { class: 'grow' }, health.label),
     element('div', { class: 'grow' }, energy.label),
-    element('div', { class: 'grow' }, compute.label)));
+    element('div', { class: 'grow' }, compute.label),
+    element('div', { class: 'grow' }, sight.label)));
   form.append(renderSpritePicker());
   form.append(price);
   form.append(thinking);
@@ -581,10 +595,10 @@ function renderDesigner(game) {
     name.input.value.trim(), symbol.input.value.trim(),
     Number(attack.input.value), Number(health.input.value),
     Number(energy.input.value), Number(compute.input.value || 0),
-    state.design.sprite), () => {
+    state.design.sprite, Number(sight.input.value || 1)), () => {
       // only once it was accepted: a refusal leaves the design to be fixed
       state.design = { name: '', symbol: '', attack: '1', health: '1',
-                       energy: '1', compute: '0', sprite: '' };
+                       energy: '1', compute: '0', sight: '1', sprite: '' };
     }));
   card.append(form);
   recost();
@@ -650,7 +664,8 @@ function renderTypes(game) {
       element('td', {}, namedSprite(type.sprite,
         element('strong', {}, type.name),
         element('div', { class: 'small muted' }, `symbol ${type.symbol}`))),
-      element('td', {}, statisticRows({ ...type, compute: brain })),
+      element('td', {}, statisticRows({ ...type, compute: brain,
+                                                  sight: type.sight || 1 })),
       // whether it carries a program; the program itself is in the editor
       // below. A type with no compute has no controller and is said so,
       // rather than being shown as a type that forgot its program

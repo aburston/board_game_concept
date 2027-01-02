@@ -1,5 +1,7 @@
-// An attack explained: bubbles over the board, one to a value, each with the
-// sum the value comes of.
+// What a turn did, explained: bubbles over the board, one to a value, each with
+// the sum the value comes of. An attack is explained on the first level, what a
+// flag heals where there is first something for it to do, and sight where a unit
+// first sees further than the rest.
 //
 // The numbers are the server's, in the `account` of a turn, and only the words
 // are written here. `level.js` says which bubble is up and what its buttons do.
@@ -33,7 +35,78 @@ function strikeOf({ strike, left }) {
  * it is about, its `lines` - a name, an amount and how that is come to - and a
  * `note` beneath, with the value the board now shows.
  */
-export function bubblesOf({ compute, energy, health }) {
+export function bubblesOf(account) {
+  if (account.healing) return healingBubbles(account);
+  return account.sight ? sightBubbles(account) : attackBubbles(account);
+}
+
+const squares = (count) => times(count, 'square');
+
+/** What a flag did for a hurt unit, or why it did nothing. */
+function healingBubbles({ why, reach, flag, hurt, count, supply, again }) {
+  const unit = `Your ${hurt.type}`;
+  const healed = why === 'healed';
+  const said = {
+    healed: `${unit} is ${squares(hurt.away)} from your flag, so it was healed.`,
+    far: `${unit} is ${squares(hurt.away)} from your flag, which is too far. `
+      + 'Stand units near the flag to have them healed.',
+    enemy: 'An enemy is that close now, so nobody is healed this turn.',
+    supply: 'More are hurt than it has supply for, so nobody is healed.',
+  }[why];
+  const was = { ...hurt, statistic: 'health',
+    title: healed ? 'Healed' : 'Hurt', value: hurt.after, full: hurt.most,
+    beside: flag,
+    lines: [
+      ['Had', String(hurt.before)],
+      ...hurt.blows.map((damage) => ['A strike', loss(damage)]),
+      ...(hurt.gained ? [['Your flag', gain(hurt.gained),
+                          'one health, every turn']] : []),
+      ['Now', `${hurt.after} of ${hurt.most}`]],
+    note: healed ? 'A hurt unit beside the flag mends a little every turn '
+        + 'until it is whole, so it can fight, step back and fight again.'
+      : 'Health does not come back by itself. Only your flag gives it back.' };
+  const rules = { ...flag, statistic: 'health', title: 'Your flag heals',
+    beside: hurt, facts: true,
+    lines: [
+      ['Who', '', 'your hurt units, but not the one with the flag'],
+      ['Where', squares(reach), 'or nearer, inside the dotted line'],
+      ['How much', '+1', 'health each, every turn'],
+      ['Not while', '', `an enemy is within ${squares(reach)} of the flag`]],
+    note: said };
+  const spent = supply.before - supply.after;
+  const left = { ...flag, statistic: 'health', title: 'Supply', beside: hurt,
+    lines: [
+      ['Had', String(supply.before)],
+      ['Healed', loss(Math.max(0, spent)), spent > 0
+        ? `one for each of ${times(count, 'unit')}` : 'nobody, this turn'],
+      ['Now', `${supply.after} of ${supply.most}`]],
+    note: `Each health given back takes one from the supply. It refills by 1 `
+      + `every ${supply.refill} turns. With more units hurt than it has left, `
+      + 'nobody is healed.' };
+  return again ? [was, left] : [was, rules, left];
+}
+
+/** How far a unit sees, and whom it has found by it. */
+function sightBubbles({ sight, away, usual, seer, seen }) {
+  return [
+    { ...seer, statistic: 'sight', title: 'Sight', beside: seen, facts: true,
+      value: sight, full: sight,
+      lines: [
+        ['Most units', squares(usual), 'only what is right beside them'],
+        [`Your ${seer.type}`, squares(sight), 'every way, inside the dashed line']],
+      note: 'A unit sees every square that close to it, whoever stands between. '
+        + 'The eye beside a type says how far it sees.' },
+    { ...seen, statistic: 'sight', title: 'Found', beside: seer, facts: true,
+      lines: [
+        [`Their ${seen.type}`, squares(away), `away from your ${seer.type}`],
+        ['Who knows', 'all of yours', 'at once']],
+      note: 'What one of your units sees, your whole army knows. Units that go '
+        + 'for the nearest enemy can set off before it is beside them.' },
+  ];
+}
+
+/** An attack, in the order its turn was resolved. */
+function attackBubbles({ compute, energy, health }) {
   const [mine, theirs] = health;
   const struck = energy.strike.paid;
   const about = (unit) => ({ player: unit.player, unit: unit.unit });
@@ -75,7 +148,7 @@ export function bubblesOf({ compute, energy, health }) {
       value: mine.after, full: mine.most,
       lines: hurt(mine, 'The'),
       note: 'A strike takes its attack off the health of what it hits. '
-        + 'Health does not come back.' },
+        + 'Only your flag gives health back, to units near it.' },
     { ...about(theirs), statistic: 'health', title: 'Their health',
       value: theirs.after, full: theirs.most,
       lines: hurt(theirs, 'Your', [`Your ${mine.type}'s strike`, '0',
@@ -88,7 +161,8 @@ export function bubblesOf({ compute, energy, health }) {
 /** A bubble as a reader is told it. */
 export function sayBubble({ title, lines, note }, at, of) {
   return `${title}, ${at + 1} of ${of}. ${lines.map(
-    ([name, amount, why]) => `${name}: ${amount}${why ? `, ${why}` : ''}`)
+    ([name, amount, why]) => `${name}: ${
+      [amount, why].filter(Boolean).join(', ')}`)
     .join('. ')}. ${note}`;
 }
 
@@ -96,12 +170,13 @@ export function sayBubble({ title, lines, note }, at, of) {
     with the fight. It is not seen until `placeBubble` has put it somewhere. */
 export function renderBubble({ bubbles, at, square, other }, { onTo, onDone }) {
   const bubble = bubbles[at];
-  const { statistic, title, lines, note, value, full } = bubble;
+  const { statistic, title, lines, note, value, full, facts } = bubble;
   const last = at === bubbles.length - 1;
   const list = element('dl', { class: 'sum' });
   lines.forEach(([name, amount, why], index) => {
     list.append(element('div', {
-      class: index === lines.length - 1 ? 'comes-to' : null },
+      // what is no sum has no line it comes to
+      class: index === lines.length - 1 && !facts ? 'comes-to' : null },
     element('dt', {}, name), element('dd', { class: 'why small' }, why || ''),
     element('dd', { class: 'amount' }, amount)));
   });

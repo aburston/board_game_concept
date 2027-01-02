@@ -613,6 +613,25 @@ def test_the_first_attack_is_explained(served, part, how, squares):
              phone='finger' if how == 'finger' else None)
 
 
+@pytest.mark.parametrize('number, outlines, moments', [
+    (4, ['.heals'], [
+        [['Hurt', '2/pawn1', ['Only your flag gives it back']],
+         ['Your flag heals', '2/keep1', ['2 squares', '+1', 'too far']],
+         ['Supply', '2/keep1', ['9 of 9', 'every 16 turns']]],
+        [['Healed', '2/keep2', ['+1', '5 of 10']],
+         ['Supply', '2/keep1', ['8 of 9']]]]),
+    (6, ['.sees'], [
+        [['Sight', '2/scout1', ['6 squares', '1 square']],
+         ['Found', '1/runner1', ['your whole army knows']]]])])
+def test_healing_and_sight_are_explained(served, number, outlines, moments):
+    app, base, base_path = served
+    campaign = a_beginner(app, base_path, 'newcomer', number)
+    campaigns.with_reference(campaign, f'basics-{number}')
+    run_walk('campaign_teaches', base=base, username='newcomer',
+             password=PLAYER_PASSWORD, level=f'basics-{number}',
+             moments=moments, outlines=outlines)
+
+
 def made_hardcore(campaign):
     """Make a save that holds a campaign hardcore, as no player can."""
     index = campaign.store.read_index(campaign.account_id)

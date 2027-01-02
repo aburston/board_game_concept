@@ -20,11 +20,13 @@ import { state, set, refuse, say, tell, lost, element, button, linkButton,
          signOutButton, freshReplay } from './app.js';
 import { BEAT, HALF } from './beat.js';
 import { isCovered, uncovered } from './covered.js';
-import { renderBoard, describeUnit, isLarge, knownAt, partAround,
+import { renderBoard, describeUnit, isLarge, knownAt, partAround, sightOf,
          renderSmallMap, wholeSquares } from './board.js';
 import { partWith, zoomGestures } from './zooming.js';
-import { unitsOf, flagsOf, knownMap, marksFrom } from './play.js';
-import { markPicture, ruleIcon, spritePicture } from './sprites.js';
+import { unitsOf, flagsOf, healedOn, knownMap, marksFrom, renderFlagSays }
+  from './play.js';
+import { markPicture, ruleIcon, spritePicture, statisticIcon }
+  from './sprites.js';
 import { isWriting, readCosts } from './program-editor.js';
 import { bubblesOf, placeBubble, renderBubble, sayBubble } from './explain.js';
 import { faceOf } from './rules.js';
@@ -541,11 +543,13 @@ function renderExplaining() {
   if (!explaining) return null;
   const { bubbles, at } = explaining;
   const placed = (wanted) => record.units.find(wanted) || null;
-  const { player, unit } = bubbles[at];
+  const { player, unit, beside } = bubbles[at];
   return renderBubble({
     bubbles, at,
     square: placed((each) => each.player === player && each.name === unit),
-    other: placed((each) => each.player !== player),
+    // whom it is not to lie over: the one it is told with, or any enemy
+    other: placed((each) => (beside ? each.player === beside.player
+      && each.name === beside.unit : each.player !== player)),
   }, { onTo: showBubble, onDone: goOn });
 }
 
@@ -779,7 +783,7 @@ const notOurs = (x, y) => {
   const { hardcore, opponent } = state.campaign.briefing;
   const { flag } = opponent;
   refuse(!hardcore ? 'That half of the board is the opponent\'s.'
-    : flag.x === x && flag.y === y
+    : flag && flag.x === x && flag.y === y
       ? 'Their flag stands there. What carries it is not known.'
       : 'That half is the opponent\'s, and nothing is known there.');
 };
@@ -1102,6 +1106,11 @@ function renderTop(brief) {
     }
     top.append(element('span', { class: 'level-name muted' }, brief.name));
     if (brief.hardcore) top.append(hardcoreTag());
+    if (brief.flags_hidden) {
+      top.append(element('span', { class: 'tag flag-hidden',
+        title: 'Their flag has to be found: a unit has to see it' },
+      'flag hidden'));
+    }
   }
   const who = [];
   if (state.account.multiplayer !== false) {
@@ -1128,23 +1137,27 @@ function onTheBoard() {
     const units = unitsOf(record);
     const ours = new Set(units.filter((unit) => unit.player === OURS)
       .map((unit) => unit.name));
-    return { units, turn: record.turn, flags: flagsOf(record, units),
+    return { units, turn: record.turn, flags: flagsOf(record),
+             healed: healedOn(record),
              marks: marksFrom(record.events, (name) => ours.has(name)),
              known: record.hardcore ? knownMap(record) : null };
   }
   const drawn = (types, player) => (unit) => {
     const type = types.find((each) => each.name === unit.type) || {};
     return { ...unit, player, sprite: type.sprite || unit.sprite,
-             attack: type.attack, health: type.health, energy: type.energy };
+             attack: type.attack, health: type.health, energy: type.energy,
+             sight: type.sight };
   };
   const units = (briefing.opponent.units || [])
     .map(drawn(briefing.opponent.types, THEIRS))
     .concat(formation.units.map(drawn(typesHere(), OURS)));
   // before a hardcore fight a player knows their own half, and the flag
+  // where the level shows it
   const known = briefing.hardcore ? { enemies: [], visited:
     formation.rows.flatMap((y) => Array.from(
       { length: briefing.size_x }, (_, x) => [x, y])) } : null;
-  const flags = flagsOf({}, units);
+  const flags = units.filter((unit) => unit.flag).map((unit) => (
+    { player: unit.player, x: unit.x, y: unit.y, standing: true }));
   const { flag } = briefing.opponent;
   if (flag) flags.push({ ...flag, player: THEIRS, standing: true });
   return { units, turn: 0, marks: new Map(), flags, known };
@@ -1173,11 +1186,16 @@ function renderStage(brief) {
   const { formation } = state.campaign;
   const building = level.phase === 'building';
   const studying = level.phase === 'studying';
-  const { units, turn, flags, marks, known } = onTheBoard();
+  const { units, turn, flags, marks, known, healed } = onTheBoard();
   const { explaining } = level;
   const about = explaining && explaining.bubbles[explaining.at];
   const chosen = about ? `${about.player}/${about.unit}`
     : studying ? level.studied : building && level.picked && `${OURS}/${level.picked}`;
+  // a unit that is found is shown with what the one that found it sees
+  const from = about && about.statistic === 'sight' && about.player !== OURS
+    ? `${OURS}/${about.beside.unit}` : chosen;
+  const looking = units.find((unit) => unit.player === OURS
+    && `${unit.player}/${unit.name}` === from);
   // the bubbles of an attack are beside the units they are about, wherever
   // those are
   const zoom = explaining ? null : level.zoom;
@@ -1187,7 +1205,8 @@ function renderStage(brief) {
     rows: Array.from({ length: brief.size_y },
                      () => Array(brief.size_x).fill('.')),
   }, units, {
-    mine: OURS, turn, flags, marks, known,
+    mine: OURS, turn, flags, marks, known, healed,
+    sees: looking && { ...looking, sight: sightOf(looking) },
     // a square nothing is known of is pressed to be told so
     everySquare: building && Boolean(known),
     // a fight being shown or studied, whose units come into each turn
@@ -1436,7 +1455,8 @@ function renderShowing() {
   return {
     line: element('p', { class: 'line' },
       element('strong', { class: 'turn-now' },
-              record ? `Turn ${record.turn}` : 'Get ready')),
+              record ? `Turn ${record.turn}` : 'Get ready'),
+      record && renderFlagSays(record, OURS)),
     go: button('skip', 'SKIP', () => {
       skipping = true;
       if (showing) showing.skip();
@@ -1461,7 +1481,8 @@ function renderStudying(brief) {
   range.addEventListener('input', () => goTo(Number(range.value)));
   const line = element('p', { class: 'line' },
     element('strong', { class: 'turn-now' }, `Turn ${now}`),
-    element('span', { class: 'muted' }, `of ${last}`), range);
+    element('span', { class: 'muted' }, `of ${last}`),
+    replay.record && renderFlagSays(replay.record, OURS), range);
   if (brief.kept.length > 1) {
     for (const which of brief.kept.slice().reverse()) {
       line.append(button(which === 'latest' ? 'latest' : 'win',
@@ -1512,6 +1533,12 @@ export function renderNewIcons() {
   const { briefing, vocabulary } = state.campaign;
   const list = element('ul', {});
   for (const entry of briefing.unlocks) {
+    if (entry.kind === 'statistic') {
+      list.append(element('li', { 'data-row': '' }, statisticIcon(entry.id),
+        element('span', { class: 'small' },
+          `${entry.words}: a type may see further than a square`)));
+      continue;
+    }
     const side = entry.kind === 'action' ? 'do' : 'when';
     const { icon, push } = entry.kind === 'order'
       ? { icon: `order_${entry.id}`, push: false }

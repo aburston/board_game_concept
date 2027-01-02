@@ -1,14 +1,14 @@
-# Level six: a flag that walks along its own edge.
+# Level six: a flag that walks along its own edge, and has to be found first.
 level: 6
 step: 6
 name: Out of Sight, in C
-asks: Their flag will not stand still. Ask again every turn.
+asks: Their flag is hidden, and will not stand still. Find it.
 lesson: >-
-  enemy_flag() answers where the flag is now, wherever it has gone.
-  nearest_enemy() answers the closest enemy your army knows of, with its distance
-  in d, or -1 when it knows of none. A variable outside main() is a unit's memory
-  and is still there next turn. Think about what is worth its ticks: a unit that
-  only walks at the flag fights whatever is in its way.
+  From here on flags are hidden. enemy_flag() answers where the flag was last
+  seen, and its x is -1 until one of yours has found it: look first. Walk up the
+  board, then make for nearest_unknown(). A unit's sight is how far it finds
+  things, at 2 points for each square past the first. nearest_enemy() answers the
+  closest enemy your army knows of, with its distance in d, or -1 for none.
 targets: {ticks: 4700}
 solution:
   types:

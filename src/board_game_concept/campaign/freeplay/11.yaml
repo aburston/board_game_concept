@@ -1,7 +1,7 @@
-# Level 11 of Freeplay, open to an army that has won Command.
+# Level 10 of Freeplay, open to an army that has won Command.
 #
 # An army that waits and then comes all together, as yours does.
-level: 11
+level: 10
 name: The Captain
 asks: Be ready for the turn they are sent.
 opponent:

@@ -9,15 +9,17 @@ step: 4
 name: The Raid
 asks: They want your flag. Do not walk it into them.
 lesson: >-
-  An army whose flag falls is out, whatever else it holds. The flag is
-  carried by a unit like any other, and a carrier that walks off with the
-  rest is a carrier the enemy finds. Give it a rule of its own above the
-  others: when I carry the flag, sleep as long as I may - it wakes when it
-  is struck, and strikes back.
+  An army whose flag falls is out, whatever else it holds, and a carrier
+  that walks off with the rest is a carrier the enemy finds. Give it a rule
+  of its own above the others: when I carry the flag, sleep as long as I
+  may - it wakes when it is struck, and strikes back. Your flag also heals
+  the hurt units within two squares of it, one health a turn each, out of a
+  supply of 9. A rule can ask when that supply runs low.
 budget: 110
 targets: {points: 100, turns: 22, ticks: 5200}
 types: 4
-unlocks: [carry_flag, fought, sleep_long, to_my_flag, force_to_my_flag]
+unlocks: [carry_flag, fought, sleep_long, to_my_flag, force_to_my_flag,
+          supply_below]
 opponent:
   name: The Raiders
   doctrine: three Runners that hunt the enemy flag, and a Keep at home carrying their own
