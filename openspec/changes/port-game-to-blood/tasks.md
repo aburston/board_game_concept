@@ -27,7 +27,7 @@
 
 - [x] 6.1 Port accounts, sessions, tokens and guards. Verified by: an account made by the Python game signs in, and each refusal is the same.
 - [x] 6.2 Serve the page and every route. Verified by: requests recorded from the Python server get the same answers.
-- [ ] 6.3 Run the browser walks against the Blood server. Verified by: each walk passes.
+- [x] 6.3 Run the browser walks against the Blood server. Verified by: each walk passes.
 
 ## 7. The commands
 
@@ -36,7 +36,7 @@
 ## 8. The app
 
 - [ ] 8.1 Start the Blood server from the Android app, with its own ID, name, icon and port 45680. Verified by: a level is won on an emulator and on a phone.
-- [ ] 8.2 Write the notices for what the app now carries, and build it in CI. Verified by: the APK downloads and installs beside the Python one.
+- [x] 8.2 Write the notices for what the app now carries, and build it in CI. Verified by: the APK downloads and installs beside the Python one.
 
 ## 9. Retiring Python
 

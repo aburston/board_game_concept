@@ -52,6 +52,19 @@ walk(async (page, { base, username, password, part, squares, how }) => {
     await at(1);
   };
 
+  // every turn as the page shows it, and when
+  const watch = () => page.evaluate(() => {
+    window.shown = [];
+    new MutationObserver(() => {
+      const now = document.querySelector('.turn-now');
+      const turn = document.querySelector('.result') ? 'over'
+        : now && Number(now.textContent.replace(/\D/g, ''));
+      const last = window.shown[window.shown.length - 1];
+      if (!turn || (last && last[0] === turn)) return;
+      window.shown.push([turn, performance.now()]);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
   await signIn(page, base, username, password);
 
   if (part === 'sums') {
@@ -140,17 +153,7 @@ walk(async (page, { base, username, password, part, squares, how }) => {
   if (part === 'goes') {
     // each turn shown is written down with when it was
     await openLevel(page, base, KEY);
-    await page.evaluate(() => {
-      window.shown = [];
-      new MutationObserver(() => {
-        const now = document.querySelector('.turn-now');
-        const turn = document.querySelector('.result') ? 'over'
-          : now && Number(now.textContent.replace(/\D/g, ''));
-        const last = window.shown[window.shown.length - 1];
-        if (!turn || (last && last[0] === turn)) return;
-        window.shown.push([turn, performance.now()]);
-      }).observe(document.body, { childList: true, subtree: true });
-    });
+    await watch();
     await press('fight');
     await bubble.waitFor();
     const came = await page.evaluate(() => performance.now()
@@ -198,13 +201,22 @@ walk(async (page, { base, username, password, part, squares, how }) => {
   if (part === 'ends') {
     const gone = () => bubble.waitFor({ state: 'detached' });
     // closed, by its button and by Escape, the fight goes on
-    await reach();
+    await openLevel(page, base, KEY);
+    await watch();
+    await press('fight');
+    await bubble.waitFor();
+    await at(1);
     await press('explain/next');
     await at(2);
     await press('explain/away');
     await gone();
-    check(await page.locator('.result').count() === 0, 'closing it skipped');
     await page.locator('.result').waitFor();
+    const { fight } = await kept(page, `/campaign/steps/${KEY}/fights/latest`);
+    const shown = await page.evaluate(() => window.shown);
+    check(shown.map(([turn]) => turn).join()
+      === [...fight.turns.filter((turn) => turn > 0).slice(0, -1),
+        'over'].join(),
+          `closing it skipped: shown were ${shown.map(([turn]) => turn)}`);
     // fought again it is explained again
     await press('again');
     await at(1);
