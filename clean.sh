@@ -1,3 +1,3 @@
 #!/bin/bash
 
-rm -rf games accounts.sqlite3
+rm -rf games campaigns ./*.sqlite3 ./*.sqlite3-shm ./*.sqlite3-wal

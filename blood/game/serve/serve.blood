@@ -42,7 +42,7 @@ priv fn page(s: Serving, name: str, req: http.Request) -> http.Response needs { 
 
 /// Answers a request.
 pub fn respond(s: Serving, req: http.Request, crowded: bool) -> http.Response needs { std.sys.Clock, std.sys.Fs, std.sys.Random } {
-    if !s.key.is_empty() && !std.crypto.ct_eq(cookie(req, APP), s.key) { return http.Response.status(403) }
+    if !s.key.is_empty() && !std.crypto.ct_eq(cookie(req, APP), s.key) { return http.Response.bytes(403, []) }
     let a = asked(req)
     let first = if a.path.is_empty() { "" } else { a.path[0].clone() }
     if a.method == "GET" {

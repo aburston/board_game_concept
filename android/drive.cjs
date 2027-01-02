@@ -1,6 +1,7 @@
 // The installed app, driven: what the unit tests cannot see, because it is
 // about a phone. Needs a device or emulator on adb, Node with Playwright, and
-// two debug builds, the second with a higher build number:
+// two debug builds, the second with a higher build number, and the game built
+// for this machine, which the phone's is compared with:
 //
 //   node android/drive.cjs first.apk second.apk
 //
@@ -11,12 +12,17 @@
 const { execFileSync, spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
 const { _android } = require('playwright');
 
-const APP = 'io.github.aburston.boardgameconcept';
-const PORT = 45679;
+const { basics, ladder } = require('../tests/levels.cjs');
+
+const APP = 'io.github.aburston.boardgameconcept.blood';
+const CODE = 'io.github.aburston.boardgameconcept';
+const PORT = 45680;
+const ROOT = path.join(__dirname, '..');
 const LEFT = path.join(__dirname, 'build', 'drive');
 const [first, second] = process.argv.slice(2);
 
@@ -69,7 +75,7 @@ function placed() {
   return { left, top, right, bottom };
 }
 
-const launch = () => shell('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
+const launch = () => shell('am', 'start', '-W', '-n', `${APP}/${CODE}.MainActivity`);
 const stop = () => shell('am', 'force-stop', APP);
 
 /** The app opened, and its page once something is on it. */
@@ -160,8 +166,9 @@ async function win(ask, level) {
     }
   }
   const step = `campaign/steps/${level.key}`;
+  const { formation } = (await ask('GET', `${step}/formation`)).body;
   said.push(await ask('PUT', `${step}/formation`,
-                      { units: level.units, flag: level.flag }));
+                      { units: level.units, flag: level.flag || formation.flag }));
   const began = Date.now();
   const fought = await ask('POST', `${step}/fight`);
   const took = Date.now() - began;
@@ -340,21 +347,26 @@ async function main() {
   shell('cmd', 'connectivity', 'airplane-mode', 'enable');
 
   // --- the same fights as anywhere else
-  const desktop = spawn('python3', [path.join(__dirname, 'reference.py')],
-                        { stdio: ['pipe', 'pipe', 'ignore'] });
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bgc-'));
+  const desktop = spawn(path.join(ROOT, 'build', 'bgc'),
+                        ['app', '--base-path', home, '--port', String(PORT + 1)],
+                        { stdio: ['pipe', 'pipe', 'ignore'],
+                          env: { BOARD_GAME_PAGES: path.join(ROOT, 'pages') } });
   const { value } = await readline.createInterface({ input: desktop.stdout })[
     Symbol.asyncIterator]().next();
-  const reference = JSON.parse(value);
+  const [url, token, key] = value.split(' ');
+  const levels = [...basics, ...ladder];
   let longest = { took: 0 };
-  for (const level of reference.levels) {
-    const here = await win(fromHere(reference), level);
+  for (const level of levels) {
+    const here = await win(fromHere({ url, token, key }), level);
     const there = await win(fromPage(page), level);
     assert.deepEqual(there.said, here.said,
                      `level ${level.key} went another way in the app`);
     if (there.took > longest.took) longest = { ...there, key: level.key };
   }
   desktop.stdin.end();
-  say(`all ${reference.levels.length} levels go turn for turn as on a desktop;`
+  desktop.once('exit', () => fs.rmSync(home, { recursive: true, force: true }));
+  say(`all ${levels.length} levels go turn for turn as on a desktop;`
     + ` the longest, ${longest.key}, took ${longest.took}ms`);
   const wins = async (at) => (await fromPage(at)('GET', 'campaign'))
     .body.campaign.steps.map(({ key, wins: won }) => [key, won]);
@@ -415,12 +427,12 @@ async function main() {
   assert.match(shell('dumpsys', 'shortcut'), new RegExp(
     `NoticesActivity`), 'the icon offers no licences');
   shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
-        '-n', `${APP}/.NoticesActivity`);
+        '-n', `${APP}/${CODE}.NoticesActivity`);
   const notices = await until(() => {
     const now = words();
     return now.includes('Board Game Concept') && now;
   }, 'the licences');
-  for (const name of ['CPython', 'Chaquopy', 'Werkzeug', 'OpenSSL']) {
+  for (const name of ['Blood', 'bsqlite', 'Unicode License', 'MIT License']) {
     assert.ok(notices.includes(name), `the licences do not name ${name}`);
   }
   picture('licences');

@@ -1,28 +1,37 @@
 plugins {
     id "com.android.application"
-    id "com.chaquo.python"
 }
-
-// every phone that runs a current Android is arm64, and each ABI is another
-// copy of the interpreter; an emulator on a PC wants -Pabis=x86_64
-def abis = (findProperty("abis") ?: "arm64-v8a").split(",").toList()
 
 // CI says which build this is: a later one always installs over an earlier
 def buildNumber = (findProperty("buildNumber") ?: "1").toInteger()
 def buildCommit = findProperty("buildCommit") ?: "local"
+
+def repository = rootProject.layout.projectDirectory.dir("..")
+
+// the one kind of processor Blood makes Android programs for
+def ABI = "arm64-v8a"
 
 android {
     namespace "io.github.aburston.boardgameconcept"
     compileSdk 36
 
     defaultConfig {
-        applicationId "io.github.aburston.boardgameconcept"
-        minSdk 24
+        // not the app that has the Python game, which can be on the same phone
+        applicationId "io.github.aburston.boardgameconcept.blood"
+        // the oldest Blood makes programs for
+        minSdk 28
         targetSdk 35
         versionCode buildNumber
         versionName "0.1.0-${buildCommit}"
         ndk {
-            abiFilters.addAll(abis)
+            abiFilters ABI
+        }
+    }
+
+    // the game is a program, and has to be a file to be run
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
         }
     }
 
@@ -52,36 +61,43 @@ android {
     }
 }
 
-chaquopy {
-    defaultConfig {
-        version = "3.13"
-        pip {
-            options "--no-deps"
-            install "-r", "requirements.txt"
-        }
-    }
-    sourceSets {
-        main {
-            // the package as it is in the repository, not a copy of it
-            srcDir "../../src"
-            exclude "**/*.egg-info/**", "**/__pycache__/**"
-        }
-    }
+abstract class Gather extends DefaultTask {
+    @Internal abstract DirectoryProperty getOutputDir()
 }
 
-// Chaquopy brings a list of certificate authorities, for programs that make
-// secure connections. This one makes none, and the list is under a licence
-// (MPL-2.0) nothing else here is, so the app goes out with an empty one. The
-// file has to be there, because the runtime copies it as it starts
-tasks.configureEach {
-    if (it.name ==~ /generate.+PythonMiscAssets/) {
-        doLast {
-            def list = outputs.files.asFileTree.matching {
-                include "**/cacert.pem"
-            }.singleFile
-            list.text = "# left empty: the app makes no secure connections\n"
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def name = variant.name.capitalize()
+
+        // the page, and whose work is in the app
+        def assets = tasks.register("gather${name}Assets", Gather) {
+            def pages = repository.dir("pages")
+            def notices = rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.txt")
+            inputs.dir(pages)
+            inputs.file(notices)
+            outputs.dir(outputDir)
+            doLast {
+                project.sync {
+                    from(pages) { into "pages" }
+                    from notices
+                    into outputDir
+                }
+            }
         }
+        variant.sources.assets.addGeneratedSourceDirectory(assets, { it.outputDir })
+
+        // the game, as ./build.sh android-arm64 leaves it
+        def game = tasks.register("gather${name}Game", Gather) {
+            def program = repository.file("build/android-arm64/bgc")
+            inputs.file(program)
+            outputs.dir(outputDir)
+            doLast {
+                project.sync {
+                    from(program) { rename { "libbgc.so" } }
+                    into outputDir.dir(ABI)
+                }
+            }
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(game, { it.outputDir })
     }
 }
-
-apply from: "notices.gradle"

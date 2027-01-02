@@ -1,0 +1,69 @@
+# The game, built and tested: what is written in Blood, what runs it from
+# outside, and the page in a browser.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - uses: actions/cache@v4
+      with:
+        path: build/toolchain
+        key: blood-${{ runner.os }}-${{ hashFiles('build.sh') }}
+    - name: Build it
+      run: ./build.sh
+    - name: The tests in Blood
+      run: ./build.sh test
+    - name: The commands and the server, from outside
+      run: node --test "tests/commands/*.test.cjs" "tests/server/*.test.cjs"
+    - name: The page's own code
+      run: node --test tests/pages/
+    - uses: actions/upload-artifact@v4
+      with:
+        name: bgc-linux
+        path: build/bgc
+        if-no-files-found: error
+
+  walks:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - uses: actions/download-artifact@v4
+      with:
+        name: bgc-linux
+        path: build
+    - name: Install the browser the walks are driven in
+      run: |
+        npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.63.0
+        "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+        echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+    - name: Walk through the page
+      run: |
+        chmod +x build/bgc
+        node tests/walks/run.cjs
+      env:
+        PART: ${{ matrix.part }}/4

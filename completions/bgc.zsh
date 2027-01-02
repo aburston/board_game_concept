@@ -1,55 +1,39 @@
-# Zsh completion for the board_game_concept roles.
+# Zsh completion for `bgc` and for the names its commands can have of their own.
 #
 # Source this file after compinit:
 #
 #     autoload -Uz compinit && compinit
 #     source /path/to/completions/bgc.zsh
 #
-# The game numbers come from `games/_<gameno>` beneath the current directory,
-# which is where a role resolves a game from, and the player numbers from the
-# player files that game keeps. Nothing is run to answer a completion.
+# A game is looked for in the directory the command is run in, or in
+# BOARD_GAME_HOME, so that is where the numbers offered here come from: `bgc
+# list` names them.
 
-_bgc_game_numbers() {
-    local directory
-    local -a numbers
-    for directory in games/_*(N/); do
-        numbers+=( ${${directory%/}#games/_} )
-    done
-    compadd -a numbers
-}
-
-_bgc_player_numbers() {
-    local gameno=$1 file stem
-    local -a numbers
-    [[ -n $gameno ]] || return 0
-    for file in games/_${gameno}/players/*.yaml(N); do
-        stem=${file:t:r}
-        # a player is `<number>.yaml`; their orders, their view and their
-        # rejections are all `<number>_something.yaml` and are not players
-        [[ $stem == <-> ]] && numbers+=( $stem )
-    done
-    compadd -a numbers
-}
-
-_bgcclient() {
-    case $CURRENT in
-        2) _bgc_game_numbers ;;
-        3) _bgc_player_numbers ${words[2]} ;;
+_bgc() {
+    local command=${${words[1]:t}#bgc} at=$((CURRENT - 1)) before=${words[CURRENT-1]}
+    if [[ -z $command ]]; then
+        if (( at == 1 )); then
+            compadd -- apiserver server client observer list help
+            return
+        fi
+        command=${words[2]} at=$((at - 1))
+    fi
+    case $command in
+        client)
+            case $at in
+                1) compadd -- ${(f)"$(bgc list 2> /dev/null)"} ;;
+                2) compadd -- ${(f)"$(bgc list $before 2> /dev/null)"} ;;
+            esac ;;
+        observer) (( at == 1 )) && compadd -- ${(f)"$(bgc list 2> /dev/null)"} ;;
+        server)
+            if [[ $before == (-g|--game-number) ]]; then
+                compadd -- ${(f)"$(bgc list 2> /dev/null)"}
+            else
+                compadd -- -g --game-number -h --help
+            fi ;;
+        apiserver)
+            compadd -- --host --port --base-path --one-player --no-multiplayer ;;
     esac
 }
 
-_bgcobserver() {
-    [[ $CURRENT -eq 2 ]] && _bgc_game_numbers
-}
-
-_bgcserver() {
-    if [[ ${words[CURRENT-1]} == (-g|--game-number) ]]; then
-        _bgc_game_numbers
-        return
-    fi
-    compadd -- -g --game-number -h --help
-}
-
-compdef _bgcclient bgcclient
-compdef _bgcserver bgcserver
-compdef _bgcobserver bgcobserver
+compdef _bgc bgc bgcclient bgcserver bgcobserver bgcapiserver

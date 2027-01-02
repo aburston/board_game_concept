@@ -1,4 +1,5 @@
-/// Written by tables.py from the Python. Do not edit.
+/// What the compiler of the units' C and its errors are made of, as tables. They were written by
+/// a program from the Python the game was first in, and are changed by hand from here on.
 namespace bgc
 
 pub const CELL_MIN: i64 = -2147483648

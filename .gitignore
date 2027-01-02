@@ -1,155 +1,30 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
+# what ./build.sh fetches and makes
+/build/
+# and Blood's own, which it keeps beside what it compiles
+.blood/
 
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-
-# Translations
-*.mo
-*.pot
-
-# Django stuff:
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-
-# Flask stuff:
-instance/
-.webassets-cache
-
-# Scrapy stuff:
-.scrapy
-
-# Sphinx documentation
-docs/_build/
-
-# PyBuilder
-target/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IPython
-profile_default/
-ipython_config.py
-
-# pyenv
-.python-version
-
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-#Pipfile.lock
-
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow
-__pypackages__/
-
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
-.env
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
-
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Pyre type checker
-.pyre/
-
-# board game concept stuff
+# what a server keeps: state a run makes, not source
 games/
+campaigns/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
 
-# the account store a test server creates beside the games tree it serves.
-# Same reason `games/` is ignored: it is state a run makes, not source
-accounts.sqlite3
-accounts.sqlite3-shm
-accounts.sqlite3-wal
+# the app
+.gradle/
+/android/app/build/
+/android/build/
+local.properties
 
-# match harness: raw session transcripts and per-turn board snapshots are
-# working files; the turn-by-turn match logs are the record of the games and
-# are kept, against the *.log rule above
+# the match record of the game's first versions: the turn-by-turn logs are
+# kept, and what the sessions printed on the way to them is not
 matches/logs/*_p[12].txt
 matches/logs/*_server.txt
 matches/logs/*_observer.txt
 matches/logs/*_history.json
-!matches/logs/game_*.log
-# what a series run printed while playing each game: working files too
 matches/logs/series_*.out
 
-# an editor's swap files. One was committed by a `git add -A` run while a
-# file happened to be open in vim, which is the only warning this needs
+# an editor's swap files
 *.swp
 *.swo
 *~

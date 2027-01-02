@@ -2,6 +2,7 @@
 <resources>
     <!-- the page's own background, so nothing flashes before it is drawn -->
     <color name="night">#05060d</color>
+    <color name="blood">#6e0f1e</color>
     <color name="paper">#f6f0e4</color>
 
     <style name="Game" parent="android:Theme.Material.NoActionBar">

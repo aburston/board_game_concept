@@ -10,6 +10,7 @@ const USAGE: str = "usage: bgc <command> [options]
   server     set up a game between players
   client     play a seat of a game
   observer   watch a game
+  list       name the games there are here, or the players of one
   app        serve one player, inside an app that starts it
 
 Each says more with --help, and can be called by a name of its own if the program has it: bgcserver is `bgc server`."
@@ -30,10 +31,26 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Dns, std.sys.Env, std.sys.Fs,
     }
     if command == "app" { return provide { std.tasks.Tasks = std.tasks.PoolTasks } { serve_app(args) } }
     if command == "apiserver" { return provide { std.tasks.Tasks = std.tasks.PoolTasks } { serve(args) } }
+    if command == "list" { return list(args) }
     if command == "help" || command == "--help" || command == "-h" {
         say(USAGE)
         return 0
     }
     warn(USAGE)
     2
+}
+
+/// Names the games there are, or the players of one, a line each: what a shell offers.
+priv fn list(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let home = default_home()
+    if args.is_empty() {
+        for gameno in game.store.game_numbers(home) { say(gameno) }
+        return 0
+    }
+    let (numbers, _) = game.store.players_of(home, args[0]) catch { e => {
+        warn(e.message)
+        return 1
+    } }
+    for number in numbers { say("$number") }
+    0
 }

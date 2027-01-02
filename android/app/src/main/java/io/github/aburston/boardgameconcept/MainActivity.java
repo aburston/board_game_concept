@@ -1,6 +1,7 @@
 package io.github.aburston.boardgameconcept;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.util.Log;
@@ -15,35 +16,30 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import com.chaquo.python.PyObject;
-import com.chaquo.python.Python;
-import com.chaquo.python.android.AndroidPlatform;
-
-import java.util.List;
+import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * The whole app: a browser on the game's own page, served from inside it.
  *
- * Everything about the server is in `board_game_concept/http/embedded.py`.
- * This starts Python, asks that for an address and what proves us to it, and
- * shows it.
+ * {@link Game} starts the server, and says its address and what proves us to
+ * it. This shows it.
  */
 public class MainActivity extends Activity {
-    private static final String TAG = "BoardGameConcept";
+    private static final String TAG = "BloodBoardGame";
 
-    /** `auth.SESSION_COOKIE`, which the page's requests are proved by. */
+    /** Which the page's requests are proved by. */
     private static final String COOKIE = "bgc_session";
 
-    /** `embedded.APP_COOKIE`: without it the server answers nothing, so that
+    /** Without this the server answers nothing, so that
         the phone's other apps, which can reach it, get nothing from it. */
     private static final String APP_COOKIE = "bgc_app";
 
     /** Kept from the page's scripts, and sent with all it asks for. */
     private static final String KEPT = "; Path=/; HttpOnly; SameSite=Lax";
 
-    /** One thread for the process: Python is started once, whatever becomes
+    /** One thread for the process: the game is started once, whatever becomes
         of the screen that asked. */
     private static final ExecutorService STARTER =
             Executors.newSingleThreadExecutor();
@@ -61,22 +57,12 @@ public class MainActivity extends Activity {
         setContentView(frame);
         say(getString(R.string.starting));
 
-        final Python.Platform platform =
-                new AndroidPlatform(getApplicationContext());
-        final String home = getFilesDir().getAbsolutePath();
+        final Context app = getApplicationContext();
         STARTER.execute(() -> {
             try {
-                if (!Python.isStarted()) {
-                    Python.start(platform);
-                }
-                List<PyObject> started = Python.getInstance()
-                        .getModule("board_game_concept.http.embedded")
-                        .callAttr("start", home).asList();
-                String url = started.get(0).toString();
-                String token = started.get(1).toString();
-                String key = started.get(2).toString();
-                runOnUiThread(() -> show(url, token, key));
-            } catch (RuntimeException | LinkageError error) {
+                String[] started = Game.start(app);
+                runOnUiThread(() -> show(started[0], started[1], started[2]));
+            } catch (IOException | RuntimeException error) {
                 Log.e(TAG, "the game could not be started", error);
                 String why = error.getMessage();
                 runOnUiThread(() -> say(getString(

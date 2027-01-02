@@ -1,0 +1,1208 @@
+# What is typed at the commands and what they say, held to by sessions.test.cjs.
+$ bgc help
+usage: bgc <command> [options]
+
+  apiserver  serve the game to browsers, and to the other commands
+  server     set up a game between players
+  client     play a seat of a game
+  observer   watch a game
+  list       name the games there are here, or the players of one
+  app        serve one player, inside an app that starts it
+
+Each says more with --help, and can be called by a name of its own if the program has it: bgcserver is `bgc server`.
+
+$ bgc nonsense
+usage: bgc <command> [options]
+
+  apiserver  serve the game to browsers, and to the other commands
+  server     set up a game between players
+  client     play a seat of a game
+  observer   watch a game
+  list       name the games there are here, or the players of one
+  app        serve one player, inside an app that starts it
+
+Each says more with --help, and can be called by a name of its own if the program has it: bgcserver is `bgc server`.
+(ended with 2)
+
+$ bgc server
+usage: bgcserver [--server URL] [--token TOKEN] [-r] -g GAME_NUMBER
+bgcserver: error: the following arguments are required: -g/--game-number
+(ended with 2)
+
+$ bgc client 1
+usage: bgcclient <gameno> <player_number> [--server URL] [--token TOKEN]
+bgcclient: error: a game and a player number are needed
+(ended with 2)
+
+$ bgc client 1 x
+usage: bgcclient <gameno> <player_number> [--server URL] [--token TOKEN]
+bgcclient: error: the player number must be a number
+(ended with 2)
+
+$ bgc client 1 1000
+usage: bgcclient <gameno> <player_number> [--server URL] [--token TOKEN]
+bgcclient: error: 1000 is reserved for the observer and cannot be a player
+(ended with 2)
+
+$ bgc client 1 1001
+usage: bgcclient <gameno> <player_number> [--server URL] [--token TOKEN]
+bgcclient: error: a player's number must be from 1 to 999
+(ended with 2)
+
+$ bgc client 9 1
+No game with path: ./games/_9/data
+(ended with 1)
+
+$ bgc observer
+usage: bgcobserver [--server URL] [--token TOKEN] gameno
+bgcobserver: error: the following arguments are required: gameno
+(ended with 2)
+
+$ bgc server -g 1
+> 
+> help
+
+add player <number> [<budget>] - add a player to the game, before it starts, with an optional point budget
+remove player <number> - take a player out of the game, before setup is committed
+load board <file> - load the board size from a file
+load player <file> - load a player, their types and their units, from a file
+set board <size_x> <size_y> - set the size of the board, before the game starts
+show board [json] - show the board as you see it, as a table or as JSON
+show types [json] - show the unit types you know of, as a table or as JSON
+show units [json] - show the units you know of, as a table or as JSON
+show players [json] - show the registered players, as a table or as JSON
+show pending [json] - show the orders queued for the next turn, as a table or as JSON
+show events [json] - show what the turns did, as you were told it
+show designs [json] - show the enemy designs you have met, which outlive contact
+show flags [json] - show where every flag is, whoever it belongs to
+show placement [json] - show where you may deploy units during setup
+show program <type> [json] - list a type's program with the ticks each line costs
+show machine <type> [json] - print the machine code a type's program compiled to, as its units run it
+show turn <n> [known] [json] - show a turn of the record: the board after it, what it did, and the traces; `known` draws the board as your army knew it
+next - show the turn after the one being shown
+prev - show the turn before the one being shown
+commit - commit the actions you have taken; this cannot be undone
+login [<username>] - sign in, so that what you ask for is asked in your name
+logout - end the session you signed in for
+whoami - say which account this session is signed in as
+passwd - change the password of the account you are signed in as
+help - display this information
+exit - leave the session
+> nonsense
+invalid command
+> set board
+must provide x and y for size
+> set board x 4
+x and y must be a numbers
+> set board 1 4
+x must be greater than 1
+> add player 1 lots
+budget must be a number
+> add player 1 1001
+a player's budget must be from 1 to 1000
+> add player 1 0
+a player's budget must be from 1 to 1000
+> add player 1000
+1000 is reserved for the observer and cannot be a player
+> add player 1 150
+> show players
+PLAYER  STATUS  BUDGET  SPENT  LEFT
+     1  active     150      0   150
+> show board
+must create board - set size and commit
+> commit
+the board must be set before this setup can be committed: a game is not a game without one
+> set board 8 8
+> set board 6 6
+> show board
++-+-+-+-+-+-+
+| | | | | | |
++-+-+-+-+-+-+
+| | | | | | |
++-+-+-+-+-+-+
+| | | | | | |
++-+-+-+-+-+-+
+| | | | | | |
++-+-+-+-+-+-+
+| | | | | | |
++-+-+-+-+-+-+
+| | | | | | |
++-+-+-+-+-+-+
+> set board 16 16
+> add player 2
+> add player 3
+> remove player 3
+> remove player 3
+there is no player 3 to remove
+> add unit O o1 0 0
+invalid command
+> show units
+no units yet
+> show units json
+{
+  "units": []
+}
+> show units please
+invalid show command
+> show
+invalid show command
+> show nothing
+invalid show command
+> show players
+PLAYER  STATUS  BUDGET  SPENT  LEFT
+     1  active     150      0   150
+     2  active     320      0   320
+> show pending
+no orders pending
+> load
+invalid load command
+> load board nowhere.yaml
+Error loading board file nowhere.yaml: it cannot be read
+> commit
+commit complete
+setup complete; waiting for player(s) 1, 2 to commit their setup
+wait for player commit
+
+$ bgc server -g 1
+setup complete; waiting for player(s) 1, 2 to commit their setup
+wait for player commit
+
+$ bgc client 1 1
+> help
+
+remove unit <unit> - take back one of your units, before your setup is committed
+add type <name> <symbol> <attack> <health> <energy> [<compute>] - define a unit type; compute (0-20) is what its controller has, and is 0 when left out
+add unit <type> <name> <x> <y> - deploy a unit of a type you have defined
+set flag <unit> - designate which of your units carries your flag, during setup
+set program <type> <file> - give one of your types the program its units run, read from a C file, during setup
+show board [json] - show the board as you see it, as a table or as JSON
+show types [json] - show the unit types you know of, as a table or as JSON
+show units [json] - show the units you know of, as a table or as JSON
+show players [json] - show the registered players, as a table or as JSON
+show pending [json] - show the orders queued for the next turn, as a table or as JSON
+show events [json] - show what the turns did, as you were told it
+show designs [json] - show the enemy designs you have met, which outlive contact
+show flags [json] - show where every flag is, whoever it belongs to
+show placement [json] - show where you may deploy units during setup
+show program <type> [json] - list a type's program with the ticks each line costs
+show machine <type> [json] - print the machine code a type's program compiled to, as its units run it
+show turn <n> [known] [json] - show a turn of the record: the board after it, what it did, and the traces; `known` draws the board as your army knew it
+next - show the turn after the one being shown
+prev - show the turn before the one being shown
+commit - commit the actions you have taken; this cannot be undone
+login [<username>] - sign in, so that what you ask for is asked in your name
+logout - end the session you signed in for
+whoami - say which account this session is signed in as
+passwd - change the password of the account you are signed in as
+help - display this information
+exit - leave the session
+> show board
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+> remove unit nobody
+no unit of yours is called nobody
+> show units
+no units yet
+> add type Walker W 1 9 20 2
+> add type Wall X 0 10 0
+> add type Bad B 1 1
+must provide 5 args for type, and optionally its compute
+> add type Bad B 1 99 10
+error adding unit type: health must be a value from 1 to 10
+> add type Bad B 1 4 0
+error adding unit type: a type with no energy can have no attack: an attack it could never pay for is a wall charged for a weapon
+> set program Walker march.c
+Walker: compute 2, 200 ticks per energy, cap 200 ticks a turn
+LINE  TICKS  PROGRAM
+   1      -  #include <unit.h>
+   2      -
+   3      -  int main(void) {
+   4      2      move(EAST);
+   5      -      return 0;
+   6      -  }
+a straight run costs 2 ticks
+> set program Walker fly.c
+the program is refused at line 4: fly is not declared
+> set program Walker nowhere.c
+cannot read the program file nowhere.c
+> set program Wall march.c
+Wall has compute 0, so it has no controller to run a program
+> show program Walker
+Walker: compute 2, 200 ticks per energy, cap 200 ticks a turn
+LINE  TICKS  PROGRAM
+   1      -  #include <unit.h>
+   2      -
+   3      -  int main(void) {
+   4      2      move(EAST);
+   5      -      return 0;
+   6      -  }
+a straight run costs 2 ticks
+> show machine Walker
+Walker: machine code
+\ 4:     move(EAST);
+2 move
+> show program Wall
+Wall: compute 0, 0 ticks per energy, cap 0 ticks a turn
+no program
+> show types json
+{
+  "types": [
+    {
+      "player": 1,
+      "name": "Heavy",
+      "symbol": "H",
+      "sprite": "heavy",
+      "attack": 5,
+      "health": 10,
+      "energy": 15,
+      "compute": 4,
+      "program": true,
+      "cost": 34
+    },
+    {
+      "player": 1,
+      "name": "Keep",
+      "symbol": "K",
+      "sprite": "keep",
+      "attack": 1,
+      "health": 10,
+      "energy": 5,
+      "compute": 8,
+      "program": true,
+      "cost": 24
+    },
+    {
+      "player": 1,
+      "name": "Lance",
+      "symbol": "!",
+      "sprite": "lance",
+      "attack": 8,
+      "health": 2,
+      "energy": 10,
+      "compute": 4,
+      "program": true,
+      "cost": 24
+    },
+    {
+      "player": 1,
+      "name": "Line",
+      "symbol": "L",
+      "sprite": "line",
+      "attack": 3,
+      "health": 6,
+      "energy": 12,
+      "compute": 4,
+      "program": true,
+      "cost": 25
+    },
+    {
+      "player": 1,
+      "name": "Pawn",
+      "symbol": "p",
+      "sprite": "pawn",
+      "attack": 1,
+      "health": 4,
+      "energy": 2,
+      "compute": 3,
+      "program": true,
+      "cost": 10
+    },
+    {
+      "player": 1,
+      "name": "Runner",
+      "symbol": "r",
+      "sprite": "runner",
+      "attack": 2,
+      "health": 4,
+      "energy": 10,
+      "compute": 5,
+      "program": true,
+      "cost": 21
+    },
+    {
+      "player": 1,
+      "name": "Scout",
+      "symbol": "o",
+      "sprite": "scout",
+      "attack": 0,
+      "health": 2,
+      "energy": 12,
+      "compute": 6,
+      "program": true,
+      "cost": 20
+    },
+    {
+      "player": 1,
+      "name": "Wall",
+      "symbol": "X",
+      "sprite": "wall",
+      "attack": 0,
+      "health": 10,
+      "energy": 0,
+      "compute": 0,
+      "program": false,
+      "cost": 10
+    },
+    {
+      "player": 1,
+      "name": "Walker",
+      "symbol": "W",
+      "sprite": "fighter",
+      "attack": 1,
+      "health": 9,
+      "energy": 20,
+      "compute": 2,
+      "program": true,
+      "cost": 32
+    }
+  ]
+}
+> add unit Walker w1 9 9
+player 1 deploys in rows 0 to 7, so row 9 is the other player's half
+> add unit Nobody w1 0 0
+error creating new unit 'Nobody'
+> exit
+
+$ bgc client 1 1
+> show players
+PLAYER  STATUS  BUDGET  SPENT  LEFT
+     1  active     150      0   150
+     2  active       -      -     -
+> show placement
+ROW  OPEN  WHY
+  0  yes   yours
+  1  yes   yours
+  2  yes   yours
+  3  yes   yours
+  4  yes   yours
+  5  yes   yours
+  6  yes   yours
+  7  yes   yours
+  8  no    the other player's half
+  9  no    the other player's half
+ 10  no    the other player's half
+ 11  no    the other player's half
+ 12  no    the other player's half
+ 13  no    the other player's half
+ 14  no    the other player's half
+ 15  no    the other player's half
+> set flag nobody
+there is no unit of yours called nobody to carry the flag
+> move w1 north
+invalid command
+> commit
+one of your units must carry your flag before this setup can be committed - `set flag <unit>` designates it
+> add unit Walker w1 0 0
+> add unit Walker w1 1 0
+error creating new unit unit w1 already exists for player 1
+> add unit Walker w2 0 0
+error creating new unit can't deploy w2 at (0, 0), that square is occupied
+> add unit Walker w2 0 12
+player 1 deploys in rows 0 to 7, so row 12 is the other player's half
+> add unit Walker w2 1 0
+> add unit Walker w3 2 0
+> add unit Walker w4 3 0
+> add unit Walker w5 4 0
+deploying a Walker costs 32 points, and only 22 of player 1's 150-point budget are left
+> remove unit w4
+> set flag w1
+> show units
+PLAYER  NAME  TYPE    SYMBOL  ATTACK  HEALTH  ENERGY  X  Y  STATE    DIRECTION  FLAG
+     1  w1    Walker  W            1       9      20  0  0  holding  -          yes
+     1  w2    Walker  W            1       9      20  1  0  holding  -          -
+     1  w3    Walker  W            1       9      20  2  0  holding  -          -
+> commit
+commit complete
+setup committed; waiting for player(s) 2 to commit their setup
+
+$ bgc client 1 1
+setup committed; waiting for player(s) 2 to commit their setup
+
+$ bgc client 1 2
+> show units
+PLAYER  NAME     TYPE    SYMBOL  ATTACK  HEALTH  ENERGY   X   Y  STATE    DIRECTION  FLAG
+     2  pawn1    Pawn    p            1       4       2   4  14  holding  -          -
+     2  pawn2    Pawn    p            1       4       2   5  14  holding  -          -
+     2  line1    Line    L            3       6      12   6  14  holding  -          -
+     2  heavy1   Heavy   H            5      10      15   7  14  holding  -          -
+     2  heavy2   Heavy   H            5      10      15   8  14  holding  -          -
+     2  line2    Line    L            3       6      12   9  14  holding  -          -
+     2  pawn3    Pawn    p            1       4       2  10  14  holding  -          -
+     2  pawn4    Pawn    p            1       4       2  11  14  holding  -          -
+     2  runner1  Runner  r            2       4      10   4  15  holding  -          -
+     2  scout1   Scout   o            0       2      12   5  15  holding  -          -
+     2  wall1    Wall    W            0      10       0   6  15  holding  -          -
+     2  keep1    Keep    K            1      10       5   7  15  holding  -          yes
+     2  keep2    Keep    K            1      10       5   8  15  holding  -          -
+     2  wall2    Wall    W            0      10       0   9  15  holding  -          -
+     2  scout2   Scout   o            0       2      12  10  15  holding  -          -
+     2  runner2  Runner  r            2       4      10  11  15  holding  -          -
+> show players
+PLAYER  STATUS  BUDGET  SPENT  LEFT
+     1  active       -      -     -
+     2  active     320    308    12
+> commit
+commit complete
+game over: player 2 wins on turn 22
+turn 22
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p| | | |L|p|p| | |r|W|
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | |o| | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | |L| |o| |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | |H| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | |H| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | |W|K|K|W| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+game over: player 2 wins on turn 22
+
+WHAT                                                WHERE
+heavy1 moves to (11, 3)                             (11, 3)
+scout1 moves to (2, 1)                              (2, 1)
+scout2 moves to (14, 2)                             (14, 2)
+runner2 moves to (14, 0)                            (14, 0)
+(15, 0) is contested by 2 units                     (15, 0)
+w1 and runner2 collide between (15, 0) and (14, 0)  (15, 0)
+runner2 attacks w1 for 2                            (15, 0)
+w1 is destroyed                                     (15, 0)
+heavy1 thinks for 108 ticks, pays 0, moves north
+heavy2 sleeps
+keep1 sleeps
+keep2 sleeps
+line1 sleeps
+line2 thinks for 133 ticks, pays 1, holds
+pawn1 thinks for 31 ticks, pays 0, holds
+pawn2 thinks for 31 ticks, pays 0, holds
+pawn3 thinks for 31 ticks, pays 0, holds
+pawn4 thinks for 31 ticks, pays 0, holds
+runner2 thinks for 109 ticks, pays 0, moves east
+scout1 thinks for 176 ticks, pays 0, moves east
+scout2 thinks for 134 ticks, pays 0, moves north
+line1 rests and recovers to 8 energy
+heavy1 rests and recovers to 8 energy
+heavy2 rests and recovers to 11 energy
+line2 rests and recovers to 12 energy
+scout1 rests and recovers to 12 energy
+scout2 rests and recovers to 12 energy
+runner2 rests and recovers to 9 energy
+
+UNIT     PLAYER  TICKS  ENERGY  ORDER       SLEEP   SAID  HALTED  WOKEN
+heavy1        2    108       0  move north  -          0  -       -
+heavy2        2      0       0  -           asleep     0  -       -
+keep1         2      0       0  -           asleep     0  -       -
+keep2         2      0       0  -           asleep     0  -       -
+line1         2      0       0  -           asleep     0  -       -
+line2         2    133       1  -           1          0  -       -
+pawn1         2     31       0  -           1          0  -       -
+pawn2         2     31       0  -           1          0  -       -
+pawn3         2     31       0  -           1          0  -       -
+pawn4         2     31       0  -           1          0  -       -
+runner2       2    109       0  move east   -          0  -       -
+scout1        2    176       0  move east   -          0  -       -
+scout2        2    134       0  move north  -          0  -       -
+
+$ bgc observer 1
+game over: player 2 wins on turn 22
+turn 22
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p| | | |L|p|p| | |r|W|
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | |o| | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | |L| |o| |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | |H| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | |H| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | |W|K|K|W| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+game over: player 2 wins on turn 22
+
+WHAT                                                 WHERE
+w3 stays at (15, 0): the move would leave the board  (15, 0)
+w1 engages w3 at (15, 0)                             (15, 0)
+heavy1 moves to (11, 3)                              (11, 3)
+scout1 moves to (2, 1)                               (2, 1)
+scout2 moves to (14, 2)                              (14, 2)
+runner2 moves to (14, 0)                             (14, 0)
+(15, 0) is contested by 2 units                      (15, 0)
+w3 attacks w1 for 1                                  (15, 0)
+the contest at (15, 0) is undecided between w1,w3    (15, 0)
+w1 and runner2 collide between (15, 0) and (14, 0)   (15, 0)
+runner2 attacks w1 for 2                             (15, 0)
+w1 is destroyed                                      (15, 0)
+w3 holds (15, 0)                                     (15, 0)
+w1 thinks for 2 ticks, pays 0, moves east
+w3 thinks for 2 ticks, pays 0, moves east
+heavy1 thinks for 108 ticks, pays 0, moves north
+heavy2 sleeps
+keep1 sleeps
+keep2 sleeps
+line1 sleeps
+line2 thinks for 133 ticks, pays 1, holds
+pawn1 thinks for 31 ticks, pays 0, holds
+pawn2 thinks for 31 ticks, pays 0, holds
+pawn3 thinks for 31 ticks, pays 0, holds
+pawn4 thinks for 31 ticks, pays 0, holds
+runner2 thinks for 109 ticks, pays 0, moves east
+scout1 thinks for 176 ticks, pays 0, moves east
+scout2 thinks for 134 ticks, pays 0, moves north
+w3 rests and recovers to 18 energy
+line1 rests and recovers to 8 energy
+heavy1 rests and recovers to 8 energy
+heavy2 rests and recovers to 11 energy
+line2 rests and recovers to 12 energy
+scout1 rests and recovers to 12 energy
+scout2 rests and recovers to 12 energy
+runner2 rests and recovers to 9 energy
+w1 carried player 1's flag, and it has fallen
+
+3 order(s) rejected on turn 22:
+  - w3 at (15,0): the move would leave the board
+  - w1 at (15,0): the contest at (15, 0) was undecided
+  - w3 at (15,0): the contest at (15, 0) was undecided
+
+UNIT     PLAYER  TICKS  ENERGY  ORDER       SLEEP   SAID  HALTED  WOKEN
+w1            1      2       0  move east   -          0  -       -
+w3            1      2       0  move east   -          0  -       -
+heavy1        2    108       0  move north  -          0  -       -
+heavy2        2      0       0  -           asleep     0  -       -
+keep1         2      0       0  -           asleep     0  -       -
+keep2         2      0       0  -           asleep     0  -       -
+line1         2      0       0  -           asleep     0  -       -
+line2         2    133       1  -           1          0  -       -
+pawn1         2     31       0  -           1          0  -       -
+pawn2         2     31       0  -           1          0  -       -
+pawn3         2     31       0  -           1          0  -       -
+pawn4         2     31       0  -           1          0  -       -
+runner2       2    109       0  move east   -          0  -       -
+scout1        2    176       0  move east   -          0  -       -
+scout2        2    134       0  move north  -          0  -       -
+> commit
+invalid command
+> show turn 1
+turn 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|W|W|W| | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p|L|H|H|L|p|p| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |r|o|W|K|K|W|o|r| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+
+WHAT                           WHERE
+w1 is placed at (0, 0)         (0, 0)
+w2 is placed at (1, 0)         (1, 0)
+w3 is placed at (2, 0)         (2, 0)
+pawn1 is placed at (4, 14)     (4, 14)
+pawn2 is placed at (5, 14)     (5, 14)
+line1 is placed at (6, 14)     (6, 14)
+heavy1 is placed at (7, 14)    (7, 14)
+heavy2 is placed at (8, 14)    (8, 14)
+line2 is placed at (9, 14)     (9, 14)
+pawn3 is placed at (10, 14)    (10, 14)
+pawn4 is placed at (11, 14)    (11, 14)
+runner1 is placed at (4, 15)   (4, 15)
+scout1 is placed at (5, 15)    (5, 15)
+wall1 is placed at (6, 15)     (6, 15)
+keep1 is placed at (7, 15)     (7, 15)
+keep2 is placed at (8, 15)     (8, 15)
+wall2 is placed at (9, 15)     (9, 15)
+scout2 is placed at (10, 15)   (10, 15)
+runner2 is placed at (11, 15)  (11, 15)
+> next
+turn 2
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| |W|W|W| | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p|L|H|H|L|p|p| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | |r| |o|W|K|K|W|o|r| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+
+WHAT                                              WHERE
+w1 moves to (1, 0)                                (1, 0)
+w2 moves to (2, 0)                                (2, 0)
+w3 moves to (3, 0)                                (3, 0)
+pawn1 moves to (4, 13)                            (4, 13)
+pawn2 moves to (5, 13)                            (5, 13)
+line1 moves to (6, 13)                            (6, 13)
+heavy1 moves to (7, 13)                           (7, 13)
+heavy2 moves to (8, 13)                           (8, 13)
+line2 moves to (9, 13)                            (9, 13)
+pawn3 moves to (10, 13)                           (10, 13)
+pawn4 moves to (11, 13)                           (11, 13)
+runner1 moves to (3, 15)                          (3, 15)
+w1 thinks for 2 ticks, pays 0, moves east
+w2 thinks for 2 ticks, pays 0, moves east
+w3 thinks for 2 ticks, pays 0, moves east
+heavy1 thinks for 108 ticks, pays 0, moves north
+heavy2 thinks for 108 ticks, pays 0, moves north
+keep1 thinks for 2 ticks, pays 0, holds
+keep2 thinks for 2 ticks, pays 0, holds
+line1 thinks for 108 ticks, pays 0, moves north
+line2 thinks for 108 ticks, pays 0, moves north
+pawn1 thinks for 66 ticks, pays 0, moves north
+pawn2 thinks for 66 ticks, pays 0, moves north
+pawn3 thinks for 66 ticks, pays 0, moves north
+pawn4 thinks for 66 ticks, pays 0, moves north
+runner1 thinks for 141 ticks, pays 0, moves west
+runner2 thinks for 134 ticks, pays 0, holds
+scout1 thinks for 241 ticks, pays 0, holds
+scout2 thinks for 241 ticks, pays 0, holds
+w1 rests and recovers to 19 energy
+w2 rests and recovers to 19 energy
+w3 rests and recovers to 19 energy
+pawn1 rests and recovers to 2 energy
+pawn2 rests and recovers to 2 energy
+line1 rests and recovers to 12 energy
+heavy1 rests and recovers to 14 energy
+heavy2 rests and recovers to 14 energy
+line2 rests and recovers to 12 energy
+pawn3 rests and recovers to 2 energy
+pawn4 rests and recovers to 2 energy
+runner1 rests and recovers to 10 energy
+
+UNIT     PLAYER  TICKS  ENERGY  ORDER       SLEEP  SAID  HALTED  WOKEN
+w1            1      2       0  move east   -         0  -       -
+w2            1      2       0  move east   -         0  -       -
+w3            1      2       0  move east   -         0  -       -
+heavy1        2    108       0  move north  -         0  -       -
+heavy2        2    108       0  move north  -         0  -       -
+keep1         2      2       0  -           100       0  -       -
+keep2         2      2       0  -           100       0  -       -
+line1         2    108       0  move north  -         0  -       -
+line2         2    108       0  move north  -         0  -       -
+pawn1         2     66       0  move north  -         0  -       -
+pawn2         2     66       0  move north  -         0  -       -
+pawn3         2     66       0  move north  -         0  -       -
+pawn4         2     66       0  move north  -         0  -       -
+runner1       2    141       0  move west   -         0  -       -
+runner2       2    134       0  -           1         0  -       -
+scout1        2    241       0  -           1         0  -       -
+scout2        2    241       0  -           1         0  -       -
+> prev
+turn 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|W|W|W| | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p|L|H|H|L|p|p| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |r|o|W|K|K|W|o|r| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+
+WHAT                           WHERE
+w1 is placed at (0, 0)         (0, 0)
+w2 is placed at (1, 0)         (1, 0)
+w3 is placed at (2, 0)         (2, 0)
+pawn1 is placed at (4, 14)     (4, 14)
+pawn2 is placed at (5, 14)     (5, 14)
+line1 is placed at (6, 14)     (6, 14)
+heavy1 is placed at (7, 14)    (7, 14)
+heavy2 is placed at (8, 14)    (8, 14)
+line2 is placed at (9, 14)     (9, 14)
+pawn3 is placed at (10, 14)    (10, 14)
+pawn4 is placed at (11, 14)    (11, 14)
+runner1 is placed at (4, 15)   (4, 15)
+scout1 is placed at (5, 15)    (5, 15)
+wall1 is placed at (6, 15)     (6, 15)
+keep1 is placed at (7, 15)     (7, 15)
+keep2 is placed at (8, 15)     (8, 15)
+wall2 is placed at (9, 15)     (9, 15)
+scout2 is placed at (10, 15)   (10, 15)
+runner2 is placed at (11, 15)  (11, 15)
+> show turn 99
+the record has no turn 99; it holds turns 0 to 22
+> show flags
+PLAYER  X   Y  STANDING
+     1  -   -  no
+     2  7  15  yes
+> reload
+reloading
+game over: player 2 wins on turn 22
+turn 22
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p| | | |L|p|p| | |r|W|
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | |o| | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | |L| |o| |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | |H| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | |H| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | |W|K|K|W| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+game over: player 2 wins on turn 22
+
+WHAT                                                 WHERE
+w3 stays at (15, 0): the move would leave the board  (15, 0)
+w1 engages w3 at (15, 0)                             (15, 0)
+heavy1 moves to (11, 3)                              (11, 3)
+scout1 moves to (2, 1)                               (2, 1)
+scout2 moves to (14, 2)                              (14, 2)
+runner2 moves to (14, 0)                             (14, 0)
+(15, 0) is contested by 2 units                      (15, 0)
+w3 attacks w1 for 1                                  (15, 0)
+the contest at (15, 0) is undecided between w1,w3    (15, 0)
+w1 and runner2 collide between (15, 0) and (14, 0)   (15, 0)
+runner2 attacks w1 for 2                             (15, 0)
+w1 is destroyed                                      (15, 0)
+w3 holds (15, 0)                                     (15, 0)
+w1 thinks for 2 ticks, pays 0, moves east
+w3 thinks for 2 ticks, pays 0, moves east
+heavy1 thinks for 108 ticks, pays 0, moves north
+heavy2 sleeps
+keep1 sleeps
+keep2 sleeps
+line1 sleeps
+line2 thinks for 133 ticks, pays 1, holds
+pawn1 thinks for 31 ticks, pays 0, holds
+pawn2 thinks for 31 ticks, pays 0, holds
+pawn3 thinks for 31 ticks, pays 0, holds
+pawn4 thinks for 31 ticks, pays 0, holds
+runner2 thinks for 109 ticks, pays 0, moves east
+scout1 thinks for 176 ticks, pays 0, moves east
+scout2 thinks for 134 ticks, pays 0, moves north
+w3 rests and recovers to 18 energy
+line1 rests and recovers to 8 energy
+heavy1 rests and recovers to 8 energy
+heavy2 rests and recovers to 11 energy
+line2 rests and recovers to 12 energy
+scout1 rests and recovers to 12 energy
+scout2 rests and recovers to 12 energy
+runner2 rests and recovers to 9 energy
+w1 carried player 1's flag, and it has fallen
+
+3 order(s) rejected on turn 22:
+  - w3 at (15,0): the move would leave the board
+  - w1 at (15,0): the contest at (15, 0) was undecided
+  - w3 at (15,0): the contest at (15, 0) was undecided
+
+UNIT     PLAYER  TICKS  ENERGY  ORDER       SLEEP   SAID  HALTED  WOKEN
+w1            1      2       0  move east   -          0  -       -
+w3            1      2       0  move east   -          0  -       -
+heavy1        2    108       0  move north  -          0  -       -
+heavy2        2      0       0  -           asleep     0  -       -
+keep1         2      0       0  -           asleep     0  -       -
+keep2         2      0       0  -           asleep     0  -       -
+line1         2      0       0  -           asleep     0  -       -
+line2         2    133       1  -           1          0  -       -
+pawn1         2     31       0  -           1          0  -       -
+pawn2         2     31       0  -           1          0  -       -
+pawn3         2     31       0  -           1          0  -       -
+pawn4         2     31       0  -           1          0  -       -
+runner2       2    109       0  move east   -          0  -       -
+scout1        2    176       0  move east   -          0  -       -
+scout2        2    134       0  move north  -          0  -       -
+> exit
+
+$ bgc client 1 2
+game over: player 2 wins on turn 22
+turn 22
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | |p|p| | | |L|p|p| | |r|W|
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | |o| | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | |L| |o| |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | |H| | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | |H| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | | | | | | | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| | | | | | |W|K|K|W| | | | | | |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+W            1  Walker
+H            2  Heavy
+K            2  Keep
+L            2  Line
+W            2  Wall
+o            2  Scout
+p            2  Pawn
+r            2  Runner
+game over: player 2 wins on turn 22
+
+WHAT                                                WHERE
+heavy1 moves to (11, 3)                             (11, 3)
+scout1 moves to (2, 1)                              (2, 1)
+scout2 moves to (14, 2)                             (14, 2)
+runner2 moves to (14, 0)                            (14, 0)
+(15, 0) is contested by 2 units                     (15, 0)
+w1 and runner2 collide between (15, 0) and (14, 0)  (15, 0)
+runner2 attacks w1 for 2                            (15, 0)
+w1 is destroyed                                     (15, 0)
+heavy1 thinks for 108 ticks, pays 0, moves north
+heavy2 sleeps
+keep1 sleeps
+keep2 sleeps
+line1 sleeps
+line2 thinks for 133 ticks, pays 1, holds
+pawn1 thinks for 31 ticks, pays 0, holds
+pawn2 thinks for 31 ticks, pays 0, holds
+pawn3 thinks for 31 ticks, pays 0, holds
+pawn4 thinks for 31 ticks, pays 0, holds
+runner2 thinks for 109 ticks, pays 0, moves east
+scout1 thinks for 176 ticks, pays 0, moves east
+scout2 thinks for 134 ticks, pays 0, moves north
+line1 rests and recovers to 8 energy
+heavy1 rests and recovers to 8 energy
+heavy2 rests and recovers to 11 energy
+line2 rests and recovers to 12 energy
+scout1 rests and recovers to 12 energy
+scout2 rests and recovers to 12 energy
+runner2 rests and recovers to 9 energy
+
+UNIT     PLAYER  TICKS  ENERGY  ORDER       SLEEP   SAID  HALTED  WOKEN
+heavy1        2    108       0  move north  -          0  -       -
+heavy2        2      0       0  -           asleep     0  -       -
+keep1         2      0       0  -           asleep     0  -       -
+keep2         2      0       0  -           asleep     0  -       -
+line1         2      0       0  -           asleep     0  -       -
+line2         2    133       1  -           1          0  -       -
+pawn1         2     31       0  -           1          0  -       -
+pawn2         2     31       0  -           1          0  -       -
+pawn3         2     31       0  -           1          0  -       -
+pawn4         2     31       0  -           1          0  -       -
+runner2       2    109       0  move east   -          0  -       -
+scout1        2    176       0  move east   -          0  -       -
+scout2        2    134       0  move north  -          0  -       -
+
+$ bgc server -g 1
+game over: player 2 wins on turn 22
+
+$ bgc server -g 2
+> load board board.yaml
+> load player player_1.yaml
+> show types
+PLAYER  NAME  SYMBOL  ATTACK  HEALTH  ENERGY  COMPUTE  PROGRAM  COST
+     1  O     O            1       1      10        0  no         12
+> show units
+no units yet
+> commit
+commit complete
+game resolved
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+PLAYER  NAME  TYPE  SYMBOL  ATTACK  HEALTH  ENERGY  X  Y  STATE    DIRECTION  FLAG
+     1  o1    O     O            1       1      10  0  0  holding  -          -
+     1  o2    O     O            1       1      10  0  1  holding  -          -
+     1  o3    O     O            1       1      10  0  2  holding  -          -
+     1  o4    O     O            1       1      10  0  3  holding  -          -
+game over: undecided on turn 2, its state repeated (as it stood after turn 1)
+
+$ bgc observer 2
+game over: undecided on turn 2, its state repeated (as it stood after turn 1)
+turn 2
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+O            1  O
+game over: undecided on turn 2, its state repeated (as it stood after turn 1)
+> show board
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+|O| | | |
++-+-+-+-+
+
+SYMBOL  PLAYER  TYPE
+O            1  O
+> show units
+PLAYER  NAME  TYPE  SYMBOL  ATTACK  HEALTH  ENERGY  X  Y  STATE    DIRECTION  FLAG
+     1  o1    O     O            1       1      10  0  0  holding  -          -
+     1  o2    O     O            1       1      10  0  1  holding  -          -
+     1  o3    O     O            1       1      10  0  2  holding  -          -
+     1  o4    O     O            1       1      10  0  3  holding  -          -
+> show events
+TURN  WHAT                    WHERE
+   1  o1 is placed at (0, 0)  (0, 0)
+   1  o2 is placed at (0, 1)  (0, 1)
+   1  o3 is placed at (0, 2)  (0, 2)
+   1  o4 is placed at (0, 3)  (0, 3)
+
+$ bgc list
+1
+2
+
+$ bgc list 1
+1
+2
+
+$ bgc list 9

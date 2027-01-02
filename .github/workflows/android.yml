@@ -1,6 +1,6 @@
-# The Android app: built on every push, driven on an emulator, and published
-# from the default branch at one address that does not change. Apart from the
-# Python workflow, so that neither turns the other red.
+# The Android app: built on every push and driven on an emulator. It is not put
+# at the address the Python game's app is given out from; what was built is
+# with the run.
 name: Android app
 
 on:
@@ -23,10 +23,14 @@ jobs:
         distribution: temurin
         java-version: '17'
         cache: gradle
-    # the same Python the app has, to compile what goes in it
-    - uses: actions/setup-python@v5
+    - uses: actions/cache@v4
       with:
-        python-version: '3.13'
+        path: build/toolchain
+        key: blood-${{ runner.os }}-${{ hashFiles('build.sh') }}
+    - name: Build the game for a phone
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' > /dev/null
+        ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" ./build.sh android-arm64
     - name: Build the app
       working-directory: android
       run: >
@@ -36,11 +40,11 @@ jobs:
     - name: Gather what is given out
       run: |
         mkdir out
-        cp android/app/build/outputs/apk/release/app-release.apk out/board-game-concept.apk
-        unzip -p out/board-game-concept.apk assets/THIRD_PARTY_NOTICES.txt > out/THIRD_PARTY_NOTICES.txt
+        cp android/app/build/outputs/apk/release/app-release.apk out/board-game-concept-blood.apk
+        unzip -p out/board-game-concept-blood.apk assets/THIRD_PARTY_NOTICES.txt > out/THIRD_PARTY_NOTICES.txt
     - uses: actions/upload-artifact@v4
       with:
-        name: board-game-concept-android
+        name: board-game-concept-blood-android
         path: out/
         if-no-files-found: error
 
@@ -54,23 +58,29 @@ jobs:
         distribution: temurin
         java-version: '17'
         cache: gradle
-    - uses: actions/setup-python@v5
+    - uses: actions/cache@v4
       with:
-        python-version: '3.13'
+        path: build/toolchain
+        key: blood-${{ runner.os }}-${{ hashFiles('build.sh') }}
+    - name: Build the game for a phone
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' > /dev/null
+        ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" ./build.sh android-arm64
+    - name: Build the game for this machine, which the phone's is compared with
+      run: ./build.sh
     - uses: actions/setup-node@v4
       with:
         node-version: '22'
     - name: Build it twice, for the emulator
       working-directory: android
       run: |
-        ./gradlew assembleDebug -Pabis=x86_64 -PbuildNumber=1 -PbuildCommit=first
+        ./gradlew assembleDebug -PbuildNumber=1 -PbuildCommit=first
         cp app/build/outputs/apk/debug/app-debug.apk /tmp/first.apk
-        ./gradlew assembleDebug -Pabis=x86_64 -PbuildNumber=2 -PbuildCommit=second
+        ./gradlew assembleDebug -PbuildNumber=2 -PbuildCommit=second
         cp app/build/outputs/apk/debug/app-debug.apk /tmp/second.apk
         ./gradlew --stop
     - name: What the drive is run with
       run: |
-        pip install .
         npm install --no-save --prefix android playwright@1.63.0
       env:
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
@@ -82,6 +92,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
         mkdir -p "$ANDROID_AVD_HOME"
         bin=$ANDROID_HOME/cmdline-tools/latest/bin
+        # the app's program is for ARM, which Google's images for a PC also run
         image='system-images;android-35;google_apis;x86_64'
         yes | $bin/sdkmanager --install emulator platform-tools "$image" > /dev/null
         echo no | $bin/avdmanager create avd -n phone -k "$image" -d pixel_6
@@ -106,35 +117,10 @@ jobs:
     - name: What the phone said
       if: failure()
       run: |
-        adb logcat -d | grep -iE 'BoardGameConcept|python|AndroidRuntime|chromium' | tail -200
+        adb logcat -d | grep -iE 'BoardGameConcept|libbgc|AndroidRuntime|chromium' | tail -200
         tail -50 /tmp/emulator.log
     - uses: actions/upload-artifact@v4
       if: always()
       with:
         name: drive-pictures
         path: android/build/drive/
-
-  publish:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    needs: [build, drive]
-    runs-on: ubuntu-latest
-    # the only job that may write anything, and all it writes is the release
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      TAG: android-latest
-    steps:
-    - uses: actions/download-artifact@v4
-      with:
-        name: board-game-concept-android
-        path: out
-    - name: Replace what the address gives
-      run: |
-        notes="The Android app, built from ${GITHUB_SHA}. Download board-game-concept.apk on a phone and open it; the README says what to allow."
-        gh release view "$TAG" > /dev/null 2>&1 \
-          || gh release create "$TAG" --target "$GITHUB_SHA" --title 'Android app' --notes "$notes"
-        gh release upload "$TAG" out/board-game-concept.apk out/THIRD_PARTY_NOTICES.txt --clobber
-        gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true
-        gh release edit "$TAG" --title 'Android app' --notes "$notes"

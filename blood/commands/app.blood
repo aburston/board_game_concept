@@ -37,7 +37,12 @@ priv fn serve_app(args: [str]) -> u8 needs { std.sys.Clock, std.sys.Env, std.sys
             while input.plain() is .Some(_) { tell(home, port.to_u16(), key) }
             std.sys.Process.exit(0)
         }
-        let _: Option<()> = try { game.serve.run(serving, 0x7f000001, port.to_u16()) { _ => tell(home, port.to_u16(), key) }? }
+        // an app that is opened as soon as it is closed can find the port not yet let go of by
+        // the program it had, so it is asked for over a couple of seconds
+        for _ in 0..20 {
+            let _: Option<()> = try { game.serve.run(serving, 0x7f000001, port.to_u16()) { _ => tell(home, port.to_u16(), key) }? }
+            std.sys.Clock.sleep(std.time.millis(100))
+        }
         say("! port $port on this device is already in use by another app; close it and try again")
         std.sys.Process.exit(1)
         std.tasks.Task.join_ok(move listening)

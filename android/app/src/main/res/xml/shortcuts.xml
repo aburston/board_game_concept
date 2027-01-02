@@ -7,7 +7,7 @@
         android:shortcutShortLabel="@string/licences">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="io.github.aburston.boardgameconcept"
+            android:targetPackage="io.github.aburston.boardgameconcept.blood"
             android:targetClass="io.github.aburston.boardgameconcept.NoticesActivity" />
     </shortcut>
 </shortcuts>
