@@ -108,10 +108,11 @@ def print_types(entries):
         [{**entry, 'program': ('yes' if entry.get('program') else 'no')}
          for entry in entries or []],
         headers=('PLAYER', 'NAME', 'SYMBOL', 'ATTACK', 'HEALTH', 'ENERGY',
-                 'COMPUTE', 'PROGRAM', 'COST'),
+                 'COMPUTE', 'SIGHT', 'PROGRAM', 'COST'),
         keys=('player', 'name', 'symbol', 'attack', 'health', 'energy',
-              'compute', 'program', 'cost'),
-        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'COMPUTE', 'COST'),
+              'compute', 'sight', 'program', 'cost'),
+        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'COMPUTE', 'SIGHT',
+                 'COST'),
         nothing='no unit types yet')
 
 
@@ -182,28 +183,36 @@ def print_designs(entries):
     _print_table(
         entries,
         headers=('PLAYER', 'NAME', 'SYMBOL', 'ATTACK', 'HEALTH', 'ENERGY',
-                 'COST', 'MET'),
+                 'SIGHT', 'COST', 'MET'),
         keys=('player', 'name', 'symbol', 'attack', 'health', 'energy',
-              'cost', 'first_seen'),
-        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'COST', 'MET'),
+              'sight', 'cost', 'first_seen'),
+        numeric=('PLAYER', 'ATTACK', 'HEALTH', 'ENERGY', 'SIGHT', 'COST',
+                 'MET'),
         nothing='no enemy designs met yet')
 
 
 def print_flags(entries):
-    """Where every flag is, whoever it belongs to.
+    """Where every flag this session knows of is, whoever it belongs to.
 
-    Listed for every session whatever contact it has made: a flag's square is
-    the one thing `visibility` discloses without it. What is standing on that
-    square is not here - that reaches a player through their own units.
+    An enemy's that stands and has not been found reads `?` for its square,
+    which is not the `-` of one that has fallen and is on no square at all.
+    What is standing on a square is not here - that reaches a player through
+    their own units.
     """
+    def square(entry, key):
+        if entry.get('standing') and not entry.get('found', True):
+            return '?'
+        return entry.get(key)
+
     _print_table(
         [{'player': entry.get('player'),
-          'x': entry.get('x'), 'y': entry.get('y'),
-          'standing': 'yes' if entry.get('standing') else 'no'}
+          'x': square(entry, 'x'), 'y': square(entry, 'y'),
+          'standing': 'yes' if entry.get('standing') else 'no',
+          'supply': entry.get('supply')}
          for entry in entries or []],
-        headers=('PLAYER', 'X', 'Y', 'STANDING'),
-        keys=('player', 'x', 'y', 'standing'),
-        numeric=('PLAYER', 'X', 'Y'),
+        headers=('PLAYER', 'X', 'Y', 'STANDING', 'SUPPLY'),
+        keys=('player', 'x', 'y', 'standing', 'supply'),
+        numeric=('PLAYER', 'X', 'Y', 'SUPPLY'),
         nothing='no flags yet')
 
 

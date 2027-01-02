@@ -10,7 +10,7 @@ things that will walk this tree - an interpreter, and whatever prices a program
 by its size - are visitors over that shape.
 """
 
-from ..domain import Player
+from ..domain import Player, UnitType
 from .errors import GameError
 
 
@@ -145,7 +145,7 @@ class AddType(Node):
     # or a request written without them still reads as the command it was: a
     # type with no compute has no controller and carries no program
     fields = ('name', 'symbol', 'attack', 'health', 'energy', 'compute',
-              'program', 'sprite')
+              'program', 'sprite', 'sight')
 
     def __init__(self, **values):
         if values.get('compute') is None:
@@ -153,6 +153,9 @@ class AddType(Node):
         values.setdefault('program', None)
         # a type that names no sprite is given one when it is defined
         values.setdefault('sprite', None)
+        # and one that names no sight sees the one square every type does
+        if values.get('sight') is None:
+            values['sight'] = UnitType.MIN_SIGHT
         super().__init__(**values)
 
 

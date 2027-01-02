@@ -65,6 +65,9 @@ CREATE TABLE IF NOT EXISTS unit_types (
     -- what a unit is drawn as. An older database is given this column when it
     -- is opened, and a null in it reads as a type that names no sprite
     sprite        TEXT,
+    -- how many squares the type sees. Added to an older database as `sprite`
+    -- is, and a null in it reads as the one square every type saw then
+    sight         INTEGER,
     PRIMARY KEY (player_number, name)
 );
 
@@ -99,7 +102,8 @@ CREATE TABLE IF NOT EXISTS units (
     meter         INTEGER,
     asleep        INTEGER,
     controller    TEXT,
-    sprite        TEXT
+    sprite        TEXT,
+    type_sight    INTEGER
 );
 
 -- one player's orders for the open turn. Present rows mean "not consumed
@@ -129,6 +133,7 @@ CREATE TABLE IF NOT EXISTS orders (
     asleep        INTEGER,
     controller    TEXT,
     sprite        TEXT,
+    type_sight    INTEGER,
     PRIMARY KEY (player_number, id)
 );
 
@@ -184,7 +189,8 @@ CREATE TABLE IF NOT EXISTS turn_events (
 );
 
 -- where each player's flag is, published for every player to read whatever
--- their visibility. The square and the owner and nothing else: what unit
+-- their visibility. The square - NULL while the game hides flags and is not
+-- over - and the owner and nothing else: what unit
 -- carries it, and what that unit is, reach a player through their own view.
 -- `standing` is 0 once the carrier has been destroyed, and the square is then
 -- NULL rather than the square it fell on.
@@ -209,6 +215,7 @@ CREATE TABLE IF NOT EXISTS known_types (
     first_seen    INTEGER,
     last_seen     INTEGER,
     sprite        TEXT,
+    sight         INTEGER,
     PRIMARY KEY (player_number, owner, name)
 );
 

@@ -43,7 +43,7 @@ POLL_INTERVAL = 0.2
 
 VIEW_BUILDERS = {
     'board': lambda data: views_module.board_view(
-        data.getBoard(), flags=data.repository.read_flags()),
+        data.getBoard(), flags=data.flags()),
     'units': lambda data: views_module.units_view(
         data.getBoard(), seat=(None if data.sees_everything
                                else data.player_number)),
@@ -66,10 +66,9 @@ VIEW_BUILDERS = {
         if identity.sees_everything(data.player_number)
         else views_module.types_seen_view(
             data.repository.read_known_types(data.player_number))),
-    # where every flag is. Read from what the resolution published, so a seat
-    # is given every flag whatever contact it has made - the one thing
-    # `visibility` discloses without it
-    'flags': lambda data: views_module.flags_view(data.repository.read_flags()),
+    # the flags this session knows of: every one where the game shows them or
+    # is over, and where it hides them the seat's own and those it has found
+    'flags': lambda data: views_module.flags_view(data.flags()),
     # what the turns did, as this session was told it. A view rather than a
     # route of its own, so that `show events` at a command line and the panel
     # under the board are one thing asked for in one way
@@ -526,6 +525,9 @@ def _state_payload(data):
         'waiting_on': ([] if data.getOutcome() is not None
                        else sorted(_awaited_players(data) - committed)),
         'new_game': data.getNewGame(),
+        # whether an enemy flag has to be found in this game, which both
+        # players are told before they commit
+        'flags_hidden': data.hidesFlags(),
         'unprocessed_moves': data.getUnprocessedMoves(),
         'rejected': data.getRejected(),
         # `getDropped` returns tuples of `(command_or_None, message)`; JSON

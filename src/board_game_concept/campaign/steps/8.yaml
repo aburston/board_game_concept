@@ -13,8 +13,8 @@ lesson: >-
   This is the army every player is handed, with the programs the game
   gives it, at the full budget. Nothing new is unlocked: every rule you
   have is the answer.
-budget: 320
-targets: {points: 313, turns: 32, ticks: 18500}
+budget: 480
+targets: {points: 470, turns: 32, ticks: 18500}
 types: 8
 unlocks: []
 opponent: flag_hunt

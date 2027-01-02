@@ -108,15 +108,28 @@ class YamlGameRepository(GameRepository):
         with self._replace(os.path.join(self.data_path, 'board.yaml')) as file:
             yaml.dump({'board': {'size_x': size_x, 'size_y': size_y}}, file, Dumper=_DUMPER)
 
+    def _marks(self):
+        return self._read_yaml(
+            os.path.join(self.data_path, 'marks.yaml'),
+            "the game's marks") or {}
+
+    def _mark(self, name):
+        self.ensure()
+        marks = {**self._marks(), name: True}
+        with self._replace(os.path.join(self.data_path, 'marks.yaml')) as file:
+            yaml.dump(marks, file, Dumper=_DUMPER)
+
     def is_campaign(self):
-        marks = self._read_yaml(
-            os.path.join(self.data_path, 'marks.yaml'), "the game's marks")
-        return bool((marks or {}).get('campaign'))
+        return bool(self._marks().get('campaign'))
 
     def mark_campaign(self):
-        self.ensure()
-        with self._replace(os.path.join(self.data_path, 'marks.yaml')) as file:
-            yaml.dump({'campaign': True}, file, Dumper=_DUMPER)
+        self._mark('campaign')
+
+    def hides_flags(self):
+        return bool(self._marks().get('hidden_flags'))
+
+    def hide_flags(self):
+        self._mark('hidden_flags')
 
     def read_progress(self):
         return self._read_yaml(
@@ -500,6 +513,7 @@ def _unit_line(unit):
         f"type_attack: {unit.get('type_attack')}, "
         f"type_health: {unit.get('type_health')}, "
         f"type_energy: {unit.get('type_energy')}, "
+        f"type_sight: {unit.get('type_sight') or 1}, "
         f"x: {unit.get('x')}, y: {unit.get('y')}, "
         f"state: {unit.get('state')}, direction: {unit.get('direction')}, "
         f"destroyed: {unit.get('destroyed')}, on_board: {unit.get('on_board')}"

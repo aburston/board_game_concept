@@ -13,6 +13,13 @@ from .sprites import SPRITES, sprite_for
 #   health: total amount of health
 
 
+def type_cost(attack, health, energy, compute=0, sight=1):
+    """What one unit of a design costs: its statistics added up, and
+    `SIGHT_PRICE` for each square it sees past the first."""
+    return (attack + health + energy + compute
+            + UnitType.SIGHT_PRICE * (sight - UnitType.MIN_SIGHT))
+
+
 class UnitType:
 
     NONE = 0
@@ -34,8 +41,15 @@ class UnitType:
     # type was designed with
     REST_GAIN = 2
 
+    # how far a type may see, in squares counted diagonals and all, and what
+    # each square past the first adds to its cost: every unit sees the eight
+    # squares around it for nothing
+    MIN_SIGHT = 1
+    MAX_SIGHT = 6
+    SIGHT_PRICE = 2
+
     def __init__(self, name, symbol, attack, health, energy, compute=0,
-                 program=None, machine=None, sprite=None):
+                 program=None, machine=None, sprite=None, sight=MIN_SIGHT):
         self.name = name
         self.type_name = name
 
@@ -102,6 +116,16 @@ class UnitType:
         assert (energy > 0 or compute == 0), (
             "a type with no energy has no controller: compute must be 0")
 
+        # the fifth statistic: how many squares away, diagonals counting as
+        # one, a unit sees as a turn ends. Any type may be given more than the
+        # one square every type has, a wall included
+        self.sight = sight
+        assert isinstance(sight, int) and not isinstance(sight, bool), (
+            "sight must be an integer value")
+        assert UnitType.MIN_SIGHT <= sight <= UnitType.MAX_SIGHT, (
+            f"sight must be a value from {UnitType.MIN_SIGHT} to "
+            f"{UnitType.MAX_SIGHT}")
+
         # the design this unit was made from, kept alongside the values play
         # wears down. `type_name` was already preserved through the copy for
         # the same reason; a unit's current health is not its type's health,
@@ -118,6 +142,7 @@ class UnitType:
         self.type_health = health
         self.type_energy = energy
         self.type_compute = compute
+        self.type_sight = sight
 
         # the program every unit of this type runs, compiled once and shared
         # by the copies, which never write to it. `program` is the C source;
@@ -180,7 +205,9 @@ class UnitType:
         # strikes for what its type strikes
         self.flag = False
         self.seen_by = []
-        # every enemy that ended the turn with this unit in sight, fought or not
+        # every enemy that ended the turn with this unit in sight, fought or
+        # not. Not mutual: an enemy that sees further is here while this unit
+        # has no sight of it
         self.sighted_by = []
         self.player = None
         # square this unit vacated during the current turn's preCommit phase,
@@ -219,8 +246,8 @@ class UnitType:
         one is not free. Computed rather than stored: a second copy of a number
         the type already holds can only ever disagree with it.
         """
-        return (self.type_attack + self.type_health + self.type_energy
-                + self.type_compute)
+        return type_cost(self.type_attack, self.type_health,
+                         self.type_energy, self.type_compute, self.type_sight)
 
     @property
     def move_cost(self):

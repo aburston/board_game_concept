@@ -12,8 +12,8 @@ lesson: >-
   shares what it finds. Their Heavies wait beside the flag and go for
   whatever comes close, so let that be the Scout and not your Lines. Set it
   out in front, near the middle, and watch which way they go.
-budget: 210
-targets: {points: 200, turns: 20, ticks: 13600}
+budget: 220
+targets: {points: 210, turns: 20, ticks: 13600}
 new: {type: Scout, rules: explorer}
 opponent:
   name: Lying in Wait

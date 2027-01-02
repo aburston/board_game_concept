@@ -8,6 +8,11 @@ from . import placement
 from . import program as controller
 
 
+def squares_apart(one, other):
+    """How many squares lie between two units, a diagonal counting as one."""
+    return max(abs(one.x - other.x), abs(one.y - other.y))
+
+
 class _Grid:
     """What each square of the board holds, addressed as grid[x, y].
 
@@ -32,10 +37,18 @@ class _Grid:
 MIN_SIZE = 2
 MAX_SIZE = 16
 
-# how far a unit sees, in squares counted diagonals and all: 1 is the eight
-# squares around it. Two units that walk at each other close two squares a
-# turn, so at 1 they can still meet without a sighting first
-SIGHT_RANGE = 1
+# a flag heals the hurt units of its army that end a turn within HEAL_REACH
+# squares of it, diagonals counting as one: one health each, at one of its
+# supply each. An enemy within HEAL_BLOCK squares of it stops it
+HEAL_REACH = 2
+HEAL_BLOCK = 2
+
+# what a flag has to heal with as play begins and the most it ever has, and
+# how many turns it takes to get one back once it is short of that. Small and
+# slow on purpose: where the supply was large or refilled quickly, staying at
+# home and waiting beat everything else
+SUPPLY = 9
+REFILL = 16
 
 
 # Board
@@ -80,6 +93,13 @@ class Board:
         # that has never been committed answers "nobody is out" rather than
         # answering nothing at all
         self.out = set()
+        # whether an enemy flag has to be found. Fixed when a game is made
+        # and the same for everybody in it
+        self.flags_hidden = False
+        # what each flag has left to heal with, by player number, as
+        # [supply, turns since it was last full or last refilled]. A full
+        # supply counts no turns, so a board at rest is one that repeats
+        self.supplies = {}
 
     def add(
             self,
@@ -309,12 +329,13 @@ class Board:
     def commit(self, turn=None):
         """Resolve the turn, and report what happened while doing it.
 
-        Five phases: every awake controller runs against the board as the
+        Six phases: every awake controller runs against the board as the
         turn began and gives its unit's order, then units waiting to be
         deployed are placed, then every move is planned against that same
         board and applied together, then every square more than one unit
-        finished in is fought out, and then every unit still standing
-        recovers `REST_GAIN` energy, whatever it did.
+        finished in is fought out, then every unit still standing recovers
+        `REST_GAIN` energy, whatever it did, and then each flag heals the
+        hurt units around it. What every unit sees is settled after that.
 
         `turn` is the number of the turn being resolved, which the sensors
         report and the map stamps; left out, it is the one after the last
@@ -362,15 +383,17 @@ class Board:
         self._deploy(events)
         pairs, free = self._move(events)
         self._fight(events, pairs, free, struck)
+        self._rest(events)
+        self._heal(events)
         self._look()
         # what every army learned this turn, from where its units stand and
         # what they fought or saw; read by the controllers next turn and never
         # this
         for number in self._playerNumbers():
             self.maps.setdefault(number, ArmyMap()).observe(
-                self.units, number, turn, self.seenBy(number))
+                self.units, number, turn, self.seenBy(number),
+                find_flags=self.flags_hidden)
         self._wake(events)
-        self._rest(events)
         self._reportFallenFlags(events)
         self.turn = turn
         return events
@@ -429,7 +452,9 @@ class Board:
                     turn, self.size_x, self.size_y, number,
                     by_player.get(number, {}), flags,
                     self.maps.setdefault(number, ArmyMap()),
-                    edge=self._edge(number))
+                    edge=self._edge(number),
+                    known_flags=self.knownFlags(number),
+                    supply=self.supplyOf(number))
             me = {
                 'x': unit.x, 'y': unit.y, 'health': unit.health,
                 'energy': unit.energy, 'flag': unit.flag,
@@ -533,12 +558,13 @@ class Board:
         unit.trace = trace
 
     def _look(self):
-        """Record which enemies ended the turn in sight of each other.
+        """Record which enemies ended the turn with each unit in sight.
 
         Read off where the turn left every unit, so it is the same whatever
-        order they are held in. Kept apart from `seen_by`, which is who was
-        fought: what `CONTACT` answers and what wakes a sleeper is a fight,
-        and seeing is not one.
+        order they are held in. Each unit sees as far as its own type does,
+        so one may see another that does not see it. Kept apart from
+        `seen_by`, which is who was fought: what `CONTACT` answers and what
+        wakes a sleeper is a fight, and seeing is not one.
         """
         standing = [unit for unit in self.units
                     if unit.on_board and not unit.destroyed
@@ -547,19 +573,108 @@ class Board:
             unit.sighted_by = [
                 other for other in standing
                 if other.player.number != unit.player.number
-                and max(abs(other.x - unit.x),
-                        abs(other.y - unit.y)) <= SIGHT_RANGE]
+                and squares_apart(other, unit) <= other.type_sight]
 
     def seenBy(self, player_number):
         """Every square this player's units see or stand on, as the board is."""
-        reach = range(-SIGHT_RANGE, SIGHT_RANGE + 1)
-        return {(unit.x + dx, unit.y + dy) for unit in self.units
-                if unit.on_board and not unit.destroyed
-                and unit.player is not None
-                and unit.player.number == player_number
-                for dx in reach for dy in reach
-                if 0 <= unit.x + dx < self.size_x
-                and 0 <= unit.y + dy < self.size_y}
+        seen = set()
+        for unit in self.units:
+            if (not unit.on_board or unit.destroyed or unit.player is None
+                    or unit.player.number != player_number):
+                continue
+            reach = unit.type_sight
+            seen.update(
+                (x, y)
+                for x in range(max(0, unit.x - reach),
+                               min(self.size_x, unit.x + reach + 1))
+                for y in range(max(0, unit.y - reach),
+                               min(self.size_y, unit.y + reach + 1)))
+        return seen
+
+    # ------------------------------------------------------------ the flags
+
+    def knownFlags(self, number):
+        """Where each standing enemy flag is as this army knows it, by owner:
+        every one of them where flags are shown, and the ones it has found,
+        where it last found them, where they are hidden."""
+        standing = {owner: (unit.x, unit.y)
+                    for owner, unit in self.flagBearers().items()
+                    if owner != number and unit.on_board
+                    and not unit.destroyed}
+        if not self.flags_hidden:
+            return standing
+        found = self.maps.setdefault(number, ArmyMap()).flags
+        return {owner: found[owner][:2] for owner in standing
+                if owner in found}
+
+    def supplyOf(self, number):
+        """What this player's flag has left to heal with."""
+        return self.supplies.get(number, (SUPPLY, 0))[0]
+
+    def _outOfPlay(self, number):
+        """Whether the turn has left this player out of the game: no flag
+        standing, or nothing standing that could ever act."""
+        carrier = self.flagOf(number)
+        if carrier is None or carrier.destroyed or not carrier.on_board:
+            return True
+        return not any(unit.player is not None
+                       and unit.player.number == number
+                       and unit.on_board and not unit.destroyed
+                       and unit.type_energy > 0 for unit in self.units)
+
+    def _heal(self, events):
+        """Let each standing flag heal the hurt units around it.
+
+        Every flag reads the board the fighting and the rest left, so which
+        is taken first decides nothing: a flag heals only its own army, and
+        nothing here moves or destroys anything. A flag heals all it would or
+        none of them - a crowd it cannot pay for gets nothing.
+        """
+        bearers = {number: unit for number, unit in self.flagBearers().items()
+                   if unit.on_board and not unit.destroyed
+                   and unit.state != UnitType.INITIAL}
+        threats = [unit for unit in self.units
+                   if unit.on_board and not unit.destroyed
+                   and unit.player is not None]
+        out = {number for number in self._playerNumbers()
+               if self._outOfPlay(number)}
+        for number, flag in bearers.items():
+            supply, waited = self.supplies.get(number, (SUPPLY, 0))
+            if supply < SUPPLY:
+                waited += 1
+                if waited >= REFILL:
+                    supply, waited = supply + 1, 0
+            hurt = sorted(
+                (unit for unit in self.units
+                 if unit.player is not None
+                 and unit.player.number == number and unit is not flag
+                 and unit.on_board and not unit.destroyed
+                 and unit.type_energy > 0
+                 and unit.health < unit.type_health
+                 and squares_apart(unit, flag) <= HEAL_REACH),
+                key=lambda unit: unit.name)
+            stopped = None
+            if hurt and any(unit.player.number != number
+                            and unit.player.number not in out
+                            and squares_apart(unit, flag) <= HEAL_BLOCK
+                            for unit in threats):
+                stopped = 'enemy'
+            elif len(hurt) > supply:
+                stopped = 'supply'
+            if stopped is not None:
+                events.append(Event(
+                    'heal_stopped', unit=flag.name, reason=stopped,
+                    hurt=len(hurt), supply=supply, players=owners(flag)))
+            elif hurt:
+                if supply == SUPPLY:
+                    waited = 0
+                supply -= len(hurt)
+                for unit in hurt:
+                    unit.health += 1
+                    events.append(Event(
+                        'healed', unit=unit.name, health=unit.health,
+                        supply=supply, players=owners(unit)))
+            self.supplies[number] = (supply, waited if supply < SUPPLY else 0)
 
     def _wake(self, events):
         """End the sleep of every unit that was in a fight this turn."""

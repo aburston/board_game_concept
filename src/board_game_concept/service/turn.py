@@ -482,6 +482,8 @@ def resolve(game):
     with repository.held():
         repository.ensure()
         repository.write_board(game.board.size_x, game.board.size_y)
+        # a board resized or loaded since the game was opened is a new one
+        game.board.flags_hidden = repository.hides_flags()
 
         # orders refused this turn, collected per player so each can be told what
         # the server would not do for them
@@ -527,11 +529,15 @@ def resolve(game):
             repository.write_rejections(number, rejected.get(number, []),
                                         turn=turn_number)
 
-        # where every flag is, for every player to read whatever they have
-        # made contact with. Written beside the authoritative record because
-        # that is what it is read off: the square and the owner, and nothing
-        # about the unit standing on it
-        repository.write_flags(_flags_document(game))
+        # which flags stand, for every player to read whatever they have made
+        # contact with, and where, unless this is a game they have to be
+        # found in and it is still being played. The square and the owner,
+        # and nothing about the unit standing on it
+        repository.write_flags([
+            {key: (None if key in 'xy' and outcome is None
+                   and game.board.flags_hidden else flag[key])
+             for key in ('player', 'x', 'y', 'standing')}
+            for flag in flags_document(game)])
 
         # the authoritative record, and then what each player is entitled to see
         repository.write_units(units_document(game.board, turn=turn_number))
@@ -596,11 +602,18 @@ def resolve(game):
 def turn_record(game, turn_number, feed, progress):
     """One turn as the record the replay reads."""
     board = game.board
+    flags = flags_document(game)
     return {
         'turn': turn_number,
         'board': {'size_x': board.size_x, 'size_y': board.size_y},
         'units': units_document(board, turn=turn_number)['units'],
-        'flags': _flags_document(game),
+        # every flag, with what it has left to heal with and how long it has
+        # waited for more; whether the game hides them; and what each seat
+        # was told of them
+        'flags': flags,
+        'flags_hidden': board.flags_hidden,
+        'known_flags': {str(number): _flags_known(game, number, flags)
+                        for number in sorted(game.players)},
         'events': feed,
         'maps': {str(number): army_map.record()
                  for number, army_map in sorted(board.maps.items())},
@@ -631,7 +644,9 @@ def contacts_on(board):
 def state_record(game):
     """The whole state of the game as plain data, for telling whether it has
     been here before: every unit's square, health, energy, memory, meter,
-    sleep and inbox, and every army's map.
+    sleep and inbox, every army's map with the flags it has found, and what
+    each flag has left to heal with and, while that is short of full, how
+    long it has waited for more.
 
     Not the turn number, which is the one thing that always differs - and
     not the stamp on a square an army has in sight, or on an enemy it sees
@@ -650,8 +665,12 @@ def state_record(game):
     for unit in game.board.units:
         if unit.on_board and not unit.destroyed and unit.player is not None:
             for met, by in ((fought, unit.seen_by), (sighted, unit.sighted_by)):
-                met.setdefault(unit.player.number, set()).update(
-                    (other.x, other.y) for other in by)
+                # held against whoever fought or saw this unit, which is not
+                # always mutual: one may see further than the other
+                for other in by:
+                    if other.player is not None:
+                        met.setdefault(other.player.number, set()).add(
+                            (unit.x, unit.y))
     maps = {}
     for number, army_map in sorted(game.board.maps.items()):
         record = army_map.record()
@@ -662,10 +681,16 @@ def state_record(game):
         record['enemies'] = [
             [x, y, None if (x, y) in only_seen else turn, attack, health]
             for x, y, turn, attack, health in record['enemies']]
+        if 'flags' in record:
+            record['flags'] = [
+                [owner, x, y, None if (x, y) in in_sight else turn]
+                for owner, x, y, turn in record['flags']]
         maps[str(number)] = record
     return {
         'units': units,
         'maps': maps,
+        'supplies': {str(number): list(held) for number, held
+                     in sorted(game.board.supplies.items())},
         'eliminated': sorted(game.getEliminated()),
     }
 
@@ -764,11 +789,11 @@ def _carry_flag(game, owner, name, order):
         deployed.flag = True
 
 
-def _flags_document(game):
-    """Where each flag is, as the record every player may read.
+def flags_document(game):
+    """Where each flag is and what it has left to heal with: the whole truth,
+    which is the record's and is told to a seat only as `_flags_known` says.
 
-    Three fields and no more: the player it belongs to, the square it is on,
-    and whether it is still standing. A fallen flag is on no square - naming
+    A fallen flag is on no square - naming
     the square it fell on would be a position its owner no longer holds, told
     to everybody for ever.
 
@@ -794,8 +819,68 @@ def _flags_document(game):
             'x': carrier.x if standing else None,
             'y': carrier.y if standing else None,
             'standing': standing,
+            'supply': game.board.supplyOf(number) if standing else None,
+            'waited': (game.board.supplies.get(number, (0, 0))[1]
+                       if standing else None),
         })
     return published
+
+
+def _flags_known(game, number, flags):
+    """What one seat is told of every flag once a turn is resolved.
+
+    Its own in full. An enemy's stands or has fallen, which everybody is
+    told; where it is, is told where the game shows flags or this seat has
+    found it, with the turn it was last found on; and what it has left to
+    heal with is told only on a turn its carrier is in contact.
+    """
+    board = game.board
+    known = board.knownFlags(number)
+    found = board.maps[number].flags if number in board.maps else {}
+    told = []
+    for flag in flags:
+        owner = flag['player']
+        if owner == number or not flag['standing']:
+            told.append({**{key: flag[key] for key in
+                            ('player', 'x', 'y', 'standing', 'supply')},
+                         'found': True, 'seen': None})
+            continue
+        square = known.get(owner)
+        carrier = board.flagOf(owner)
+        met = any(other.player is not None and other.player.number == number
+                  for other in carrier.seen_by + carrier.sighted_by)
+        told.append({
+            'player': owner,
+            'x': square[0] if square else None,
+            'y': square[1] if square else None,
+            'standing': True,
+            'supply': flag['supply'] if met else None,
+            'found': square is not None,
+            'seen': found[owner][2] if owner in found else None,
+        })
+    return told
+
+
+def flags_told(game):
+    """Every flag as this session may be told of it.
+
+    A session that sees the whole game is told everything, and so is every
+    seat of one that is over, as its replay is drawn whole. Anyone else is
+    told what the last turn's record says their seat knew. A record from
+    before flags were kept there is read as it was published.
+    """
+    record = game.repository.read_turn(game.getTurnNumber()) or {}
+    if game.seesEverything() or game.getOutcome() is not None:
+        if 'flags_hidden' in record:
+            return [{**flag, 'found': True, 'seen': None}
+                    for flag in record['flags']]
+    else:
+        told = (record.get('known_flags') or {}).get(str(game.player_number))
+        if told is not None:
+            return told
+    return [{'supply': None, 'found': flag.get('x') is not None
+             or not flag.get('standing'), 'seen': None, **flag}
+            for flag in game.repository.read_flags()]
 
 
 def _remember_types(repository, number, view, turn_number):
@@ -829,6 +914,7 @@ def _remember_types(repository, number, view, turn_number):
                 'attack': unit['type_attack'],
                 'health': unit['type_health'],
                 'energy': unit['type_energy'],
+                'sight': unit['type_sight'],
                 'first_seen': turn_number,
                 'last_seen': turn_number,
             }
@@ -930,6 +1016,8 @@ def _loaded_orders_document(game, number, player, turn):
             'type_energy': (unit.get('type_energy')
                             or type_record.get('energy')
                             or unit.get('energy')),
+            'type_sight': (unit.get('type_sight')
+                           or type_record.get('sight') or 1),
             'x': unit.get('x'), 'y': unit.get('y'),
             'state': unit.get('state'), 'direction': unit.get('direction'),
             'destroyed': unit.get('destroyed', False),

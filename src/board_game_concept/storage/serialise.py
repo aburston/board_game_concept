@@ -129,6 +129,7 @@ def _unit_record(unit, private=True):
         'type_attack': unit.type_attack,
         'type_health': unit.type_health,
         'type_energy': unit.type_energy,
+        'type_sight': unit.type_sight,
         'x': unit.x, 'y': unit.y,
         'state': unit.state, 'direction': unit.direction,
         'destroyed': unit.destroyed, 'on_board': unit.on_board,

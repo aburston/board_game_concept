@@ -19,7 +19,7 @@ from ..domain.compiler import compile as compile_program
 from ..domain.program import ProgramError, TICKS_PER_COMPUTE, cap
 from ..domain.sprites import drawn_as, numbers_among_types
 from ..domain.square import Empty
-from ..http.views import FLAG_SYMBOL, _as_int
+from ..http.views import FLAG_SYMBOL, _as_int, flags_view
 from . import turn_feed
 from .errors import GameError
 from .turn import _survivors
@@ -114,6 +114,11 @@ def turn_view(record, player_number, sees_everything, known=False,
     return {
         'turn': turn,
         'board': board,
+        # the flags with what each has left to heal with: every one of them,
+        # or those the army whose knowledge this is was told of. An older
+        # record, from when every seat was told them all, has one list
+        'flags': flags_view(_flags_in(record, army)),
+        'flags_hidden': bool(record.get('flags_hidden')),
         'known': army,
         'map': army_map,
         'units': [_unit_entry(unit, numbers) for unit in units
@@ -132,8 +137,8 @@ def seat_view(record, player_number):
 
     Its units are the seat's own and the enemies met on this very turn; an
     enemy is not numbered, which would say how many there are. The map has no
-    mark where one of those stands now. A flag is drawn on its square, as
-    every seat is told of it, and nothing is told of a carrier not met.
+    mark where one of those stands now. A flag is drawn on the square the
+    seat knows it by, and nothing is told of a carrier not met.
     """
     number = int(player_number)
     view = turn_view(record, number, False, known=True)
@@ -163,7 +168,7 @@ def seat_view(record, player_number):
             continue
         board['rows'][unit['y']][unit['x']] = str(unit['symbol'])
         legend[(str(unit['symbol']), unit['player'], unit['type'])] = None
-    for flag in record.get('flags') or []:
+    for flag in _flags_in(record, number):
         x, y = _as_int(flag.get('x')), _as_int(flag.get('y'))
         if not flag.get('standing') or x is None or (x, y) in standing:
             continue
@@ -175,6 +180,13 @@ def seat_view(record, player_number):
         mark for mark in view['map'].get('enemies') or []
         if (mark[0], mark[1]) not in standing])
     return view
+
+
+def _flags_in(record, army=None):
+    """The flags of a turn: all of them as they were, or as one army knew
+    them."""
+    told = (record.get('known_flags') or {}).get(str(army))
+    return told if told is not None else record.get('flags') or []
 
 
 def enemies_met(records, player_number):
@@ -204,7 +216,8 @@ def enemies_met(records, player_number):
                 'sprite': drawn_as(unit),
                 'attack': _as_int(unit.get('type_attack')),
                 'health': _as_int(unit.get('type_health')),
-                'energy': _as_int(unit.get('type_energy')), 'seen': []})
+                'energy': _as_int(unit.get('type_energy')),
+                'sight': _as_int(unit.get('type_sight')) or 1, 'seen': []})
             held['seen'].append({
                 'turn': _as_int(record.get('turn')),
                 'x': _as_int(unit.get('x')), 'y': _as_int(unit.get('y')),
@@ -346,4 +359,5 @@ def _unit_entry(unit, numbers):
         'type_attack': _as_int(unit.get('type_attack')),
         'type_health': _as_int(unit.get('type_health')),
         'type_energy': _as_int(unit.get('type_energy')),
+        'type_sight': _as_int(unit.get('type_sight')) or 1,
     }

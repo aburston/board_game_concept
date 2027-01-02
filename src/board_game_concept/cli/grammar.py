@@ -113,9 +113,11 @@ USAGES = (
     Usage('add_type', ('add', 'type', Slot('name', NAME),
                        Slot('symbol', SYMBOL), Slot('attack', NUMBER),
                        Slot('health', NUMBER), Slot('energy', NUMBER),
-                       Optional(Slot('compute', NUMBER))),
+                       Optional(Slot('compute', NUMBER)),
+                       Optional(Slot('sight', NUMBER))),
           'define a unit type; compute (0-20) is what its controller has, '
-          'and is 0 when left out'),
+          'and is 0 when left out; sight (1-6) is how many squares it sees, '
+          'and is 1 when left out'),
     Usage('add_unit', ('add', 'unit', Slot('type', TYPE), Slot('name', NAME),
                        Slot('x', NUMBER), Slot('y', NUMBER)),
           'deploy a unit of a type you have defined'),
@@ -141,7 +143,7 @@ USAGES = (
     _show('events', 'show what the turns did, as you were told it'),
     _show('designs',
           'show the enemy designs you have met, which outlive contact'),
-    _show('flags', 'show where every flag is, whoever it belongs to'),
+    _show('flags', 'show every flag you know of, whoever it belongs to'),
     _show('placement', 'show where you may deploy units during setup'),
     Usage('show', ('show', 'program', Slot('type', TYPE),
                    Optional(SHOW_FORMAT)),

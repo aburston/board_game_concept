@@ -169,6 +169,14 @@ class Game:
                 board.units.remove(unit)
         del self.players[number]
 
+    def hidesFlags(self):
+        """Whether an enemy flag has to be found in this game."""
+        return self.repository.hides_flags()
+
+    def flags(self):
+        """Where every flag is, as this session may be told it."""
+        return turn.flags_told(self)
+
     def seesEverything(self):
         return self.sees_everything
 
@@ -242,6 +250,7 @@ class Game:
                     f"No game with path: {self.repository.data_path}")
         else:
             self.board = Board(*size)
+            self.board.flags_hidden = self.repository.hides_flags()
 
         self.campaign = self.repository.is_campaign()
         progress = self.repository.read_progress()
@@ -297,6 +306,13 @@ class Game:
             return
         for number, kept in (record.get('maps') or {}).items():
             self.board.maps[int(number)] = ArmyMap.from_record(kept)
+        # what each flag has left to heal with, and how long it has waited.
+        # A record from before flags healed says neither, and is read as a
+        # flag that has spent nothing
+        for flag in record.get('flags') or []:
+            if flag.get('supply') is not None:
+                self.board.supplies[int(flag['player'])] = (
+                    int(flag['supply']), int(flag.get('waited') or 0))
 
     def _replay_draft(self):
         """Put back what this session had done and not committed.
@@ -409,7 +425,7 @@ class Game:
             # hold. A browser opening a screen asks for several views at once
             # and every one of them loads a session: without this they would
             # all find an empty draft, all decide to seed, and race to write
-            # sixteen commands each. One of them wins the hold and seeds; the
+            # twenty-odd commands each. One of them wins the hold and seeds; the
             # rest wait, find the draft it left, and leave it alone
             with self.repository.held():
                 if self.repository.read_draft(self.player_number):
@@ -504,7 +520,9 @@ class Game:
                         int(unit_type.get('compute') or 0),
                         unit_type.get('program') or None,
                         unit_type.get('machine') or None,
-                        sprite=unit_type.get('sprite') or None)
+                        sprite=unit_type.get('sprite') or None,
+                        sight=games.sight_of(unit_type))
+                    unit_type['sight'] = unit_type['obj'].type_sight
                     # a record from before there were sprites names none, and
                     # is given the one a type that names none is given
                     unit_type['sprite'] = unit_type['obj'].sprite
@@ -613,7 +631,9 @@ class Game:
             # unit as a fresh one
             energy = max(energy, (health + 3) // 4)
         unit_type = UnitType(unit['type'], unit['symbol'], attack, health,
-                             energy, 0, sprite=unit.get('sprite') or None)
+                             energy, 0, sprite=unit.get('sprite') or None,
+                             sight=int(unit.get('type_sight')
+                                       or UnitType.MIN_SIGHT))
         types[unit['type']] = {
             'name': unit['type'],
             'symbol': unit['symbol'],
@@ -621,6 +641,7 @@ class Game:
             'health': health,
             'energy': energy,
             'compute': 0,
+            'sight': unit_type.type_sight,
             'program': None,
             'machine': None,
             'sprite': unit_type.sprite,

@@ -105,6 +105,7 @@ TICKS = {
     # the sensors
     'pos': 1, 'health': 1, 'energy': 1, 'flag?': 1, 'me': 1, 'turn': 1,
     'extent': 1, 'dist': 1, 'my-flag': 2, 'enemy-flag': 2, 'contact': 2,
+    'flag-supply': 1, 'flags-left': 1,
     # the map
     'map': 3, 'enemy-at': 3,
     'nearest-friend': 4, 'nearest-enemy': 4, 'nearest-unknown': 4,
@@ -144,6 +145,7 @@ STACK_EFFECTS = {
     'pos': '( -- x y )', 'health': '( -- n )', 'energy': '( -- n )',
     'flag?': '( -- flag )', 'me': '( -- n )', 'turn': '( -- n )',
     'extent': '( -- w h )', 'dist': '( x y -- n )', 'my-flag': '( -- x y )',
+    'flag-supply': '( -- n )', 'flags-left': '( -- n )',
     'enemy-flag': '( -- x y )', 'contact': '( -- x y attack health )',
     'map': '( x y -- kind turn )', 'enemy-at': '( x y -- attack health )',
     'nearest-friend': '( -- x y d )', 'nearest-enemy': '( -- x y d )',
@@ -479,21 +481,30 @@ class Snapshot:
     Built once per army per turn by the board, before any controller runs, so
     that no controller sees another's order, message or move from the same
     turn. `friends` maps each standing friendly unit's name to its square;
-    `flags` maps each player with a standing carrier to its square; `army_map`
-    is the army's shared knowledge of the board; `edge` is the row of the
+    `flags` maps each player with a standing carrier to its square, and
+    `known_flags` the enemies whose flag this army knows the square of, which
+    is every one of them where it is left out; `supply` is what the army's own
+    flag has left to heal with; `army_map` is the army's shared knowledge of
+    the board; `edge` is the row of the
     seat's own edge of the board - 0 for the player placed nearer row 0, the
     last row for the other - which is what a tie for the nearest square is
     settled towards, so that the two seats of a mirror make mirrored choices.
     """
 
     def __init__(self, turn, size_x, size_y, player, friends, flags,
-                 army_map, edge=0):
+                 army_map, edge=0, known_flags=None, supply=0):
         self.turn = turn
         self.size_x = size_x
         self.size_y = size_y
         self.player = player
         self.friends = dict(friends)
         self.flags = dict(flags)
+        enemies = {number: square for number, square in self.flags.items()
+                   if number != player}
+        self.flags_left = len(enemies)
+        self.known_flags = dict(enemies if known_flags is None
+                                else known_flags)
+        self.supply = supply
         self.army_map = army_map
         self.edge = edge
         self.friend_squares = set(self.friends.values())
@@ -505,9 +516,8 @@ class Snapshot:
         return self.flags.get(self.player)
 
     def flag_enemy(self, origin):
-        squares = [square for number, square in self.flags.items()
-                   if number != self.player]
-        return nearest_of(squares, origin, self.edge)
+        """The nearest enemy flag this army knows the square of, or None."""
+        return nearest_of(self.known_flags.values(), origin, self.edge)
 
     def map_at(self, x, y):
         """`(kind, turn, attack, health)` for a square."""
@@ -800,6 +810,10 @@ def run(program, snapshot, me, contact, memory, inbox, compute, energy,
                 else:
                     push(square[0])
                     push(square[1])
+            elif op == 'flag-supply':
+                push(snapshot.supply)
+            elif op == 'flags-left':
+                push(snapshot.flags_left)
             elif op == 'contact':
                 if contact is None:
                     none(4)

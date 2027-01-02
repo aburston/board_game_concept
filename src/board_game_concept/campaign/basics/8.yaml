@@ -11,12 +11,18 @@ lesson: >-
   Even armies wear each other out. Use what you have learned: send a strong
   unit ahead, keep something before your flag, let a Scout go first, or trade
   two units for a Lance. One good change can be enough.
-budget: 320
-targets: {points: 312, turns: 33, ticks: 22800}
+budget: 480
+targets: {points: 472, turns: 33, ticks: 22800}
 new: {type: Heavy, rules: hunter}
 opponent: flag_hunt
 opens_with:
   units:
+    - [Runner, runner3, 1, 2]
+    - [Lance, lance1, 2, 2]
+    - [Line, line3, 3, 2]
+    - [Line, line4, 4, 2]
+    - [Lance, lance2, 5, 2]
+    - [Runner, runner4, 6, 2]
     - [Pawn, pawn1, 0, 1]
     - [Pawn, pawn2, 1, 1]
     - [Line, line1, 2, 1]
@@ -36,11 +42,17 @@ opens_with:
   flag: keep1
 reference:
   units:
+    - [Runner, runner3, 1, 2]
+    - [Lance, lance1, 2, 2]
+    - [Line, line3, 3, 2]
+    - [Line, line4, 4, 2]
+    - [Lance, lance2, 5, 2]
+    - [Runner, runner4, 6, 2]
     - [Pawn, pawn1, 0, 1]
     - [Pawn, pawn2, 1, 1]
     - [Line, line1, 2, 1]
     - [Heavy, heavy1, 3, 1]
-    - [Heavy, heavy2, 5, 2]
+    - [Heavy, heavy2, 4, 3]
     - [Line, line2, 5, 1]
     - [Pawn, pawn3, 6, 1]
     - [Pawn, pawn4, 7, 1]

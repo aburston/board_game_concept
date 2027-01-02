@@ -239,24 +239,28 @@ class Parser:
             number=self._integer('player number must be a number'))
 
     def _parse_add_type(self):
-        """`add type <name> <symbol> <attack> <health> <energy> [<compute>]`.
+        """`add type <name> <symbol> <attack> <health> <energy> [<compute>
+        [<sight>]]`.
 
-        Compute is optional: left out, the type has none - a wall or a
-        turret - which is what every type was before units ran programs.
+        Compute and sight are optional: left out, the type has no compute - a
+        wall or a turret - and sees the one square every unit sees.
         """
-        if self.tokens.remaining() not in (5, 6):
+        if self.tokens.remaining() not in (5, 6, 7):
             raise ParseError('must provide 5 args for type, and optionally '
-                             'its compute', self.tokens.position)
+                             'its compute and its sight',
+                             self.tokens.position)
         name = self.tokens.take()
         symbol = self.tokens.take()
-        statistics = 'attack, health, energy and compute must be numbers'
+        statistics = ('attack, health, energy, compute and sight must be '
+                      'numbers')
         attack = self._integer(statistics)
         health = self._integer(statistics)
         energy = self._integer(statistics)
         compute = 0 if self.tokens.at_end() else self._integer(statistics)
+        sight = None if self.tokens.at_end() else self._integer(statistics)
         return commands.AddType(name=name, symbol=symbol, attack=attack,
                                 health=health, energy=energy,
-                                compute=compute)
+                                compute=compute, sight=sight)
 
     def _parse_add_unit(self):
         self._arity(4, 'must provide 4 args for unit')

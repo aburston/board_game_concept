@@ -81,8 +81,19 @@ DESCRIPTIONS = {
     'emptied': lambda d: f"({d['x']}, {d['y']}) is left empty",
     'removed': lambda d: f"{d['unit']} leaves the board",
     'rested': lambda d: f"{d['unit']} rests and recovers to {d['energy']} energy",
+    'healed': lambda d: (f"{d['unit']} is healed to {d['health']} by its "
+                         f"flag, which has {d['supply']} left to heal with"),
+    'heal_stopped': lambda d: _heal_stopped(d),
     'thought': lambda d: _thought(d),
 }
+
+
+def _heal_stopped(d):
+    """Why a flag healed nobody on a turn there was somebody to heal."""
+    if d.get('reason') == 'enemy':
+        return f"{d['unit']} can heal nobody: an enemy is too near the flag"
+    return (f"{d['unit']} can heal nobody: the flag has {d['supply']} left to "
+            f"heal with, and {d['hurt']} are hurt")
 
 
 def _thought(d):

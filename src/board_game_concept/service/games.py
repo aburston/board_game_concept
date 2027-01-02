@@ -141,6 +141,7 @@ def load_player(data, command):
     types = player_data.get('types') or {}
     for unit_type in types.values():
         unit_type.setdefault('compute', 0)
+        unit_type.setdefault('sight', UnitType.MIN_SIGHT)
         unit_type.setdefault('program', None)
         # a player file carries source, never machine code: it is compiled
         # when the type is defined from it
@@ -150,6 +151,12 @@ def load_player(data, command):
         'types': types,
         'units': player_data['units'],
     }
+
+
+def sight_of(record):
+    """How far a stored type sees: a record from before types had a sight
+    sees the one square every type did."""
+    return int(record.get('sight') or UnitType.MIN_SIGHT)
 
 
 def _setup_is_closed(data, what):
@@ -180,7 +187,8 @@ def define_type(data, command):
     try:
         obj = UnitType(command.name, command.symbol, command.attack,
                        command.health, command.energy, command.compute,
-                       program, sprite=command.sprite or None)
+                       program, sprite=command.sprite or None,
+                       sight=command.sight)
     except ProgramError as e:
         raise GameError(f"error adding unit type: the program is refused at "
                         f"{e}") from e
@@ -193,6 +201,7 @@ def define_type(data, command):
         'health': command.health,
         'energy': command.energy,
         'compute': command.compute,
+        'sight': command.sight,
         'program': program,
         'sprite': obj.sprite,
         # what the program compiled to, kept with the source so that the
@@ -228,7 +237,8 @@ def set_program(data, command):
         obj = UnitType(record['name'], record['symbol'],
                        int(record['attack']), int(record['health']),
                        int(record['energy']), compute, command.program,
-                       sprite=record.get('sprite'))
+                       sprite=record.get('sprite'),
+                       sight=sight_of(record))
     except ProgramError as e:
         raise GameError(f"the program is refused at {e}") from e
     except Exception as e:

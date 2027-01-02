@@ -162,4 +162,7 @@ def create(gameno, backend=None, base_path=None):
         gameno, backend=backend, base_path=base_path)
     repository.ensure()
     repository.write_board(army.DEFAULT_SIZE_X, army.DEFAULT_SIZE_Y)
+    # the rule a game is played by is fixed here, so that one made before
+    # flags were hidden goes on showing them
+    repository.hide_flags()
     return describe(gameno, backend=backend, base_path=base_path)

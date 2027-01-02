@@ -209,7 +209,7 @@ class LocalSession(Session):
         if subject == 'board':
             return views_module.board_view(
                 self._game.getBoard(),
-                flags=self._game.repository.read_flags())
+                flags=self._game.flags())
         if subject == 'units':
             return views_module.units_view(
                 self._game.getBoard(),
@@ -232,10 +232,9 @@ class LocalSession(Session):
                 return repository.read_turn_events()
             return repository.read_events(self._game.player_number)
         if subject == 'flags':
-            # read from what the resolution published, so every session gets
-            # every flag whatever contact it has made
-            return views_module.flags_view(
-                self._game.repository.read_flags())
+            # the flags this session knows of, which is every one of them
+            # unless the game hides them and is still being played
+            return views_module.flags_view(self._game.flags())
         if subject == 'placement':
             # where this session may deploy, from the same helper the two
             # refusals ask, so a prompt reads the limit the browser draws

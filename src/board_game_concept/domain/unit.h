@@ -2,7 +2,7 @@
  *
  * Every function here is one word of the machine and costs what that word
  * costs; a sensor that answers more than one number returns a struct. A
- * square that is not there, a flag that is gone and an enemy that is not
+ * square that is not there, a flag that is gone or not found and an enemy that is not
  * where you looked answer -1 in every field.
  */
 #ifndef UNIT_H
@@ -46,6 +46,8 @@ struct size extent(void);
 int dist(int x, int y);
 struct point my_flag(void);
 struct point enemy_flag(void);
+int flag_supply(void);
+int flags_left(void);
 struct contact contact(void);
 
 /* what my army knows of the board */

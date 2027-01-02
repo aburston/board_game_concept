@@ -11,8 +11,8 @@ lesson: >-
   a turn. A Lance strikes for eight, nearly enough to fell a Heavy at once,
   and then has to rest. Your army opens without one. Take back something that
   is not helping, a Wall perhaps, and put a Lance in its place.
-budget: 245
-targets: {points: 240, turns: 23, ticks: 12000}
+budget: 255
+targets: {points: 250, turns: 23, ticks: 12000}
 new: {type: Lance, rules: hunter}
 opponent:
   name: Six Heavies

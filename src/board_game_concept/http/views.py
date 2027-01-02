@@ -16,6 +16,7 @@ The words are also chosen here rather than in the renderer: a state of 1 is
 """
 
 from ..domain import Empty, UnitType, budget, placement
+from ..domain.unit import type_cost
 from ..domain.sprites import drawn_as, numbers_among_types, sprite_for
 from ..service.errors import GameError
 
@@ -92,6 +93,7 @@ def types_view(players):
             health = _as_int(unit_type['health'])
             energy = _as_int(unit_type['energy'])
             compute = _as_int(unit_type.get('compute')) or 0
+            sight = _as_int(unit_type.get('sight')) or 1
             entries.append({
                 'player': number,
                 'name': unit_type['name'],
@@ -102,23 +104,27 @@ def types_view(players):
                 'health': health,
                 'energy': energy,
                 'compute': compute,
+                'sight': sight,
                 # whether the type carries a program; the program itself is
                 # read with `show program`
                 'program': bool(unit_type.get('program')),
                 # what deploying one unit of this type spends, so a player can
                 # read the price beside the design rather than adding it up
-                'cost': attack + health + energy + compute,
+                'cost': type_cost(attack, health, energy, compute, sight),
             })
     return entries
 
 
 def flags_view(entries):
-    """Where every flag is, as any session may read it.
+    """Where every flag is, as the session these were told to may read it.
 
-    Read from what the resolution published rather than from the session's
-    own board: a flag is the one thing shown without contact, so it cannot
-    travel inside a view whose whole meaning is "these are units you may
-    see". Three fields, and nothing about the unit carrying it.
+    Read from what the resolution recorded for it rather than from the
+    session's own board: a flag may be known where its carrier is not in
+    sight, so it cannot travel inside a view whose whole meaning is "these
+    are units you may see". `found` is false for a flag that stands and has
+    still to be found, which has no square; `seen` is the turn a hidden one
+    was last found on; and `supply` what it has left to heal with, where the
+    session may know. Nothing about the unit carrying it.
     """
     made = []
     for entry in entries or []:
@@ -127,6 +133,9 @@ def flags_view(entries):
             'x': _as_int(entry.get('x')),
             'y': _as_int(entry.get('y')),
             'standing': bool(entry.get('standing')),
+            'found': bool(entry.get('found', True)),
+            'seen': _as_int(entry.get('seen')),
+            'supply': _as_int(entry.get('supply')),
         })
     return sorted(made, key=lambda flag: (flag['player'] is None,
                                           flag['player']))
@@ -146,6 +155,7 @@ def types_seen_view(entries, met=True):
         attack = _as_int(entry['attack'])
         health = _as_int(entry['health'])
         energy = _as_int(entry['energy'])
+        sight = _as_int(entry.get('sight')) or 1
         made.append({
             'player': entry['owner'] if met else entry['player'],
             'name': entry['name'],
@@ -157,7 +167,9 @@ def types_seen_view(entries, met=True):
             'attack': attack,
             'health': health,
             'energy': energy,
-            'cost': attack + health + energy,
+            'sight': sight,
+            # without its compute, which contact never tells
+            'cost': type_cost(attack, health, energy, sight=sight),
             'first_seen': entry.get('first_seen'),
             'last_seen': entry.get('last_seen'),
         })
@@ -194,6 +206,8 @@ def units_view(board, seat=None):
             'attack': unit.attack,
             'health': unit.health,
             'energy': unit.energy,
+            # how many squares it sees, which play never changes
+            'sight': unit.type_sight,
             'x': unit.x if placed else None,
             'y': unit.y if placed else None,
             'state': state_word(unit.state, unit.destroyed),
@@ -286,6 +300,7 @@ def pending_view(players, board=None):
                 'attack': _as_int(unit.get('attack')),
                 'health': _as_int(unit.get('health')),
                 'energy': _as_int(unit.get('energy')),
+                'sight': _as_int(unit.get('type_sight')) or 1,
             })
     return entries
 
@@ -327,8 +342,8 @@ def board_view(board, player=None, flags=()):
     The legend is collected from the squares the grid drew, so a symbol that
     was not drawn is not explained either.
 
-    `flags` is where the flags are, which every session may know whatever it
-    has met. A flag standing on a square this session cannot otherwise see is
+    `flags` is the flags this session knows of, whatever else it has met; one
+    it has still to find has no square and is not drawn. A flag standing on a square this session cannot otherwise see is
     drawn as a flag - the square, and whose flag it is, and nothing about the
     unit holding it. Where the session can see the unit, the unit is drawn as
     it always was: it is already telling them more than the flag would.

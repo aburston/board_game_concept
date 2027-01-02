@@ -16,7 +16,7 @@ lesson: >-
   enemy or the enemy flag is known within so many squares, and a unit can
   explore, step towards the nearest enemy, or step away from it - so an
   army can deal with what it meets before it walks on.
-budget: 210
+budget: 240
 targets: {points: 165, turns: 23, ticks: 10800}
 types: 6
 unlocks: [explore, force_explore, nothing_unknown, enemy_within, flag_within,

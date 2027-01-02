@@ -56,6 +56,7 @@ import threading
 from .. import campaign as content
 from ..storage import deployment
 from ..domain import Player, UnitType, army, placement, rule_program
+from ..domain.unit import type_cost
 from ..domain.compiler import compile as compile_program
 from ..domain.events import players_in
 from ..domain.program import DIRECTIONS, ProgramError, cap
@@ -147,7 +148,14 @@ int main(void) {
 }
 '''
 
-DESIGN = ('attack', 'health', 'energy', 'compute')
+DESIGN = ('attack', 'health', 'energy', 'compute', 'sight')
+
+# the step from which an army is not told where its enemy's flag is but has to
+# find it, on the levels of Workshop and of Hacker; every level of Command and
+# Freeplay comes after it, and every level of Basics before. It is also the
+# step that lets a type of the army be given more sight than it is born with
+SEARCHING = 6
+SIGHT = 'sight'
 
 # what a win is scored by, and a step's three targets are set for
 MEASURES = ('points', 'turns', 'ticks')
@@ -218,6 +226,13 @@ class Challenge:
     def in_code(self):
         """Whether its types are its own and run C a player wrote."""
         return self.chapter == HACKER
+
+    @property
+    def hides_flags(self):
+        """Whether each army has to find the other's flag."""
+        if self.chapter in (WORKSHOP, HACKER):
+            return self.number >= SEARCHING
+        return self.chapter != BASICS
 
     @property
     def step(self):
@@ -355,7 +370,8 @@ def command_levels():
 def _given_type(new):
     """A stock type as a level gives it: the catalogue's statistics, and one
     of the rule language's own doctrines for its rules."""
-    for name, symbol, attack, health, energy, compute, _c in army.CATALOGUE:
+    for (name, symbol, attack, health, energy, compute, sight,
+         _program_text) in army.CATALOGUE:
         if name == new['type']:
             break
     else:
@@ -363,7 +379,7 @@ def _given_type(new):
     rules = rule_program.doctrine(new['rules']) if new.get('rules') else []
     return {'name': name, 'symbol': symbol, 'attack': attack,
             'health': health, 'energy': energy, 'compute': compute,
-            'sprite': sprite_for(name, attack, energy),
+            'sight': sight, 'sprite': sprite_for(name, attack, energy),
             'rules': rule_program.normalise(rules)}
 
 
@@ -566,11 +582,12 @@ def doctrine_setup(doctrine, base, seat):
     units = []
     flag = None
     if not doctrine.get('rebuild'):
-        for name, symbol, attack, health, energy, compute, program in \
-                army.CATALOGUE:
+        for (name, symbol, attack, health, energy, compute, sight,
+             program) in army.CATALOGUE:
             types[name] = {'name': name, 'symbol': symbol, 'attack': attack,
                            'health': health, 'energy': energy,
-                           'compute': compute, 'program': program}
+                           'compute': compute, 'sight': sight,
+                           'program': program}
         for type_name, name, x, y in army.placements(
                 seat, SEATS, SIZE_X, SIZE_Y):
             units.append({'type': type_name, 'name': name, 'x': x, 'y': y})
@@ -581,6 +598,7 @@ def doctrine_setup(doctrine, base, seat):
             'attack': int(design['attack']), 'health': int(design['health']),
             'energy': int(design['energy']),
             'compute': int(design.get('compute', 0)),
+            'sight': int(design.get('sight', UnitType.MIN_SIGHT)),
             'program': _program(design, base)}
     for type_name, name, x, depth in doctrine.get('units') or []:
         units.append({'type': type_name, 'name': name, 'x': FIRST_COLUMN + int(x),
@@ -601,6 +619,7 @@ def field(session, setup):
             name=design['name'], symbol=design['symbol'],
             attack=design['attack'], health=design['health'],
             energy=design['energy'], compute=design['compute'],
+            sight=design['sight'],
             program=design.get('program'), sprite=design.get('sprite')))
     for unit in setup['units']:
         games.deploy_unit(session, commands.AddUnit(
@@ -622,6 +641,7 @@ def reference_setup(challenge, written=None):
               'attack': int(design['attack']), 'health': int(design['health']),
               'energy': int(design['energy']),
               'compute': int(design.get('compute', 0)),
+              'sight': int(design.get('sight', UnitType.MIN_SIGHT)),
               **({'program': design['program']} if challenge.in_code
                  else {'rules': list(design.get('rules') or [])})}
              for design in reference.get('types') or []]
@@ -699,7 +719,9 @@ def _brought(challenge):
     return [{'id': entry.id, 'kind': entry.kind,
              'words': rule_program.label(entry)}
             for entry in rule_program.EVERY
-            if entry.id in challenge.unlocks] + [
+            if entry.id in challenge.unlocks] + ([
+        {'id': SIGHT, 'kind': 'statistic', 'words': 'sight'}]
+        if challenge.step == SEARCHING else []) + [
         {'id': order.id, 'kind': rule_program.ORDER,
          'words': order.label}
         for order in rule_program.ORDERS.values()
@@ -726,7 +748,7 @@ def squads_for(types, units):
 
 
 def cost_of(design):
-    return sum(int(design[stat]) for stat in DESIGN)
+    return type_cost(*(int(design[stat]) for stat in DESIGN))
 
 
 def _struck(record):
@@ -970,11 +992,12 @@ def _design(given):
     """A type's design as plain numbers, from whatever a caller sent."""
     try:
         return {'name': str(given['name']), 'symbol': str(given['symbol']),
-                **{stat: int(given[stat]) for stat in DESIGN}}
+                **{stat: int(given[stat]) for stat in DESIGN[:-1]},
+                SIGHT: int(given.get(SIGHT, UnitType.MIN_SIGHT))}
     except KeyError as missing:
         raise GameError(f'a type needs {missing.args[0]}') from missing
     except (TypeError, ValueError) as error:
-        raise GameError('attack, health, energy and compute must be '
+        raise GameError('attack, health, energy, compute and sight must be '
                         'numbers') from error
 
 
@@ -991,7 +1014,7 @@ def checked_type(design, rules, unlocked):
 
     The statistics are held to the rules any type is held to by building the
     type, which is how `define_type` holds them. The rules are held to what
-    the campaign has unlocked. A type with compute carries a rule program,
+    the campaign has unlocked, and so is its sight. A type with compute carries a rule program,
     which may be empty; a type with none has no controller to run one.
     """
     sprite = design.get('sprite')
@@ -1004,6 +1027,11 @@ def checked_type(design, rules, unlocked):
         raise GameError(
             f"{design['name']} has compute 0, so it has no controller to "
             f"run a program")
+    if (design[SIGHT] > UnitType.MIN_SIGHT and unlocked is not None
+            and SIGHT not in unlocked):
+        raise GameError(
+            f'a type sees {UnitType.MIN_SIGHT} square until '
+            f'{rule_program.unlocked_at(SEARCHING)} brings sight')
     source = None
     try:
         if design['compute'] > 0:
@@ -1012,7 +1040,7 @@ def checked_type(design, rules, unlocked):
             rules = checked
         UnitType(design['name'], design['symbol'], design['attack'],
                  design['health'], design['energy'], design['compute'],
-                 source)
+                 source, sight=design[SIGHT])
     except rule_program.RuleError as error:
         raise GameError(str(error)) from error
     except ProgramError as error:         # pragma: no cover - generator bug
@@ -1075,6 +1103,20 @@ def _fresh():
             'steps': {}, 'fights': 0}
 
 
+def _with_sight(document):
+    """A document with a sight for every type it holds: one kept from before
+    types had any sees what every unit did."""
+    if document is not None:
+        for held in (document.get('types') or []) + [
+                each for level in (document.get('hacker') or {}).values()
+                for each in level.get('types') or []] + [
+                each for level in (document.get('steps') or {}).values()
+                for which in KEPT
+                for each in (level.get(which) or {}).get('types') or []]:
+            held.setdefault(SIGHT, UnitType.MIN_SIGHT)
+    return document
+
+
 def for_account(store, account, backend=None, save=None):
     """The campaign this account is playing, or a refusal: the observer is
     shared between people and has none. Where `save` is given it is the id of
@@ -1117,7 +1159,7 @@ class Campaign:
         self._number = index['playing']
         self._hardcore = self._is_hardcore(index, playing)
         self._played = self.store.at(playing)
-        return self._played.read(self.account_id)
+        return _with_sight(self._played.read(self.account_id))
 
     def _load(self):
         document = self._find()
@@ -1364,8 +1406,10 @@ class Campaign:
         unlock, which is everything the levels before them did too."""
         document = self._load() if document is None else document
         commanding = self._furthest_command(document)
-        return rule_program.unlocked_by(
-            _step_of(commanding) if commanding else self._furthest(document))
+        furthest = self._furthest(document)
+        return (rule_program.unlocked_by(
+            _step_of(commanding) if commanding else furthest)
+            | ({SIGHT} if furthest >= SEARCHING else set()))
 
     def room(self, document):
         """How many types the army may hold, or None for no limit."""
@@ -1459,10 +1503,16 @@ class Campaign:
             'finished': self._finished(document),
             'unlocked': [entry.id for entry in rule_program.EVERY
                          if entry.id in self.unlocked(document)],
+            'most_sight': self._most_sight(document),
             'types': self._holds(document),
             'room': room,
             'next_room': self._next_room(document),
         }
+
+    def _most_sight(self, document):
+        """The most sight a type of the army may be given yet."""
+        return (UnitType.MAX_SIGHT if SIGHT in self.unlocked(document)
+                else UnitType.MIN_SIGHT)
 
     def _next_room(self, document):
         """The step that makes room for another type, which the win of the
@@ -1571,7 +1621,8 @@ class Campaign:
                 if int(held['compute']) > 0 else None)
             types.append(described)
         return {'types': types, 'room': self.room(document),
-                'next_room': self._next_room(document)}
+                'next_room': self._next_room(document),
+                'most_sight': self._most_sight(document)}
 
     def vocabulary(self):
         """What a rule may be built from in this campaign: the conditions
@@ -2036,7 +2087,7 @@ class Campaign:
 
     @staticmethod
     def _fill_squares():
-        """The squares of the default array's two ranks in the player's
+        """The squares of the default array's ranks in the player's
         seat: the array's own columns first and then the flanks, and in
         either the front rank first, each rank from the middle columns
         outward."""
@@ -2062,7 +2113,7 @@ class Campaign:
 
         The formation of the step before, in the versions this step has been
         given, then units of the type most recently added on the free
-        squares of the default array's two ranks
+        squares of the default array's ranks
         for as long as the step's budget pays for another. The first step's
         is one unit on the default array's flag square, carrying the flag.
         Never over the step's budget or its types. A level of Basics is
@@ -2313,9 +2364,9 @@ class Campaign:
     def briefing(self, key):
         """What an account may read of a step before fighting it: its
         budget, its types, what it unlocks, and the opponent - where each
-        unit stands, which carries the flag, and each opposing type's
-        symbol, attack, health and energy. Never an opposing type's compute
-        or program. A level of Basics says as well what types it gives, with
+        unit stands and each opposing type's symbol, attack, health, energy
+        and sight, and which unit carries the flag unless the level hides
+        flags. Never an opposing type's compute or program. A level of Basics says as well what types it gives, with
         their rules and the words those are read with. A level not yet open
         is its number, its name and what opens it alone. In a hardcore save
         the opponent is its name alone."""
@@ -2342,24 +2393,28 @@ class Campaign:
                            'attack': design['attack'],
                            'health': design['health'],
                            'energy': design['energy'],
+                           'sight': design['sight'],
                            'sprite': _sprite_of(design)}
                           for design in setup['types']
                           if design['name'] in fielded],
-                'units': [dict(unit, flag=unit['name'] == setup['flag'])
+                'units': [dict(unit) if challenge.hides_flags else
+                          dict(unit, flag=unit['name'] == setup['flag'])
                           for unit in setup['units']],
             },
+            'flags_hidden': challenge.hides_flags,
             'hardcore': self._hardcore,
             'size_x': SIZE_X,
             'size_y': SIZE_Y,
             **self._tally(document, challenge.key),
         })
         if self._hardcore:
-            # a flag is shown to everybody, and not what carries it
-            carrier = next(unit for unit in setup['units']
-                           if unit['name'] == setup['flag'])
-            brief['opponent'] = {
-                'name': challenge.opponent.get('name'),
-                'flag': {'x': carrier['x'], 'y': carrier['y']}}
+            # where flags are shown the square is, and not what carries it
+            brief['opponent'] = {'name': challenge.opponent.get('name')}
+            if not challenge.hides_flags:
+                carrier = next(unit for unit in setup['units']
+                               if unit['name'] == setup['flag'])
+                brief['opponent']['flag'] = {'x': carrier['x'],
+                                             'y': carrier['y']}
         if challenge.ready and self._offers_ready(document):
             brief['ready'] = [
                 dict(_as_fought(held), cost=cost_of(held))
@@ -2445,15 +2500,17 @@ class Campaign:
         return {'types': types, 'units': copy.deepcopy(formation['units']),
                 'flag': formation['flag']}, fought
 
-    def _resolve(self, fight, budget, setups):
-        """Make a two-seat game on the default board, field a setup in each
-        seat, commit them and resolve the game to its end. Every step is a
+    def _resolve(self, fight, budget, setups, hide_flags=False):
+        """Make a two-seat game on the default board, in which flags may have
+        to be found, field a setup in each seat, commit them and resolve the game to its end. Every step is a
         call a person's commands make."""
         self._played.remove_fight(self.account_id, fight)
         repository = self._repository(fight)
         repository.ensure()
         repository.write_board(SIZE_X, SIZE_Y)
         repository.mark_campaign()
+        if hide_flags:
+            repository.hide_flags()
         server = Game(repository, 0)
         server.load()
         for seat in SEATS:
@@ -2540,7 +2597,8 @@ class Campaign:
                                 OPPONENT_SEAT)
         repository = self._resolve(
             fight, challenge.budget,
-            {OPPONENT_SEAT: theirs, PLAYER_SEAT: mine})
+            {OPPONENT_SEAT: theirs, PLAYER_SEAT: mine},
+            hide_flags=challenge.hides_flags)
         outcome = (repository.read_progress() or {}).get('outcome')
         score = None
         if self._result(outcome) == WON:

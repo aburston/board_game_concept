@@ -10,6 +10,7 @@
 #define NEED 8
 
 bool arrived;   /* whether I have been at the far edge */
+int edge;       /* the row before their edge, learned on my first turn */
 
 /* a turn's rest */
 _Noreturn void rest(void) { sleep(1); }
@@ -45,7 +46,7 @@ int main(void) {
     if (enemy.x >= 0 && enemy_at(enemy.x, enemy.y).attack <= 1)
         walk(enemy.x, enemy.y);
     struct point me = pos();
-    int edge = enemy_flag().y > extent().h / 2 ? extent().h - 2 : 1;
+    if (edge == 0) edge = me.y * 2 < extent().h ? extent().h - 2 : 1;
     if (me.y == edge) arrived = true;
     if (!arrived) walk(me.x, edge);
     struct sighting there = nearest_unknown();

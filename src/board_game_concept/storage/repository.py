@@ -70,6 +70,17 @@ class GameRepository:
     def mark_campaign(self):
         raise NotImplementedError
 
+    def hides_flags(self):
+        """Whether an enemy flag has to be found in this game.
+
+        Fixed when the game is made. A game with nothing said was made when
+        every flag was shown to everybody, and goes on showing them.
+        """
+        raise NotImplementedError
+
+    def hide_flags(self):
+        raise NotImplementedError
+
     def read_progress(self):
         """How far the game has got: the turn number, who is out, how it ended.
 
@@ -225,10 +236,12 @@ class GameRepository:
 
     # --- where the flags are
     #
-    # Published for every player to read, whatever their visibility: a flag's
-    # square and its owner are the one thing shown without contact. Nothing
-    # about the unit carrying it is here - no name, no type, no statistics -
-    # because those reach a player only through their own view.
+    # Published for every player to read, whatever their visibility: that a
+    # flag stands, whose it is, and - in a game that shows flags, or one that
+    # is over - its square. Nothing about the unit carrying it is here - no
+    # name, no type, no statistics - because those reach a player only
+    # through their own view, and where a hidden flag was found is in the
+    # record of the turn, under the seat that found it.
 
     def read_flags(self):
         """Every player's flag: `{player, x, y, standing}`, by player."""

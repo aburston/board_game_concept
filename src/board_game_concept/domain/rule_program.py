@@ -29,6 +29,7 @@ from collections import namedtuple
 
 from . import compiler
 from .army import DEFAULT_SIZE_X
+from .board import SUPPLY
 from .program import MAX_SLEEP, TICKS_PER_COMPUTE, ProgramError, cap
 
 # how many rules a program may hold
@@ -119,18 +120,20 @@ VOCABULARY = (
     # --- step 2: a second type, and a unit that stands its ground
     _action('hold', 'hold', 2, 'stay();', needs=['stay']),
     _FORCE_FORWARD,
-    # --- step 3: the flag is always known; going round
+    # --- step 3: going at a flag that is shown, and going round
     *_moves('to_enemy_flag', 'step towards the enemy flag', 3,
             'to_enemy_flag'),
     *_moves('left', 'step left', 3, 'left'),
     *_moves('right', 'step right', 3, 'right'),
     _condition('no_enemy_flag', 'no enemy flag is left', 3,
-               'enemy_flag().x < 0'),
+               'flags_left() == 0'),
     # --- step 4: a flag carrier that stays home
     _condition('carry_flag', 'I carry the flag', 4, 'has_flag()'),
     _condition('fought', 'I fought last turn', 4, 'contact().x >= 0'),
     _action('sleep_long', 'sleep as long as I may', 4, 'sleep(MAX_SLEEP);'),
     *_moves('to_my_flag', 'step towards my flag', 4, 'to_my_flag'),
+    _condition('supply_below', "my flag's supply is below {}", 4,
+               'flag_supply() < {}', Argument(NUMBER, 1, SUPPLY)),
     # --- step 5: several units and their roles
     _condition('friend_ahead', 'one of my own is ahead of me', 5,
                'friend_ahead()', needs=['friend_ahead']),
@@ -139,7 +142,9 @@ VOCABULARY = (
     _condition('health_below', 'my health is below {}', 5, 'health() < {}',
                Argument(NUMBER, 1, 10)),
     *_moves('back', 'step back', 5, 'back'),
-    # --- step 6: the map, and scouting
+    # --- step 6: a flag that has to be found, the map, and scouting
+    _condition('flag_not_found', 'no enemy flag has been found', 6,
+               'flag_not_found()', needs=['flag_not_found']),
     *_moves('explore', 'explore', 6, 'explore'),
     _condition('nothing_unknown', 'nothing unknown is left', 6,
                'nearest_unknown().d < 0'),
@@ -408,7 +413,7 @@ bool friend_ahead(void) {
 }
 """),
     _Helper('to_enemy_flag', (), ('walk_at',), """\
-/* a step towards the nearest enemy flag, if one is left */
+/* a step towards the nearest enemy flag my army knows of, if any */
 void to_enemy_flag(void) {
     struct point flag = enemy_flag();
     if (flag.x >= 0) walk_at(flag.x, flag.y);
@@ -453,8 +458,14 @@ bool enemy_within(int steps) {
     return enemy.d >= 0 && enemy.d <= steps;
 }
 """),
+    _Helper('flag_not_found', (), (), """\
+/* does an enemy flag still stand, and my army know where none is? */
+bool flag_not_found(void) {
+    return enemy_flag().x < 0 && flags_left() > 0;
+}
+"""),
     _Helper('flag_within', (), (), """\
-/* is an enemy flag within this many steps of me? */
+/* is an enemy flag my army knows of within this many steps of me? */
 bool flag_within(int steps) {
     struct point flag = enemy_flag();
     return flag.x >= 0 && dist(flag.x, flag.y) <= steps;
@@ -1479,12 +1490,20 @@ def _rule(when, do, when_value=None, do_value=None):
 
 # the four doctrines the default army's programs are, as rule lists a
 # player may give a type and then change. They keep each doctrine; they need
-# not match the stock programs tick for tick
+# not match the stock programs tick for tick.
+#
+# Flags are shown until the step that hides them, so what the hunter does to
+# find one is left out of it until the cards that say so are unlocked
 DOCTRINES = (
     ('hunter', 'walks at the enemy flag, round its own, and fights what it '
                'meets; rests when it cannot afford a step and a strike', (
         _rule('energy_below', 'sleep', STEP_AND_STRIKE, 1),
         _rule('always', 'to_enemy_flag'),
+        # while the flag has still to be found: across the board in its own
+        # column first, so that several look in several places, and then
+        # wherever nobody has looked
+        _rule('flag_not_found', 'forward'),
+        _rule('flag_not_found', 'explore'),
         _rule('always', 'sleep', do_value=1),
     )),
     ('explorer', 'walks at the nearest unknown square and fights nothing; '
@@ -1519,6 +1538,9 @@ def doctrines(unlocked=None):
     each with its name, what it does and its rules."""
     offered = []
     for name, says, rules in DOCTRINES:
+        if unlocked is not None and 'flag_not_found' not in unlocked:
+            rules = [rule for rule in rules
+                     if rule['when']['id'] != 'flag_not_found']
         used = {rule[side]['id'] for rule in rules for side in ('when', 'do')}
         if unlocked is None or used <= set(unlocked):
             offered.append({'name': name, 'says': says,

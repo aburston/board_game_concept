@@ -31,12 +31,11 @@ class Player:
     # and not the rules' to refuse
     #
     # The default is what the default army needs. `domain/army.py` gives every
-    # player of a two-player game an array costing 304 - compute priced in -
-    # and a budget that only just covered it would leave nothing to edit
-    # with: every change a player wanted to make would have to begin by
-    # taking something back. 320 leaves 16 points spare, which is a unit or
-    # two
-    DEFAULT_BUDGET = 320
+    # player of a two-player game an array costing 468, and a budget that
+    # only just covered it would leave nothing to edit with: every change a
+    # player wanted to make would have to begin by taking something back.
+    # 480 leaves 12 points spare, which is a unit
+    DEFAULT_BUDGET = 480
     MIN_BUDGET = 1
     MAX_BUDGET = 1000
 
