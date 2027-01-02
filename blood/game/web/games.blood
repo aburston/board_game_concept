@@ -1,0 +1,294 @@
+/// The games between players, as the page and the command line ask for them.
+namespace game.web
+
+/// How long a request waits for a turn or for everybody to commit, and how often it looks.
+const WAITS: f64 = 25.0
+
+priv fn about_games(h: House, a: Asked) -> Option<Answer> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let j = bgc.rules.Json.new()
+    if a.path.len() == 1 {
+        if a.method == "GET" {
+            let _ = usable(h, a)?
+            j.open("{")
+            j.key("games")
+            j.open("[")
+            for gameno in game.store.game_numbers(h.home) { write_game(h, gameno, mut j)? }
+            j.close("]")
+            j.close("}")
+            return .Some(told(200, j))
+        }
+        if a.method != "POST" { return .None }
+        let account = usable(h, a)?
+        if !account.is_administrator() { fail bgc.play.No { message: "only the administrator may create a game", kind: .NotAllowed } }
+        let given = bgc.play.part(a.body, "gameno")
+        let gameno = if given.is_null() { "" } else { (given.as_str() ?? given.encode()).trim() }
+        if gameno.is_empty() { fail bgc.play.no("a game needs a number") }
+        if std.text.contains(gameno, "/") || std.text.contains(gameno, "\\") || gameno.starts_with(".") { fail bgc.play.no("$gameno is not a name a game can have") }
+        if game.store.game_numbers(h.home).contains(gameno) { return .Some(refusal(409, "game $gameno already exists")) }
+        game.store.create_game(h.home, gameno, bgc.rules.At { x: bgc.play.DEFAULT_SIDE, y: bgc.play.DEFAULT_SIDE }, false)?
+        write_game(h, gameno, mut j)?
+        return .Some(told(201, j))
+    }
+    let gameno = a.path[1].clone()
+    if std.text.contains(gameno, "/") || gameno.starts_with(".") || a.path.len() < 3 { return .None }
+    if a.path[2] == "seats" { return about_seats(h, a, gameno)? }
+    if a.path[2] != "players" { return .None }
+    if a.path.len() == 3 {
+        if a.method != "GET" { return .None }
+        let _ = usable(h, a)?
+        j.open("{")
+        j.key("players")
+        j.open("[")
+        for number in game.store.players_of(h.home, gameno)?.0 { j.num(number) }
+        j.close("]")
+        j.close("}")
+        return .Some(told(200, j))
+    }
+    let .Some(number) = whole_part(a.path[3]) else { return .None }
+    if a.path.len() == 4 { return .None }
+    game.store.require_may_act(h.home, signed_in(h, a)?, gameno, number)?
+    about_seat(h, a, gameno, number)?
+}
+
+// ------------------------------------------------------------ the list of games, and who sits where
+
+/// Writes a game for the list of them: how far it is, and who holds its seats.
+priv fn write_game(h: House, gameno: str, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    j.open("{")
+    j.key_str("gameno", gameno)
+    let found: Option<game.store.Standing> = .None
+    try { found = .Some(game.store.standing_of(h.home, gameno)?) } catch { e => {
+        j.key_str("state", "unreadable")
+        j.key_str("error", e.message)
+    } }
+    let players: Vec<i64> = []
+    let committed: Vec<i64> = []
+    if found is .Some(s) {
+        players = s.players.clone()
+        committed = s.committed.clone()
+        let state = if s.turn >= 1 { "being played" } else { "setting up" }
+        if s.outcome is .Some(o) { state = if o.decided { "decided" } else { "undecided" } }
+        j.key_str("state", state)
+        j.key("size_x")
+        if s.size.x > 0 { j.num(s.size.x) } else { j.null() }
+        j.key("size_y")
+        if s.size.y > 0 { j.num(s.size.y) } else { j.null() }
+        j.key_num("turn_number", s.turn)
+        j.key("outcome")
+        bgc.campaign.write_outcome(s.outcome, mut j)
+        write_numbers("eliminated", s.eliminated, mut j)
+        write_numbers("committed", committed, mut j)
+        j.key_bool("setup_committed", s.begun)
+    } else {
+        for key in ["size_x", "size_y", "outcome"] {
+            j.key(key)
+            j.null()
+        }
+        j.key_num("turn_number", 0)
+        j.key_bool("setup_committed", false)
+    }
+    write_numbers("players", players, mut j)
+    let open: i64 = 0
+    let held = game.store.seats_of_game(h.home, gameno)?
+    j.key("seats")
+    j.open("[")
+    for number in players {
+        if !write_seat(number, held, .Some(committed.contains(number)), mut j) { open += 1 }
+    }
+    j.close("]")
+    j.key_num("open_seats", open)
+    j.close("}")
+}
+
+priv fn write_numbers(key: str, numbers: [i64], mut j: bgc.rules.Json) {
+    j.key(key)
+    j.open("[")
+    for number in numbers { j.num(number) }
+    j.close("]")
+}
+
+/// Writes a seat and who holds it. Answers whether anybody does.
+priv fn write_seat(number: i64, held: [(i64, str)], committed: Option<bool>, mut j: bgc.rules.Json) -> bool {
+    let holder: Option<str> = .None
+    for each in held { if each.0 == number { holder = .Some(each.1.clone()) } }
+    j.open("{")
+    j.key_num("number", number)
+    j.key("held_by")
+    bgc.campaign.write_text_or_null(holder, mut j)
+    j.key_bool("open", holder is .None)
+    if committed is .Some(done) { j.key_bool("committed", done) }
+    j.close("}")
+    holder is .Some(_)
+}
+
+priv fn about_seats(h: House, a: Asked, gameno: str) -> Option<Answer> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_str("gameno", gameno)
+    if a.method == "GET" && a.path.len() == 3 {
+        let _ = usable(h, a)?
+        let held = game.store.seats_of_game(h.home, gameno)?
+        j.key("seats")
+        j.open("[")
+        for number in game.store.players_of(h.home, gameno)?.0 { let _ = write_seat(number, held, .None, mut j) }
+        j.close("]")
+        j.close("}")
+        return .Some(told(200, j))
+    }
+    if a.path.len() != 4 { return .None }
+    let .Some(number) = whole_part(a.path[3]) else { return .None }
+    let status: u16 = 200
+    j.key_num("number", number)
+    j.key("held_by")
+    let account = signed_in(h, a)?
+    if a.method == "POST" {
+        game.store.claim_seat(h.home, account, gameno, number)?
+        j.str(account.name)
+        status = 201
+    } else if a.method == "DELETE" {
+        game.store.release_seat(h.home, account, gameno, number)?
+        j.null()
+    } else {
+        return .None
+    }
+    j.close("}")
+    .Some(told(status, j))
+}
+
+// ------------------------------------------------------------ one seat of a game
+
+priv fn about_seat(h: House, a: Asked, gameno: str, number: i64) -> Option<Answer> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let j = bgc.rules.Json.new()
+    let last = if a.path.len() > 5 { a.path[5].clone() } else { "" }
+    match "${a.method} ${a.path[4]} ${a.path.len()}" {
+        "GET state 5" => write_state(game.store.open_game(h.home, gameno, number)?, mut j),
+        "GET views 6" => {
+            if !VIEWS.to_vec().contains(last) { return .Some(refusal(404, "unknown view: $last")) }
+            let o = game.store.open_game(h.home, gameno, number)?
+            if o.game.board is .None && (last == "board" || last == "units" || last == "pending" || last == "placement") { return .Some(refusal(404, "no board yet")) }
+            j.open("{")
+            j.key(last)
+            write_view(h, o, gameno, number, last, mut j)?
+            j.close("}")
+        },
+        "GET programs 6" => {
+            let o = game.store.open_game(h.home, gameno, number)?
+            j.open("{")
+            j.key("program")
+            write_type_program(o, number, last, a.seat(), mut j) catch { e => fail bgc.play.No { message: e.message, kind: .Missing } }
+            j.close("}")
+            j.close("}")
+        },
+        "GET turns 5" => {
+            j.open("{")
+            write_numbers("turns", game.store.turns_of(h.home, gameno)?, mut j)
+            j.close("}")
+        },
+        "GET turns 6" => {
+            let .Some(turn) = whole_part(last) else { return .None }
+            let .Some(record) = game.store.turn_of(h.home, gameno, turn)? else { return .Some(refusal(404, "the record has no turn $turn")) }
+            j.open("{")
+            j.key("turn")
+            j.open("{")
+            bgc.play.View.of(record, number, bgc.play.sees_everything(number), a.yes("known"), a.seat()).write(mut j)
+            j.close("}")
+            j.close("}")
+        },
+        "POST commands 5" => {
+            if !a.body.is_object() { fail bgc.play.no("a command is a JSON object") }
+            game.store.change_game(h.home, gameno, number, bgc.play.Change.read(a.body)?)?
+            return .Some(Answer { status: 204, body: "" })
+        },
+        "POST commit 5" => {
+            let resolved = game.store.commit_game(h.home, gameno, number)?
+            let o = game.store.open_game(h.home, gameno, number)?
+            j.open("{")
+            j.key_bool("resolved", resolved)
+            write_progress(o, mut j)
+            j.close("}")
+            return .Some(told(if resolved { 200 } else { 202 }, j))
+        },
+        "GET wait 6" => return wait(h, a, gameno, number, last)?,
+        _ => return .None,
+    }
+    .Some(told(200, j))
+}
+
+/// The seat a question is about, for those who see everybody's.
+priv fn Asked.seat(a: Asked) -> Option<i64> { whole_part(a.given("seat") ?? "") }
+
+/// Writes how far a game is and who it waits for.
+priv fn write_progress(o: game.store.Opened, mut j: bgc.rules.Json) {
+    j.key_num("turn_number", o.game.turn)
+    j.key("outcome")
+    bgc.campaign.write_outcome(o.game.outcome, mut j)
+    write_numbers("waiting_on", o.awaited(), mut j)
+}
+
+priv fn write_state(o: game.store.Opened, mut j: bgc.rules.Json) {
+    j.open("{")
+    write_progress(o, mut j)
+    j.key_bool("new_game", o.game.setting_up)
+    j.key_bool("unprocessed_moves", o.waiting)
+    j.key("rejected")
+    j.open("[")
+    for each in o.rejected {
+        j.open("{")
+        each.write(mut j)
+        j.close("}")
+    }
+    j.close("]")
+    j.key("dropped")
+    j.open("[")
+    for (change, message) in o.dropped {
+        j.open("{")
+        j.key_str("message", message)
+        j.key("command")
+        if change is .Some(c) { c.write(mut j) } else { j.null() }
+        j.close("}")
+    }
+    j.close("]")
+    j.close("}")
+}
+
+/// Waits until a turn is resolved or everybody has committed, and answers which it was or that it
+/// has not happened yet.
+priv fn wait(h: House, a: Asked, gameno: str, number: i64, what: str) -> Option<Answer> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    if what != "turn" && what != "commit" { return .None }
+    let given = std.json.Value.parse(a.given("budget") ?? "") catch { _ => .Null }
+    let budget = given.as_f64() ?? WAITS
+    let began = std.sys.Clock.now()
+    loop {
+        let o = game.store.open_game(h.home, gameno, number)?
+        let done = if what == "turn" { !o.waiting } else { o.awaited().is_empty() }
+        let late = (std.sys.Clock.now() - began).to_f64() >= budget * 1_000_000_000.0
+        if done || late {
+            let j = bgc.rules.Json.new()
+            j.open("{")
+            j.key_bool(if what == "turn" { "resolved" } else { "met" }, done)
+            if what == "turn" && done { j.key_num("turn_number", o.game.turn) }
+            if what == "commit" { write_numbers(if done { "committed" } else { "waiting_on" }, if done { o.committed.clone() } else { o.awaited() }, mut j) }
+            j.close("}")
+            return .Some(told(200, j))
+        }
+        std.sys.Clock.sleep(std.time.millis(200))
+    }
+}
+
+/// Writes the C of a type: a player's own, or for those who see everything anybody's.
+priv fn write_type_program(o: game.store.Opened, number: i64, kind: str, seat: Option<i64>, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let gone = bgc.play.no("there is no type of yours called $kind")
+    let .Some(board) = o.game.board else { fail gone }
+    let all = bgc.play.sees_everything(number)
+    for at in 0..o.game.seats.len() {
+        let owner = o.game.seats[at].number
+        if !all && owner != number || all && seat is .Some(only) && only != owner { continue }
+        if o.game.type_of(at, kind) is .Some(design) {
+            let d = board.designs[design].clone()
+            let machine: Option<str> = if d.machine is .Some(m) { .Some(m.text.clone()) } else { .None }
+            bgc.play.write_program(d.name, d.compute, d.source.clone(), machine, mut j)?
+            return
+        }
+    }
+    fail gone
+}

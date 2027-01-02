@@ -1,34 +1,5 @@
 namespace checks
 
-/// JSON with the members of every object in order, for two writers that order them differently.
-priv fn in_order(v: std.json.Value, mut j: bgc.rules.Json) {
-    match v {
-        .Object { keys, values } => {
-            let order: Vec<u64> = []
-            for i in 0..keys.len() { order.push(i) }
-            order.sort_by { x, y => keys[x].cmp(keys[y]) }
-            j.open("{")
-            for i in order {
-                j.key(keys[i])
-                in_order(values[i], mut j)
-            }
-            j.close("}")
-        },
-        .List { items } => {
-            j.open("[")
-            for i in 0..items.len() { in_order(items[i], mut j) }
-            j.close("]")
-        },
-        _ => j.raw(v.encode()),
-    }
-}
-
-priv fn sorted(text: str) -> str fails { std.json.Bad } {
-    let j = bgc.rules.Json.new()
-    in_order(std.json.Value.parse(text)?, mut j)
-    j.text()
-}
-
 priv fn write_known(known: [bgc.play.Known], mut j: bgc.rules.Json) {
     j.open("[")
     for each in known {
@@ -131,12 +102,6 @@ priv fn commit(mut server: bgc.play.Match, m: bgc.play.Match) {
     }
     server.seats[at].types = types
     server.seats[at].orders = .Some(orders)
-}
-
-/// What is put in place of the game's own words for a word of the language no one wrote.
-priv fn said_in(step: std.json.Value, key: str) -> str {
-    let .Some(found) = step.get_view(key) else { return "" }
-    found.as_str() ?? ""
 }
 
 priv fn play_recorded(lines: [str], start: u64, size: bgc.rules.At) -> u64 fails { std.json.Bad, bgc.Refusal, bgc.play.No, NotFound } {

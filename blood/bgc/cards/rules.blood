@@ -392,7 +392,7 @@ pub fn doctrine(name: str) -> Option<Vec<Rule>> {
 }
 
 /// A list this program holds itself.
-priv fn rules_in(text: str) -> Vec<Rule> {
+pub fn rules_in(text: str) -> Vec<Rule> {
     let v = std.json.Value.parse(text) catch { _ => return [] }
     read(v, .None) catch { _ => return [] }
 }

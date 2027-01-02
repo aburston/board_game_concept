@@ -1,0 +1,425 @@
+/// A save: what an account has won, built and arranged.
+namespace bgc.campaign
+
+/// A type of the army, or one of a Hacker level's own.
+@derive(Eq)
+pub struct Held {
+    pub name: str
+    pub symbol: str
+    pub stats: [i64; 4]
+    pub sprite: str
+    pub rules: Vec<bgc.cards.Rule>
+    /// Its C, if it is written in C and not in cards.
+    pub program: Option<str> = .None
+    /// The type it is a version of, if it is one, which version, and which it was made from.
+    pub family: Option<str> = .None
+    pub version: Option<i64> = .None
+    pub made_from: Option<str> = .None
+    /// Taken out of the army, and kept for the levels that still use it.
+    pub removed: bool = false
+}
+
+pub fn Held.cost(h: Held) -> i64 { h.stats[0] + h.stats[1] + h.stats[2] + h.stats[3] }
+
+pub fn Held.squad(h: Held) -> str { if h.family is .Some(name) { name.clone() } else { h.name.clone() } }
+
+pub fn Held.stats_for(h: Held) -> bgc.cards.Stats { bgc.cards.Stats { attack: h.stats[0], health: h.stats[1], compute: h.stats[3] } }
+
+/// A type as it went into a fight, with the lines its rules became.
+pub struct Fielded { pub held: Held, pub lines: Option<Vec<bgc.cards.Lines>> = .None, pub end: u64 = 0, pub before: Option<u64> = .None }
+
+/// What a win cost.
+@derive(Copy, Eq)
+pub struct Score { pub points: i64, pub turns: i64, pub ticks: i64 }
+
+/// The least of each that a win has cost.
+@derive(Copy, Eq)
+pub struct Best { pub points: Option<i64> = .None, pub turns: Option<i64> = .None, pub ticks: Option<i64> = .None }
+
+@derive(Copy, Eq)
+pub enum Result { Won, Lost, Drawn, Undecided }
+
+pub fn Result.text(r: Result) -> str { match r { .Won => "won", .Lost => "lost", .Drawn => "drawn", .Undecided => "undecided" } }
+
+/// An order a unit was under: from which turn, given when and by whom.
+@derive(Eq)
+pub struct Told { pub turn: i64, pub id: str, pub order: str, pub given: i64, pub by: str }
+
+/// A fight that is kept.
+pub struct Fight {
+    /// What its game is called among the save's.
+    pub game: str
+    pub result: Result
+    pub outcome: Option<bgc.play.Outcome>
+    pub flag_fell: bool
+    pub their_flag_fell: Option<bool>
+    pub score: Option<Score>
+    pub shown_until: Option<i64>
+    pub types: Vec<Fielded>
+    /// The orders each unit was under, if any were given.
+    pub orders: Option<Vec<(str, Vec<Told>)>> = .None
+}
+
+/// What has come of a level.
+pub struct Tally {
+    pub fought: i64 = 0
+    pub won: i64 = 0
+    pub best: Best
+    pub first_win: Option<Fight> = .None
+    pub latest: Option<Fight> = .None
+}
+
+/// A Hacker level's own types, and where they stand once that has been chosen.
+pub struct Own { pub types: Vec<Held>, pub formation: Option<Formation> = .None }
+
+pub struct Document {
+    /// The steps of Workshop that are won.
+    pub won: Vec<i64>
+    pub types: Vec<Held>
+    pub formations: std.BTreeMap<str, Formation>
+    pub steps: std.BTreeMap<str, Tally>
+    /// How many fights there have been, which names the next.
+    pub fights: i64 = 0
+    /// For a level, the types fought there in place of others.
+    pub swaps: std.BTreeMap<str, std.BTreeMap<str, str>>
+    pub own: std.BTreeMap<str, Own>
+}
+
+pub fn Document.new() -> Document {
+    Document { won: [], types: [], formations: std.BTreeMap.new(), steps: std.BTreeMap.new(), swaps: std.BTreeMap.new(), own: std.BTreeMap.new() }
+}
+
+// ------------------------------------------------------------ reading
+
+priv fn lost(what: str) -> bgc.play.No { bgc.play.unreadable("the save cannot be read: $what") }
+
+/// The members of an object, by name.
+priv fn members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let all: Vec<(str, std.json.Value)> = []
+    let .Object { keys, values } = v else { return all }
+    for i in 0..keys.len() { all.push((keys[i].clone(), values[i].clone())) }
+    all
+}
+
+priv fn read_held(v: std.json.Value) -> Held fails { bgc.play.No } {
+    let name = bgc.play.words(v, "name") ?? fail lost("a type has no name")
+    let stats: [i64; 4] = [0, 0, 0, 0]
+    let names = ["attack", "health", "energy", "compute"]
+    for i in 0u64..4 { stats[i] = bgc.play.number(v, names[i]) ?? fail lost("$name has no ${names[i]}") }
+    Held {
+        name: name.clone(), symbol: bgc.play.words(v, "symbol") ?? "", stats,
+        sprite: bgc.play.words(v, "sprite") ?? bgc.rules.sprite_for(name, stats[0], stats[2]),
+        rules: bgc.cards.read(bgc.play.part(v, "rules"), .None) catch { e => fail lost("$name: ${e.message}") },
+        program: bgc.play.words(v, "program"), family: bgc.play.words(v, "family"), version: bgc.play.number(v, "version"),
+        made_from: bgc.play.words(v, "made_from"), removed: bgc.play.truth(v, "removed"),
+    }
+}
+
+priv fn read_types(v: std.json.Value) -> Vec<Held> fails { bgc.play.No } {
+    let all: Vec<Held> = []
+    for each in bgc.play.items(v) { all.push(read_held(each)?) }
+    all
+}
+
+priv fn read_formation(v: std.json.Value) -> Formation fails { bgc.play.No } {
+    let f = Formation { units: [], flag: bgc.play.words(v, "flag") }
+    for u in bgc.play.items(bgc.play.part(v, "units")) {
+        let gone = lost("a unit has no square")
+        f.units.push(Placed {
+            kind: bgc.play.words(u, "type") ?? "", name: bgc.play.words(u, "name") ?? "",
+            at: bgc.rules.At { x: bgc.play.number(u, "x") ?? fail gone, y: bgc.play.number(u, "y") ?? fail gone },
+        })
+    }
+    f
+}
+
+priv fn read_fight(v: std.json.Value) -> Option<Fight> fails { bgc.play.No } {
+    let .Some(game) = bgc.play.words(v, "fight") else { return .None }
+    let types: Vec<Fielded> = []
+    for each in bgc.play.items(bgc.play.part(v, "types")) {
+        let f = Fielded { held: read_held(each)? }
+        if each.get_view("lines") is .Some(kept) {
+            let lines: Vec<bgc.cards.Lines> = []
+            for line in bgc.play.items(kept) {
+                lines.push(bgc.cards.Lines { tests: (bgc.play.number(line, "test") ?? 0).to_u64(), acts: (bgc.play.number(line, "act") ?? 0).to_u64() })
+            }
+            f.lines = .Some(lines)
+            f.end = (bgc.play.number(each, "end") ?? 0).to_u64()
+            if bgc.play.number(each, "before") is .Some(line) { f.before = .Some(line.to_u64()) }
+        }
+        types.push(f)
+    }
+    let orders: Option<Vec<(str, Vec<Told>)>> = .None
+    if v.get_view("orders") is .Some(kept) {
+        let all: Vec<(str, Vec<Told>)> = []
+        for (unit, changes) in move members(kept) {
+            let told: Vec<Told> = []
+            for t in bgc.play.items(changes) {
+                told.push(Told {
+                    turn: bgc.play.number(t, "turn") ?? 0, id: bgc.play.words(t, "id") ?? "", order: bgc.play.words(t, "order") ?? "",
+                    given: bgc.play.number(t, "given") ?? 0, by: bgc.play.words(t, "by") ?? "",
+                })
+            }
+            all.push((unit, told))
+        }
+        orders = .Some(all)
+    }
+    let won = bgc.play.part(v, "score")
+    let score: Option<Score> = .None
+    if won.is_object() { score = .Some(Score { points: bgc.play.number(won, "points") ?? 0, turns: bgc.play.number(won, "turns") ?? 0, ticks: bgc.play.number(won, "ticks") ?? 0 }) }
+    .Some(Fight {
+        game, types, orders, score,
+        result: match bgc.play.words(v, "result") ?? "" { "won" => .Won, "lost" => .Lost, "drawn" => .Drawn, _ => .Undecided },
+        outcome: bgc.play.Outcome.read(bgc.play.part(v, "outcome")), flag_fell: bgc.play.truth(v, "flag_fell"),
+        their_flag_fell: if v.get_view("their_flag_fell") is .Some(_) { .Some(bgc.play.truth(v, "their_flag_fell")) } else { .None },
+        shown_until: bgc.play.number(v, "shown_until"),
+    })
+}
+
+pub fn Document.read(text: str) -> Document fails { bgc.play.No } {
+    let v = std.json.Value.parse(text) catch { _ => fail lost("it is not JSON") }
+    if !v.is_object() { fail lost("it is not an object") }
+    let d = Document.new()
+    for step in bgc.play.items(bgc.play.part(v, "won")) { d.won.push(bgc.cards.whole(step) ?? fail lost("a step that is won has no number")) }
+    d.types = read_types(bgc.play.part(v, "types"))?
+    d.fights = bgc.play.number(v, "fights") ?? 0
+    for (key, each) in move members(bgc.play.part(v, "formations")) { d.formations.insert(key, read_formation(each)?) }
+    for (key, each) in move members(bgc.play.part(v, "steps")) {
+        let best = bgc.play.part(each, "best")
+        d.steps.insert(key, Tally {
+            fought: bgc.play.number(each, "fought") ?? 0, won: bgc.play.number(each, "won") ?? 0,
+            best: Best { points: bgc.play.number(best, "points"), turns: bgc.play.number(best, "turns"), ticks: bgc.play.number(best, "ticks") },
+            first_win: read_fight(bgc.play.part(each, "first_win"))?, latest: read_fight(bgc.play.part(each, "latest"))?,
+        })
+    }
+    for (key, each) in move members(bgc.play.part(v, "swaps")) {
+        let pairs: std.BTreeMap<str, str> = std.BTreeMap.new()
+        for (old, new) in move members(each) { pairs.insert(old, new.as_str() ?? "") }
+        d.swaps.insert(key, pairs)
+    }
+    for (key, each) in move members(bgc.play.part(v, "hacker")) {
+        let own = Own { types: read_types(bgc.play.part(each, "types"))? }
+        if bgc.play.part(each, "formation").is_object() { own.formation = .Some(read_formation(bgc.play.part(each, "formation"))?) }
+        d.own.insert(key, own)
+    }
+    d
+}
+
+// ------------------------------------------------------------ writing
+
+/// Writes a type's members, but not the braces round them.
+pub fn Held.write(h: Held, mut j: bgc.rules.Json) {
+    j.key_str("name", h.name)
+    j.key_str("symbol", h.symbol)
+    h.write_stats(mut j)
+    j.key_str("sprite", h.sprite)
+    if h.program is .Some(text) {
+        j.key_str("program", text)
+    } else {
+        j.key("rules")
+        bgc.cards.write(h.rules, mut j)
+    }
+    if h.family is .Some(name) { j.key_str("family", name) }
+    if h.version is .Some(number) { j.key_num("version", number) }
+    if h.made_from is .Some(name) { j.key_str("made_from", name) }
+    if h.removed { j.key_bool("removed", true) }
+}
+
+pub fn Held.write_stats(h: Held, mut j: bgc.rules.Json) {
+    j.key_num("attack", h.stats[0])
+    j.key_num("health", h.stats[1])
+    j.key_num("energy", h.stats[2])
+    j.key_num("compute", h.stats[3])
+}
+
+priv fn write_types(types: [Held], mut j: bgc.rules.Json) {
+    j.open("[")
+    for held in types {
+        j.open("{")
+        held.write(mut j)
+        j.close("}")
+    }
+    j.close("]")
+}
+
+pub fn write_text_or_null(value: Option<str>, mut j: bgc.rules.Json) { if value is .Some(text) { j.str(text) } else { j.null() } }
+
+pub fn write_number_or_null(value: Option<i64>, mut j: bgc.rules.Json) { if value is .Some(number) { j.num(number) } else { j.null() } }
+
+pub fn Formation.write(f: Formation, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key("flag")
+    write_text_or_null(f.flag, mut j)
+    j.key("units")
+    j.open("[")
+    for u in f.units {
+        j.open("{")
+        u.write(mut j)
+        j.close("}")
+    }
+    j.close("]")
+    j.close("}")
+}
+
+/// Writes a unit's members, but not the braces round them.
+pub fn Placed.write(u: Placed, mut j: bgc.rules.Json) {
+    j.key_str("type", u.kind)
+    j.key_str("name", u.name)
+    j.key_num("x", u.at.x)
+    j.key_num("y", u.at.y)
+}
+
+pub fn write_score(score: Option<Score>, mut j: bgc.rules.Json) {
+    let .Some(s) = score else {
+        j.null()
+        return
+    }
+    j.open("{")
+    j.key_num("points", s.points)
+    j.key_num("turns", s.turns)
+    j.key_num("ticks", s.ticks)
+    j.close("}")
+}
+
+pub fn Best.write(b: Best, mut j: bgc.rules.Json) {
+    j.open("{")
+    if b.points is .Some(n) { j.key_num("points", n) }
+    if b.turns is .Some(n) { j.key_num("turns", n) }
+    if b.ticks is .Some(n) { j.key_num("ticks", n) }
+    j.close("}")
+}
+
+pub fn write_outcome(outcome: Option<bgc.play.Outcome>, mut j: bgc.rules.Json) { if outcome is .Some(o) { o.write(mut j) } else { j.null() } }
+
+/// Writes a told order, as the page reads it and as it is kept.
+pub fn Told.write(t: Told, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_num("turn", t.turn)
+    j.key_str("id", t.id)
+    j.key_str("order", t.order)
+    j.key_num("given", t.given)
+    j.key_str("by", t.by)
+    j.close("}")
+}
+
+priv fn Fight.write(f: Fight, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_str("fight", f.game)
+    j.key_str("result", f.result.text())
+    j.key("outcome")
+    write_outcome(f.outcome, mut j)
+    j.key_bool("flag_fell", f.flag_fell)
+    if f.their_flag_fell is .Some(fell) { j.key_bool("their_flag_fell", fell) }
+    j.key("score")
+    write_score(f.score, mut j)
+    if f.shown_until is .Some(turn) { j.key_num("shown_until", turn) }
+    j.key("types")
+    j.open("[")
+    for t in f.types {
+        j.open("{")
+        t.held.write(mut j)
+        if t.lines is .Some(lines) {
+            j.key("lines")
+            write_lines(lines, mut j)
+            j.key_num("end", t.end.to_i64())
+            j.key("before")
+            if t.before is .Some(line) { j.num(line.to_i64()) } else { j.null() }
+        }
+        j.close("}")
+    }
+    j.close("]")
+    if f.orders is .Some(all) {
+        j.key("orders")
+        j.open("{")
+        for (unit, told) in all {
+            j.key(unit)
+            j.open("[")
+            for t in told { t.write(mut j) }
+            j.close("]")
+        }
+        j.close("}")
+    }
+    j.close("}")
+}
+
+pub fn write_lines(lines: [bgc.cards.Lines], mut j: bgc.rules.Json) {
+    j.open("[")
+    for line in lines {
+        j.open("{")
+        j.key_num("test", line.tests.to_i64())
+        j.key_num("act", line.acts.to_i64())
+        j.close("}")
+    }
+    j.close("]")
+}
+
+pub fn Document.write(d: Document) -> str {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_num("version", 1)
+    j.key("won")
+    j.open("[")
+    for step in d.won { j.num(step) }
+    j.close("]")
+    j.key("types")
+    write_types(d.types, mut j)
+    j.key_num("fights", d.fights)
+    j.key("formations")
+    j.open("{")
+    for (key, f) in d.formations.entries_cloned() {
+        j.key(key)
+        f.write(mut j)
+    }
+    j.close("}")
+    j.key("steps")
+    j.open("{")
+    for (key, t) in d.steps.entries_cloned() {
+        j.key(key)
+        j.open("{")
+        j.key_num("fought", t.fought)
+        if t.won > 0 {
+            j.key_num("won", t.won)
+            j.key("best")
+            t.best.write(mut j)
+        }
+        if t.first_win is .Some(f) {
+            j.key("first_win")
+            f.write(mut j)
+        }
+        if t.latest is .Some(f) {
+            j.key("latest")
+            f.write(mut j)
+        }
+        j.close("}")
+    }
+    j.close("}")
+    if !d.swaps.is_empty() {
+        j.key("swaps")
+        j.open("{")
+        for (key, pairs) in d.swaps.entries_cloned() {
+            j.key(key)
+            j.open("{")
+            for (old, new) in pairs.entries_cloned() { j.key_str(old, new) }
+            j.close("}")
+        }
+        j.close("}")
+    }
+    if !d.own.is_empty() {
+        j.key("hacker")
+        j.open("{")
+        for (key, own) in d.own.entries_cloned() {
+            j.key(key)
+            j.open("{")
+            j.key("types")
+            write_types(own.types, mut j)
+            if own.formation is .Some(f) {
+                j.key("formation")
+                f.write(mut j)
+            }
+            j.close("}")
+        }
+        j.close("}")
+    }
+    j.close("}")
+    (move j).text()
+}

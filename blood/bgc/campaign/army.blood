@@ -1,0 +1,579 @@
+/// The army: its types and their versions, and how they are made and changed.
+///
+/// A type changed for one level while others use it becomes a new version of it, so that the others
+/// stay as they were.
+namespace bgc.campaign
+
+const LONGEST_NAME: u64 = 24
+const STATS: [str; 4] = ["attack", "health", "energy", "compute"]
+
+// ------------------------------------------------------------ what was asked for
+
+/// A whole number, as it may be written: a number, or a text that is one.
+priv fn whole_of(v: std.json.Value) -> Option<i64> {
+    if bgc.cards.whole(v) is .Some(n) { return .Some(n) }
+    if v.as_bool() is .Some(truth) { return .Some(if truth { 1 } else { 0 }) }
+    if v.as_str() is .Some(text) { return .Some(std.text.parse_i64(text.trim()) catch { _ => return .None }) }
+    if v.as_f64() is .Some(f) && f.abs() < 1000000000.0 { return .Some(f.to_i64()) }
+    .None
+}
+
+/// A member as text, or nothing if it is missing or null.
+priv fn text_in(v: std.json.Value, key: str) -> Option<str> {
+    let .Some(found) = v.get_view(key) else { return .None }
+    if found.is_null() { return .None }
+    .Some(if found.as_str() is .Some(text) { text } else { found.encode() })
+}
+
+priv fn stats_in(v: std.json.Value, otherwise: Option<[i64; 4]>) -> [i64; 4] fails { bgc.play.No } {
+    let stats: [i64; 4] = otherwise ?? [0, 0, 0, 0]
+    for i in 0u64..4 {
+        let found = v.get_view(STATS[i])
+        if otherwise is .Some(_) && (found is .None || text_in(v, STATS[i]) is .None) { continue }
+        let .Some(given) = found else { fail no("a type needs ${STATS[i]}") }
+        stats[i] = whole_of(given) ?? fail no("attack, health, energy and compute must be numbers")
+    }
+    stats
+}
+
+priv fn check_sprite(sprite: Option<str>) fails { bgc.play.No } {
+    if sprite is .Some(named) && !bgc.rules.is_sprite(named) { fail no("there is no sprite called $named") }
+}
+
+/// Checks a type and its rules. The type comes back with its rules as they are kept.
+priv fn checked(name: str, symbol: str, stats: [i64; 4], sprite: Option<str>, rules: std.json.Value, unlocked: Option<Set<str>>) -> Held fails { bgc.play.No } {
+    let count: u64 = 0
+    let odd = false
+    for ch in name.chars() {
+        count += 1
+        if std.text.is_whitespace(ch) { odd = true }
+    }
+    if count == 0 || count > LONGEST_NAME || odd || std.text.contains(name, "/") {
+        fail no("a type is named in 1 to $LONGEST_NAME characters with no space and no slash")
+    }
+    check_sprite(sprite)?
+    let held = Held { name: name.clone(), symbol: symbol.clone(), stats, sprite: if sprite is .Some(named) { named.clone() } else { bgc.rules.sprite_for(name, stats[0], stats[2]) }, rules: [] }
+    if stats[3] <= 0 && rules.len_of_list() > 0 { fail no("$name has compute 0, so it has no controller to run a program") }
+    let source: Option<str> = .None
+    if stats[3] > 0 {
+        held.rules = bgc.cards.read(rules, unlocked) catch { e => fail no(e.message) }
+        source = .Some(bgc.cards.generate(held.stats_for(), held.rules, bgc.cards.Field.nobody()).source)
+    }
+    let _ = bgc.rules.Design.new(bgc.rules.Wanted { name: name.clone(), symbol: symbol.clone(), attack: stats[0], health: stats[1], energy: stats[2], compute: stats[3], source }) catch {
+        e => fail if e.line > 0 { bgc.play.said("", e) } else { bgc.play.said("error adding unit type: ", e) }
+    }
+    held
+}
+
+priv fn std.json.Value.len_of_list(v: std.json.Value) -> u64 { if v.is_array() { v.len() } else { 0 } }
+
+priv fn rules_as_json(rules: [bgc.cards.Rule]) -> std.json.Value {
+    let j = bgc.rules.Json.new()
+    bgc.cards.write(rules, mut j)
+    std.json.Value.parse(j.text()) catch { _ => .Null }
+}
+
+/// The names and squads the types go by, but for those of one squad.
+priv fn names_taken(types: [Held], but: Option<str>) -> Vec<str> {
+    let all: Vec<str> = []
+    for held in types {
+        let squad = held.squad()
+        if but == .Some(squad.clone()) { continue }
+        all.push(held.name.clone())
+        all.push(squad)
+    }
+    all
+}
+
+/// A name nobody has: this one, or this one with a number after it.
+priv fn free_name(name: str, types: [Held]) -> str {
+    let taken = names_taken(types, .None)
+    let (made, number): (str, i64) = (name.clone(), 2)
+    while taken.contains(made) {
+        made = "$name$number"
+        number += 1
+    }
+    made
+}
+
+/// A name for a type that has none, after its sprite.
+priv fn name_after(sprite: str, types: [Held]) -> str {
+    free_name("${std.text.upper(sprite[0..1])}${sprite[1..sprite.len()]}", types)
+}
+
+/// A letter for a type that has none: one of its name, if any is free.
+priv fn symbol_for(name: str, types: [Held]) -> str {
+    let taken: Vec<str> = []
+    for held in types { taken.push(held.symbol.clone()) }
+    let letters: Vec<str> = []
+    for ch in name.chars() {
+        let one = ""
+        one.push_char(ch)
+        if one.len() > 1 || is_letter(one.byte(0)) { letters.push(one) }
+    }
+    let first = letters.get_cloned(0) ?? "?"
+    for i in 0..letters.len() {
+        let (one, lower) = (letters[i].clone(), std.text.lower(letters[i]))
+        letters.push(if one == lower { std.text.upper(one) } else { lower })
+    }
+    for i in 0..ALPHABET.len() { letters.push(ALPHABET[i..i + 1].clone()) }
+    for one in letters { if !taken.contains(one) { return one.clone() } }
+    first
+}
+
+const ALPHABET: str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+priv fn is_letter(b: u8) -> bool { b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' }
+
+// ------------------------------------------------------------ versions
+
+const ROMAN: [(i64, str); 13] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+
+priv fn version_name(family: str, version: i64) -> str {
+    if version == 1 { return family.clone() }
+    let (written, left) = ("", version)
+    for (value, letters) in ROMAN {
+        while left >= value {
+            written.push(letters)
+            left -= value
+        }
+    }
+    "$family-$written"
+}
+
+/// The places of the types that are versions of one.
+priv fn Campaign.versions(c: Campaign, family: str) -> Vec<u64> {
+    let all: Vec<u64> = []
+    for i in 0..c.doc.types.len() { if c.doc.types[i].squad() == family { all.push(i) } }
+    all
+}
+
+pub fn Campaign.type_at(c: Campaign, name: str) -> u64 fails { bgc.play.No } {
+    for i in 0..c.doc.types.len() { if c.doc.types[i].name == name { return i } }
+    fail no("the army has no type called $name")
+}
+
+/// The levels whose formations are the army's. Those of Basics are not.
+priv fn Campaign.army_formations(c: Campaign) -> Vec<str> {
+    let all = c.doc.formations.keys_cloned()
+    all.retain { key => !key.starts_with("basics-") }
+    all
+}
+
+/// The levels that use a type, in the order of their keys: it stands there, or is swapped in.
+pub fn Campaign.uses(c: Campaign, name: str) -> Vec<str> {
+    let all: Vec<str> = []
+    for key in move c.army_formations() {
+        let .Some(f) = c.doc.formations.get_view(key) else { continue }
+        if f.fields(name) { all.push(key) }
+    }
+    for (key, pairs) in c.doc.swaps.entries_cloned() { for (_, new) in pairs.entries_cloned() { if new == name { all.push(key.clone()) } } }
+    all.sort()
+    all.dedup()
+    all
+}
+
+pub fn Formation.fields(f: Formation, name: str) -> bool {
+    for u in f.units { if u.kind == name { return true } }
+    false
+}
+
+/// Calls types by other names wherever they are used.
+priv fn Campaign.change_names(mut c: Campaign, names: [(str, str)]) {
+    for key in move c.army_formations() {
+        let .Some(f) = c.doc.formations.get_cloned(key) else { continue }
+        for u in mut f.units { u.kind = called(u.kind, names) }
+        c.doc.formations.insert(key, f)
+    }
+    for (key, pairs) in move c.doc.swaps.entries_cloned() {
+        let renamed: std.BTreeMap<str, str> = std.BTreeMap.new()
+        for (old, new) in pairs.entries_cloned() { renamed.insert(called(old, names), called(new, names)) }
+        c.doc.swaps.insert(key, renamed)
+    }
+    for held in mut c.doc.types { if held.made_from is .Some(from) { held.made_from = .Some(called(from, names)) } }
+}
+
+priv fn called(name: str, names: [(str, str)]) -> str {
+    for each in names { if each.0 == name { return each.1.clone() } }
+    name.clone()
+}
+
+/// Gives a type's name, symbol and sprite to all its versions.
+priv fn Campaign.dress(mut c: Campaign, family: str, changed: Held) fails { bgc.play.No } {
+    let versions = c.versions(family)
+    let names: Vec<(str, str)> = []
+    if changed.name != family {
+        for i in versions { names.push((c.doc.types[i].name.clone(), version_name(changed.name, c.doc.types[i].version ?? 1))) }
+        let taken = names_taken(c.doc.types, .Some(family.clone()))
+        let wanted: Vec<str> = [changed.name.clone()]
+        for each in names { wanted.push(each.1.clone()) }
+        wanted.sort()
+        for name in wanted { if taken.contains(name) { fail no("the army already has a type called $name") } }
+        c.change_names(names)
+    }
+    for i in versions {
+        let held = c.doc.types[i].clone()
+        held.symbol = changed.symbol.clone()
+        held.sprite = changed.sprite.clone()
+        if !names.is_empty() {
+            held.name = called(held.name, names)
+            if held.family is .Some(_) { held.family = .Some(changed.name.clone()) }
+        }
+        c.doc.types[i] = held
+    }
+    if !names.is_empty() { for held in mut c.doc.types { bgc.cards.rename_squads(mut held.rules, [(family.clone(), changed.name.clone())]) } }
+}
+
+/// Makes a version of a type for one level, and answers its place.
+priv fn Campaign.make_version(mut c: Campaign, key: str, at: u64, changed: Held) -> u64 {
+    let held = c.doc.types[at].clone()
+    let family = held.squad()
+    let versions = c.versions(family)
+    let number: i64 = 0
+    for i in versions { number = std.num.max(number, c.doc.types[i].version ?? 1) }
+    number += 1
+    let taken = names_taken(c.doc.types, .Some(family.clone()))
+    while taken.contains(version_name(family, number)) { number += 1 }
+    let name = version_name(family, number)
+    let made = held.clone()
+    made.name = name.clone()
+    made.stats = changed.stats
+    made.sprite = changed.sprite.clone()
+    made.rules = changed.rules.clone()
+    made.family = .Some(family)
+    made.version = .Some(number)
+    made.made_from = .Some(held.name.clone())
+    let place = versions[versions.len() - 1] + 1
+    c.doc.types.insert(place, made) catch { _ => () }
+    let old = c.doc.swaps.get_cloned(key) ?? std.BTreeMap.new()
+    let swaps: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let swapped_in = false
+    for (from, to) in move old.entries_cloned() {
+        if to == held.name { swapped_in = true }
+        swaps.insert(from, to)
+    }
+    let stands = false
+    if c.doc.formations.get_cloned(key) is .Some(f) {
+        stands = f.fields(held.name)
+        for u in mut f.units { if u.kind == held.name { u.kind = name.clone() } }
+        c.doc.formations.insert(key.clone(), f)
+    }
+    if stands || swapped_in || !swaps.contains(held.name) {
+        for (from, to) in move old.entries_cloned() { if to == held.name { swaps.insert(from, name.clone()) } }
+        swaps.insert(held.name.clone(), name)
+    } else {
+        swaps.insert(name.clone(), name)
+    }
+    c.doc.swaps.insert(key.clone(), swaps)
+    place
+}
+
+// ------------------------------------------------------------ making and changing
+
+/// Adds a type to the army. `v` holds what was asked for, and a name, a symbol and a sprite are
+/// found for one that has none.
+pub fn Campaign.add_type(mut c: Campaign, v: std.json.Value) -> Held fails { bgc.play.No } {
+    let sprite = text_in(v, "sprite")
+    check_sprite(sprite)?
+    let name = text_in(v, "name") ?? {
+        let stats = stats_in(v, .None)?
+        name_after(sprite ?? bgc.rules.sprite_for("", stats[0], stats[2]), c.doc.types)
+    }
+    if !c.in_workshop() { fail no("an army is begun in Workshop, which winning ${c.book.levels[c.book.last(.Basics)].title()} opens") }
+    let symbol = text_in(v, "symbol") ?? symbol_for(name, c.doc.types)
+    if names_taken(c.doc.types, .None).contains(name) { fail no("the army already has a type called $name") }
+    if c.room() is .Some(room) && c.holds() >= room {
+        let step = c.furthest()
+        fail no("the army holds $room type${if room == 1 { "" } else { "s" }}, which is all it may yet: step ${step + 1} makes room for another, and winning step $step opens it")
+    }
+    let held = checked(name, symbol, stats_in(v, .None)?, sprite, bgc.play.part(v, "rules"), .Some(c.unlocked()))?
+    c.doc.types.push(held.clone())
+    held
+}
+
+/// Changes a type, for one level if `key` names it and for all otherwise. Answers the type, and the
+/// other levels that keep the old one if this made a version. `exact` changes the type that is
+/// named even if the level fights with another version.
+pub fn Campaign.change_type(mut c: Campaign, name: str, v: std.json.Value, key: Option<str>, exact: bool) -> (Held, Option<Vec<str>>) fails { bgc.play.No } {
+    if key is .Some(named) { let _ = c.army_level(named)? }
+    let at = c.type_at(name)?
+    if key is .Some(step) && !exact && !c.uses(name).contains(step) {
+        if c.doc.swaps.get_cloned(step) is .Some(pairs) && pairs.get_cloned(name) is .Some(other) { at = c.type_at(other)? }
+    }
+    let held = c.doc.types[at].clone()
+    let family = held.squad()
+    let wanted = text_in(v, "name") ?? family
+    if wanted == held.name { wanted = family.clone() }
+    let stats = stats_in(v, .Some(held.stats))?
+    let given = bgc.play.part(v, "rules")
+    let rules = if !given.is_null() { given.clone() } else if stats[3] <= 0 { std.json.Value.Null } else { rules_as_json(held.rules) }
+    let changed = checked(wanted, text_in(v, "symbol") ?? held.symbol, stats, .Some(text_in(v, "sprite") ?? held.sprite), rules, .Some(c.unlocked()))?
+    c.dress(family, changed)?
+    let now = c.doc.types[at].clone()
+    let differs = changed.stats != now.stats || changed.rules != now.rules
+    if key is .Some(step) && differs {
+        let others = c.uses(now.name)
+        others.retain { each => each != step }
+        if !others.is_empty() {
+            let made = c.make_version(step, at, changed)
+            return (c.doc.types[made].clone(), .Some(others))
+        }
+    }
+    now.stats = changed.stats
+    now.rules = changed.rules.clone()
+    c.doc.types[at] = now.clone()
+    (now, .None)
+}
+
+/// Puts a version in the place of the type it was made from, on every level.
+pub fn Campaign.put_everywhere(mut c: Campaign, name: str) -> Held fails { bgc.play.No } {
+    let at = c.type_at(name)?
+    let made = c.doc.types[at].clone()
+    let gone = no("$name was not made from a type the army still has")
+    let from = made.made_from ?? fail gone
+    let source = c.type_at(from) catch { _ => fail gone }
+    let held = c.doc.types[source].clone()
+    held.stats = made.stats
+    held.rules = made.rules.clone()
+    c.doc.types[source] = held.clone()
+    c.drop_type(at)
+    for (key, pairs) in move c.doc.swaps.entries_cloned() {
+        if pairs.remove(name) is .Some(to) { pairs.insert(held.name.clone(), to) }
+        c.doc.swaps.insert(key, pairs)
+    }
+    c.change_names([(name.clone(), held.name.clone())])
+    for (key, pairs) in move c.doc.swaps.entries_cloned() {
+        if pairs.get_cloned(held.name) == .Some(held.name.clone()) { let _ = pairs.remove(held.name) }
+        c.doc.swaps.insert(key, pairs)
+    }
+    held
+}
+
+priv fn Campaign.drop_type(mut c: Campaign, at: u64) {
+    let kept: Vec<Held> = []
+    for i in 0..c.doc.types.len() { if i != at { kept.push(c.doc.types[i].clone()) } }
+    c.doc.types = kept
+}
+
+/// Takes a type and its versions off one level, or off all of them. Answers the levels whose
+/// formations lost units. What another level still uses is kept for it.
+pub fn Campaign.remove_type(mut c: Campaign, name: str, key: Option<str>) -> Vec<str> fails { bgc.play.No } {
+    if key is .Some(named) { let _ = c.army_level(named)? }
+    let family = c.doc.types[c.type_at(name)?].squad()
+    let versions: Vec<str> = []
+    for i in c.versions(family) { versions.push(c.doc.types[i].name.clone()) }
+    let left: Vec<str> = []
+    for each in move c.army_formations() {
+        if key is .Some(only) && only != each { continue }
+        let .Some(f) = c.doc.formations.get_cloned(each) else { continue }
+        if f.lose(versions) { left.push(each.clone()) }
+        c.doc.formations.insert(each, f)
+    }
+    for (each, pairs) in move c.doc.swaps.entries_cloned() {
+        if key is .Some(only) && only != each { continue }
+        for (old, new) in pairs.entries_cloned() { if versions.contains(old) || versions.contains(new) { let _ = pairs.remove(old) } }
+        c.doc.swaps.insert(each, pairs)
+    }
+    for version in versions {
+        let at = c.type_at(version)?
+        if c.uses(version).is_empty() { c.drop_type(at) } else { c.doc.types[at].removed = true }
+    }
+    left.sort()
+    left
+}
+
+/// Takes the units of some types out, and the flag from one that carried it. Answers whether there
+/// were any.
+pub fn Formation.lose(mut f: Formation, kinds: [str]) -> bool {
+    let (kept, flag_gone): (Vec<Placed>, bool) = ([], false)
+    for u in f.units {
+        let goes = false
+        for kind in kinds { if kind == u.kind { goes = true } }
+        if !goes { kept.push(u.clone()) } else if f.flag == .Some(u.name.clone()) { flag_gone = true }
+    }
+    let any = kept.len() < f.units.len()
+    f.units = kept
+    if flag_gone { f.flag = .None }
+    any
+}
+
+// ------------------------------------------------------------ an army that is offered
+
+/// Whether the army has no type that gives orders, and so is offered one.
+pub fn Campaign.offers_ready(c: Campaign) -> bool {
+    for held in c.doc.types { if !held.removed { for rule in held.rules { if rule.act.id == "order" { return false } } } }
+    true
+}
+
+pub fn Sort.held(s: Sort) -> Held {
+    let held = Held { name: s.name.clone(), symbol: s.symbol.clone(), stats: s.stats, sprite: bgc.rules.sprite_for(s.name, s.stats[0], s.stats[2]), rules: [] }
+    if !s.rules.is_empty() { held.rules = bgc.cards.rules_in(s.rules) }
+    held
+}
+
+/// The types a level offers, under names and symbols the army has not used, and what each is called.
+pub fn Campaign.ready_types(c: Campaign, ready: Written) -> (Vec<Held>, Vec<(str, str)>) {
+    let (made, names): (Vec<Held>, Vec<(str, str)>) = ([], [])
+    let others = c.doc.types.clone()
+    for sort in ready.types {
+        let held = sort.held()
+        held.name = free_name(sort.name, others)
+        for other in others { if other.symbol == held.symbol { held.symbol = symbol_for(held.name, others) } }
+        names.push((sort.name.clone(), held.name.clone()))
+        others.push(held.clone())
+        made.push(held)
+    }
+    for held in mut made { bgc.cards.rename_squads(mut held.rules, names) }
+    (made, names)
+}
+
+/// Takes the army a level offers, with its formation.
+pub fn Campaign.take_ready(mut c: Campaign, key: str) -> Vec<Held> fails { bgc.play.No } {
+    let at = c.army_level(key)?
+    let .Some(ready) = c.book.levels[at].ready else { fail no("${c.book.levels[at].title()} offers no types") }
+    if !c.offers_ready() { fail no("the army already has a type that gives orders") }
+    let formation = ready.formation()
+    let (made, names) = c.ready_types(ready)
+    let unlocked = c.unlocked()
+    for held in made { c.doc.types.push(checked(held.name, held.symbol, held.stats, .Some(held.sprite.clone()), rules_as_json(held.rules), .Some(unlocked.clone()))?) }
+    let _ = c.doc.swaps.remove(key)
+    for u in mut formation.units { u.kind = called(u.kind, names) }
+    c.doc.formations.insert(key.clone(), formation)
+    made
+}
+
+// ------------------------------------------------------------ as the page reads it
+
+/// Writes a type with its cost. Leaves the object open.
+pub fn Held.write_told(h: Held, mut j: bgc.rules.Json) {
+    j.open("{")
+    h.write(mut j)
+    j.key_num("cost", h.cost())
+}
+
+/// The field a type's cards are written for, where these units stand.
+priv fn field_for(name: str, types: [Held], units: [Placed]) -> bgc.cards.Field {
+    let sorts: Vec<(str, str, Vec<bgc.cards.Rule>)> = []
+    for held in types { sorts.push((held.name.clone(), held.squad(), held.rules.clone())) }
+    let stand: Vec<(str, str)> = []
+    for u in units { stand.push((u.name.clone(), u.kind.clone())) }
+    bgc.cards.Field.of(sorts, stand, name)
+}
+
+/// The rule lists of each squad that stands among these units.
+priv fn squads_for(types: [Held], units: [Placed]) -> Vec<bgc.cards.Squad> {
+    let all: Vec<bgc.cards.Squad> = []
+    for held in types {
+        let stands = false
+        for u in units { if u.kind == held.name { stands = true } }
+        if !stands { continue }
+        let squad = held.squad()
+        let at = all.find_index({ each => each.name == squad }) ?? {
+            all.push(bgc.cards.Squad { name: squad, lists: [] })
+            all.len() - 1
+        }
+        all[at].lists.push(held.rules.clone())
+    }
+    all
+}
+
+/// Who stands on a level for cards to be about: its formation, or one of every type if no level is
+/// named.
+pub fn Campaign.standing(c: Campaign, types: [Held], key: Option<str>) -> Vec<Placed> fails { bgc.play.No } {
+    let units: Vec<Placed> = []
+    if key is .Some(named) {
+        let f = c.formation(c.open_level(named)?)
+        for u in move f.units {
+            let known = false
+            for held in types { if held.name == u.kind { known = true } }
+            if known { units.push(u) }
+        }
+    } else {
+        for held in types { units.push(Placed { kind: held.name.clone(), name: "${held.name}1", at: bgc.rules.At { x: 0, y: 0 } }) }
+    }
+    units
+}
+
+priv fn write_price(stats: bgc.cards.Stats, rules: [bgc.cards.Rule], field: bgc.cards.Field, squads: [bgc.cards.Squad], mut j: bgc.rules.Json) fails { bgc.play.No } {
+    bgc.cards.write_price(stats, rules, field, mut j) catch { e => fail bgc.play.said("", e) }
+    j.key("warnings")
+    bgc.cards.write_warnings(rules, squads, mut j)
+    j.close("}")
+}
+
+/// Writes what a rule list would cost a type of the army, and what is wrong with it.
+pub fn Campaign.write_check(c: Campaign, design: std.json.Value, rules: std.json.Value, key: Option<str>, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let name = text_in(design, "name") ?? "type"
+    let list = bgc.cards.read(rules, .Some(c.unlocked())) catch { e => fail no(e.message) }
+    let types: Vec<Held> = []
+    let held = Held { name: name.clone(), symbol: "?", stats: [0, 0, 0, 0], sprite: "", rules: [] }
+    for each in c.doc.types { if each.name == name { held = each.clone() } else { types.push(each.clone()) } }
+    held.rules = list.clone()
+    types.push(held)
+    let units = c.standing(types, key)?
+    let stats = stats_in(design, .None)?
+    write_price(bgc.cards.Stats { attack: stats[0], health: stats[1], compute: stats[3] }, list, field_for(name, types, units), squads_for(types, units), mut j)?
+}
+
+/// Writes the army, each type with what its cards cost where a level has them stand.
+pub fn Campaign.write_army(c: Campaign, key: Option<str>, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let types = c.doc.types.clone()
+    let units = c.standing(types, key)?
+    let squads = squads_for(types, units)
+    j.open("{")
+    j.key("types")
+    j.open("[")
+    for held in types {
+        j.open("{")
+        j.key_str("name", held.name)
+        j.key_str("symbol", held.symbol)
+        held.write_stats(mut j)
+        j.key_str("sprite", held.sprite)
+        j.key("rules")
+        bgc.cards.write(held.rules, mut j)
+        j.key_num("cost", held.cost())
+        j.key_str("family", held.squad())
+        j.key_num("version", held.version ?? 1)
+        j.key("made_from")
+        write_text_or_null(held.made_from, mut j)
+        j.key_bool("removed", held.removed)
+        j.key("used_in")
+        write_words(c.uses(held.name), mut j)
+        j.key("price")
+        if held.stats[3] > 0 {
+            write_price(held.stats_for(), held.rules, field_for(held.name, types, units), squads, mut j)?
+        } else {
+            j.null()
+        }
+        j.close("}")
+    }
+    j.close("]")
+    j.key("room")
+    write_number_or_null(c.room(), mut j)
+    j.key("next_room")
+    write_number_or_null(c.next_room(), mut j)
+    j.close("}")
+}
+
+/// Writes the cards that may be used.
+pub fn Campaign.write_vocabulary(c: Campaign, mut j: bgc.rules.Json) {
+    let unlocked = c.unlocked()
+    j.open("{")
+    bgc.cards.write_cards(unlocked, mut j)
+    j.key("doctrines")
+    bgc.cards.write_doctrines(.Some(unlocked), mut j)
+    j.key_num("most_rules", bgc.cards.MAX_RULES.to_i64())
+    j.close("}")
+}
+
+/// Writes the C a type's cards become, with the lines of each.
+pub fn Campaign.write_c(c: Campaign, name: str, key: Option<str>, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let held = c.doc.types[c.type_at(name)?].clone()
+    if held.stats[3] <= 0 { fail no("$name has compute 0, so it has no controller and no program") }
+    let made = bgc.cards.generate(held.stats_for(), held.rules, field_for(name, c.doc.types, c.standing(c.doc.types, key)?))
+    bgc.play.write_program(name, held.stats[3], .Some(made.source), .None, mut j)?
+    j.key("rules")
+    write_lines(made.lines, mut j)
+    j.key_num("end", made.end.to_i64())
+    j.close("}")
+}

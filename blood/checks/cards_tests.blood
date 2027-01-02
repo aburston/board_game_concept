@@ -74,13 +74,6 @@ priv fn answer(asked: std.json.Value, wanted: std.json.Value) -> str fails { bgc
     j.text()
 }
 
-priv fn lines_of(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
-    let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
-    let all: Vec<str> = []
-    for line in text.lines() { all.push(line.clone()) }
-    all
-}
-
 test "rule lists read, cost and become the same" {
     provide { std.sys.Host } {
         let lines = lines_of("cards.jsonl")?

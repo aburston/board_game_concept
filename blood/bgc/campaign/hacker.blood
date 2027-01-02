@@ -1,0 +1,108 @@
+/// The levels of Hacker: the steps of Workshop again, fought with C of the player's own.
+namespace bgc.campaign
+
+priv fn hacker_levels() -> Vec<Level> {
+    [
+        // Level one: one line of C.
+        //
+        // The Post of the first step. `move(NORTH);` every turn walks into it and wins, as the
+        // step's one card does, for 2 ticks a turn. The program the level begins with waits for
+        // energy besides, so that there is something to read, and something to leave out.
+        Level {
+            chapter: .Hacker
+            number: 1
+            name: "The Post, in C"
+            asks: "Write one unit's code, and walk it into their flag."
+            lesson: "main() runs once every turn, and move() gives that turn's order. North is up the board, towards the enemy. The number beside a line is what it costs to think, in ticks. The program you are given works: fight with it first, then see how much of it you can do without."
+            fights_step: 1
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 40 })
+            begins: [
+                Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 1], program: "first" },
+            ]
+        }
+        // Level two: when to rest.
+        //
+        // The Keep of the second step empties itself in one blow. The first Pike draws it and the
+        // second strikes. A type with no compute carries the flag, as it has nothing to think
+        // about.
+        Level {
+            chapter: .Hacker
+            number: 2
+            name: "The Keep, in C"
+            asks: "Send two, and let neither arrive too tired to strike."
+            lesson: "energy() is what a unit has left. A step costs 1 and a strike costs its attack, so one that sets out with less than both arrives unable to fight. sleep(1) rests a turn and ends the program there and then. The flag's carrier need not think at all: with compute 0 it has no program and stands where you put it."
+            fights_step: 2
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 200 })
+        }
+        // Level three: where am I, and where is the flag.
+        //
+        // The program written here takes the flag on every level from this one on.
+        Level {
+            chapter: .Hacker
+            number: 3
+            name: "The Corner, in C"
+            asks: "Work out the way from where you are to their flag."
+            lesson: "pos() answers a unit's own square and enemy_flag() the flag's, each with an x and a y. Take one from the other and you have how far to go; abs() drops the sign and sign() keeps nothing else. map(x, y).kind is FRIEND where one of yours stands: look before you step, or the two fight each other."
+            fights_step: 3
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 2100 })
+        }
+        // Level four: one that stays and some that go.
+        Level {
+            chapter: .Hacker
+            number: 4
+            name: "The Raid, in C"
+            asks: "They are coming for your flag. Keep it off their path."
+            lesson: "Give the flag to a type of its own whose whole program is sleep(MAX_SLEEP). It wakes when it is struck, strikes back all the same, and costs 2 ticks to think. Or write one program for both: has_flag() is true for the one that carries it. A line you have written twice can be a function, or a #define."
+            fights_step: 4
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 2300 })
+        }
+        // Level five: several units of one program.
+        Level {
+            chapter: .Hacker
+            number: 5
+            name: "The Line, in C"
+            asks: "Four of a kind run one program. Keep them moving."
+            lesson: "me() is a unit's number among its own type, from 0, so one program can send number 3 another way. When the way ahead is blocked by one of your own, try the other way before giving up the turn. halt() stops the thinking once the order is given: every line after it is a line you do not pay for."
+            fights_step: 5
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 1800 })
+        }
+        // Level six: a flag that walks along its own edge.
+        Level {
+            chapter: .Hacker
+            number: 6
+            name: "Out of Sight, in C"
+            asks: "Their flag will not stand still. Ask again every turn."
+            lesson: "enemy_flag() answers where the flag is now, wherever it has gone. nearest_enemy() answers the closest enemy your army knows of, with its distance in d, or -1 when it knows of none. A variable outside main() is a unit's memory and is still there next turn. Think about what is worth its ticks: a unit that only walks at the flag fights whatever is in its way."
+            fights_step: 6
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 4000 })
+        }
+        // Level seven: the radio, for whoever wants it.
+        Level {
+            chapter: .Hacker
+            number: 7
+            name: "Raiders, in C"
+            asks: "Your units can talk. Decide what is worth saying."
+            lesson: "say(\"all\", 1, 0, 0) sends three numbers to every unit you have, and recv() reads them on the next turn, one message at a time, with ok false when there are no more. contact().x is 0 or more when a unit fought last turn. A carrier can call for help that way. Listening costs every unit ticks on every turn, so count what it wins you."
+            fights_step: 7
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 4700 })
+        }
+        // Level eight: the whole army.
+        Level {
+            chapter: .Hacker
+            number: 8
+            name: "Flag Hunt, in C"
+            asks: "A full army, and everything the language has."
+            lesson: "There is nothing new to learn here, and nothing held back. Watch a lost fight through and open a unit's code: the lines it ran that turn are marked. Short programs win: compute you do not need is budget for another unit."
+            fights_step: 8
+            opponent: known_opponent("")
+            targets: .Some(Targets { turns: 0, ticks: 6200 })
+        }
+    ]
+}

@@ -1,0 +1,9 @@
+namespace commands
+
+pub fn main() needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Stdio } {
+    let args = std.os.args()
+    let house = game.web.House { home: args[0].clone() }
+    try {
+        provide { std.tasks.Tasks = std.tasks.PoolTasks } { game.serve.run(game.serve.Serving { house, pages: args[1].clone() }, 0x7f000001, 45999) { handle => std.sys.Stdio.eprintln("port ${handle.port()}") }? }
+    } catch { _ => std.sys.Stdio.eprintln("could not serve") }
+}

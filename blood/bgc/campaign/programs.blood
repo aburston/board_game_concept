@@ -1,0 +1,769 @@
+/// The C the opponents run, and that the levels of Hacker begin with.
+namespace bgc.campaign
+
+priv fn program(name: str) -> str {
+    match name {
+        "advance2" => r#"#include <unit.h>
+
+/* advance: step towards the enemy's edge as a line, when I can afford the
+ * step and the strike I may have to land on arriving, and never onto one
+ * of my own. Whatever the step meets, it fights. When the enemy has no flag
+ * to go at, when I stand on its row already, or when one of mine stands in
+ * front of me, I hold; when I cannot afford the step, I rest a turn.
+ *
+ * NEED is my fare plus my attack */
+
+#define NEED 2
+
+/* a turn's rest: the step may be affordable next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* hold the line, as an order, so that the trace says so */
+_Noreturn void stay(void) { hold(); halt(); }
+
+/* which way the enemy's edge lies from my row: -1 north, 0 level, 1 south */
+int forward(int flag_y) { return sign(flag_y - pos().y); }
+
+/* is one of mine on the square in front of me, that way? */
+bool mine_ahead(int way) {
+    struct point me = pos();
+    return map(me.x, me.y + way).kind == FRIEND;
+}
+
+int main(void) {
+    struct point flag = enemy_flag();
+    if (flag.y < 0) stay();                 /* no enemy flag: hold the line */
+    if (energy() < NEED) rest();
+    int way = forward(flag.y);
+    if (way == 0) stay();                   /* on their row already */
+    if (mine_ahead(way)) stay();            /* one of mine in front: wait */
+    step(way > 0 ? SOUTH : NORTH);
+}
+"#,
+        "advance8" => r#"#include <unit.h>
+
+/* advance: step towards the enemy's edge as a line, when I can afford the
+ * step and the strike I may have to land on arriving, and never onto one
+ * of my own. Whatever the step meets, it fights. When the enemy has no flag
+ * to go at, when I stand on its row already, or when one of mine stands in
+ * front of me, I hold; when I cannot afford the step, I rest a turn.
+ *
+ * NEED is my fare plus my attack */
+
+#define NEED 8
+
+/* a turn's rest: the step may be affordable next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* hold the line, as an order, so that the trace says so */
+_Noreturn void stay(void) { hold(); halt(); }
+
+/* which way the enemy's edge lies from my row: -1 north, 0 level, 1 south */
+int forward(int flag_y) { return sign(flag_y - pos().y); }
+
+/* is one of mine on the square in front of me, that way? */
+bool mine_ahead(int way) {
+    struct point me = pos();
+    return map(me.x, me.y + way).kind == FRIEND;
+}
+
+int main(void) {
+    struct point flag = enemy_flag();
+    if (flag.y < 0) stay();                 /* no enemy flag: hold the line */
+    if (energy() < NEED) rest();
+    int way = forward(flag.y);
+    if (way == 0) stay();                   /* on their row already */
+    if (mine_ahead(way)) stay();            /* one of mine in front: wait */
+    step(way > 0 ? SOUTH : NORTH);
+}
+"#,
+        "captain" => r#"#include <unit.h>
+
+/* captain: tell the troopers what to do, every turn, and hold. When the
+ * nearest enemy my army knows of is within NEAR of my flag they are to meet
+ * it; from turn GO they are to take the enemy flag; and until then, to hold.
+ *
+ * An order is the second number of a message: 1 hold, 2 take their flag,
+ * 3 meet the enemy */
+
+#define NEAR 3
+#define GO 12
+
+int main(void) {
+    struct sighting enemy = nearest_enemy();
+    struct point flag = my_flag();
+    int order = turn() >= GO ? 2 : 1;
+    if (enemy.x >= 0
+        && abs(enemy.x - flag.x) + abs(enemy.y - flag.y) <= NEAR) order = 3;
+    say("all", 0, order, 0);
+    hold();
+    halt();
+}
+"#,
+        "fugitive" => r#"#include <unit.h>
+
+/* fugitive: I carry the flag. Walk along my own edge row every turn I can
+ * afford a step and a strike, turning at the edge of the board and away
+ * from an enemy my army knows of within two columns; never leave the row,
+ * and never step onto one of my own: I rest a turn and look again.
+ * My heading is kept between turns.
+ *
+ * NEED is my fare plus my attack */
+
+#define NEED 3
+
+int heading;    /* 1 east, -1 west, 0 not yet chosen: east first */
+
+/* a turn's rest */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* the heading I have, or east before I have chosen one */
+int chosen(void) { return heading == 0 ? 1 : heading; }
+
+/* is the square that way along my row on the board? */
+bool on_board(int way) {
+    int x = pos().x + way;
+    return x > -1 && x < extent().w;
+}
+
+/* the heading turned away from an enemy within two columns, if my army
+ * knows of one; otherwise as it was */
+int away(int way) {
+    struct sighting enemy = nearest_enemy();
+    if (enemy.x < 0) return way;
+    int gap = enemy.x - pos().x;
+    if (abs(gap) < 3 && gap != 0) return -sign(gap);
+    return way;
+}
+
+/* is the next square that way along my row held by one of my own? */
+bool mine(int way) {
+    struct point me = pos();
+    return map(me.x + way, me.y).kind == FRIEND;
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    int way = chosen();
+    if (!on_board(way)) way = -way;         /* turn at the edge */
+    way = away(way);
+    heading = way;
+    if (mine(way)) rest();                  /* one of mine: wait for it */
+    step(way > 0 ? EAST : WEST);
+}
+"#,
+        "guard8" => r#"#include <unit.h>
+
+/* guard: go at the nearest enemy my army knows of within two squares, when
+ * I can afford the step and the strike, and never onto a square one of my own
+ * stands on; otherwise sleep a turn behind the wall.
+ *
+ * NEED is my fare plus my attack */
+
+#define NEED 8
+
+/* a turn's rest, behind the wall */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* the way to a square so far along the row and down the column: the longer
+ * leg first, down the column when it is the longer */
+int toward(int dx, int dy) {
+    if (abs(dx) < abs(dy)) return dy > 0 ? SOUTH : NORTH;
+    return dx > 0 ? EAST : WEST;
+}
+
+/* is the next square that way held by one of my own? Whoever is in a square
+ * is fought, and it may be the one that carries our flag */
+bool mine(int way) {
+    struct point me = pos();
+    if (way == NORTH || way == SOUTH)
+        return map(me.x, me.y + (way == SOUTH ? 1 : -1)).kind == FRIEND;
+    return map(me.x + (way == EAST ? 1 : -1), me.y).kind == FRIEND;
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct sighting enemy = nearest_enemy();
+    if (enemy.x < 0) rest();                /* none known */
+    if (enemy.d < 3) {                      /* within two squares */
+        struct point me = pos();
+        int way = toward(enemy.x - me.x, enemy.y - me.y);
+        if (mine(way)) rest();              /* one of mine: wait for it */
+        step(way);
+    }
+    rest();
+}
+"#,
+        "hold" => r#"#include <unit.h>
+
+/* hold: do nothing, for nothing. A unit that gives no order rests, and
+ * combat strikes back at whatever walks into its square without being
+ * told. */
+
+int main(void) {
+    halt();
+}
+"#,
+        "hunter11" => r#"/* the game's own hunter, as the catalogue gives it to a type that
+ * hunts, with NEED the fare plus the attack of the type that runs it */
+#include <unit.h>
+
+/* hunter: walk at the nearest enemy flag, round my own units, and fight
+ * whatever I walk into. I set out only when I can afford a step and the
+ * strike that may follow it, so that I arrive able to fight; when I cannot,
+ * or when my own units stand both ways round, I rest a turn.
+ *
+ * NEED is a step's fare plus my attack; target() is what I walk at. */
+
+#define NEED 11
+
+int way_x;      /* -1 west, 0 level, 1 east: towards the flag */
+int way_y;      /* -1 north, 0 level, 1 south */
+int row_gap;    /* how far along the row the flag is */
+int col_gap;    /* how far down the column */
+
+/* what I walk at: a square, or x below 0 when there is none left */
+struct point target(void) { return enemy_flag(); }
+
+/* a turn's rest: it costs nothing, and the way may be clear next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* is one of my own on the square? */
+bool mine(int x, int y) { return map(x, y).kind == FRIEND; }
+
+/* which way, and how far, is the flag from me? */
+void aim(struct point flag) {
+    struct point me = pos();
+    row_gap = flag.x - me.x;
+    col_gap = flag.y - me.y;
+    way_x = sign(row_gap);
+    way_y = sign(col_gap);
+}
+
+/* step along the row towards the flag, unless one of mine is there. On a
+ * level row the square looked at is my own, which is mine, so the other
+ * axis is tried instead. */
+void try_row(void) {
+    struct point me = pos();
+    if (!mine(me.x + way_x, me.y)) step(way_x > 0 ? EAST : WEST);
+}
+
+/* step down the column towards the flag, unless one of mine is there */
+void try_col(void) {
+    struct point me = pos();
+    if (!mine(me.x, me.y + way_y)) step(way_y > 0 ? SOUTH : NORTH);
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct point flag = target();
+    if (flag.x < 0) rest();                 /* nothing left to hunt */
+    aim(flag);
+    if (abs(row_gap) < abs(col_gap)) {      /* the shorter axis first */
+        try_col();
+        try_row();
+    } else {
+        try_row();
+        try_col();
+    }
+    rest();                                 /* my own stand both ways: wait */
+}
+"#,
+        "hunter3" => r#"/* the game's own hunter, as the catalogue gives it to a type that
+ * hunts, with NEED the fare plus the attack of the type that runs it */
+#include <unit.h>
+
+/* hunter: walk at the nearest enemy flag, round my own units, and fight
+ * whatever I walk into. I set out only when I can afford a step and the
+ * strike that may follow it, so that I arrive able to fight; when I cannot,
+ * or when my own units stand both ways round, I rest a turn.
+ *
+ * NEED is a step's fare plus my attack; target() is what I walk at. */
+
+#define NEED 3
+
+int way_x;      /* -1 west, 0 level, 1 east: towards the flag */
+int way_y;      /* -1 north, 0 level, 1 south */
+int row_gap;    /* how far along the row the flag is */
+int col_gap;    /* how far down the column */
+
+/* what I walk at: a square, or x below 0 when there is none left */
+struct point target(void) { return enemy_flag(); }
+
+/* a turn's rest: it costs nothing, and the way may be clear next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* is one of my own on the square? */
+bool mine(int x, int y) { return map(x, y).kind == FRIEND; }
+
+/* which way, and how far, is the flag from me? */
+void aim(struct point flag) {
+    struct point me = pos();
+    row_gap = flag.x - me.x;
+    col_gap = flag.y - me.y;
+    way_x = sign(row_gap);
+    way_y = sign(col_gap);
+}
+
+/* step along the row towards the flag, unless one of mine is there. On a
+ * level row the square looked at is my own, which is mine, so the other
+ * axis is tried instead. */
+void try_row(void) {
+    struct point me = pos();
+    if (!mine(me.x + way_x, me.y)) step(way_x > 0 ? EAST : WEST);
+}
+
+/* step down the column towards the flag, unless one of mine is there */
+void try_col(void) {
+    struct point me = pos();
+    if (!mine(me.x, me.y + way_y)) step(way_y > 0 ? SOUTH : NORTH);
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct point flag = target();
+    if (flag.x < 0) rest();                 /* nothing left to hunt */
+    aim(flag);
+    if (abs(row_gap) < abs(col_gap)) {      /* the shorter axis first */
+        try_col();
+        try_row();
+    } else {
+        try_row();
+        try_col();
+    }
+    rest();                                 /* my own stand both ways: wait */
+}
+"#,
+        "hunter5" => r#"/* the game's own hunter, as the catalogue gives it to a type that
+ * hunts, with NEED the fare plus the attack of the type that runs it */
+#include <unit.h>
+
+/* hunter: walk at the nearest enemy flag, round my own units, and fight
+ * whatever I walk into. I set out only when I can afford a step and the
+ * strike that may follow it, so that I arrive able to fight; when I cannot,
+ * or when my own units stand both ways round, I rest a turn.
+ *
+ * NEED is a step's fare plus my attack; target() is what I walk at. */
+
+#define NEED 5
+
+int way_x;      /* -1 west, 0 level, 1 east: towards the flag */
+int way_y;      /* -1 north, 0 level, 1 south */
+int row_gap;    /* how far along the row the flag is */
+int col_gap;    /* how far down the column */
+
+/* what I walk at: a square, or x below 0 when there is none left */
+struct point target(void) { return enemy_flag(); }
+
+/* a turn's rest: it costs nothing, and the way may be clear next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* is one of my own on the square? */
+bool mine(int x, int y) { return map(x, y).kind == FRIEND; }
+
+/* which way, and how far, is the flag from me? */
+void aim(struct point flag) {
+    struct point me = pos();
+    row_gap = flag.x - me.x;
+    col_gap = flag.y - me.y;
+    way_x = sign(row_gap);
+    way_y = sign(col_gap);
+}
+
+/* step along the row towards the flag, unless one of mine is there. On a
+ * level row the square looked at is my own, which is mine, so the other
+ * axis is tried instead. */
+void try_row(void) {
+    struct point me = pos();
+    if (!mine(me.x + way_x, me.y)) step(way_x > 0 ? EAST : WEST);
+}
+
+/* step down the column towards the flag, unless one of mine is there */
+void try_col(void) {
+    struct point me = pos();
+    if (!mine(me.x, me.y + way_y)) step(way_y > 0 ? SOUTH : NORTH);
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct point flag = target();
+    if (flag.x < 0) rest();                 /* nothing left to hunt */
+    aim(flag);
+    if (abs(row_gap) < abs(col_gap)) {      /* the shorter axis first */
+        try_col();
+        try_row();
+    } else {
+        try_row();
+        try_col();
+    }
+    rest();                                 /* my own stand both ways: wait */
+}
+"#,
+        "hunter8" => r#"/* the game's own hunter, as the catalogue gives it to a type that
+ * hunts, with NEED the fare plus the attack of the type that runs it */
+#include <unit.h>
+
+/* hunter: walk at the nearest enemy flag, round my own units, and fight
+ * whatever I walk into. I set out only when I can afford a step and the
+ * strike that may follow it, so that I arrive able to fight; when I cannot,
+ * or when my own units stand both ways round, I rest a turn.
+ *
+ * NEED is a step's fare plus my attack; target() is what I walk at. */
+
+#define NEED 8
+
+int way_x;      /* -1 west, 0 level, 1 east: towards the flag */
+int way_y;      /* -1 north, 0 level, 1 south */
+int row_gap;    /* how far along the row the flag is */
+int col_gap;    /* how far down the column */
+
+/* what I walk at: a square, or x below 0 when there is none left */
+struct point target(void) { return enemy_flag(); }
+
+/* a turn's rest: it costs nothing, and the way may be clear next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* is one of my own on the square? */
+bool mine(int x, int y) { return map(x, y).kind == FRIEND; }
+
+/* which way, and how far, is the flag from me? */
+void aim(struct point flag) {
+    struct point me = pos();
+    row_gap = flag.x - me.x;
+    col_gap = flag.y - me.y;
+    way_x = sign(row_gap);
+    way_y = sign(col_gap);
+}
+
+/* step along the row towards the flag, unless one of mine is there. On a
+ * level row the square looked at is my own, which is mine, so the other
+ * axis is tried instead. */
+void try_row(void) {
+    struct point me = pos();
+    if (!mine(me.x + way_x, me.y)) step(way_x > 0 ? EAST : WEST);
+}
+
+/* step down the column towards the flag, unless one of mine is there */
+void try_col(void) {
+    struct point me = pos();
+    if (!mine(me.x, me.y + way_y)) step(way_y > 0 ? SOUTH : NORTH);
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct point flag = target();
+    if (flag.x < 0) rest();                 /* nothing left to hunt */
+    aim(flag);
+    if (abs(row_gap) < abs(col_gap)) {      /* the shorter axis first */
+        try_col();
+        try_row();
+    } else {
+        try_row();
+        try_col();
+    }
+    rest();                                 /* my own stand both ways: wait */
+}
+"#,
+        "hunter9" => r#"/* the game's own hunter, as the catalogue gives it to a type that
+ * hunts, with NEED the fare plus the attack of the type that runs it */
+#include <unit.h>
+
+/* hunter: walk at the nearest enemy flag, round my own units, and fight
+ * whatever I walk into. I set out only when I can afford a step and the
+ * strike that may follow it, so that I arrive able to fight; when I cannot,
+ * or when my own units stand both ways round, I rest a turn.
+ *
+ * NEED is a step's fare plus my attack; target() is what I walk at. */
+
+#define NEED 9
+
+int way_x;      /* -1 west, 0 level, 1 east: towards the flag */
+int way_y;      /* -1 north, 0 level, 1 south */
+int row_gap;    /* how far along the row the flag is */
+int col_gap;    /* how far down the column */
+
+/* what I walk at: a square, or x below 0 when there is none left */
+struct point target(void) { return enemy_flag(); }
+
+/* a turn's rest: it costs nothing, and the way may be clear next turn */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* is one of my own on the square? */
+bool mine(int x, int y) { return map(x, y).kind == FRIEND; }
+
+/* which way, and how far, is the flag from me? */
+void aim(struct point flag) {
+    struct point me = pos();
+    row_gap = flag.x - me.x;
+    col_gap = flag.y - me.y;
+    way_x = sign(row_gap);
+    way_y = sign(col_gap);
+}
+
+/* step along the row towards the flag, unless one of mine is there. On a
+ * level row the square looked at is my own, which is mine, so the other
+ * axis is tried instead. */
+void try_row(void) {
+    struct point me = pos();
+    if (!mine(me.x + way_x, me.y)) step(way_x > 0 ? EAST : WEST);
+}
+
+/* step down the column towards the flag, unless one of mine is there */
+void try_col(void) {
+    struct point me = pos();
+    if (!mine(me.x, me.y + way_y)) step(way_y > 0 ? SOUTH : NORTH);
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct point flag = target();
+    if (flag.x < 0) rest();                 /* nothing left to hunt */
+    aim(flag);
+    if (abs(row_gap) < abs(col_gap)) {      /* the shorter axis first */
+        try_col();
+        try_row();
+    } else {
+        try_row();
+        try_col();
+    }
+    rest();                                 /* my own stand both ways: wait */
+}
+"#,
+        "marshal" => r#"#include <unit.h>
+
+/* marshal: keep the troopers at home, telling them what to do every turn,
+ * and hold. When the nearest enemy my army knows of is within NEAR of my
+ * flag they are to meet it, and otherwise to hold.
+ *
+ * An order is the second number of a message: 1 hold, 3 meet the enemy */
+
+#define NEAR 4
+
+int main(void) {
+    struct sighting enemy = nearest_enemy();
+    struct point flag = my_flag();
+    int order = 1;
+    if (enemy.x >= 0
+        && abs(enemy.x - flag.x) + abs(enemy.y - flag.y) <= NEAR) order = 3;
+    say("all", 0, order, 0);
+    hold();
+    halt();
+}
+"#,
+        "screen" => r#"#include <unit.h>
+
+/* screen: walk to the frontier row in the column in front of the Keeps on
+ * my side of the board, round my own units, and stand there. Written for
+ * the default board, where the frontier rows are 7 and 8 and the Keeps
+ * stand in columns 7 and 8; I strike nothing, so a step is all I need to
+ * afford. */
+
+#define NEED 1
+
+/* a turn's rest */
+_Noreturn void rest(void) { sleep(1); }
+
+/* the step that ends my turn */
+_Noreturn void step(int direction) { move(direction); halt(); }
+
+/* stand where I am, as an order, so that the trace says so */
+_Noreturn void stay(void) { hold(); halt(); }
+
+/* the column in front of the Keeps on my side: 7 from the left half of
+ * the board, 8 from the right */
+int goal_x(void) { return pos().x < 8 ? 7 : 8; }
+
+/* the frontier row on my side: 7 for the north half, 8 for the south, read
+ * off where my flag stands */
+int goal_y(void) { return my_flag().y < 8 ? 7 : 8; }
+
+/* is one of mine on the square? */
+bool mine(int x, int y) { return map(x, y).kind == FRIEND; }
+
+/* along the row, unless I am in the column or one of mine stands in the
+ * way */
+_Noreturn void across(int dx) {
+    if (dx == 0) stay();
+    int way = sign(dx);
+    struct point me = pos();
+    if (mine(me.x + way, me.y)) stay();
+    step(way > 0 ? EAST : WEST);
+}
+
+/* down the column, unless one of mine stands in the way: then across */
+_Noreturn void along(int dx, int dy) {
+    int way = sign(dy);
+    struct point me = pos();
+    if (mine(me.x, me.y + way)) across(dx);
+    step(way > 0 ? SOUTH : NORTH);
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct point me = pos();
+    int dx = goal_x() - me.x;
+    int dy = goal_y() - me.y;
+    if (dy == 0) across(dx);
+    along(dx, dy);
+}
+"#,
+        "stalker" => r#"#include <unit.h>
+
+/* stalker: run down my column to the far edge, then roam the squares my army
+ * does not know, looking for whoever hits no harder than 1 - the one that gives the orders, as a rule - and go for
+ * them when we know where they stand. Never onto a square one of my own
+ * stands on, and never on purpose at anybody who can hit back.
+ *
+ * NEED is my fare plus my attack */
+
+#define NEED 8
+
+bool arrived;   /* whether I have been at the far edge */
+
+/* a turn's rest */
+_Noreturn void rest(void) { sleep(1); }
+
+/* a step that ends my turn, if there is a gap to close and the square is
+ * clear of my own and of anybody strong */
+void go(int x, int y, int way, int gap) {
+    if (gap == 0) return;
+    int kind = map(x, y).kind;
+    if (kind == FRIEND || kind == OFF_BOARD) return;
+    if (kind == ENEMY && enemy_at(x, y).attack > 1) return;
+    move(way);
+    halt();
+}
+
+/* towards a square, the longer leg first */
+void walk(int x, int y) {
+    struct point me = pos();
+    int dx = x - me.x;
+    int dy = y - me.y;
+    if (abs(dx) > abs(dy)) {
+        go(me.x + sign(dx), me.y, dx > 0 ? EAST : WEST, dx);
+        go(me.x, me.y + sign(dy), dy > 0 ? SOUTH : NORTH, dy);
+    } else {
+        go(me.x, me.y + sign(dy), dy > 0 ? SOUTH : NORTH, dy);
+        go(me.x + sign(dx), me.y, dx > 0 ? EAST : WEST, dx);
+    }
+}
+
+int main(void) {
+    if (energy() < NEED) rest();
+    struct sighting enemy = nearest_enemy();
+    if (enemy.x >= 0 && enemy_at(enemy.x, enemy.y).attack <= 1)
+        walk(enemy.x, enemy.y);
+    struct point me = pos();
+    int edge = enemy_flag().y > extent().h / 2 ? extent().h - 2 : 1;
+    if (me.y == edge) arrived = true;
+    if (!arrived) walk(me.x, edge);
+    struct sighting there = nearest_unknown();
+    if (there.x >= 0) walk(there.x, there.y);
+    rest();
+}
+"#,
+        "trooper" => r#"#include <unit.h>
+
+/* trooper: do as the captain says - hold, take the enemy flag or meet the
+ * nearest enemy - by the last order I heard, and never onto a square one of my
+ * own stands on. With too little energy to step and strike I rest a turn.
+ *
+ * NEED is my fare plus my attack */
+
+#define NEED 8
+
+int order;      /* 0 until I am told anything */
+
+/* a turn's rest */
+_Noreturn void rest(void) { sleep(1); }
+
+/* a step that ends my turn, if there is a gap to close that way and none of
+ * my own is in it */
+void go(int x, int y, int way, int gap) {
+    if (gap == 0 || map(x, y).kind == FRIEND) return;
+    move(way);
+    halt();
+}
+
+/* towards a square, the longer leg first */
+void walk(int x, int y) {
+    struct point me = pos();
+    int dx = x - me.x;
+    int dy = y - me.y;
+    if (abs(dx) > abs(dy)) {
+        go(me.x + sign(dx), me.y, dx > 0 ? EAST : WEST, dx);
+        go(me.x, me.y + sign(dy), dy > 0 ? SOUTH : NORTH, dy);
+    } else {
+        go(me.x, me.y + sign(dy), dy > 0 ? SOUTH : NORTH, dy);
+        go(me.x + sign(dx), me.y, dx > 0 ? EAST : WEST, dx);
+    }
+}
+
+int main(void) {
+    struct message said = recv();
+    if (said.ok) order = said.b;
+    flush();
+    if (energy() < NEED) rest();
+    if (order == 2) walk(enemy_flag().x, enemy_flag().y);
+    if (order == 3) {
+        struct sighting enemy = nearest_enemy();
+        if (enemy.x >= 0) walk(enemy.x, enemy.y);
+    }
+    hold();
+    halt();
+}
+"#,
+        "warden" => r#"/* the game's own warden, as the catalogue gives it to the Keep */
+#include <unit.h>
+
+/* warden: hold the square and sleep as long as I may. A blow wakes me, and
+ * I strike back - which is combat's doing and not mine. */
+
+int main(void) {
+    sleep(MAX_SLEEP);
+}
+"#,
+        "first" => r#"#include <unit.h>
+
+/* This is a unit's program. main() runs once every turn, and move() gives
+ * the unit its order for that turn. */
+
+#define NEED 3          /* a step costs 1 energy, and my strike 2 */
+
+int main(void) {
+    if (energy() < NEED) {
+        sleep(1);       /* too tired: rest for a turn, and stop here */
+    }
+    move(NORTH);        /* a step up the board, towards the enemy */
+}
+"#,
+        _ => "",
+    }
+}

@@ -1,0 +1,130 @@
+/// What the tests share: recorded answers, and what differs from them.
+namespace checks
+
+/// A directory to keep games in, which is gone afterwards.
+pub fn at_home<T>(body: |str| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, E } {
+    let home = "/tmp/blood-game-${std.sys.Clock.wall().ns}"
+    std.sys.Fs.make_dir_all(home)?
+    defer { std.sys.Fs.remove_tree(home) catch { _ => () } }
+    body(home)?
+}
+
+pub fn lines_of(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
+    let all: Vec<str> = []
+    for line in text.lines() { all.push(line.clone()) }
+    all
+}
+
+/// JSON with the members of every object in order, for two writers that order them differently.
+pub fn in_order(v: std.json.Value, mut j: bgc.rules.Json) {
+    match v {
+        .Object { keys, values } => {
+            let order: Vec<u64> = []
+            for i in 0..keys.len() { order.push(i) }
+            order.sort_by { x, y => keys[x].cmp(keys[y]) }
+            j.open("{")
+            for i in order {
+                j.key(keys[i])
+                in_order(values[i], mut j)
+            }
+            j.close("}")
+        },
+        .List { items } => {
+            j.open("[")
+            for i in 0..items.len() { in_order(items[i], mut j) }
+            j.close("]")
+        },
+        _ => j.raw(v.encode()),
+    }
+}
+
+pub fn sorted(text: str) -> str fails { std.json.Bad } {
+    let j = bgc.rules.Json.new()
+    in_order(std.json.Value.parse(text)?, mut j)
+    j.text()
+}
+
+pub fn part(text: str, from: u64) -> str {
+    let b: [u8] = text
+    let out = std.bytes.Bytes.new()
+    out.push_bytes(b[from..std.num.min(from + 300, b.len)])
+    out.into_str_lossy()
+}
+
+/// Fails at the first place two texts differ, showing what is there.
+pub fn same(what: str, made: str, wanted: str) {
+    if made == wanted { return }
+    let at: u64 = 0
+    while at < made.len() && at < wanted.len() && made.byte(at) == wanted.byte(at) { at += 1 }
+    let from = if at > 120 { at - 120 } else { 0 }
+    dbg("$what differs at $at")
+    dbg(part(made, from))
+    dbg(part(wanted, from))
+    assert false
+}
+
+/// What is put in place of the game's own words for a word of the language no one wrote.
+pub fn said_in(step: std.json.Value, key: str) -> str {
+    let .Some(found) = step.get_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+/// An answer with its members in order, and without what is different every time.
+pub fn steady(v: std.json.Value, tokens: [(str, str)]) -> str fails { std.json.Bad } {
+    let text = v.encode()
+    for (theirs, ours) in tokens {
+        text = std.text.replace(text, theirs, "TOKEN")
+        text = std.text.replace(text, ours, "TOKEN")
+    }
+    let out = bgc.rules.Json.new()
+    in_order(std.json.Value.parse(text)?, mut out)
+    out.text()
+}
+
+pub fn asked_in(row: std.json.Value, tokens: [(str, str)]) -> game.web.Asked {
+    let body = said_in(row, "body")
+    let token = said_in(row, "token")
+    let path = said_in(row, "path")
+    for (theirs, ours) in tokens {
+        if token == theirs { token = ours.clone() }
+        path = std.text.replace(path, theirs, ours)
+    }
+    game.web.Asked {
+        method: said_in(row, "method"), path: game.web.parts_of(path), query: game.web.query_of(said_in(row, "query")),
+        sent: !body.is_empty(), body: std.json.Value.parse(body) catch { _ => .Null }, token,
+    }
+}
+
+/// Asks what the Python game was asked, from an empty directory, and holds the answers to its.
+/// Says what differs and answers how much does.
+pub fn ask_again(line: str) -> u64 needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { std.json.Bad, std.sys.IoError } {
+    let session = std.json.Value.parse(line)?
+    let wrong: u64 = 0
+    at_home { home =>
+        let tokens: Vec<(str, str)> = []
+        for row in bgc.play.items(bgc.play.part(session, "rows")) {
+            let house = bgc.play.items(bgc.play.part(row, "house"))
+            let asked = asked_in(row, tokens)
+            let made = game.web.answer(game.web.House { home: home.clone(), multiplayer: house[0].as_bool() ?? true, one_player: house[1].as_bool() ?? false }, asked)
+            let answer = std.json.Value.parse(made.body) catch { _ => std.json.Value.Null }
+            let wanted = bgc.play.part(row, "answer")
+            // the list of tokens is nothing but when each was made
+            if asked.method == "GET" && said_in(row, "path") == "/tokens" && made.status == 200 { continue }
+            if bgc.play.words(wanted, "token") is .Some(theirs) && bgc.play.words(answer, "token") is .Some(ours) { tokens.push((theirs, ours)) }
+            let (ours, theirs) = (steady(answer, tokens)?, steady(wanted, tokens)?)
+            let status = bgc.play.number(row, "status") ?? 0
+            if ours != theirs || made.status.to_i64() != status {
+                wrong += 1
+                if wrong > 4 { continue }
+                let at: u64 = 0
+                while at < ours.len() && at < theirs.len() && ours.byte(at) == theirs.byte(at) { at += 1 }
+                let from = if at > 150 { at - 150 } else { 0 }
+                std.sys.Stdio.eprintln("${said_in(session, "test")}: ${asked.method} ${said_in(row, "path")}?${said_in(row, "query")} ${part(said_in(row, "body"), 0)}: ${made.status} for $status")
+                std.sys.Stdio.eprintln(part(ours, from))
+                std.sys.Stdio.eprintln(part(theirs, from))
+            }
+        }
+    }?
+    wrong
+}

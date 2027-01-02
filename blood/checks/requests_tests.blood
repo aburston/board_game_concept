@@ -1,0 +1,9 @@
+namespace checks
+
+test "requests are answered as the Python game answered them" {
+    provide { std.sys.Host } {
+        let wrong: u64 = 0
+        for line in lines_of("requests.jsonl")? { wrong += ask_again(line)? }
+        assert wrong == 0
+    }
+}

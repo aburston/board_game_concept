@@ -1,0 +1,268 @@
+/// The eight steps of Workshop, in which an army is built card by card.
+namespace bgc.campaign
+
+priv fn workshop_levels() -> Vec<Level> {
+    [
+        // Step one: a single unit, walking, and waiting for energy.
+        //
+        // The opponent is a post: a flag on a unit that cannot strike, cannot move and does not
+        // think, on the square straight ahead of where the campaign stands the player's first unit.
+        // It is given one energy and no more: a player holding nothing but units designed with no
+        // energy holds nothing that can play and is out before a turn is played. Walking into it is
+        // a fight, and enough fights break it. What the step asks is a unit that can do that at
+        // all: an attack to strike with, the energy to walk seven squares and still pay for the
+        // blows, and the compute to run its rules. A unit that spends every turn walking can arrive
+        // with too little left to strike and never save up, so the step also gives the rule that
+        // waits for energy.
+        Level {
+            chapter: .Workshop
+            number: 1
+            name: "The Post"
+            asks: "Walk up to their flag and destroy it."
+            lesson: "A unit is four numbers and its rules. Attack is what it strikes with and what a strike costs it in energy; health is what it can take; energy pays for every step, every strike and its thinking, and comes back two a turn; compute is what lets it think at all. A unit that walks every turn it can may arrive with too little energy to strike, and never save up. Put a rule above the walking rule that waits while energy is short: when my energy is below a step and a strike, sleep 1 turn."
+            budget: 20
+            types: .Some(1)
+            targets: .Some(Targets { points: .Some(17), turns: 20, ticks: 1300 })
+            opponent: Opponent {
+                name: "The Post"
+                says: "one unit that never strikes, moves or thinks, carrying the flag straight ahead"
+                rebuild: true
+                types: [
+                    Sort { name: "Post", symbol: "P", stats: [0, 6, 1, 0] },
+                ]
+                units: [
+                    Post { kind: "Post", name: "post1", x: 3, depth: 0 },
+                ]
+                flag: .Some("post1")
+            }
+        }
+        // Step two: an opponent that hits back.
+        //
+        // A Keep on the square straight ahead, asleep until struck, that strikes back with attack
+        // 10 - enough to destroy any unit a player can design in one blow. Its blow is paid for
+        // from its energy like any other, and it holds energy for one blow and no more: once it has
+        // struck, it needs five turns' rest before it can strike again. So no unit alone can win
+        // here - whatever walks in first is destroyed - but a second unit close behind strikes
+        // while the Keep is spent. The flag must stay out of it, on a unit of a second type that
+        // holds its square.
+        Level {
+            chapter: .Workshop
+            number: 2
+            name: "The Keep"
+            asks: "One blow empties this Keep. Send two."
+            lesson: "This Keep strikes back hard enough to destroy any unit in one blow, but a blow costs it its attack in energy, and it holds enough for only one. The first unit to walk in draws the blow; a second close behind strikes while the Keep is spent. Your army may now hold two types: send the fighters one behind the other, and give the flag to a unit of the other type that holds its square. A step forward never goes onto one of your own; \"step forward, even onto my own\" does, so that the unit behind keeps close - but if the one ahead has not moved off, the two fight each other."
+            budget: 45
+            types: .Some(2)
+            targets: .Some(Targets { points: .Some(37), turns: 19, ticks: 2400 })
+            opponent: Opponent {
+                name: "The Keep"
+                says: "one Keep carrying the flag straight ahead, asleep until struck, that strikes back hard enough to destroy any unit and then needs five turns to strike again"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [10, 10, 10, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Step three: the flag is not straight ahead.
+        //
+        // A Keep in the corner with Walls before it. Nothing that only walks forward ever meets it.
+        // Every unit always knows where the enemy flag is, and a step towards it goes round the
+        // unit's own side and through whatever else stands in the way - a Wall can be broken, at
+        // five turns' rest a blow for the reference army's Lance.
+        Level {
+            chapter: .Workshop
+            number: 3
+            name: "The Corner"
+            asks: "The flag is off to one side. Go and find it."
+            lesson: "Every unit knows where the enemy flag stands, always. A step towards it takes the longer way first and the other when one of your own is in the way, and fights whatever else it meets - so one rule finds a flag that forward never would. A unit may now step left and right as well, as it faces the enemy's edge, and every step has a twin that goes even onto one of your own."
+            budget: 75
+            types: .Some(3)
+            targets: .Some(Targets { points: .Some(67), turns: 33, ticks: 4700 })
+            opponent: Opponent {
+                name: "The Corner"
+                says: "a Keep carrying the flag in the corner, asleep until struck, behind three Walls"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                    Sort { name: "Wall", symbol: "W", stats: [0, 10, 0, 0] },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 0, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 0, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 1, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 2, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Step four: raiders come for your flag.
+        //
+        // Three Runners that hunt the enemy flag by the shortest way round, and a Keep at home
+        // carrying their own. Until now nothing came for the player's flag; an army that sends its
+        // carrier forward with the rest loses it. The step asks for a carrier with a rule of its
+        // own - stay home, asleep, and strike back when struck - while the others go.
+        Level {
+            chapter: .Workshop
+            number: 4
+            name: "The Raid"
+            asks: "They want your flag. Do not walk it into them."
+            lesson: "An army whose flag falls is out, whatever else it holds. The flag is carried by a unit like any other, and a carrier that walks off with the rest is a carrier the enemy finds. Give it a rule of its own above the others: when I carry the flag, sleep as long as I may - it wakes when it is struck, and strikes back."
+            budget: 110
+            types: .Some(4)
+            targets: .Some(Targets { points: .Some(100), turns: 22, ticks: 5200 })
+            opponent: Opponent {
+                name: "The Raiders"
+                says: "three Runners that hunt the enemy flag, and a Keep at home carrying their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hunter3" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Runner", name: "runner1", x: 2, depth: 1 },
+                    Post { kind: "Runner", name: "runner2", x: 4, depth: 1 },
+                    Post { kind: "Runner", name: "runner3", x: 6, depth: 1 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Step five: a line of units, and one program for each type.
+        //
+        // Four Pawns that advance, three Lines that hunt the enemy flag, and a Keep carrying their
+        // own. An army of five Lances that all run the same rules walks into its own: two of them
+        // make for the same square beside the Keep and fight each other there. What the step asks
+        // is a program that gives units of one type different work - the number a unit has among
+        // its type is enough to send some of them another way.
+        Level {
+            chapter: .Workshop
+            number: 5
+            name: "The Line"
+            asks: "One program, several jobs."
+            lesson: "Several units of one type run one program, and walk into each other's way. A rule can ask whether one of my own is ahead of me, which number of my type I am, or how much health I have left, and a unit can step back - so one program can give units of one type different work, and keep a wounded unit out of the next blow."
+            budget: 160
+            types: .Some(5)
+            targets: .Some(Targets { points: .Some(133), turns: 21, ticks: 5100 })
+            opponent: Opponent {
+                name: "The Line"
+                says: "four Pawns that advance, three Lines that hunt the enemy flag, and a Keep carrying their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Pawn", symbol: "p", stats: [1, 4, 2, 3], program: "advance2" },
+                    Sort { name: "Line", symbol: "L", stats: [3, 6, 12, 4], program: "hunter5" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Pawn", name: "pawn1", x: 1, depth: 1 },
+                    Post { kind: "Pawn", name: "pawn2", x: 2, depth: 1 },
+                    Post { kind: "Pawn", name: "pawn3", x: 5, depth: 1 },
+                    Post { kind: "Pawn", name: "pawn4", x: 6, depth: 1 },
+                    Post { kind: "Line", name: "line1", x: 3, depth: 1 },
+                    Post { kind: "Line", name: "line2", x: 4, depth: 1 },
+                    Post { kind: "Line", name: "line3", x: 2, depth: 0 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Step six: strength out of sight.
+        //
+        // A Keep that walks its own edge with the flag, away from the enemy; two Heavies before it
+        // that sleep until an enemy comes within two squares and then go at it; three Lines that
+        // hunt the enemy flag. The flag moves, and the Heavies are nowhere near the Lines' road.
+        // What the step adds is the map: units can explore, and a rule can ask about enemies known
+        // within so many squares, and step towards or away from the nearest one - so an army can
+        // fight what stands beside it before it walks on.
+        Level {
+            chapter: .Workshop
+            number: 6
+            name: "Out of Sight"
+            asks: "You cannot see what guards the flag. Look first."
+            lesson: "Every unit knows where the enemy flag stands, but not what stands round it. What one unit sees, its whole army knows. A rule can ask whether an enemy or the enemy flag is known within so many squares, and a unit can explore, step towards the nearest enemy, or step away from it - so an army can deal with what it meets before it walks on."
+            budget: 210
+            types: .Some(6)
+            targets: .Some(Targets { points: .Some(165), turns: 23, ticks: 10800 })
+            opponent: Opponent {
+                name: "Out of Sight"
+                says: "a Keep that walks its own edge with the flag, away from the enemy, two Heavies that strike whatever comes within two squares, and three Lines that hunt the enemy flag"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "fugitive" },
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                    Sort { name: "Line", symbol: "L", stats: [3, 6, 12, 4], program: "hunter5" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Heavy", name: "heavy1", x: 2, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy2", x: 4, depth: 1 },
+                    Post { kind: "Line", name: "line1", x: 1, depth: 1 },
+                    Post { kind: "Line", name: "line2", x: 6, depth: 1 },
+                    Post { kind: "Line", name: "line3", x: 5, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Step seven: raiders on the flanks.
+        //
+        // Four Runners down the flanks that hunt the enemy flag, two Lines that hunt it up the
+        // middle, and a Keep carrying their own between two Heavies that strike whatever comes
+        // within two squares. The raid comes from three sides while the army is away. What the step
+        // adds is speech: a unit can tell everyone a signal, and a rule can ask whether a signal
+        // was heard - so a carrier that is struck can call the others home.
+        Level {
+            chapter: .Workshop
+            number: 7
+            name: "Raiders"
+            asks: "Tell the others what you know."
+            lesson: "A unit can tell every unit of its army a signal - alarm, advance, retreat or rally - and a rule can ask whether a signal was heard. A word is heard on the next turn, and telling costs nothing but the turn's thought: the carrier that is struck can call the others home."
+            budget: 265
+            types: .Some(7)
+            targets: .Some(Targets { points: .Some(249), turns: 22, ticks: 16400 })
+            opponent: Opponent {
+                name: "Raiders"
+                says: "four Runners down the flanks that hunt the enemy flag, two Lines that hunt it up the middle, and a Keep carrying their own between two Heavies that strike whatever comes within two squares"
+                rebuild: true
+                types: [
+                    Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hunter3" },
+                    Sort { name: "Line", symbol: "L", stats: [3, 6, 12, 4], program: "hunter5" },
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Runner", name: "runner1", x: 0, depth: 1 },
+                    Post { kind: "Runner", name: "runner2", x: 1, depth: 1 },
+                    Post { kind: "Runner", name: "runner3", x: 6, depth: 1 },
+                    Post { kind: "Runner", name: "runner4", x: 7, depth: 1 },
+                    Post { kind: "Line", name: "line1", x: 3, depth: 1 },
+                    Post { kind: "Line", name: "line2", x: 4, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy1", x: 2, depth: 0 },
+                    Post { kind: "Heavy", name: "heavy2", x: 4, depth: 0 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Step eight: the whole stock army.
+        //
+        // The army every multiplayer seat is handed, sixteen units in the default deployment, with
+        // the programs the catalogue gives it: the Runners, Lines and Heavies hunt the enemy flag,
+        // the Pawns advance, the Scouts explore, the Keeps hold until struck. Nothing new is
+        // unlocked; the step is every lesson at once, at the budget every multiplayer army has.
+        // Winning it opens the shipped doctrines as fights of their own.
+        Level {
+            chapter: .Workshop
+            number: 8
+            name: "Flag Hunt"
+            asks: "A full army. Use everything you have."
+            lesson: "This is the army every player is handed, with the programs the game gives it, at the full budget. Nothing new is unlocked: every rule you have is the answer."
+            budget: 320
+            types: .Some(8)
+            targets: .Some(Targets { points: .Some(313), turns: 32, ticks: 18500 })
+            opponent: known_opponent("flag_hunt")
+        }
+    ]
+}

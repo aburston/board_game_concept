@@ -586,3 +586,66 @@ pub fn game_numbers(home: str) -> Vec<str> needs { std.sys.Fs } {
     all.sort()
     all
 }
+
+/// How a game stands, for the list of them.
+pub struct Standing {
+    pub size: bgc.rules.At
+    pub turn: i64
+    pub outcome: Option<bgc.play.Outcome>
+    pub players: Vec<i64>
+    pub eliminated: Vec<i64>
+    pub committed: Vec<i64>
+    /// Whether the administrator's setup has been committed.
+    pub begun: bool
+}
+
+pub fn standing_of(home: str, gameno: str) -> Standing needs { std.sys.Fs } fails { bgc.play.No } {
+    check_for_yaml(home, gameno)?
+    let s = Standing { size: bgc.rules.At { x: 0, y: 0 }, turn: 0, outcome: .None, players: [], eliminated: [], committed: [], begun: false }
+    if !is_there(game_path(home, gameno)) { return s }
+    reading(game_path(home, gameno)) { db =>
+        let row = ask(mut db, "SELECT size_x, size_y, turn_no, outcome FROM games WHERE id=1", [])?
+        s.size = bgc.rules.At { x: int_at(row, 0, 0) ?? 0, y: int_at(row, 0, 1) ?? 0 }
+        s.turn = int_at(row, 0, 2) ?? 0
+        s.begun = int_at(row, 0, 2) is .Some(_)
+        s.outcome = bgc.play.Outcome.read(json_at(row, 0, 3)?)
+        s.players = column_of(mut db, "SELECT player_number FROM memberships ORDER BY player_number", [])?
+        s.eliminated = column_of(mut db, "SELECT player_number FROM eliminated ORDER BY player_number", [])?
+        s.committed = column_of(mut db, "SELECT player_number FROM commits WHERE turn_no=? ORDER BY player_number", [int(s.turn)])?
+    }?
+    s
+}
+
+priv fn column_of(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) -> Vec<i64> needs { std.sys.Fs } fails { bgc.play.No } {
+    let rows = ask(mut db, sql, given)?
+    let all: Vec<i64> = []
+    for i in 0..rows.len() { all.push(int_at(rows, i, 0) ?? 0) }
+    all
+}
+
+// each of these answers nothing for a game that is not there yet
+
+pub fn turns_of(home: str, gameno: str) -> Vec<i64> needs { std.sys.Fs } fails { bgc.play.No } {
+    if !is_there(game_path(home, gameno)) { return [] }
+    reading(game_path(home, gameno)) { db => read_turn_numbers(mut db)? }?
+}
+
+pub fn turn_of(home: str, gameno: str, turn: i64) -> Option<std.json.Value> needs { std.sys.Fs } fails { bgc.play.No } {
+    if !is_there(game_path(home, gameno)) { return .None }
+    reading(game_path(home, gameno)) { db => read_turn(mut db, turn)? }?
+}
+
+pub fn flags_of(home: str, gameno: str) -> Vec<bgc.play.Flag> needs { std.sys.Fs } fails { bgc.play.No } {
+    if !is_there(game_path(home, gameno)) { return [] }
+    reading(game_path(home, gameno)) { db => read_flags(mut db)? }?
+}
+
+pub fn known_to(home: str, gameno: str, number: i64) -> Vec<bgc.play.Known> needs { std.sys.Fs } fails { bgc.play.No } {
+    if !is_there(game_path(home, gameno)) { return [] }
+    reading(game_path(home, gameno)) { db => read_known(mut db, number)? }?
+}
+
+pub fn events_of(home: str, gameno: str, viewer: i64) -> Vec<(i64, bgc.rules.Entry)> needs { std.sys.Fs } fails { bgc.play.No } {
+    if !is_there(game_path(home, gameno)) { return [] }
+    reading(game_path(home, gameno)) { db => read_events(mut db, viewer)? }?
+}

@@ -1,0 +1,288 @@
+/// The levels of Freeplay that open once Command is won.
+namespace bgc.campaign
+
+priv fn freeplay_levels() -> Vec<Level> {
+    [
+        // Level 9 of Freeplay, open to an army that has won Command.
+        //
+        // A raid to hold off before there is any attacking to do.
+        Level {
+            chapter: .Freeplay
+            number: 9
+            name: "The Sortie"
+            asks: "Hold the raid at home, then answer it."
+            lesson: "three Hunters and two Runners that go for the enemy flag at once, and three Walls before a Keep that carries their own"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Sortie"
+                says: "three Hunters and two Runners that go for the enemy flag at once, and three Walls before a Keep that carries their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Runner", symbol: "r", stats: [2, 8, 20, 5], program: "hunter5" },
+                    Sort { name: "Hunter", symbol: "h", stats: [5, 8, 14, 4], program: "hunter8" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 4, depth: 1 },
+                    Post { kind: "Runner", name: "runner1", x: 0, depth: 2 },
+                    Post { kind: "Runner", name: "runner2", x: 7, depth: 2 },
+                    Post { kind: "Hunter", name: "hunter1", x: 1, depth: 1 },
+                    Post { kind: "Hunter", name: "hunter2", x: 2, depth: 2 },
+                    Post { kind: "Hunter", name: "hunter3", x: 7, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 10 of Freeplay, open to an army that has won Command.
+        //
+        // The first enemy that is commanded: its Marshal turns the Troopers on whoever comes near
+        // the flag, and a Stalker is out for your headquarters meanwhile.
+        Level {
+            chapter: .Freeplay
+            number: 10
+            name: "The Home Guard"
+            asks: "Break a defence that answers."
+            lesson: "two Troopers and a Heavy that a Marshal sends at whoever comes near, a Stalker that looks for whoever gives the orders, and four Walls before a Keep that carries the flag"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Home Guard"
+                says: "two Troopers and a Heavy that a Marshal sends at whoever comes near, a Stalker that looks for whoever gives the orders, and four Walls before a Keep that carries the flag"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Marshal", symbol: "M", stats: [1, 6, 5, 6], program: "marshal" },
+                    Sort { name: "Trooper", symbol: "t", stats: [5, 8, 14, 6], program: "trooper" },
+                    Sort { name: "Stalker", symbol: "S", stats: [5, 10, 24, 6], program: "stalker" },
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Marshal", name: "marshal1", x: 4, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper1", x: 2, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper2", x: 4, depth: 2 },
+                    Post { kind: "Stalker", name: "stalker1", x: 5, depth: 2 },
+                    Post { kind: "Heavy", name: "heavy1", x: 1, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 11 of Freeplay, open to an army that has won Command.
+        //
+        // An army that waits and then comes all together, as yours does.
+        Level {
+            chapter: .Freeplay
+            number: 11
+            name: "The Captain"
+            asks: "Be ready for the turn they are sent."
+            lesson: "three Troopers that a Captain holds at home until turn 12 and then sends for the enemy flag, and four Walls before a Keep that carries their own"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Captain"
+                says: "three Troopers that a Captain holds at home until turn 12 and then sends for the enemy flag, and four Walls before a Keep that carries their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Captain", symbol: "C", stats: [1, 6, 5, 6], program: "captain" },
+                    Sort { name: "Trooper", symbol: "t", stats: [5, 8, 14, 6], program: "trooper" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Captain", name: "captain1", x: 4, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper1", x: 1, depth: 2 },
+                    Post { kind: "Trooper", name: "trooper2", x: 5, depth: 2 },
+                    Post { kind: "Trooper", name: "trooper3", x: 5, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 12 of Freeplay, open to an army that has won Command.
+        //
+        // Four Troopers at home. Whoever comes alone meets all of them.
+        Level {
+            chapter: .Freeplay
+            number: 12
+            name: "The Marshal"
+            asks: "Come from two sides at a guarded flag."
+            lesson: "four Troopers that a Marshal keeps at home and turns on whoever comes near, and four Walls before a Keep that carries the flag"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Marshal"
+                says: "four Troopers that a Marshal keeps at home and turns on whoever comes near, and four Walls before a Keep that carries the flag"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Marshal", symbol: "M", stats: [1, 6, 5, 6], program: "marshal" },
+                    Sort { name: "Trooper", symbol: "t", stats: [5, 8, 14, 6], program: "trooper" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Marshal", name: "marshal1", x: 4, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper1", x: 4, depth: 2 },
+                    Post { kind: "Trooper", name: "trooper2", x: 0, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper3", x: 6, depth: 2 },
+                    Post { kind: "Trooper", name: "trooper4", x: 1, depth: 2 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 13 of Freeplay, open to an army that has won Command.
+        //
+        // A wall, a guard and a counterattack, each of which needs something kept back.
+        Level {
+            chapter: .Freeplay
+            number: 13
+            name: "The Reserve"
+            asks: "Break the wall before the reserve comes."
+            lesson: "five Walls, a Heavy that guards, and two Troopers that a Captain holds back until turn 12 and then sends for the enemy flag, before a Keep that carries their own"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Reserve"
+                says: "five Walls, a Heavy that guards, and two Troopers that a Captain holds back until turn 12 and then sends for the enemy flag, before a Keep that carries their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Captain", symbol: "C", stats: [1, 6, 5, 6], program: "captain" },
+                    Sort { name: "Trooper", symbol: "t", stats: [5, 8, 14, 6], program: "trooper" },
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 1, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 5, depth: 1 },
+                    Post { kind: "Captain", name: "captain1", x: 4, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper1", x: 2, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper2", x: 2, depth: 2 },
+                    Post { kind: "Heavy", name: "heavy1", x: 6, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 14 of Freeplay, open to an army that has won Command.
+        //
+        // The long wall of Command with two Heavies behind the gap you make.
+        Level {
+            chapter: .Freeplay
+            number: 14
+            name: "The Long Watch"
+            asks: "Get through a wall that is watched."
+            lesson: "six Walls from side to side, and two Heavies behind them that strike whatever comes within two squares, before a Keep that carries the flag"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Long Watch"
+                says: "six Walls from side to side, and two Heavies behind them that strike whatever comes within two squares, before a Keep that carries the flag"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 1, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 5, depth: 1 },
+                    Post { kind: "Wall", name: "wall6", x: 6, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy1", x: 2, depth: 0 },
+                    Post { kind: "Heavy", name: "heavy2", x: 4, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 15 of Freeplay, open to an army that has won Command.
+        //
+        // Two waves are needed for the wall, and the alarm for what comes out of it.
+        Level {
+            chapter: .Freeplay
+            number: 15
+            name: "The Breakout"
+            asks: "Guard your flag and break the long wall."
+            lesson: "six Walls from side to side, and two Troopers that a Captain sends for the enemy flag on turn 12, before a Keep that carries their own"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Breakout"
+                says: "six Walls from side to side, and two Troopers that a Captain sends for the enemy flag on turn 12, before a Keep that carries their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Captain", symbol: "C", stats: [1, 6, 5, 6], program: "captain" },
+                    Sort { name: "Trooper", symbol: "t", stats: [5, 8, 14, 6], program: "trooper" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 1, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 5, depth: 1 },
+                    Post { kind: "Wall", name: "wall6", x: 6, depth: 1 },
+                    Post { kind: "Captain", name: "captain1", x: 4, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper1", x: 1, depth: 2 },
+                    Post { kind: "Trooper", name: "trooper2", x: 0, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level 16 of Freeplay, open to an army that has won Command.
+        //
+        // A commanded army with a hunter ahead of it, and little time before both come.
+        Level {
+            chapter: .Freeplay
+            number: 16
+            name: "The Headhunters"
+            asks: "Outlast an army that is after your orders."
+            lesson: "a Stalker that looks for whoever gives the orders, three Troopers that a Captain sends for the enemy flag on turn 12, and four Walls before a Keep that carries their own"
+            budget: bgc.play.DEFAULT_BUDGET
+            opponent: Opponent {
+                name: "The Headhunters"
+                says: "a Stalker that looks for whoever gives the orders, three Troopers that a Captain sends for the enemy flag on turn 12, and four Walls before a Keep that carries their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Captain", symbol: "C", stats: [1, 6, 5, 6], program: "captain" },
+                    Sort { name: "Trooper", symbol: "t", stats: [5, 8, 14, 6], program: "trooper" },
+                    Sort { name: "Stalker", symbol: "S", stats: [5, 10, 24, 6], program: "stalker" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Captain", name: "captain1", x: 4, depth: 0 },
+                    Post { kind: "Trooper", name: "trooper1", x: 4, depth: 2 },
+                    Post { kind: "Trooper", name: "trooper2", x: 1, depth: 1 },
+                    Post { kind: "Trooper", name: "trooper3", x: 2, depth: 2 },
+                    Post { kind: "Stalker", name: "stalker1", x: 5, depth: 2 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+    ]
+}

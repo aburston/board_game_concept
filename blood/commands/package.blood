@@ -1,0 +1,9 @@
+/// The command: the server, and the games and programs at a prompt.
+Package {
+    name: "commands"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "bgc" }
+        Dep { name: "game", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+    ]
+}

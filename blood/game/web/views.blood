@@ -1,0 +1,220 @@
+/// What a seat may see of a game, a view at a time.
+namespace game.web
+
+const VIEWS: [str; 9] = ["board", "units", "types", "players", "pending", "placement", "designs", "flags", "events"]
+
+priv fn write_view(h: House, o: game.store.Opened, gameno: str, number: i64, what: str, mut j: bgc.rules.Json) needs { std.sys.Fs } fails { bgc.play.No } {
+    let all = bgc.play.sees_everything(number)
+    match what {
+        "board" => write_board(o, game.store.flags_of(h.home, gameno)?, mut j),
+        "units" => write_units(o, number, mut j),
+        "types" => write_types(o, mut j),
+        "players" => write_players(o, mut j),
+        "pending" => write_pending(o, mut j),
+        "placement" => write_placement(o, number, mut j),
+        "designs" => if all { write_all_designs(o, mut j) } else { write_known_designs(game.store.known_to(h.home, gameno, number)?, mut j) },
+        "flags" => write_flags(game.store.flags_of(h.home, gameno)?, mut j),
+        _ => {
+            j.open("[")
+            for (turn, e) in game.store.events_of(h.home, gameno, number)? {
+                bgc.play.write_event(e, turn, mut j)
+            }
+            j.close("]")
+        },
+    }
+}
+
+priv fn write_board(o: game.store.Opened, flags: [bgc.play.Flag], mut j: bgc.rules.Json) {
+    let .Some(board) = o.game.board else {
+        j.null()
+        return
+    }
+    let d = bgc.play.Drawn.new(board.size, " ")
+    for y in 0..board.size.y {
+        for x in 0..board.size.x {
+            let at = bgc.rules.At { x, y }
+            for id in board.on(at) {
+                if board.units[id].destroyed { continue }
+                let design = board.design(id).clone()
+                d.put(at, design.symbol)
+                d.explain(design.symbol, .Some(board.units[id].player), design.name)
+                break
+            }
+        }
+    }
+    d.draw_flags(flags)
+    d.legend.sort_by { x, y =>
+        if x.0 != y.0 { x.0.cmp(y.0) } else if x.1 != y.1 { (x.1 ?? 0).cmp(y.1 ?? 0) } else { x.2.cmp(y.2) }
+    }
+    d.write(mut j)
+}
+
+priv fn write_units(o: game.store.Opened, number: i64, mut j: bgc.rules.Json) {
+    j.open("[")
+    if o.game.board is .Some(board) {
+        for id in 0..board.units.len() {
+            let (u, d) = (board.units[id].clone(), board.design(id).clone())
+            let placed = u.on_board && !u.destroyed && u.state != .Waiting
+            j.open("{")
+            j.key_num("player", u.player)
+            j.key_str("name", u.name)
+            j.key_str("type", d.name)
+            j.key_str("symbol", d.symbol)
+            j.key_str("sprite", d.sprite)
+            j.key("number")
+            if bgc.play.sees_everything(number) || u.player == number { j.num(board.number_of(id) + 1) } else { j.null() }
+            j.key_num("attack", d.attack)
+            j.key_num("health", u.health)
+            j.key_num("energy", u.energy)
+            j.key("x")
+            if placed { j.num(u.at.x) } else { j.null() }
+            j.key("y")
+            if placed { j.num(u.at.y) } else { j.null() }
+            j.key_str("state", if u.destroyed { "destroyed" } else { match u.state { .Waiting => "waiting", .Moving => "moving", .Still => "holding" } })
+            j.key("direction")
+            if placed && u.way > 0 { j.str(bgc.rules.way_name(u.way)) } else { j.null() }
+            j.key_bool("flag", u.flag)
+            j.close("}")
+        }
+    }
+    j.close("]")
+}
+
+/// Every type this seat may see, with whose it is, seat by seat.
+priv fn designs_in(o: game.store.Opened) -> Vec<(i64, bgc.rules.Design)> {
+    let all: Vec<(i64, bgc.rules.Design)> = []
+    let .Some(board) = o.game.board else { return all }
+    for seat in o.game.seats { for at in seat.types { all.push((seat.number, board.designs[at].clone())) } }
+    all
+}
+
+priv fn write_types(o: game.store.Opened, mut j: bgc.rules.Json) {
+    j.open("[")
+    for (player, d) in designs_in(o) {
+        j.open("{")
+        j.key_num("player", player)
+        j.key_str("name", d.name)
+        j.key_str("symbol", d.symbol)
+        j.key_str("sprite", d.sprite)
+        j.key_num("attack", d.attack)
+        j.key_num("health", d.health)
+        j.key_num("energy", d.energy)
+        j.key_num("compute", d.compute)
+        j.key_bool("program", d.source is .Some(_))
+        j.key_num("cost", d.cost())
+        j.close("}")
+    }
+    j.close("]")
+}
+
+priv fn write_design(k: bgc.play.Known, met: bool, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_num("player", k.owner)
+    j.key_str("name", k.name)
+    j.key_str("symbol", k.symbol)
+    j.key_str("sprite", k.sprite)
+    j.key_num("attack", k.attack)
+    j.key_num("health", k.health)
+    j.key_num("energy", k.energy)
+    j.key_num("cost", k.attack + k.health + k.energy)
+    j.key("first_seen")
+    if met { j.num(k.first_seen) } else { j.null() }
+    j.key("last_seen")
+    if met { j.num(k.last_seen) } else { j.null() }
+    j.close("}")
+}
+
+priv fn write_known_designs(known: [bgc.play.Known], mut j: bgc.rules.Json) {
+    j.open("[")
+    for k in known { write_design(k, true, mut j) }
+    j.close("]")
+}
+
+priv fn write_all_designs(o: game.store.Opened, mut j: bgc.rules.Json) {
+    j.open("[")
+    for (player, d) in designs_in(o) {
+        write_design(bgc.play.Known { owner: player, name: d.name.clone(), symbol: d.symbol.clone(), sprite: d.sprite.clone(), attack: d.attack, health: d.health, energy: d.energy, first_seen: 0, last_seen: 0 }, false, mut j)
+    }
+    j.close("]")
+}
+
+priv fn write_players(o: game.store.Opened, mut j: bgc.rules.Json) {
+    j.open("[")
+    for seat in o.game.seats {
+        j.open("{")
+        j.key_num("player", seat.number)
+        j.key_str("status", if o.game.eliminated.contains(seat.number) { "eliminated" } else { "active" })
+        let spent: Option<i64> = .None
+        if seat.budget is .Some(_) { spent = .Some(if o.game.board is .Some(board) { bgc.play.spent(board, seat.number) } else { 0 }) }
+        j.key("budget")
+        bgc.campaign.write_number_or_null(seat.budget, mut j)
+        j.key("spent")
+        bgc.campaign.write_number_or_null(spent, mut j)
+        j.key("left")
+        bgc.campaign.write_number_or_null(if seat.budget is .Some(all) && spent is .Some(gone) { .Some(all - gone) } else { .None }, mut j)
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// Writes what has been committed and is yet to be taken.
+priv fn write_pending(o: game.store.Opened, mut j: bgc.rules.Json) {
+    j.open("[")
+    for seat in 0..o.game.seats.len() {
+        let .Some(orders) = o.game.seats[seat].orders else { continue }
+        let .Some(board) = o.game.board else { continue }
+        for unit in orders {
+            let .Some(at) = o.game.type_of(seat, unit.kind) else { continue }
+            let d = board.designs[at].clone()
+            let number: i64 = 1
+            for other in orders { if other.kind == unit.kind && other.name < unit.name { number += 1 } }
+            j.open("{")
+            j.key_num("player", o.game.seats[seat].number)
+            j.key_str("unit", unit.name)
+            j.key_str("order", "deploy")
+            j.key_num("x", unit.at.x)
+            j.key_num("y", unit.at.y)
+            j.key_str("type", unit.kind)
+            j.key_str("symbol", d.symbol)
+            j.key_str("sprite", d.sprite)
+            j.key_num("number", number)
+            j.key_num("attack", d.attack)
+            j.key_num("health", d.health)
+            j.key_num("energy", d.energy)
+            j.close("}")
+        }
+    }
+    j.close("]")
+}
+
+priv fn write_placement(o: game.store.Opened, number: i64, mut j: bgc.rules.Json) {
+    let (size, players) = (o.game.size(), o.game.players())
+    let (first, last) = bgc.rules.rows_for(number, players, size.y)
+    j.open("{")
+    j.key_num("size_x", size.x)
+    j.key_num("size_y", size.y)
+    j.key("rows")
+    j.open("[")
+    for row in first..last + 1 { j.num(row) }
+    j.close("]")
+    j.key("neutral_row")
+    bgc.campaign.write_number_or_null(if bgc.rules.is_halved(players) { bgc.rules.neutral_row(size.y) } else { .None }, mut j)
+    j.key_bool("restricted", last - first + 1 != size.y)
+    j.close("}")
+}
+
+priv fn write_flags(flags: [bgc.play.Flag], mut j: bgc.rules.Json) {
+    j.open("[")
+    for flag in flags {
+        j.open("{")
+        j.key_num("player", flag.player)
+        let (x, y): (Option<i64>, Option<i64>) = if flag.at is .Some(at) { (.Some(at.x), .Some(at.y)) } else { (.None, .None) }
+        j.key("x")
+        bgc.campaign.write_number_or_null(x, mut j)
+        j.key("y")
+        bgc.campaign.write_number_or_null(y, mut j)
+        j.key_bool("standing", flag.at is .Some(_))
+        j.close("}")
+    }
+    j.close("]")
+}

@@ -1,0 +1,325 @@
+/// Campaigns: the three saves of each account, one of which is being played.
+///
+/// A save is a document in a file of its own, beside the fights it keeps. Which save is in which
+/// place is in `saves.sqlite3`. Whatever is done to a campaign is done with its lock held, for the
+/// whole document is written again.
+namespace game.store
+
+const SAVES: i64 = 3
+
+/// The number of the first save, which is kept where the only one was before there were three.
+const FIRST: i64 = 1
+
+/// Whose campaign it is, and the save the page means, if it says.
+pub struct Whose { pub home: str, pub account: i64, pub save: Option<i64> = .None }
+
+/// Which save is in which place.
+priv struct Index { playing: i64, next: i64, saves: std.BTreeMap<str, i64>, hardcore: Vec<i64> }
+
+priv fn Whose.root(w: Whose) -> str { "${w.home}/campaigns/${w.account}" }
+
+priv fn Whose.save_root(w: Whose, save: i64) -> str { if save == FIRST { w.root() } else { "${w.root()}/saves/$save" } }
+
+/// Does something with an account's campaign held, so that nobody else is at it meanwhile.
+priv fn holding<T>(w: Whose, body: || -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
+    let busy = bgc.play.No { message: "the campaign is in use: try again", kind: .Busy }
+    make_room_for("${w.root()}/.lock")?
+    let lock = std.sys.Fs.lock_path_within("${w.root()}/.lock", PATIENCE) catch { _ => fail busy }
+    defer std.sys.Fs.Lock.release(move lock)
+    body()?
+}
+
+priv fn read_text(path: str) -> Option<str> needs { std.sys.Fs } fails { bgc.play.No } {
+    if !is_there(path) { return .None }
+    reading(path) { db => text_at(ask(mut db, "SELECT document FROM campaign WHERE id = 1", [])?, 0, 0) }?
+}
+
+priv fn write_text(path: str, document: str) needs { std.sys.Fs } fails { bgc.play.No } {
+    writing(path, DOCUMENT_TABLE) { db =>
+        run(mut db, "INSERT INTO campaign (id, document) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET document=excluded.document", [text(document)])?
+    }?
+}
+
+priv fn read_index(w: Whose) -> Index needs { std.sys.Fs } fails { bgc.play.No } {
+    let index = Index { playing: 1, next: 2, saves: std.BTreeMap.new(), hardcore: [] }
+    let path = "${w.root()}/saves.sqlite3"
+    let .Some(kept) = read_text(path)? else {
+        if is_there("${w.root()}/campaign.yaml") { fail bgc.play.unreadable("the campaign is kept in YAML, which this game cannot read: ${w.root()}/campaign.yaml") }
+        index.saves.insert("1", FIRST)
+        return index
+    }
+    let v = std.json.Value.parse(kept) catch { _ => fail bgc.play.unreadable("could not read the campaign at $path") }
+    index.playing = bgc.play.number(v, "playing") ?? 1
+    index.next = bgc.play.number(v, "next") ?? 2
+    for place in 1..SAVES + 1 { if bgc.play.number(bgc.play.part(v, "saves"), "$place") is .Some(save) { index.saves.insert("$place", save) } }
+    for save in bgc.play.items(bgc.play.part(v, "hardcore")) { index.hardcore.push(bgc.cards.whole(save) ?? 0) }
+    index
+}
+
+priv fn write_index(w: Whose, index: Index) needs { std.sys.Fs } fails { bgc.play.No } {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_num("version", 1)
+    j.key_num("playing", index.playing)
+    j.key_num("next", index.next)
+    j.key("saves")
+    j.open("{")
+    for (place, save) in index.saves.entries_cloned() { j.key_num(place, save) }
+    j.close("}")
+    if !index.hardcore.is_empty() {
+        j.key("hardcore")
+        j.open("[")
+        for save in index.hardcore { j.num(save) }
+        j.close("]")
+    }
+    j.close("}")
+    write_text("${w.root()}/saves.sqlite3", j.text())?
+}
+
+/// Removes what no place holds any more.
+priv fn sweep(w: Whose, index: Index) needs { std.sys.Fs } {
+    let named: Vec<str> = []
+    for (_, save) in index.saves.entries_cloned() { named.push("$save") }
+    if !named.contains("$FIRST") {
+        for each in std.sys.Fs.list(w.root()) catch { _ => [] } {
+            if each.name.starts_with("campaign.") { std.sys.Fs.remove("${w.root()}/${each.name}") catch { _ => () } }
+        }
+        std.sys.Fs.remove_tree("${w.root()}/games") catch { _ => () }
+    }
+    for each in std.sys.Fs.list("${w.root()}/saves") catch { _ => [] } {
+        if !named.contains(each.name) { std.sys.Fs.remove_tree("${w.root()}/saves/${each.name}") catch { _ => () } }
+    }
+}
+
+// ------------------------------------------------------------ the save that is played
+
+priv fn document_path(root: str) -> str { "$root/campaign.sqlite3" }
+
+priv fn load(root: str, number: i64, save: i64, hardcore: bool) -> (bgc.campaign.Campaign, bool) needs { std.sys.Fs } fails { bgc.play.No } {
+    let kept = read_text(document_path(root))?
+    let c = bgc.campaign.Campaign { book: bgc.campaign.Book.new(), doc: bgc.campaign.Document.new(), number, save, hardcore }
+    if kept is .Some(document) { c.doc = bgc.campaign.Document.read(document)? }
+    (c, kept is .None)
+}
+
+/// The campaign being played, where it is kept, and whether it has yet to be written at all.
+priv fn playing(w: Whose) -> (bgc.campaign.Campaign, str, bool) needs { std.sys.Fs } fails { bgc.play.No } {
+    let index = read_index(w)?
+    let save = index.saves.get_cloned("${index.playing}") ?? FIRST
+    if w.save is .Some(meant) && meant != save { fail bgc.play.No { message: "another save is being played now", kind: .Changed } }
+    let root = w.save_root(save)
+    let (c, fresh) = load(root, index.playing, save, index.hardcore.contains(save))?
+    (c, root, fresh)
+}
+
+/// Reads the campaign being played, which is begun if it is not there.
+pub fn read_campaign(w: Whose, body: |bgc.campaign.Campaign| -> () fails E) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
+    let c = holding(w) {
+        let (c, root, fresh) = playing(w)?
+        if fresh { write_text(document_path(root), c.doc.write())? }
+        c
+    }?
+    body(c)?
+}
+
+/// Changes the campaign being played. If it cannot be done nothing is changed.
+pub fn change_campaign(w: Whose, body: |mut bgc.campaign.Campaign| -> () fails E) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
+    holding(w) {
+        let (c, root, _) = playing(w)?
+        body(mut c)?
+        write_text(document_path(root), c.doc.write())?
+    }?
+}
+
+/// Opens a level of the campaign being played. Its own types, if it has any, are written down the
+/// first time.
+pub fn open_level(w: Whose, key: str, body: |bgc.campaign.Campaign| -> () fails E) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
+    holding(w) {
+        let (c, root, _) = playing(w)?
+        body(c)?
+        if c.begin(c.open_level(key)?) { write_text(document_path(root), c.doc.write())? }
+    }?
+}
+
+// ------------------------------------------------------------ fights
+
+/// Fights a battle in a game file of its own, and answers how it ended and every turn of it.
+pub fn play_battle(root: str, b: bgc.campaign.Battle) -> (Option<bgc.play.Outcome>, Vec<std.json.Value>) needs { std.sys.Fs } fails { bgc.play.No } {
+    remove_fight(root, b.game)
+    writing(game_path(root, b.game), GAME_TABLES) { db =>
+        run(mut db, "UPDATE games SET size_x=?, size_y=? WHERE id=1", [int(bgc.campaign.SIDE), int(bgc.campaign.SIDE)])?
+        run(mut db, MARKS, [])?
+        run(mut db, "INSERT OR IGNORE INTO marks (name) VALUES ('campaign')", [])?
+        let server = read_game(mut db, bgc.play.ADMINISTRATOR)?
+        for number in [bgc.campaign.OPPONENT, bgc.campaign.PLAYER] { server.game.change(.AddPlayer { number, budget: b.budget })? }
+        let known = read_all_known(mut db, server.game)?
+        if server.game.resolve(false) is .Some(made) {
+            write_turn(mut db, server.game, made, mut known)?
+            write_state(mut db, server.game, made.rejected, known, false)?
+        }
+        for (number, changes) in [(bgc.campaign.OPPONENT, b.theirs.clone()), (bgc.campaign.PLAYER, b.mine.clone())] {
+            let seat = read_game(mut db, number)?
+            for change in changes { seat.game.change(change)? }
+            publish(mut db, seat)?
+        }
+        let all = read_game(mut db, bgc.play.ADMINISTRATOR)?
+        play_out(mut db, mut all)?
+        (all.game.outcome.clone(), read_turns(mut db, .None)?)
+    }?
+}
+
+priv fn remove_fight(root: str, game: str) needs { std.sys.Fs } { std.sys.Fs.remove_tree(game_dir(root, game)) catch { _ => () } }
+
+/// The turns of a game, or those up to one.
+priv fn read_turns(mut db: bsqlite.Database, last: Option<i64>) -> Vec<std.json.Value> needs { std.sys.Fs } fails { bgc.play.No } {
+    let all: Vec<std.json.Value> = []
+    for turn in read_turn_numbers(mut db)? {
+        if last is .Some(end) && turn > end { continue }
+        if read_turn(mut db, turn)? is .Some(record) { all.push(record) }
+    }
+    all
+}
+
+/// Fights a level of the campaign being played, and writes what came of it.
+pub fn fight(w: Whose, key: str, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    holding(w) {
+        let (c, root, _) = playing(w)?
+        let battle = c.ready_to_fight(key)?
+        let (outcome, records) = play_battle(root, battle)?
+        let gone = c.settle(battle, outcome, records, mut j)
+        if gone is .Some(old) { remove_fight(root, old) }
+        write_text(document_path(root), c.doc.write())?
+    }?
+}
+
+/// Writes a fight that is kept.
+pub fn write_kept(w: Whose, key: str, which: str, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    read_campaign(w) { c =>
+        let path = game_path(w.save_root(c.save), c.kept(key, which)?.game)
+        let records = reading(path) { db => read_turns(mut db, .None)? }?
+        c.write_fight(key, which, records, mut j)?
+    }?
+}
+
+/// Writes one turn of a fight that is kept.
+pub fn write_kept_turn(w: Whose, key: str, which: str, turn: i64, known: bool, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    read_campaign(w) { c =>
+        let path = game_path(w.save_root(c.save), c.kept(key, which)?.game)
+        // only a level that explains its first attack has to look at the turns before
+        let explains = c.book.levels[c.level(key)?].explains
+        let records = reading(path) { db =>
+            let .Some(record) = read_turn(mut db, turn)? else { fail bgc.play.No { message: "that fight has no turn $turn", kind: .Missing } }
+            let only: Vec<std.json.Value> = [record]
+            if explains { read_turns(mut db, .Some(turn))? } else { only }
+        }?
+        c.write_turn(key, which, records, known, mut j)?
+    }?
+}
+
+/// Writes the C of a type of the player's in a fight that is kept.
+pub fn write_kept_program(w: Whose, key: str, which: str, kind: str, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    read_campaign(w) { c =>
+        let path = game_path(w.save_root(c.save), c.kept(key, which)?.game)
+        let design: Option<bgc.rules.Design> = .None
+        let types = reading(path) { db => read_types(mut db, bgc.campaign.PLAYER)? }?
+        for d in types { if d.name == kind { design = .Some(d.clone()) } }
+        c.write_fought_program(key, which, kind, design, mut j)?
+    }?
+}
+
+// ------------------------------------------------------------ the saves
+
+priv fn no_save(number: i64) -> bgc.play.No { bgc.play.No { message: "there is no save $number: they are numbered 1 to $SAVES", kind: .Missing } }
+
+/// Writes the saves, each with how far it has got.
+priv fn write_index_told(w: Whose, index: Index, mut j: bgc.rules.Json) needs { std.sys.Fs } {
+    j.open("[")
+    for place in 1..SAVES + 1 {
+        j.open("{")
+        j.key_num("number", place)
+        j.key_bool("playing", place == index.playing)
+        let save = index.saves.get_cloned("$place")
+        if save is .Some(id) && is_begun(w, id) {
+            let hardcore = index.hardcore.contains(id)
+            j.key_num("id", id)
+            j.key_bool("hardcore", hardcore)
+            let found: Option<bgc.campaign.Campaign> = .None
+            try {
+                let (c, _) = load(w.save_root(id), place, id, hardcore)?
+                found = .Some(c)
+            } catch { _ => () }
+            j.key_str("state", if found is .Some(_) { "kept" } else { "unreadable" })
+            if found is .Some(c) { c.write_progress(mut j) }
+        } else {
+            j.key_str("state", "empty")
+        }
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// Whether anything has been written for a save.
+priv fn is_begun(w: Whose, save: i64) -> bool needs { std.sys.Fs } {
+    let path = document_path(w.save_root(save))
+    let kept: Option<str> = read_text(path) catch { _ => return true }
+    kept is .Some(_)
+}
+
+pub fn write_saves(w: Whose, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    holding(w) {
+        let index = read_index(w)?
+        write_index_told(w, index, mut j)
+    }?
+}
+
+/// Plays a save, which is begun if it is empty. What it is, hardcore or not, is settled then.
+pub fn play_save(w: Whose, place: i64, hardcore: Option<bool>, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    if place < 1 || place > SAVES { fail no_save(place) }
+    holding(w) {
+        let index = read_index(w)?
+        let save = index.saves.get_cloned("$place") ?? index.begin(place)
+        let empty = !is_begun(w, save)
+        let was = index.hardcore.contains(save)
+        index.playing = place
+        if empty {
+            index.set_hardcore(save, hardcore ?? false)
+        } else if hardcore is .Some(wanted) && wanted != was {
+            fail bgc.play.no("save $place is already begun, and what it is cannot be changed")
+        }
+        write_index(w, index)?
+        if empty { write_text(document_path(w.save_root(save)), bgc.campaign.Document.new().write())? }
+        sweep(w, index)
+        write_index_told(w, index, mut j)
+    }?
+}
+
+/// Empties a save. The place that is being played is given a new one.
+pub fn clear_save(w: Whose, place: i64, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    if place < 1 || place > SAVES { fail no_save(place) }
+    holding(w) {
+        let index = read_index(w)?
+        let held = index.saves.get_cloned("$place")
+        if w.save is .Some(_) && w.save != held { fail bgc.play.No { message: "that save has changed since it was read", kind: .Changed } }
+        if held is .Some(save) {
+            let hardcore = index.hardcore.contains(save)
+            let _ = index.saves.remove("$place")
+            index.set_hardcore(save, false)
+            if place == index.playing { index.set_hardcore(index.begin(place), hardcore) }
+            write_index(w, index)?
+            sweep(w, index)
+        }
+        write_index_told(w, index, mut j)
+    }?
+}
+
+priv fn Index.begin(mut index: Index, place: i64) -> i64 {
+    let save = index.next
+    index.saves.insert("$place", save)
+    index.next += 1
+    save
+}
+
+priv fn Index.set_hardcore(mut index: Index, save: i64, hardcore: bool) {
+    index.hardcore.retain { each => each != save }
+    if hardcore { index.hardcore.push(save) }
+}

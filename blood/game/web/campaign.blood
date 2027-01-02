@@ -1,0 +1,299 @@
+/// The campaign, as the page asks for it. Every request may say which save it means, and is refused
+/// if another is being played by then.
+namespace game.web
+
+priv fn object(a: Asked) -> std.json.Value fails { bgc.play.No } {
+    if !a.body.is_object() { fail bgc.play.no("the request needs a JSON object") }
+    let rules = bgc.play.part(a.body, "rules")
+    if !rules.is_null() && !rules.is_array() { fail bgc.play.no("rules are a list") }
+    a.body.clone()
+}
+
+/// A step a request names, as text whatever it was sent as.
+priv fn step_in(v: std.json.Value) -> Option<str> {
+    let step = bgc.play.part(v, "step")
+    if step.is_null() { .None } else { .Some(step.as_str() ?? step.encode()) }
+}
+
+priv fn write_type(held: bgc.campaign.Held, kept_by: Option<Vec<str>>, mut j: bgc.rules.Json) {
+    j.key("type")
+    held.write_told(mut j)
+    if kept_by is .Some(others) {
+        j.key("kept_by")
+        j.open("[")
+        for key in others { j.str(key) }
+        j.close("]")
+    }
+    j.close("}")
+}
+
+priv fn whole_part(text: str) -> Option<i64> {
+    let b: [u8] = text
+    if b.len == 0 || b.len > 18 { return .None }
+    for digit in b { if digit < '0' || digit > '9' { return .None } }
+    .Some(std.text.parse_i64(text) catch { _ => return .None })
+}
+
+priv fn about_campaign(h: House, a: Asked) -> Option<Answer> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let j = bgc.rules.Json.new()
+    let meant: Option<i64> = .None
+    let account = usable(h, a)?
+    if account.is_observer() { fail bgc.play.No { message: "the observer has no campaign", kind: .NotAllowed } }
+    if a.given("save") is .Some(save) { meant = .Some(whole_part(save) ?? fail bgc.play.no("a save is meant by its id, a whole number")) }
+    let w = game.store.Whose { home: h.home.clone(), account: account.id, save: meant }
+    j.open("{")
+    let what = if a.path.len() > 1 { a.path[1].clone() } else { "" }
+    let status: Option<u16> = match what {
+        "" => {
+            if a.method != "GET" { return .None }
+            j.key("campaign")
+            game.store.read_campaign(w) { c => c.write_overview(mut j) }?
+            .Some(200)
+        },
+        "vocabulary" => {
+            if a.method != "GET" || a.path.len() != 2 { return .None }
+            j.key("vocabulary")
+            game.store.read_campaign(w) { c => c.write_vocabulary(mut j) }?
+            .Some(200)
+        },
+        "rules" => {
+            if a.method != "POST" || a.path.len() != 3 || a.path[2] != "check" { return .None }
+            let body = object(a)?
+            let design = bgc.play.part(body, "design")
+            if !design.is_object() { fail bgc.play.no("the check needs a design") }
+            j.key("price")
+            game.store.read_campaign(w) { c => c.write_check(design, bgc.play.part(body, "rules"), step_in(body), mut j)? }?
+            .Some(200)
+        },
+        "saves" => about_saves(w, a, mut j)?,
+        "army" => about_army(w, a, mut j)?,
+        "steps" => if a.path.len() < 3 { .None } else { about_step(w, a, mut j)? },
+        _ => .None,
+    }
+    j.close("}")
+    if status is .Some(code) { .Some(told(code, j)) } else { .None }
+}
+
+priv fn about_saves(w: game.store.Whose, a: Asked, mut j: bgc.rules.Json) -> Option<u16> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    j.key("saves")
+    if a.path.len() == 2 {
+        if a.method != "GET" { return .None }
+        game.store.write_saves(w, mut j)?
+        return .Some(200)
+    }
+    let .Some(place) = whole_part(a.path[2]) else { return .None }
+    if a.method == "DELETE" && a.path.len() == 3 {
+        game.store.clear_save(w, place, mut j)?
+    } else if a.method == "POST" && a.path.len() == 4 && a.path[3] == "play" {
+        let hardcore: Option<bool> = .None
+        if a.sent {
+            let wanted = bgc.play.part(object(a)?, "hardcore")
+            if !wanted.is_null() { hardcore = .Some(wanted.as_bool() ?? fail bgc.play.no("hardcore is true or false")) }
+        }
+        game.store.play_save(w, place, hardcore, mut j)?
+    } else {
+        return .None
+    }
+    .Some(200)
+}
+
+priv fn about_army(w: game.store.Whose, a: Asked, mut j: bgc.rules.Json) -> Option<u16> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    let name = if a.path.len() > 2 { a.path[2].clone() } else { "" }
+    let last = if a.path.len() > 3 { a.path[3].clone() } else { "" }
+    match "${a.method} ${a.path.len()} $last" {
+        "GET 2 " => {
+            j.key("army")
+            game.store.read_campaign(w) { c => c.write_army(a.given("step"), mut j)? }?
+        },
+        "POST 2 " => {
+            let body = object(a)?
+            game.store.change_campaign(w) { c => write_type(c.add_type(body)?, .None, mut j) }?
+            return .Some(201)
+        },
+        "PUT 3 " => {
+            let body = object(a)?
+            game.store.change_campaign(w) { c =>
+                let (held, kept_by) = c.change_type(name, body, step_in(body), bgc.play.truth(body, "exact"))?
+                write_type(held, kept_by, mut j)
+            }?
+        },
+        "POST 4 everywhere" => game.store.change_campaign(w) { c => write_type(c.put_everywhere(name)?, .None, mut j) }?,
+        "DELETE 3 " => {
+            game.store.change_campaign(w) { c =>
+                let left = c.remove_type(name, a.given("step"))?
+                j.key_str("removed", name)
+                j.key("left")
+                j.open("[")
+                for key in left { j.str(key) }
+                j.close("]")
+            }?
+        },
+        "GET 4 c" => {
+            let view = bgc.rules.Json.new()
+            game.store.read_campaign(w) { c => c.write_c(name, a.given("step"), mut view)? }?
+            j.key("program")
+            j.open("{")
+            // the machine code is long, and has an address of its own
+            let made = std.json.Value.parse(view.text()) catch { _ => .Null }
+            if made is .Object { keys, values } {
+                for i in 0..keys.len() {
+                    if keys[i] == "machine" { continue }
+                    j.key(keys[i])
+                    j.raw(values[i].encode())
+                }
+            }
+            j.close("}")
+        },
+        "GET 4 machine" => {
+            let view = bgc.rules.Json.new()
+            game.store.read_campaign(w) { c => c.write_c(name, a.given("step"), mut view)? }?
+            let made = std.json.Value.parse(view.text()) catch { _ => .Null }
+            j.key_str("type", name)
+            j.key("machine")
+            j.raw(bgc.play.part(made, "machine").encode())
+        },
+        _ => return .None,
+    }
+    .Some(200)
+}
+
+priv fn about_step(w: game.store.Whose, a: Asked, mut j: bgc.rules.Json) -> Option<u16> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    let key = a.path[2].clone()
+    let what = if a.path.len() > 3 { a.path[3].clone() } else { "" }
+    match "${a.method} $what" {
+        "GET " => {
+            j.key("briefing")
+            game.store.read_campaign(w) { c => c.write_briefing(key, mut j)? }?
+        },
+        "POST ready" => {
+            game.store.change_campaign(w) { c =>
+                j.key("types")
+                j.open("[")
+                for held in c.take_ready(key)? {
+                    held.write_told(mut j)
+                    j.close("}")
+                }
+                j.close("]")
+            }?
+            return .Some(201)
+        },
+        "POST fight" => {
+            j.key("fight")
+            game.store.fight(w, key, mut j)?
+        },
+        "GET fights" => return about_fight(w, a, key, mut j)?,
+        _ => return if what == "types" { about_own(w, a, key, mut j)? } else if what == "formation" { about_formation(w, a, key, mut j)? } else { .None },
+    }
+    .Some(200)
+}
+
+/// The types of a level that is fought in C.
+priv fn about_own(w: game.store.Whose, a: Asked, key: str, mut j: bgc.rules.Json) -> Option<u16> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    if a.method == "POST" && a.path.len() == 6 && a.path[4] == "from" {
+        game.store.change_campaign(w) { c => write_type(c.bring_in(key, a.path[5])?, .None, mut j) }?
+        return .Some(201)
+    }
+    if a.method == "POST" || a.method == "PUT" {
+        let program = bgc.play.part(object(a)?, "program")
+        if !program.is_null() && !program.is_str() { fail bgc.play.no("a program is text") }
+    }
+    match "${a.method} ${a.path.len()}" {
+        "GET 4" => {
+            j.key("army")
+            game.store.open_level(w, key) { c => c.write_own(key, mut j)? }?
+        },
+        "POST 4" => {
+            game.store.change_campaign(w) { c => write_type(c.add_own_type(key, a.body)?, .None, mut j) }?
+            return .Some(201)
+        },
+        "PUT 5" => game.store.change_campaign(w) { c => write_type(c.change_own_type(key, a.path[4], a.body)?, .None, mut j) }?,
+        "DELETE 5" => {
+            game.store.change_campaign(w) { c => c.remove_own_type(key, a.path[4])? }?
+            j.key_str("removed", a.path[4])
+        },
+        _ => return .None,
+    }
+    .Some(200)
+}
+
+/// Changes a formation and writes it as it then is.
+priv fn arrange(w: game.store.Whose, key: str, what: bgc.campaign.Arranging, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    game.store.change_campaign(w) { c =>
+        c.arrange(key, what)?
+        c.write_formation(key, mut j)?
+    }?
+}
+
+priv fn about_formation(w: game.store.Whose, a: Asked, key: str, mut j: bgc.rules.Json) -> Option<u16> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    j.key("formation")
+    let what = if a.path.len() > 4 { a.path[4].clone() } else { "" }
+    let (x, y) = (bgc.play.part(a.body, "x"), bgc.play.part(a.body, "y"))
+    match "${a.method} $what ${a.path.len()}" {
+        "GET  4" => game.store.open_level(w, key) { c => c.write_formation(key, mut j)? }?,
+        "PUT  4" => {
+            let body = object(a)?
+            let wanted = no_formation()
+            let units = bgc.play.part(body, "units")
+            if !units.is_array() { fail wanted }
+            for u in bgc.play.items(units) { if u.get_view("type") is .None { fail wanted } }
+            let flag = bgc.play.part(body, "flag")
+            arrange(w, key, .All { units: bgc.play.items(units), flag: if flag.is_null() { .None } else { .Some(flag.as_str() ?? flag.encode()) } }, mut j)?
+        },
+        "DELETE  4" => game.store.change_campaign(w) { c =>
+            c.propose(key)?
+            c.write_formation(key, mut j)?
+        }?,
+        "POST units 5" => {
+            let _ = object(a)?
+            arrange(w, key, .Place { kind: a.text("type"), x, y }, mut j)?
+            return .Some(201)
+        },
+        "PUT units 6" => {
+            let _ = object(a)?
+            arrange(w, key, .Move { unit: a.path[5].clone(), x, y }, mut j)?
+        },
+        "DELETE units 6" => arrange(w, key, .TakeBack { unit: a.path[5].clone() }, mut j)?,
+        "PUT flag 5" => {
+            let _ = object(a)?
+            arrange(w, key, .GiveFlag { unit: a.text("unit") }, mut j)?
+        },
+        _ => return .None,
+    }
+    .Some(200)
+}
+
+priv fn no_formation() -> bgc.play.No { bgc.play.no("a formation is a list of units, each with a type and a square") }
+
+/// A fight that is kept.
+priv fn about_fight(w: game.store.Whose, a: Asked, key: str, mut j: bgc.rules.Json) -> Option<u16> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    if a.path.len() < 5 { return .None }
+    let which = a.path[4].clone()
+    if a.path.len() == 5 {
+        j.key("fight")
+        game.store.write_kept(w, key, which, mut j)?
+        return .Some(200)
+    }
+    if a.path.len() == 6 && a.path[5] == "turns" {
+        let view = bgc.rules.Json.new()
+        game.store.write_kept(w, key, which, mut view)?
+        let made = std.json.Value.parse(view.text()) catch { _ => .Null }
+        j.key("turns")
+        j.raw(bgc.play.part(made, "turns").encode())
+        return .Some(200)
+    }
+    if a.path.len() != 7 { return .None }
+    match a.path[5] {
+        "turns" => {
+            let .Some(turn) = whole_part(a.path[6]) else { return .None }
+            j.key("turn")
+            game.store.write_kept_turn(w, key, which, turn, a.yes("known"), mut j)?
+        },
+        "programs" => {
+            j.key("program")
+            // a type that is not there is an endpoint that is not there
+            game.store.write_kept_program(w, key, which, a.path[6], mut j) catch { e => fail bgc.play.No { message: e.message, kind: if e.kind == .Refused { .Missing } else { e.kind } } }
+        },
+        _ => return .None,
+    }
+    .Some(200)
+}

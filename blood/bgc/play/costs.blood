@@ -234,7 +234,8 @@ pub fn write_costs(mut j: bgc.rules.Json) {
     j.close("}")
 }
 
-/// A type's program as its player reads it. `machine` is what the game was recorded running.
+/// A type's program as its player reads it. `machine` is what the game was recorded running. Leaves
+/// the object open, for what the caller has to add.
 pub fn write_program(name: str, compute: i64, source: Option<str>, machine: Option<str>, mut j: bgc.rules.Json) fails { No } {
     j.open("{")
     j.key_str("type", name)
@@ -259,5 +260,4 @@ pub fn write_program(name: str, compute: i64, source: Option<str>, machine: Opti
     j.key_num("ticks_per_energy", cap)
     j.key_num("cap", cap)
     j.key_num("ticks_per_compute", bgc.rules.TICKS_PER_COMPUTE)
-    j.close("}")
 }

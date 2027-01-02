@@ -1,0 +1,313 @@
+/// The levels of Basics: the units are given, and what is learnt is where to put them.
+namespace bgc.campaign
+
+priv fn basics_levels() -> Vec<Level> {
+    [
+        // Level one: a fight plays itself.
+        //
+        // One Pawn against one unit that walks at it with the flag. It is won from every square of
+        // the half, so whatever a beginner does first is right, and what they see is the whole of
+        // the game: units move by their own cards, meet, strike, and a flag that falls ends it. The
+        // showing stops at the first blow, to say what it did to every number and how each is
+        // worked out.
+        Level {
+            chapter: .Basics
+            number: 1
+            name: "Press Fight"
+            asks: "Press FIGHT, and watch your Pawn meet their flag."
+            lesson: "Your units fight on their own. You choose where they stand, press FIGHT, and watch. The one with the flag matters most: destroy theirs and you win, lose yours and you lose. Your Pawn's cards are beside the board. It does the first one it can, every turn."
+            targets: .Some(Targets { turns: 12, ticks: 1000 })
+            gives: "Pawn"
+            thinks: "vanguard"
+            explains: true
+            opponent: Opponent {
+                name: "The Stray"
+                says: "one weak unit that carries its flag at the enemy"
+                rebuild: true
+                types: [
+                    Sort { name: "Stray", symbol: "s", stats: [1, 2, 3, 4], program: "hunter3" },
+                ]
+                units: [
+                    Post { kind: "Stray", name: "stray1", x: 3, depth: 0 },
+                ]
+                flag: .Some("stray1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Pawn", name: "pawn1", x: 3, depth: 0 },
+            ], flag: "pawn1" })
+        }
+        // Level two: where a unit starts decides what it meets.
+        //
+        // The Pike destroys whatever it strikes and only ever walks straight ahead. The Runner
+        // opens in its column with the flag. Moved to almost any other, it goes round to the Post,
+        // which cannot strike.
+        Level {
+            chapter: .Basics
+            number: 2
+            name: "Line Up"
+            asks: "Their Pike walks straight on. Do not stand in its way."
+            lesson: "The Pike destroys anything in one blow, but it only walks forward, down its own column. Your Runner opens right in front of it, carrying your flag. Press the Runner and then another square to move it. From most columns it walks at their flag and never meets the Pike."
+            targets: .Some(Targets { turns: 19, ticks: 3500 })
+            gives: "Runner"
+            thinks: "hunter"
+            opponent: Opponent {
+                name: "The Pike"
+                says: "a Pike that walks straight ahead, and a Post beside its column that carries the flag and does nothing"
+                rebuild: true
+                types: [
+                    Sort { name: "Pike", symbol: "/", stats: [8, 1, 9, 3], program: "advance8" },
+                    Sort { name: "Post", symbol: "P", stats: [0, 6, 1, 0] },
+                ]
+                units: [
+                    Post { kind: "Pike", name: "pike1", x: 3, depth: 1 },
+                    Post { kind: "Post", name: "post1", x: 5, depth: 0 },
+                ]
+                flag: .Some("post1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Runner", name: "runner1", x: 3, depth: 1 },
+                Post { kind: "Pawn", name: "pawn1", x: 2, depth: 1 },
+            ], flag: "runner1" })
+        }
+        // Level three: the first takes the blow, and the second lands one.
+        //
+        // The Keep's one blow destroys anything here and costs it all its energy: it needs five
+        // turns to strike again. The Pawn opens in its column with the flag and is the first to
+        // reach it.
+        Level {
+            chapter: .Basics
+            number: 3
+            name: "Two Together"
+            asks: "Their Keep strikes once, then rests. Who goes first?"
+            lesson: "The Keep's blow destroys any unit you have, and then it must rest for five turns before the next. So the first unit to reach it is lost, and the ones just behind it are safe to strike. Your Pawn gets there first, with your flag. Send another ahead of it, or give the flag to one that comes later."
+            targets: .Some(Targets { turns: 19, ticks: 4900 })
+            gives: "Line"
+            thinks: "hunter"
+            opponent: Opponent {
+                name: "The Heavy Hand"
+                says: "a Keep carrying the flag, asleep until struck, whose one blow destroys any unit and takes five turns to save for again"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [10, 4, 10, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Line", name: "line1", x: 1, depth: 1 },
+                Post { kind: "Pawn", name: "pawn1", x: 3, depth: 1 },
+                Post { kind: "Runner", name: "runner1", x: 5, depth: 0 },
+            ], flag: "pawn1" })
+        }
+        // Level four: who carries the flag, and what stands before it.
+        //
+        // Two Runners hunt the flag, which opens on a Pawn at the front. On the Keep behind it, it
+        // outlasts them.
+        Level {
+            chapter: .Basics
+            number: 4
+            name: "Guard the Flag"
+            asks: "Two Runners want your flag. Who should carry it?"
+            lesson: "Their Runners go straight for your flag, wherever it is. Your Pawn carries it, out in front, and falls to two blows. The Keep has the most health of your units and stays where it is put. Press a unit to give it the flag, and leave something between it and the Runners."
+            targets: .Some(Targets { turns: 19, ticks: 5500 })
+            gives: "Keep"
+            thinks: "warden"
+            opponent: Opponent {
+                name: "Two Raiders"
+                says: "two Runners that hunt the enemy flag, and a small Keep at home carrying their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hunter3" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 4, 5, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Runner", name: "runner1", x: 3, depth: 1 },
+                    Post { kind: "Runner", name: "runner2", x: 4, depth: 1 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Line", name: "line1", x: 2, depth: 1 },
+                Post { kind: "Pawn", name: "pawn1", x: 3, depth: 1 },
+                Post { kind: "Runner", name: "runner1", x: 4, depth: 1 },
+                Post { kind: "Line", name: "line2", x: 5, depth: 1 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+            ], flag: "pawn1" })
+        }
+        // Level five: a unit that never moves still shuts a column.
+        //
+        // Two Heavies march straight ahead, one of them down the column the flag stands in. A Wall
+        // set in front of the flag holds it for long enough; both open at the side, where they hold
+        // nothing.
+        Level {
+            chapter: .Basics
+            number: 5
+            name: "Hold the Way"
+            asks: "Heavies march down two columns. Shut the one that matters."
+            lesson: "A Wall cannot walk or strike. What it can do is stand in the way: a Heavy that only walks forward has to break it first, and that takes time your other units can use. Your flag is in a Heavy's column with nothing before it. From here on you may also take units back and place others, as many as your points allow."
+            budget: 160
+            targets: .Some(Targets { points: .Some(140), turns: 25, ticks: 9000 })
+            gives: "Wall"
+            thinks: ""
+            opponent: Opponent {
+                name: "The March"
+                says: "two Heavies that walk straight ahead, a Runner that hunts the enemy flag, and a Keep carrying their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "advance8" },
+                    Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hunter3" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Heavy", name: "heavy1", x: 2, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy2", x: 5, depth: 1 },
+                    Post { kind: "Runner", name: "runner1", x: 7, depth: 1 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Wall", name: "wall1", x: 1, depth: 1 },
+                Post { kind: "Keep", name: "keep1", x: 5, depth: 1 },
+                Post { kind: "Pawn", name: "pawn1", x: 7, depth: 1 },
+                Post { kind: "Wall", name: "wall2", x: 1, depth: 0 },
+                Post { kind: "Line", name: "line1", x: 0, depth: 0 },
+                Post { kind: "Line", name: "line2", x: 6, depth: 1 },
+                Post { kind: "Runner", name: "runner1", x: 5, depth: 0 },
+                Post { kind: "Pawn", name: "pawn2", x: 6, depth: 0 },
+            ], flag: "keep1" })
+        }
+        // Level six: scouting before striking.
+        //
+        // Two Heavies strike whatever comes within two squares of them. The Scout walks into
+        // squares nobody has seen and strikes nothing; a row further forward it is what the Heavies
+        // come out for, and the way behind them is open.
+        Level {
+            chapter: .Basics
+            number: 6
+            name: "Find the Way"
+            asks: "Two Heavies lie in wait. Send the Scout out to find them."
+            lesson: "A Scout strikes nothing. It walks into squares your army has not seen, and shares what it finds. Their Heavies wait beside the flag and go for whatever comes close, so let that be the Scout and not your Lines. Set it out in front, near the middle, and watch which way they go."
+            budget: 210
+            targets: .Some(Targets { points: .Some(200), turns: 20, ticks: 13600 })
+            gives: "Scout"
+            thinks: "explorer"
+            opponent: Opponent {
+                name: "Lying in Wait"
+                says: "two Heavies that strike whatever comes within two squares, two Runners that hunt the enemy flag, and a small Keep carrying their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                    Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hunter3" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 2, 5, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Heavy", name: "heavy1", x: 2, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy2", x: 4, depth: 1 },
+                    Post { kind: "Runner", name: "runner1", x: 1, depth: 1 },
+                    Post { kind: "Runner", name: "runner2", x: 6, depth: 1 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Pawn", name: "pawn1", x: 0, depth: 1 },
+                Post { kind: "Wall", name: "wall1", x: 1, depth: 1 },
+                Post { kind: "Line", name: "line1", x: 2, depth: 1 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 1 },
+                Post { kind: "Runner", name: "runner1", x: 4, depth: 1 },
+                Post { kind: "Scout", name: "scout1", x: 5, depth: 1 },
+                Post { kind: "Pawn", name: "pawn2", x: 7, depth: 1 },
+                Post { kind: "Runner", name: "runner2", x: 0, depth: 0 },
+                Post { kind: "Line", name: "line2", x: 3, depth: 0 },
+                Post { kind: "Line", name: "line3", x: 7, depth: 0 },
+            ], flag: "keep1" })
+        }
+        // Level seven: a blow costs energy, so strike hard and then rest.
+        //
+        // Six Heavies hunt the flag. The Lance strikes for eight, which nearly fells one, and is
+        // spent when it has. The level opens without one: a Wall that is doing nothing makes way
+        // for it.
+        Level {
+            chapter: .Basics
+            number: 7
+            name: "Out of Breath"
+            asks: "Six Heavies. Find something that hits as hard as they do."
+            lesson: "Every blow costs as much energy as it does harm, and energy comes back two a turn. A Lance strikes for eight, nearly enough to fell a Heavy at once, and then has to rest. Your army opens without one. Take back something that is not helping, a Wall perhaps, and put a Lance in its place."
+            budget: 245
+            targets: .Some(Targets { points: .Some(240), turns: 23, ticks: 12000 })
+            gives: "Lance"
+            thinks: "hunter"
+            opponent: Opponent {
+                name: "Six Heavies"
+                says: "six Heavies that hunt the enemy flag, and a Keep carrying their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "hunter8" },
+                    Sort { name: "Keep", symbol: "K", stats: [5, 10, 10, 8], program: "warden" },
+                ]
+                units: [
+                    Post { kind: "Heavy", name: "heavy1", x: 2, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy2", x: 3, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy3", x: 4, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy4", x: 5, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy5", x: 1, depth: 1 },
+                    Post { kind: "Heavy", name: "heavy6", x: 6, depth: 1 },
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                ]
+                flag: .Some("keep1")
+            }
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Runner", name: "runner1", x: 7, depth: 1 },
+                Post { kind: "Line", name: "line1", x: 0, depth: 1 },
+                Post { kind: "Scout", name: "scout1", x: 3, depth: 1 },
+                Post { kind: "Line", name: "line2", x: 4, depth: 1 },
+                Post { kind: "Wall", name: "wall1", x: 5, depth: 1 },
+                Post { kind: "Wall", name: "wall2", x: 6, depth: 1 },
+                Post { kind: "Keep", name: "keep2", x: 0, depth: 0 },
+                Post { kind: "Pawn", name: "pawn1", x: 1, depth: 0 },
+                Post { kind: "Keep", name: "keep1", x: 2, depth: 0 },
+                Post { kind: "Pawn", name: "pawn2", x: 1, depth: 1 },
+                Post { kind: "Runner", name: "runner2", x: 5, depth: 0 },
+                Post { kind: "Line", name: "line3", x: 6, depth: 0 },
+            ], flag: "keep1" })
+        }
+        // Level eight: everything at once.
+        //
+        // The stock army against the stock army, each as the game hands it out. Left alone the two
+        // are even and nobody wins. One Heavy sent out ahead of the rest is enough to change that.
+        Level {
+            chapter: .Basics
+            number: 8
+            name: "Full Army"
+            asks: "Sixteen against the same sixteen. Break the balance."
+            lesson: "This is a whole army, and theirs is the same one, standing the same way. Even armies wear each other out. Use what you have learned: send a strong unit ahead, keep something before your flag, let a Scout go first, or trade two units for a Lance. One good change can be enough."
+            budget: 320
+            targets: .Some(Targets { points: .Some(312), turns: 33, ticks: 22800 })
+            gives: "Heavy"
+            thinks: "hunter"
+            opponent: known_opponent("flag_hunt")
+            opens_with: .Some(Written { types: [], units: [
+                Post { kind: "Pawn", name: "pawn1", x: 0, depth: 1 },
+                Post { kind: "Pawn", name: "pawn2", x: 1, depth: 1 },
+                Post { kind: "Line", name: "line1", x: 2, depth: 1 },
+                Post { kind: "Heavy", name: "heavy1", x: 3, depth: 1 },
+                Post { kind: "Heavy", name: "heavy2", x: 4, depth: 1 },
+                Post { kind: "Line", name: "line2", x: 5, depth: 1 },
+                Post { kind: "Pawn", name: "pawn3", x: 6, depth: 1 },
+                Post { kind: "Pawn", name: "pawn4", x: 7, depth: 1 },
+                Post { kind: "Runner", name: "runner1", x: 0, depth: 0 },
+                Post { kind: "Scout", name: "scout1", x: 1, depth: 0 },
+                Post { kind: "Wall", name: "wall1", x: 2, depth: 0 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                Post { kind: "Keep", name: "keep2", x: 4, depth: 0 },
+                Post { kind: "Wall", name: "wall2", x: 5, depth: 0 },
+                Post { kind: "Scout", name: "scout2", x: 6, depth: 0 },
+                Post { kind: "Runner", name: "runner2", x: 7, depth: 0 },
+            ], flag: "keep1" })
+        }
+    ]
+}

@@ -45,25 +45,6 @@ priv fn turn_of(mut b: bgc.rules.Board, turn: i64) -> str {
     (move j).text()
 }
 
-/// Fails at the first place two texts differ, showing what is there.
-priv fn same(what: str, made: str, wanted: str) {
-    if made == wanted { return }
-    let at: u64 = 0
-    while at < made.len() && at < wanted.len() && made.byte(at) == wanted.byte(at) { at += 1 }
-    let from = if at > 120 { at - 120 } else { 0 }
-    dbg("$what differs at $at")
-    dbg(part(made, from))
-    dbg(part(wanted, from))
-    assert false
-}
-
-priv fn part(text: str, from: u64) -> str {
-    let b: [u8] = text
-    let out = std.bytes.Bytes.new()
-    out.push_bytes(b[from..std.num.min(from + 300, b.len)])
-    out.into_str_lossy()
-}
-
 priv fn replay(file: str) needs { std.sys.Fs } fails { std.sys.IoError, std.json.Bad, bgc.Refusal } {
     let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
     let board = bgc.rules.Board.new(2, 2)?

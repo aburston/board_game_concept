@@ -1,0 +1,238 @@
+/// What the server answers, apart from how it is asked: each request becomes JSON and a status.
+namespace game.web
+
+/// Where the games are kept, and how the page is to present itself.
+pub struct House { pub home: str, pub multiplayer: bool = true, pub one_player: bool = false }
+
+pub struct Asked {
+    pub method: str
+    /// The path in its parts, each decoded.
+    pub path: Vec<str>
+    pub query: Vec<(str, str)> = []
+    pub body: std.json.Value = .Null
+    /// Whether anything was sent at all.
+    pub sent: bool = false
+    /// What it is signed in with.
+    pub token: str = ""
+}
+
+pub struct Answer {
+    pub status: u16 = 200
+    pub body: str
+    /// The token to keep as a cookie, or an empty one to forget it.
+    pub cookie: Option<str> = .None
+}
+
+/// The parts of a path, each with its `%` codes read.
+pub fn parts_of(path: str) -> Vec<str> {
+    let all: Vec<str> = []
+    for part in path.split("/") { if !part.is_empty() { all.push(decoded(part)) } }
+    all
+}
+
+pub fn query_of(text: str) -> Vec<(str, str)> {
+    let all: Vec<(str, str)> = []
+    for pair in text.split("&") {
+        if pair.is_empty() { continue }
+        let at = std.text.find(pair, "=") ?? pair.len()
+        let value = if at < pair.len() { pair[at + 1..pair.len()].clone() } else { "" }
+        all.push((decoded(pair[0..at]), decoded(std.text.replace(value, "+", " "))))
+    }
+    all
+}
+
+priv fn decoded(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < text.len() {
+        if text.byte(at) == '%' && at + 2 < text.len() {
+            if std.enc.hex_nibble(text.byte(at + 1)) is .Some(high) && std.enc.hex_nibble(text.byte(at + 2)) is .Some(low) {
+                out.push_byte(high * 16 + low)
+                at += 3
+                continue
+            }
+        }
+        out.push_byte(text.byte(at))
+        at += 1
+    }
+    out.into_str_lossy()
+}
+
+pub fn Asked.given(a: Asked, name: str) -> Option<str> {
+    for each in a.query { if each.0 == name { return .Some(each.1.clone()) } }
+    .None
+}
+
+pub fn Asked.yes(a: Asked, name: str) -> bool {
+    let value = a.given(name) ?? ""
+    value == "1" || value == "true" || value == "yes"
+}
+
+/// A text sent with the request, or an empty one.
+pub fn Asked.text(a: Asked, name: str) -> str { bgc.play.words(a.body, name) ?? "" }
+
+pub fn told(status: u16, move j: bgc.rules.Json) -> Answer { Answer { status, body: (move j).text() } }
+
+pub fn nowhere() -> Answer { refusal(404, "no such endpoint") }
+
+pub fn refusal(status: u16, message: str) -> Answer {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_str("error", message)
+    j.close("}")
+    told(status, j)
+}
+
+/// How something the game will not do is answered.
+pub fn refused(e: bgc.play.No) -> Answer {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_str("error", e.message)
+    let status: u16 = match e.kind {
+        .Missing => 404,
+        .Unreadable => 422,
+        .Busy | .Changed => 409,
+        .Nobody => 401,
+        .NotAllowed | .PasswordDue => 403,
+        .Refused | .Account => 400,
+    }
+    if e.kind == .Changed { j.key_bool("save_changed", true) }
+    if e.kind == .PasswordDue { j.key_bool("must_change_password", true) }
+    j.close("}")
+    told(status, j)
+}
+
+/// Answers a request for anything but a file.
+pub fn answer(h: House, a: Asked) -> Answer needs { std.sys.Clock, std.sys.Fs, std.sys.Random } {
+    if a.path.is_empty() { return nowhere() }
+    let made: Option<Answer> = match a.path[0] {
+        "_" => about_programs(a),
+        "accounts" | "sessions" | "tokens" => about_accounts(h, a) catch { e => .Some(refused(e)) },
+        "campaign" => about_campaign(h, a) catch { e => .Some(refused(e)) },
+        "games" => about_games(h, a) catch { e => .Some(refused(e)) },
+        _ => Option.None,
+    }
+    made ?? nowhere()
+}
+
+/// What programs cost, and whether one compiles. Nobody has to be signed in for it.
+priv fn about_programs(a: Asked) -> Option<Answer> {
+    let j = bgc.rules.Json.new()
+    let what = "${a.method} ${std.text.join(a.path, "/")}"
+    match what {
+        "GET _/health" => {
+            j.open("{")
+            j.key_bool("ok", true)
+            j.close("}")
+        },
+        "GET _/program" => bgc.play.write_costs(mut j),
+        "POST _/program/check" => bgc.play.write_check(a.text("program"), bgc.play.number(a.body, "compute") ?? 0, mut j),
+        _ => return .None,
+    }
+    .Some(told(200, j))
+}
+
+// ------------------------------------------------------------ accounts
+
+pub fn signed_in(h: House, a: Asked) -> game.store.Account needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    game.store.account_for(h.home, a.token)?
+}
+
+/// The account a request is from, if it may do anything yet.
+pub fn usable(h: House, a: Asked) -> game.store.Account needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let account = signed_in(h, a)?
+    game.store.require_usable(account)?
+    account
+}
+
+priv fn write_account(h: House, account: game.store.Account, mut j: bgc.rules.Json) {
+    j.key_str("username", account.name)
+    j.key_str("kind", account.kind)
+    j.key_bool("must_change_password", account.must_change)
+    j.key_bool("multiplayer", h.multiplayer)
+    j.key_bool("one_player", h.one_player)
+}
+
+priv fn about_accounts(h: House, a: Asked) -> Option<Answer> needs { std.sys.Clock, std.sys.Fs, std.sys.Random } fails { bgc.play.No } {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    let (status, cookie): (u16, Option<str>) = (200, .None)
+    match "${a.method} ${a.path[0]} ${a.path.len()}" {
+        "POST accounts 1" => {
+            let account = game.store.register(h.home, a.text("username"), a.text("password"))?
+            j.key_str("username", account.name)
+            j.key_str("kind", account.kind)
+            status = 201
+        },
+        "POST sessions 1" => {
+            let (account, token) = game.store.sign_in(h.home, a.text("username"), a.text("password"))?
+            write_account(h, account, mut j)
+            j.key_str("token", token)
+            cookie = .Some(token)
+        },
+        "DELETE sessions 2" => {
+            if a.path[1] != "current" { return .None }
+            game.store.end_token(h.home, a.token)?
+            j.key_bool("signed_out", true)
+            cookie = .Some("")
+        },
+        "GET accounts 2" => {
+            if a.path[1] != "current" { return .None }
+            let account = signed_in(h, a)?
+            write_account(h, account, mut j)
+            j.key("seats")
+            j.open("[")
+            for (gameno, number) in game.store.seats_of_account(h.home, account)? {
+                j.open("{")
+                j.key_str("gameno", gameno)
+                j.key_num("number", number)
+                j.close("}")
+            }
+            j.close("]")
+        },
+        "POST accounts 3" => {
+            if a.path[2] != "password" { return .None }
+            if a.path[1] == "current" {
+                game.store.change_password(h.home, signed_in(h, a)?, a.text("current"), a.text("new"))?
+                j.key_bool("changed", true)
+            } else {
+                game.store.reset_password(h.home, usable(h, a)?, a.path[1], a.text("new"))?
+                j.key_bool("changed", true)
+                j.key_str("username", a.path[1])
+            }
+        },
+        "POST tokens 1" => {
+            let label = bgc.play.words(a.body, "label")
+            j.key_str("token", game.store.make_token(h.home, usable(h, a)?, label.clone())?)
+            j.key("label")
+            bgc.campaign.write_text_or_null(label, mut j)
+            status = 201
+        },
+        "GET tokens 1" => {
+            j.key("tokens")
+            j.open("[")
+            for held in game.store.sessions_of(h.home, usable(h, a)?)? {
+                j.open("{")
+                j.key("label")
+                bgc.campaign.write_text_or_null(held.label, mut j)
+                j.key_str("created_at", held.created_at)
+                j.key_str("expires_at", held.expires_at)
+                j.close("}")
+            }
+            j.close("]")
+        },
+        "DELETE tokens 2" => {
+            let account = usable(h, a)?
+            let gone = bgc.play.No { message: "no such token", kind: .Missing }
+            let held = game.store.account_for(h.home, a.path[1]) catch { _ => fail gone }
+            if held.id != account.id { fail gone }
+            game.store.end_token(h.home, a.path[1])?
+            j.key_bool("revoked", true)
+        },
+        _ => return .None,
+    }
+    j.close("}")
+    let made = told(status, j)
+    made.cookie = cookie
+    .Some(made)
+}

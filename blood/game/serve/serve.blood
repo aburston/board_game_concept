@@ -1,0 +1,103 @@
+/// The server: the page's files, and whatever `game.web` answers.
+///
+/// Requests are answered by workers, for some of them wait for another player.
+namespace game.serve
+
+const SESSION: str = "bgc_session"
+const APP: str = "bgc_app"
+
+/// What the page may not be given for, because it is asked for by a program.
+const ENDPOINTS: [str; 7] = ["_", "games", "accounts", "sessions", "tokens", "static", "campaign"]
+
+pub struct Serving {
+    pub house: game.web.House
+    /// The directory of the page's files.
+    pub pages: str
+    /// What only the app that started the server knows, without which it answers nobody.
+    pub key: str = ""
+    pub workers: u64 = 8
+}
+
+priv fn cookie(req: http.Request, name: str) -> str { http.Cookie.get(req.header("Cookie") ?? "", name) ?? "" }
+
+priv fn asked(req: http.Request) -> game.web.Asked {
+    let body: std.json.Value = .Null
+    let sent = !req.body_bytes().is_empty()
+    if std.text.contains(req.header("Content-Type") ?? "", "json") {
+        body = std.json.Value.parse(words(req.body_bytes())) catch { _ => .Null }
+    }
+    let token = cookie(req, SESSION)
+    if req.header("Authorization") is .Some(held) && held.starts_with("Bearer ") { token = held[7..held.len()].trim().clone() }
+    game.web.Asked {
+        method: match req.method() { .Post => "POST", .Put => "PUT", .Delete => "DELETE", _ => "GET" },
+        path: game.web.parts_of(words(req.path())), query: game.web.query_of(words(req.query())), body, sent, token,
+    }
+}
+
+priv fn words(b: [u8]) -> str { std.bytes.to_str(b) catch { _ => "" } }
+
+priv fn page(s: Serving, name: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+    http.serve_file(std.path.OsPath.from_str(s.pages), name, req, http.FileOptions { cache_control: .Some("no-cache") })
+}
+
+/// Answers a request.
+pub fn respond(s: Serving, req: http.Request, crowded: bool) -> http.Response needs { std.sys.Clock, std.sys.Fs, std.sys.Random } {
+    if !s.key.is_empty() && !std.crypto.ct_eq(cookie(req, APP), s.key) { return http.Response.status(403) }
+    let a = asked(req)
+    let first = if a.path.is_empty() { "" } else { a.path[0].clone() }
+    if a.method == "GET" {
+        if first == "static" { return page(s, std.text.join(a.path[1..a.path.len()].to_vec(), "/"), req) }
+        let accepts = req.header("Accept") ?? ""
+        let wants_data = std.text.contains(accepts, "application/json") && !std.text.contains(accepts, "text/html") && !std.text.contains(accepts, "*/*")
+        if !ENDPOINTS.to_vec().contains(first) && !wants_data { return page(s, "index.html", req) }
+    }
+    // when everybody is waiting nobody may for long
+    if crowded { a.query.insert(0, ("budget", "1")) catch { _ => () } }
+    let made = game.web.answer(s.house, a)
+    let response = if made.status == 204 { http.Response.no_content() } else { http.Response.bytes(made.status, std.bytes.of_str(made.body)).with_content_type("application/json") }
+    if made.cookie is .Some(token) {
+        let kept = if token.is_empty() { "; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0" } else { "; HttpOnly; SameSite=Lax" }
+        response = response.with_header("Set-Cookie", "$SESSION=$token$kept; Path=/")
+    }
+    response
+}
+
+layer Workers(s: Serving): http.WorkerHandler needs { std.sys.Clock, std.sys.Fs, std.sys.Random } {
+    let busy: std.sync.Atomic<u64> = std.sync.Atomic.new<u64>(0)
+
+    fn handle(_meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        let waiting = std.text.contains(words(req.path()), "/wait/")
+        let others = if waiting { busy.fetch_add(1, .AcqRel) } else { 0 }
+        let response = respond(s, req, others * 2 >= s.workers)
+        if waiting { let _ = busy.fetch_sub(1, .AcqRel) }
+        .Reply(move response)
+    }
+}
+
+layer Everything: http.Exchange {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add_with_plan(.Get, "/*rest", 1, .Worker {})?
+        b.add_with_plan(.Post, "/*rest", 2, .Worker {})?
+        b.add_with_plan(.Put, "/*rest", 3, .Worker {})?
+        b.add_with_plan(.Delete, "/*rest", 4, .Worker {})?
+    }
+    fn handle(_meta: http.RequestMeta, mut _req: http.Request, _body: http.CompletedBody) -> http.Outcome { .Reply(http.Response.status(405)) }
+}
+
+/// Serves until told to stop. `ready` is told the port, which the system chooses when it is 0.
+pub fn run(s: Serving, addr: u32, port: u16, ready: |http.ServerHandle| -> ()) needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
+    provide { http.SseHub.None, Workers(s) } {
+        let workers = std.num.min(s.workers, http.WorkerPool.max_workers())
+        let pool = http.WorkerPool.new(http.WorkerConfig { workers, offload: http.OffloadOptions { max_in_flight: 256 } }) catch { http.WorkerLimitExceeded { .. } => return }
+        defer pool.release()
+        let (server, handle) = http.BoundServer.bind(http.ServerConfig { addr, port, drain_ms: 1000 })?
+        defer handle.release()
+        scope {
+            let working = fork { pool.run() }
+            ready(handle)
+            let _: Option<()> = try { provide { http.WorkerLane.FromPool(pool), Everything, http.Ticker.None, http.PipeLane.None } { server.run()? } }
+            pool.close()
+            std.tasks.Task.join_ok(move working)
+        }
+    }
+}

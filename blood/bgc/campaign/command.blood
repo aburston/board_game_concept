@@ -1,0 +1,290 @@
+/// The levels of Command, in which one unit gives others their orders.
+namespace bgc.campaign
+
+priv fn command_levels() -> Vec<Level> {
+    [
+        // Level one of Command: somebody gives the orders.
+        //
+        // A Keep behind one Wall, and neither moves. The Lances do as they are told and nothing
+        // else, so without a headquarters to tell them they stand where they are. What the level
+        // adds is the order, and the card that carries it out.
+        Level {
+            chapter: .Command
+            number: 1
+            name: "First Order"
+            asks: "Nobody moves until they are told. Tell them."
+            lesson: "One unit can command the others. Give your headquarters a card that orders the Lances to take their flag, and give the Lances the card: do as I was told. An order is heard on the turn after it is given, and it stands until another comes."
+            budget: 150
+            types: .Some(2)
+            targets: .Some(Targets { points: .Some(114), turns: 21, ticks: 10600 })
+            opponent: Opponent {
+                name: "The Gate"
+                says: "a Keep that carries the flag behind one Wall; neither moves"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 19, 1], program: "hold" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+            ready: .Some(Written { types: [
+                Sort { name: "Post", symbol: "P", stats: [1, 5, 5, 1], rules: r#"[{"when":{"id":"always"},"do":{"id":"order","squad":"Lance","value":"flag"}},
+                    {"when":{"id":"always"},"do":{"id":"hold"}}]"# },
+                Sort { name: "Lance", symbol: "!", stats: [5, 8, 14, 7], rules: r#"[{"when":{"id":"energy_below","value":"step_and_strike"},"do":{"id":"sleep","value":1}},
+                    {"when":{"id":"always"},"do":{"id":"obey"}},
+                    {"when":{"id":"always"},"do":{"id":"hold"}}]"# },
+            ], units: [
+                Post { kind: "Post", name: "post1", x: 3, depth: 0 },
+                Post { kind: "Lance", name: "lance1", x: 2, depth: 1 },
+                Post { kind: "Lance", name: "lance2", x: 3, depth: 2 },
+                Post { kind: "Lance", name: "lance3", x: 4, depth: 0 },
+            ], flag: "post1" })
+        }
+        // Level two of Command: a squad for each job.
+        //
+        // Two Raiders come down the edges for the flag while a Wall stands before their own. Send
+        // everybody forward and there is nobody at home. What the level adds is a second squad,
+        // which is a second type, and the order to guard.
+        Level {
+            chapter: .Command
+            number: 2
+            name: "Two Squads"
+            asks: "Take their flag and keep your own."
+            lesson: "A squad is every unit of one type. Make a second type, send one squad to take their flag and order the other to guard yours. The guards need a card of their own above their orders: when an enemy is known within 2 squares, go to the nearest enemy."
+            budget: 260
+            types: .Some(4)
+            targets: .Some(Targets { points: .Some(186), turns: 22, ticks: 20100 })
+            opponent: Opponent {
+                name: "The Raid"
+                says: "two Raiders down the flanks that hunt the enemy flag, and a Keep that carries their own behind one Wall"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 19, 1], program: "hold" },
+                    Sort { name: "Raider", symbol: "r", stats: [3, 6, 12, 5], program: "hunter5" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 1 },
+                    Post { kind: "Raider", name: "raider1", x: 0, depth: 2 },
+                    Post { kind: "Raider", name: "raider2", x: 7, depth: 2 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level three of Command: a wall that leaves no Lance to waste.
+        //
+        // Four Walls in an arrowhead before the Keep. None of them moves. A Wall destroys any Lance
+        // that strikes it and is broken by two, whether they come together or not, so opening a way
+        // to the flag takes all but a Lance or so. Lances that set off at once from different rows
+        // cross each other's paths, meet on a square and strike each other, and then there are too
+        // few. From a line they go up side by side and never meet. The formation is ragged on
+        // purpose. What the level adds is a line to form up on and a turn to go on.
+        Level {
+            chapter: .Command
+            number: 3
+            name: "Form Up"
+            asks: "Break the wall without striking your own."
+            lesson: "It takes two Lances to break a Wall, so you have none to waste. Sent off from different rows, they cross paths and strike each other. Order them to form a line on a row first, and put a card above that one: when it is turn N or later, take their flag. Give the last of them time to reach the line."
+            budget: 240
+            types: .Some(3)
+            targets: .Some(Targets { points: .Some(184), turns: 28, ticks: 21700 })
+            opponent: Opponent {
+                name: "The Wall"
+                says: "four Walls in an arrowhead before a Keep that carries the flag; none of them moves, and each strikes back"
+                rebuild: true
+                types: [
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 19, 1], program: "hold" },
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level four of Command: the line says when it is ready.
+        //
+        // Five Walls, so it takes seven Lances, and seven take a while to form up: how long depends
+        // on where each began. A turn picked in advance is too soon or too late. What the level
+        // adds is the report, and the question it answers.
+        Level {
+            chapter: .Command
+            number: 4
+            name: "Ready"
+            asks: "Go when everybody is ready, and not before."
+            lesson: "Seven Lances take longer to form up, and how long depends on where they start. Have them tell you: give the Lances the card, report to headquarters. Then your headquarters can ask whether the squad has formed up, and order it forward on the turn it has."
+            budget: 300
+            types: .Some(3)
+            targets: .Some(Targets { points: .Some(265), turns: 26, ticks: 40500 })
+            opponent: Opponent {
+                name: "The Bastion"
+                says: "five Walls before a Keep that carries the flag; none of them moves, and each strikes back"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 19, 1], program: "hold" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 2 },
+                    Post { kind: "Wall", name: "wall3", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 4, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level five of Command: two waves.
+        //
+        // A wall from side to side, so there is no way round it, and one line of eight is spent on
+        // it before any is through. The first wave opens the way and the second goes through it.
+        // What the level adds is asking how many of a squad are left, and falling back.
+        Level {
+            chapter: .Command
+            number: 5
+            name: "Waves"
+            asks: "One line is not enough. Send a second."
+            lesson: "The wall reaches almost from side to side, and one line is spent before it is through. Make two squads. Send the first from its line, keep the second behind it, and send that when the first has fewer than 2 left."
+            budget: 330
+            types: .Some(4)
+            targets: .Some(Targets { points: .Some(302), turns: 45, ticks: 77600 })
+            opponent: Opponent {
+                name: "The Long Wall"
+                says: "six Walls from side to side before a Keep that carries the flag; none of them moves, and each strikes back"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 19, 1], program: "hold" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 1, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall4", x: 4, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 5, depth: 1 },
+                    Post { kind: "Wall", name: "wall6", x: 6, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level six of Command: round both sides.
+        //
+        // Six Walls packed in front of the Keep, and points for five soldiers: far too few to go
+        // through. But the squares beside the Keep are empty. A soldier told to take the flag walks
+        // at it the short way, into the Walls. What the level adds is the order to go to a square
+        // first.
+        Level {
+            chapter: .Command
+            number: 6
+            name: "Two Sides"
+            asks: "Go round the wall, not through it."
+            lesson: "You cannot afford to go through this. The Keep has nobody beside it. Order each squad to a square at the far edge, one on the left and one on the right, and send it on to the flag when it has formed up there."
+            budget: 230
+            types: .Some(4)
+            targets: .Some(Targets { points: .Some(196), turns: 23, ticks: 39200 })
+            opponent: Opponent {
+                name: "The Wedge"
+                says: "six Walls packed before a Keep that carries the flag; none of them moves, and its sides are open"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 2 },
+                    Post { kind: "Wall", name: "wall3", x: 4, depth: 2 },
+                    Post { kind: "Wall", name: "wall4", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall6", x: 4, depth: 1 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level seven of Command: home comes first.
+        //
+        // Four Runners slip past the flanks to the flag while three Walls hold their own. They hit
+        // lightly, so there is time to answer if somebody calls. What the level adds is asking
+        // whether the flag is threatened, and the order to meet the enemy.
+        Level {
+            chapter: .Command
+            number: 7
+            name: "Alarm"
+            asks: "Call them back when home is attacked."
+            lesson: "Runners will slip past your line and make for your flag. Put a card at the top of your headquarters: when the nearest enemy is within 2 squares of my flag, order everyone to meet the nearest enemy. Below it, form your line and go when the raid is over."
+            budget: 290
+            types: .Some(4)
+            targets: .Some(Targets { points: .Some(229), turns: 42, ticks: 56900 })
+            opponent: Opponent {
+                name: "The Counterattack"
+                says: "four Runners down the flanks that hunt the enemy flag, and three Walls before a Keep that carries their own"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Runner", symbol: "r", stats: [2, 8, 20, 5], program: "hunter5" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 1 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall3", x: 4, depth: 1 },
+                    Post { kind: "Runner", name: "runner1", x: 0, depth: 2 },
+                    Post { kind: "Runner", name: "runner2", x: 7, depth: 2 },
+                    Post { kind: "Runner", name: "runner3", x: 6, depth: 2 },
+                    Post { kind: "Runner", name: "runner4", x: 1, depth: 2 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+        // Level eight of Command: when the orders stop.
+        //
+        // Two Stalkers come looking for whoever hits lightest, which is the headquarters, while its
+        // army is away at the far edge waiting to be told to go. If it falls first they wait for
+        // ever. The flag is not on the headquarters here, or that would be the end of it. What the
+        // level adds is noticing that nobody has spoken.
+        Level {
+            chapter: .Command
+            number: 8
+            name: "Silence"
+            asks: "Go on when nobody is left to give orders."
+            lesson: "The Stalkers are after your headquarters, so let another unit carry the flag. An order stands even when whoever gave it is gone, but no new one will come. Give your soldiers a card above their orders: when I have heard no order for 4 turns, step towards the enemy flag."
+            budget: 290
+            types: .Some(5)
+            targets: .Some(Targets { points: .Some(234), turns: 22, ticks: 41200 })
+            opponent: Opponent {
+                name: "The Hunters"
+                says: "two Stalkers that look for whoever gives the orders, and five Walls before a Keep that carries the flag, its sides open"
+                rebuild: true
+                types: [
+                    Sort { name: "Keep", symbol: "K", stats: [1, 9, 5, 2], program: "hold" },
+                    Sort { name: "Wall", symbol: "W", stats: [8, 10, 16, 1], program: "hold" },
+                    Sort { name: "Stalker", symbol: "S", stats: [5, 10, 24, 6], program: "stalker" },
+                ]
+                units: [
+                    Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                    Post { kind: "Wall", name: "wall1", x: 3, depth: 2 },
+                    Post { kind: "Wall", name: "wall2", x: 2, depth: 2 },
+                    Post { kind: "Wall", name: "wall3", x: 4, depth: 2 },
+                    Post { kind: "Wall", name: "wall4", x: 2, depth: 1 },
+                    Post { kind: "Wall", name: "wall5", x: 4, depth: 1 },
+                    Post { kind: "Stalker", name: "stalker1", x: 5, depth: 2 },
+                    Post { kind: "Stalker", name: "stalker2", x: 6, depth: 2 },
+                ]
+                flag: .Some("keep1")
+            }
+        }
+    ]
+}

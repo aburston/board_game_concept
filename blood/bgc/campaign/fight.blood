@@ -1,0 +1,595 @@
+/// A fight: what both sides bring to it, what it comes to, and how it is shown again.
+namespace bgc.campaign
+
+/// Turns shown after the last thing happened in a fight nobody won.
+const SHOWN_AFTER: i64 = 3
+
+/// A fight to be resolved.
+pub struct Battle {
+    pub level: u64
+    /// What its game is called.
+    pub game: str
+    pub budget: i64
+    pub theirs: Vec<bgc.play.Change>
+    pub mine: Vec<bgc.play.Change>
+    pub formation: Formation
+    pub types: Vec<Fielded>
+}
+
+/// Gets a level's fight ready, or says why it cannot be fought.
+pub fn Campaign.ready_to_fight(mut c: Campaign, key: str) -> Battle fails { bgc.play.No } {
+    let at = c.open_level(key)?
+    let _ = c.begin(at)
+    let f = c.formation(at)
+    if c.fight_refusal(at, f) is .Some(why) { fail no(why) }
+    c.keep_formation(at, .Some(f.clone()))
+    c.battle(at, f, "f${c.doc.fights + 1}")
+}
+
+pub fn Campaign.battle(c: Campaign, at: u64, f: Formation, game: str) -> Battle {
+    let (l, types) = (c.book.levels[at].clone(), c.types_for(at))
+    let s = Setup { types: [], units: f.units.clone(), flag: f.flag.clone() }
+    let fought: Vec<Fielded> = []
+    for held in types {
+        if !f.fields(held.name) { continue }
+        let wanted = bgc.rules.Wanted { name: held.name.clone(), symbol: held.symbol.clone(), sprite: .Some(held.sprite.clone()), attack: held.stats[0], health: held.stats[1], energy: held.stats[2], compute: held.stats[3] }
+        let fielded = Fielded { held: held.clone() }
+        if held.stats[3] > 0 {
+            if held.program is .Some(text) {
+                wanted.source = .Some(text.clone())
+            } else {
+                let made = bgc.cards.generate(held.stats_for(), held.rules, field_for(held.name, types, f.units))
+                wanted.source = .Some(made.source)
+                fielded.lines = .Some(made.lines)
+                fielded.end = made.end
+                fielded.before = made.before
+            }
+        }
+        s.types.push(wanted)
+        fought.push(fielded)
+    }
+    Battle { level: at, game: game.clone(), budget: l.budget, theirs: l.opponent.setup().changes(), mine: s.changes(), formation: f.clone(), types: fought }
+}
+
+// ------------------------------------------------------------ what it came to
+
+priv fn result_of(outcome: Option<bgc.play.Outcome>) -> Result {
+    let .Some(o) = outcome else { return .Undecided }
+    if !o.decided { return .Undecided }
+    if o.winner == .Some(PLAYER) { .Won } else if o.winner == .Some(OPPONENT) { .Lost } else { .Drawn }
+}
+
+/// The ticks a fight's programs ran for the player.
+priv fn ticks_in(records: [std.json.Value]) -> i64 {
+    let total: i64 = 0
+    for record in records {
+        for trace in bgc.play.items(bgc.play.part(record, "traces")) {
+            if bgc.play.number(trace, "player") == .Some(PLAYER) { total += bgc.play.number(trace, "ticks") ?? 0 }
+        }
+    }
+    total
+}
+
+/// Whether a seat had no flag left standing when a fight ended.
+priv fn flag_fell(records: [std.json.Value], turn: i64, seat: i64) -> bool {
+    for record in records {
+        if bgc.play.number(record, "turn") != .Some(turn) { continue }
+        for u in bgc.play.units_in(record) { if u.player == seat && u.flag && u.health > 0 { return false } }
+    }
+    true
+}
+
+/// The last turn worth showing: the last of a fight that was decided, and for any other a few after
+/// anything last happened.
+priv fn shown_until(records: [std.json.Value], outcome: Option<bgc.play.Outcome>) -> i64 {
+    if records.len == 0 { return 0 }
+    let final = bgc.play.number(records[records.len - 1], "turn") ?? 0
+    let last = bgc.play.number(records[0], "turn") ?? 0
+    for record in records {
+        for e in bgc.play.entries_in(record) {
+            if e.kind == "moved" || e.kind == "attacked" || e.kind == "destroyed" || e.kind == "flag_fallen" { last = bgc.play.number(record, "turn") ?? last }
+        }
+    }
+    if outcome is .Some(o) {
+        if o.decided { return final }
+        if o.reason == .Some("quiet") && o.since is .Some(turn) { last = turn }
+    }
+    std.num.min(last + SHOWN_AFTER, final)
+}
+
+pub fn score_of(b: Battle, outcome: Option<bgc.play.Outcome>, records: [std.json.Value]) -> Option<Score> {
+    if result_of(outcome) != .Won { return .None }
+    let types: Vec<Held> = []
+    for t in b.types { types.push(t.held.clone()) }
+    let turns: i64 = if outcome is .Some(o) { o.turn } else { 0 }
+    .Some(Score { points: cost_of(b.formation.units, types), turns, ticks: ticks_in(records) })
+}
+
+priv fn least(a: Option<i64>, b: i64) -> Option<i64> { .Some(std.num.min(a ?? b, b)) }
+
+/// Writes down what a fight came to, and what it opens. Writes what the page is told of it, and
+/// answers the game that is no longer kept, if there is one.
+pub fn Campaign.settle(mut c: Campaign, b: Battle, outcome: Option<bgc.play.Outcome>, records: [std.json.Value], mut j: bgc.rules.Json) -> Option<str> {
+    let l = c.book.levels[b.level].clone()
+    let key = l.key()
+    let result = result_of(outcome)
+    let score = score_of(b, outcome, records)
+    let ended: i64 = if outcome is .Some(o) { o.turn } else { 0 }
+    let fight = Fight {
+        game: b.game.clone(), result, outcome: outcome.clone(), score, types: b.types.clone(),
+        flag_fell: result == .Lost && flag_fell(records, ended, PLAYER), their_flag_fell: .Some(result == .Won && flag_fell(records, ended, OPPONENT)),
+        shown_until: .Some(shown_until(records, outcome)),
+    }
+    if !l.in_code() && commands(b.types) { fight.orders = .Some(followed(records, b.types, b.formation.units)) }
+    c.doc.fights += 1
+    let tally = c.doc.steps.get_cloned(key) ?? Tally { best: Best {} }
+    tally.fought += 1
+    let had = l.stars(tally.best)
+    let was_in_workshop = c.in_workshop()
+    if score is .Some(s) {
+        tally.won += 1
+        tally.best = Best { points: least(tally.best.points, s.points), turns: least(tally.best.turns, s.turns), ticks: least(tally.best.ticks, s.ticks) }
+        if tally.first_win is .None { tally.first_win = .Some(fight.clone()) }
+    }
+    let gone: Option<str> = .None
+    if tally.latest is .Some(old) {
+        let kept = false
+        if tally.first_win is .Some(first) && first.game == old.game { kept = true }
+        if !kept { gone = .Some(old.game.clone()) }
+    }
+    tally.latest = .Some(fight.clone())
+    c.doc.steps.insert(key.clone(), tally.clone())
+    let opened: Option<i64> = .None
+    if result == .Won {
+        if !was_in_workshop && c.in_workshop() { opened = .Some(1) }
+        if l.chapter == .Workshop && !c.doc.won.contains(l.number) {
+            c.doc.won.push(l.number)
+            c.doc.won.sort()
+            if l.number < bgc.cards.LAST_STEP { opened = .Some(l.number + 1) }
+        }
+    }
+    j.open("{")
+    j.key_str("key", key)
+    write_step(l, mut j)
+    j.key_str("name", l.name)
+    j.key("next")
+    write_key(if result == .Won { c.book.next(b.level) } else { .None }, c.book, mut j)
+    j.key_str("result", result.text())
+    j.key("outcome")
+    write_outcome(outcome, mut j)
+    j.key_bool("flag_fell", fight.flag_fell)
+    j.key_bool("their_flag_fell", fight.their_flag_fell ?? false)
+    j.key("score")
+    write_score(score, mut j)
+    j.key("met")
+    let scored = if score is .Some(s) { Best { points: .Some(s.points), turns: .Some(s.turns), ticks: .Some(s.ticks) } } else { Best {} }
+    write_words(l.stars(scored), mut j)
+    let fresh = l.stars(tally.best)
+    fresh.retain { star => !had.contains(star) }
+    j.key("new_stars")
+    write_words(fresh, mut j)
+    j.key("opened")
+    write_number_or_null(opened, mut j)
+    j.key_bool("finished", c.finished())
+    j.key_str("fight", "latest")
+    j.key("shown_until")
+    write_number_or_null(fight.shown_until, mut j)
+    c.write_tally(b.level, mut j)
+    j.close("}")
+    gone
+}
+
+priv fn write_step(l: Level, mut j: bgc.rules.Json) {
+    j.key("step")
+    if l.chapter == .Workshop { j.num(l.number) } else { j.null() }
+}
+
+// ------------------------------------------------------------ a fight that is kept
+
+/// The fight that is kept for a level as its `first_win` or its `latest`.
+pub fn Campaign.kept(c: Campaign, key: str, which: str) -> Fight fails { bgc.play.No } {
+    let l = c.book.levels[c.level(key)?]
+    if which != "first_win" && which != "latest" { fail missing("there is no fight called $which") }
+    if c.doc.steps.get_view(key) is .Some(tally) {
+        let found = if which == "latest" { tally.latest.clone() } else { tally.first_win.clone() }
+        if found is .Some(fight) { return fight }
+    }
+    fail missing("no ${std.text.replace(which, "_", " ")} is kept for ${l.name}")
+}
+
+/// Writes a type as it was fought with: its rules in words, or its C.
+priv fn Held.write_fought(h: Held, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_str("name", h.name)
+    j.key_str("symbol", h.symbol)
+    h.write_stats(mut j)
+    j.key_str("family", h.squad())
+    j.key_str("sprite", h.sprite)
+    if h.program is .Some(text) {
+        j.key_str("program", text)
+        return
+    }
+    j.key("rules")
+    bgc.cards.write(h.rules, mut j)
+    j.key("sentences")
+    j.open("[")
+    for rule in h.rules { j.str(rule.say()) }
+    j.close("]")
+}
+
+/// Writes a fight that is kept: how it ended, and the turns there are to show.
+pub fn Campaign.write_fight(c: Campaign, key: str, which: str, records: [std.json.Value], mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let f = c.kept(key, which)?
+    let ended: i64 = if f.outcome is .Some(o) { o.turn } else { 0 }
+    j.open("{")
+    j.key_str("key", key)
+    j.key_str("fight", which)
+    j.key_str("result", f.result.text())
+    j.key("outcome")
+    write_outcome(f.outcome, mut j)
+    j.key_bool("flag_fell", f.flag_fell)
+    j.key_bool("their_flag_fell", f.their_flag_fell ?? (f.result == .Won && flag_fell(records, ended, OPPONENT)))
+    j.key("score")
+    write_score(f.score, mut j)
+    j.key("turns")
+    j.open("[")
+    for record in records { j.num(bgc.play.number(record, "turn") ?? 0) }
+    j.close("]")
+    if c.hardcore {
+        j.key("met")
+        bgc.play.write_enemies(records, PLAYER, mut j)
+    }
+    j.key_num("shown_until", f.shown_until ?? shown_until(records, f.outcome))
+    j.key("types")
+    j.open("[")
+    for t in f.types {
+        t.held.write_fought(mut j)
+        j.close("}")
+    }
+    j.close("]")
+    j.key_num("player", PLAYER)
+    j.close("}")
+}
+
+/// Writes a turn of a fight that is kept. `records` are the turns up to and with this one.
+pub fn Campaign.write_turn(c: Campaign, key: str, which: str, records: [std.json.Value], known: bool, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let f = c.kept(key, which)?
+    let record = records[records.len - 1].clone()
+    let turn = bgc.play.number(record, "turn") ?? 0
+    let view = if c.hardcore { bgc.play.View.seated(record, PLAYER) } else { bgc.play.View.of(record, PLAYER, false, known, .None) }
+    if !c.hardcore {
+        // everything that happened is shown, but for what the enemy thought
+        view.events = bgc.play.entries_in(record)
+        view.events.retain { e => e.kind != "thought" || e.players.contains(PLAYER) }
+    }
+    let units = bgc.play.units_in(record)
+    let squads = squads_of(f.types)
+    let traces = view.traces.clone()
+    view.traces = []
+    for trace in traces { view.traces.push(f.told_trace(trace, turn, units, squads)) }
+    j.open("{")
+    view.write(mut j)
+    j.key_bool("hardcore", c.hardcore)
+    if c.book.levels[c.level(key)?].explains { write_account(records, mut j) }
+    j.close("}")
+}
+
+/// A unit's trace with what the player may be told besides: its orders, what it said in words, and
+/// what each of its rules did.
+priv fn Fight.told_trace(f: Fight, trace: std.json.Value, turn: i64, units: [bgc.play.Seen], squads: [str]) -> std.json.Value {
+    let name = bgc.play.words(trace, "unit") ?? ""
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    let .Object { keys, values } = trace else { return trace.clone() }
+    for i in 0..keys.len() {
+        if keys[i] == "said" && f.orders is .Some(_) { continue }
+        j.key(keys[i])
+        j.raw(values[i].encode())
+    }
+    if f.orders is .Some(all) {
+        let under: Option<Told> = .None
+        for each in all { if each.0 == name { under = standing_order(each.1, turn) } }
+        j.key("told")
+        if under is .Some(t) { t.write(mut j) } else { j.null() }
+        write_said(bgc.play.part(trace, "said"), squads, mut j)
+    }
+    let kind = ""
+    for u in units { if u.player == PLAYER && u.name == name { kind = u.kind.clone() } }
+    for t in f.types {
+        if t.held.name != kind { continue }
+        if t.held.program is .Some(_) { j.key_str("type", kind) }
+        let .Some(lines) = t.lines else { continue }
+        j.key_str("type", kind)
+        j.key("rules")
+        write_statuses(t, lines, trace, mut j)
+    }
+    j.close("}")
+    std.json.Value.parse(j.text()) catch { _ => trace.clone() }
+}
+
+/// Writes each rule as a sentence with what the turn did with it.
+priv fn write_statuses(t: Fielded, lines: [bgc.cards.Lines], trace: std.json.Value, mut j: bgc.rules.Json) {
+    let ran: Vec<u64> = []
+    let kept = bgc.play.part(trace, "ran")
+    for line in bgc.play.items(kept) { ran.push((bgc.cards.whole(line) ?? 0).to_u64()) }
+    let halted: Option<u64> = .None
+    if bgc.play.number(trace, "halted") is .Some(line) { halted = .Some(line.to_u64()) }
+    let states: Vec<str> = []
+    if bgc.play.truth(trace, "slept") || !kept.is_array() {
+        for _ in lines { states.push("not reached") }
+    } else {
+        states = bgc.cards.statuses(lines, t.end, ran, halted)
+    }
+    j.open("[")
+    for i in 0..std.num.min(t.held.rules.len(), states.len()) {
+        j.open("{")
+        j.key_str("sentence", t.held.rules[i].say())
+        j.key_str("status", states[i])
+        j.close("}")
+    }
+    j.close("]")
+}
+
+/// Writes the C a type was fought with. `source` and `machine` are what its game holds.
+pub fn Campaign.write_fought_program(c: Campaign, key: str, which: str, kind: str, design: Option<bgc.rules.Design>, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let f = c.kept(key, which)?
+    let gone = no("there is no type of yours called $kind")
+    let at = f.types.find_index({ t => t.held.name == kind }) ?? fail gone
+    let .Some(d) = design else { fail gone }
+    let machine: Option<str> = if d.machine is .Some(m) { .Some(m.text.clone()) } else { .None }
+    bgc.play.write_program(kind, d.compute, d.source.clone(), machine, mut j)?
+    if f.types[at].held.program is .None {
+        j.key("rules")
+        j.open("[")
+        if f.types[at].lines is .Some(lines) {
+            for i in 0..lines.len() {
+                j.open("{")
+                j.key_str("sentence", f.types[at].held.rules[i].say())
+                j.key_num("test", lines[i].tests.to_i64())
+                j.key_num("act", lines[i].acts.to_i64())
+                j.close("}")
+            }
+        }
+        j.close("]")
+        j.key("end")
+        if f.types[at].lines is .Some(_) { j.num(f.types[at].end.to_i64()) } else { j.null() }
+    }
+    j.close("}")
+}
+
+// ------------------------------------------------------------ the first attack, explained
+
+priv struct Blow { unit: str, target: str, damage: i64 }
+
+priv fn blows_in(record: std.json.Value) -> Vec<Blow> {
+    let all: Vec<Blow> = []
+    for e in bgc.play.items(bgc.play.part(record, "events")) {
+        if bgc.play.words(e, "kind") != .Some("attacked") { continue }
+        let d = bgc.play.part(e, "detail")
+        all.push(Blow { unit: bgc.play.words(d, "unit") ?? "", target: bgc.play.words(d, "target") ?? "", damage: bgc.play.number(d, "damage") ?? 0 })
+    }
+    all
+}
+
+/// A seat's only unit on a turn.
+priv fn lone_unit(record: std.json.Value, seat: i64) -> std.json.Value {
+    let found: std.json.Value = .Null
+    for u in bgc.play.items(bgc.play.part(record, "units")) { if bgc.play.number(u, "player") == .Some(seat) { found = u.clone() } }
+    found
+}
+
+priv fn n(v: std.json.Value, key: str) -> i64 { bgc.play.number(v, key) ?? 0 }
+
+/// Writes where the player's only unit's compute, energy and health went on the turn of the first
+/// attack, if the last of these turns is that one.
+priv fn write_account(records: [std.json.Value], mut j: bgc.rules.Json) {
+    if records.len < 2 { return }
+    for i in 0..records.len - 1 { if !blows_in(records[i]).is_empty() { return } }
+    let record = records[records.len - 1].clone()
+    let blows = blows_in(record)
+    if blows.is_empty() { return }
+    let (held, mine) = (lone_unit(records[records.len - 2], PLAYER), lone_unit(record, PLAYER))
+    let name = bgc.play.words(mine, "name") ?? ""
+    let (thought, refused): (std.json.Value, bool) = (.Null, false)
+    for e in bgc.play.items(bgc.play.part(record, "events")) {
+        let d = bgc.play.part(e, "detail")
+        let whose = bgc.play.entry_of(e)
+        if bgc.play.words(d, "unit") != .Some(name.clone()) || !whose.players.contains(PLAYER) { continue }
+        if whose.kind == "thought" && thought.is_null() { thought = d.clone() }
+        if whose.kind == "refused" { refused = true }
+    }
+    let way = bgc.play.words(thought, "order") ?? ""
+    let ordered = way == "north" || way == "east" || way == "south" || way == "west"
+    let struck = false
+    for blow in blows { if blow.unit == name { struck = true } }
+    let (fare, charged, attack) = (bgc.cards.move_fare(n(mine, "type_health")), n(thought, "energy"), n(mine, "attack"))
+    let left = n(held, "energy") - charged - (if ordered && !refused { fare } else { 0 }) - (if struck { attack } else { 0 })
+    j.key("account")
+    j.open("{")
+    j.key("compute")
+    j.open("{")
+    j.key_num("compute", n(mine, "type_compute"))
+    j.key_num("before", n(held, "meter"))
+    j.key_num("ticks", n(thought, "ticks"))
+    j.key_num("cap", n(mine, "type_compute") * bgc.rules.TICKS_PER_COMPUTE)
+    j.key_num("charged", charged)
+    j.key_num("after", n(mine, "meter"))
+    j.close("}")
+    j.key("energy")
+    j.open("{")
+    j.key_num("before", n(held, "energy"))
+    j.key_num("thinking", charged)
+    j.key("step")
+    j.open("{")
+    j.key_num("fare", fare)
+    j.key_bool("ordered", ordered)
+    j.key_bool("paid", ordered && !refused)
+    j.close("}")
+    j.key("strike")
+    j.open("{")
+    j.key_num("cost", attack)
+    j.key_bool("paid", struck)
+    j.close("}")
+    j.key_num("left", left)
+    j.key_num("rest", n(mine, "energy") - left)
+    j.key_num("rest_most", bgc.rules.REST_GAIN)
+    j.key_num("after", n(mine, "energy"))
+    j.key_num("most", n(mine, "type_energy"))
+    j.close("}")
+    j.key("health")
+    j.open("[")
+    for seat in [PLAYER, OPPONENT] {
+        let (was, now, other) = (lone_unit(records[records.len - 2], seat), lone_unit(record, seat), lone_unit(record, if seat == PLAYER { OPPONENT } else { PLAYER }))
+        j.open("{")
+        j.key_num("player", seat)
+        j.key_str("unit", bgc.play.words(now, "name") ?? "")
+        j.key_str("type", bgc.play.words(now, "type") ?? "")
+        j.key_num("before", n(was, "health"))
+        j.key_num("after", n(now, "health"))
+        j.key_num("most", n(now, "type_health"))
+        j.key("blows")
+        j.open("[")
+        for blow in blows {
+            if bgc.play.words(now, "name") != .Some(blow.target.clone()) { continue }
+            for from in [now.clone(), other.clone()] {
+                if bgc.play.words(from, "name") != .Some(blow.unit.clone()) { continue }
+                j.open("{")
+                j.key_str("type", bgc.play.words(from, "type") ?? "")
+                j.key_num("damage", blow.damage)
+                j.close("}")
+            }
+        }
+        j.close("]")
+        j.close("}")
+    }
+    j.close("]")
+    j.close("}")
+}
+
+// ------------------------------------------------------------ what there is to read before a fight
+
+/// Writes what the player is told of a level before they fight it.
+pub fn Campaign.write_briefing(c: Campaign, key: str, mut j: bgc.rules.Json) fails { bgc.play.No } {
+    let at = c.level(key)?
+    let l = c.book.levels[at].clone()
+    j.open("{")
+    j.key_str("key", l.key())
+    write_step(l, mut j)
+    j.key_str("chapter", l.chapter.name())
+    j.key_num("level", l.number)
+    j.key_str("name", l.name)
+    c.write_state(at, mut j)
+    if !c.is_open(at) {
+        j.close("}")
+        return
+    }
+    j.key_str("asks", l.asks)
+    j.key_str("lesson", l.lesson)
+    j.key_num("budget", l.budget)
+    j.key("types")
+    write_number_or_null(l.types, mut j)
+    j.key("unlocks")
+    write_brought(l, mut j)
+    j.key("opponent")
+    write_opponent(l.opponent, c.hardcore, mut j)
+    j.key_bool("hardcore", c.hardcore)
+    j.key_num("size_x", SIDE)
+    j.key_num("size_y", SIDE)
+    c.write_tally(at, mut j)
+    if l.ready is .Some(ready) && c.offers_ready() {
+        j.key("ready")
+        j.open("[")
+        for held in c.ready_types(ready).0 {
+            held.write_fought(mut j)
+            j.key_num("cost", held.cost())
+            j.close("}")
+        }
+        j.close("]")
+    }
+    if l.targets is .Some(t) {
+        j.key("targets")
+        Best { points: t.points, turns: .Some(t.turns), ticks: .Some(t.ticks) }.write(mut j)
+    }
+    if l.given is .Some(given) {
+        let cards: Set<str> = Set.new()
+        j.key_bool("exact", l.exact)
+        j.key("given")
+        j.open("[")
+        for held in given {
+            held.write_fought(mut j)
+            j.key_num("cost", held.cost())
+            j.close("}")
+            for rule in held.rules {
+                cards.insert(rule.when.id.clone())
+                cards.insert(rule.act.id.clone())
+            }
+        }
+        j.close("]")
+        j.key("vocabulary")
+        j.open("{")
+        bgc.cards.write_cards(cards, mut j)
+        j.close("}")
+    }
+    j.close("}")
+}
+
+/// Writes the cards and orders a level unlocks, in words.
+priv fn write_brought(l: Level, mut j: bgc.rules.Json) {
+    j.open("[")
+    for card in bgc.cards.CARDS { if l.unlocks.contains(card.id) { write_named(card.id, if card.side == .Condition { "condition" } else { "action" }, card.label(), mut j) } }
+    for order in bgc.cards.ORDERS { if l.unlocks.contains(bgc.cards.order_id(order.id)) { write_named(order.id, "order", order.label, mut j) } }
+    j.close("]")
+}
+
+priv fn write_named(id: str, kind: str, words: str, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key_str("id", id)
+    j.key_str("kind", kind)
+    j.key_str("words", words)
+    j.close("}")
+}
+
+/// Writes an opponent: its types and where they stand, or only where its flag is.
+priv fn write_opponent(o: Opponent, hardcore: bool, mut j: bgc.rules.Json) {
+    let s = o.setup()
+    j.open("{")
+    j.key_str("name", o.name)
+    if hardcore {
+        for u in s.units {
+            if s.flag != .Some(u.name.clone()) { continue }
+            j.key("flag")
+            j.open("{")
+            j.key_num("x", u.at.x)
+            j.key_num("y", u.at.y)
+            j.close("}")
+        }
+        j.close("}")
+        return
+    }
+    j.key("types")
+    j.open("[")
+    for w in s.types {
+        let stands = false
+        for u in s.units { if u.kind == w.name { stands = true } }
+        if !stands { continue }
+        j.open("{")
+        j.key_str("name", w.name)
+        j.key_str("symbol", w.symbol)
+        j.key_num("attack", w.attack)
+        j.key_num("health", w.health)
+        j.key_num("energy", w.energy)
+        j.key_str("sprite", bgc.rules.sprite_for(w.name, w.attack, w.energy))
+        j.close("}")
+    }
+    j.close("]")
+    j.key("units")
+    j.open("[")
+    for u in s.units {
+        j.open("{")
+        u.write(mut j)
+        j.key_bool("flag", s.flag == .Some(u.name.clone()))
+        j.close("}")
+    }
+    j.close("]")
+    j.close("}")
+}

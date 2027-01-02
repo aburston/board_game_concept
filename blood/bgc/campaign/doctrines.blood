@@ -1,0 +1,297 @@
+/// The armies an opponent may bring, by name. Each is the stock army with changes, or one of its
+/// own if it says `rebuild`.
+namespace bgc.campaign
+
+/// Those Freeplay offers, in its order. All are open once the last step is won.
+const OFFERED: [str; 8] = ["advance", "bulwark", "garrison", "runners", "heavies", "fugitive", "lancers", "executioner"]
+
+priv fn doctrine(name: str) -> Option<Opponent> {
+    .Some(match name {
+        // Advance: the stock army, and the front rank walks at the enemy as a line.
+        //
+        // The rank the game puts nearest the frontier - four Pawns and two Heavies, with two Walls
+        // that cannot move - steps towards the enemy's edge one square a turn whenever it can
+        // afford the step and the strike it may have to land on arriving (R5.10), and never onto
+        // one of its own. The back rank holds: the Keeps carry the flag and can barely move, and
+        // the Runners, Lines and Scouts stay with them.
+        //
+        // A Pawn has two energy and a fare of one, so it walks every other turn. A Heavy has
+        // fifteen against a fare of three and a strike of five: three squares, then two turns' rest
+        // for every further one. The line does not wait for its slowest member, so it stretches. A
+        // Pawn's compute of two buys it twenty ticks a turn, and the program is written to fit.
+        "advance" => Opponent {
+            name: "Advance"
+            says: "the stock army; Pawns and Heavies step towards the enemy each turn they can afford to, the back rank holds"
+            types: []
+            units: []
+            programs: [("Heavy", "advance8"), ("Keep", "hold"), ("Line", "hold"), ("Pawn", "advance2"), ("Runner", "hold"), ("Scout", "hold")]
+        },
+        // Bulwark: a wall across the frontier, and four Heavies behind it.
+        //
+        // Eight Walls (attack 0, health 10, no energy and so no controller, ten points each) along
+        // the row against the frontier close the half: nothing gets in without breaking one, and
+        // under one strike a turn a Wall takes a Line four turns, a Runner five and a Heavy two,
+        // with the attacker falling back after every strike that does not finish it (R5.8). Behind
+        // the line, four Heavies sleep until their army's map shows an enemy within two squares,
+        // and go that far to meet it. A Keep carries the flag at the edge, with a Runner and a
+        // Scout beside it that hold.
+        //
+        // 281 points. Nobody hunts: this doctrine cannot take a flag, only keep one, and what it
+        // tests is whether a flag can be kept on this board at all.
+        "bulwark" => Opponent {
+            name: "Bulwark"
+            says: "8 x Wall across the frontier row + 4 x Heavy behind + Keep with the flag, Runner, Scout; nobody hunts"
+            rebuild: true
+            types: [
+                Sort { name: "Wall", symbol: "W", stats: [0, 10, 0, 0] },
+                Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "guard8" },
+                Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hold" },
+                Sort { name: "Scout", symbol: "o", stats: [0, 2, 12, 6], program: "hold" },
+            ]
+            units: [
+                Post { kind: "Wall", name: "wall1", x: 0, depth: 3 },
+                Post { kind: "Wall", name: "wall2", x: 1, depth: 3 },
+                Post { kind: "Wall", name: "wall3", x: 2, depth: 3 },
+                Post { kind: "Wall", name: "wall4", x: 3, depth: 3 },
+                Post { kind: "Wall", name: "wall5", x: 4, depth: 3 },
+                Post { kind: "Wall", name: "wall6", x: 5, depth: 3 },
+                Post { kind: "Wall", name: "wall7", x: 6, depth: 3 },
+                Post { kind: "Wall", name: "wall8", x: 7, depth: 3 },
+                Post { kind: "Heavy", name: "heavy1", x: 1, depth: 2 },
+                Post { kind: "Heavy", name: "heavy2", x: 3, depth: 2 },
+                Post { kind: "Heavy", name: "heavy3", x: 4, depth: 2 },
+                Post { kind: "Heavy", name: "heavy4", x: 6, depth: 2 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                Post { kind: "Runner", name: "runner1", x: 4, depth: 0 },
+                Post { kind: "Scout", name: "scout1", x: 0, depth: 0 },
+            ]
+            flag: .Some("keep1")
+        },
+        // Executioner: a type of our own, attack 10, and nine of it.
+        //
+        // Attack 10, health 4, energy 12, compute 4: thirty points, a fare of one. Ten is the most
+        // a strike can be and the most health a unit can have, so one strike destroys anything on
+        // the board (R5.11), Keep and Heavy included, and the carrier of the flag with them. Health
+        // 4 rides for a fare of one and dies to a Heavy's five outright, or to two Runners'
+        // strikes.
+        //
+        // Nine of them and a Keep for the flag are 294 points. Twelve energy against a strike of
+        // ten is two squares and then a rest for every further one; a strike leaves a unit ten
+        // quiet turns from its next. Each Executioner is one kill, delivered on foot by the
+        // catalogue's hunter.
+        "executioner" => Opponent {
+            name: "Executioner"
+            says: "9 x Exec (a10 h4 e12 c4, our own type) + Keep with the flag; every Exec hunts"
+            rebuild: true
+            types: [
+                Sort { name: "Exec", symbol: "X", stats: [10, 4, 12, 4], program: "hunter11" },
+                Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+            ]
+            units: [
+                Post { kind: "Exec", name: "exec1", x: 0, depth: 3 },
+                Post { kind: "Exec", name: "exec2", x: 1, depth: 3 },
+                Post { kind: "Exec", name: "exec3", x: 2, depth: 3 },
+                Post { kind: "Exec", name: "exec4", x: 3, depth: 3 },
+                Post { kind: "Exec", name: "exec5", x: 4, depth: 3 },
+                Post { kind: "Exec", name: "exec6", x: 5, depth: 3 },
+                Post { kind: "Exec", name: "exec7", x: 6, depth: 3 },
+                Post { kind: "Exec", name: "exec8", x: 7, depth: 3 },
+                Post { kind: "Exec", name: "exec9", x: 4, depth: 2 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+            ]
+            flag: .Some("keep1")
+        },
+        // Flag Hunt: the stock army, with the programs the game gives it.
+        //
+        // A seat that commits what it was handed plays the catalogue's own controllers: the
+        // Runners, Lines and Heavies walk at the enemy flag square, which every player is shown
+        // (R6.5), by the shortest route round their own units; the Pawns advance on the enemy's
+        // edge whenever they can afford a step and a strike; the Scouts walk at the nearest square
+        // their army does not know; the Keeps hold until struck. This is what a player who changes
+        // nothing fields, and it is the measure every other doctrine is read against. Games 221-240
+        // were played with the earlier array and a Pawn that was a sentry; games 241 on with this
+        // one.
+        "flag_hunt" => Opponent {
+            name: "Flag Hunt"
+            says: "the stock army with the programs the catalogue gives it; the Runners, Lines and Heavies hunt the enemy flag, the Pawns advance, the Scouts explore"
+            types: []
+            units: []
+        },
+        // Fugitive: the flag on a Runner that keeps moving, and Lances in front.
+        //
+        // Everybody can see where a flag is (R6.5), and every other doctrine here carries it on a
+        // Keep - ten health that can barely move. This one puts it on a Runner (attack 2, health 4,
+        // energy 10, compute 5, fare 1) whose program walks it along the back row every turn it can
+        // afford a step and a strike, turning at the edge and away from an enemy its army knows of
+        // within two columns. A hunter aiming at the flag square is aiming at where the carrier
+        // was; the square it is told next turn is a different one.
+        //
+        // The rest of the points are eleven Lances, played as the Lancers play them. The question
+        // is whether a flag that moves is harder to take than one that does not, or just one that
+        // runs out of energy sooner.
+        "fugitive" => Opponent {
+            name: "Fugitive"
+            says: "the flag on a Runner that walks the back row every turn it can + 11 x Lance (a8 h2 e10 c4) that hunt"
+            rebuild: true
+            types: [
+                Sort { name: "Lance", symbol: "!", stats: [8, 2, 10, 4], program: "hunter9" },
+                Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "fugitive" },
+            ]
+            units: [
+                Post { kind: "Lance", name: "lance1", x: 0, depth: 3 },
+                Post { kind: "Lance", name: "lance2", x: 1, depth: 3 },
+                Post { kind: "Lance", name: "lance3", x: 2, depth: 3 },
+                Post { kind: "Lance", name: "lance4", x: 3, depth: 3 },
+                Post { kind: "Lance", name: "lance5", x: 4, depth: 3 },
+                Post { kind: "Lance", name: "lance6", x: 5, depth: 3 },
+                Post { kind: "Lance", name: "lance7", x: 6, depth: 3 },
+                Post { kind: "Lance", name: "lance8", x: 7, depth: 3 },
+                Post { kind: "Lance", name: "lance9", x: 1, depth: 2 },
+                Post { kind: "Lance", name: "lance10", x: 4, depth: 2 },
+                Post { kind: "Lance", name: "lance11", x: 6, depth: 2 },
+                Post { kind: "Runner", name: "runner1", x: 3, depth: 0 },
+            ]
+            flag: .Some("runner1")
+        },
+        // Garrison: the stock army, exactly as handed, and nobody thinks.
+        //
+        // The control. A seat that keeps what the game gave it and tells every type to do nothing:
+        // every unit rests every turn, and the only fighting it does is striking back at whatever
+        // walks into one of its squares (R5.2). What the other games show about a doctrine is
+        // measured against what this one shows about the army alone. Two of these facing each other
+        // change nothing from one turn to the next, which is how a game stops undecided on its
+        // first repeated state (R7.5).
+        "garrison" => Opponent {
+            name: "Garrison"
+            says: "the stock army as given; every controller halts for nothing, so no unit is ever ordered"
+            types: []
+            units: []
+            programs: [("Heavy", "hold"), ("Keep", "hold"), ("Line", "hold"), ("Pawn", "hold"), ("Runner", "hold"), ("Scout", "hold")]
+        },
+        // Heavies: seven Heavies, a Keep and a Runner.
+        //
+        // The dearest thing in the catalogue, seven times: attack 5, health 10, energy 15, compute
+        // 4, thirty-four points and a fare of three. Nothing in the stock army destroys a Heavy in
+        // one exchange short of two Lances arriving together, and a Heavy's five destroys a Pawn, a
+        // Runner, a Scout or a Lance outright and a Line in two.
+        //
+        // Fifteen energy against a fare of three and a strike of five is three squares, then two
+        // turns' rest for every further one - and the board is eight rows, so a Heavy that starts
+        // on the frontier row is four squares from the far edge. The Heavies hunt; the Keep and the
+        // Runner hold the edge.
+        "heavies" => Opponent {
+            name: "Heavies"
+            says: "7 x Heavy (a5 h10 e15 c4) + Keep with the flag + Runner; the Heavies hunt"
+            rebuild: true
+            types: [
+                Sort { name: "Heavy", symbol: "H", stats: [5, 10, 15, 4], program: "hunter8" },
+                Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+                Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hold" },
+            ]
+            units: [
+                Post { kind: "Heavy", name: "heavy1", x: 1, depth: 3 },
+                Post { kind: "Heavy", name: "heavy2", x: 2, depth: 3 },
+                Post { kind: "Heavy", name: "heavy3", x: 3, depth: 3 },
+                Post { kind: "Heavy", name: "heavy4", x: 4, depth: 3 },
+                Post { kind: "Heavy", name: "heavy5", x: 5, depth: 3 },
+                Post { kind: "Heavy", name: "heavy6", x: 6, depth: 3 },
+                Post { kind: "Heavy", name: "heavy7", x: 4, depth: 2 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+                Post { kind: "Runner", name: "runner1", x: 4, depth: 0 },
+            ]
+            flag: .Some("keep1")
+        },
+        // Lancers: eleven Lances and a Keep to carry the flag.
+        //
+        // The Lance is in the catalogue and not in the stock array (R2.13): attack 8, health 2,
+        // energy 10, compute 4, twenty-four points, a fare of one. Under one strike a turn a kill
+        // is a strike that reaches the health on its own (R5.11), and eight reaches everything in
+        // the stock army but a Keep or a Heavy - and two Lances arriving together reach those.
+        // Every Lance dies to any strike of two.
+        //
+        // Eleven of them are 264 points; the Keep that carries the flag is 24. A Lance holds ten
+        // energy against a strike costing eight, so it walks two squares and then rests a turn for
+        // every further one, and once it has struck it is eight quiet turns from striking again.
+        // The doctrine is one blow each. Every Lance runs the catalogue's hunter.
+        "lancers" => Opponent {
+            name: "Lancers"
+            says: "11 x Lance (a8 h2 e10 c4) + Keep with the flag; every Lance hunts"
+            rebuild: true
+            types: [
+                Sort { name: "Lance", symbol: "!", stats: [8, 2, 10, 4], program: "hunter9" },
+                Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+            ]
+            units: [
+                Post { kind: "Lance", name: "lance1", x: 0, depth: 3 },
+                Post { kind: "Lance", name: "lance2", x: 1, depth: 3 },
+                Post { kind: "Lance", name: "lance3", x: 2, depth: 3 },
+                Post { kind: "Lance", name: "lance4", x: 3, depth: 3 },
+                Post { kind: "Lance", name: "lance5", x: 4, depth: 3 },
+                Post { kind: "Lance", name: "lance6", x: 5, depth: 3 },
+                Post { kind: "Lance", name: "lance7", x: 6, depth: 3 },
+                Post { kind: "Lance", name: "lance8", x: 7, depth: 3 },
+                Post { kind: "Lance", name: "lance9", x: 1, depth: 2 },
+                Post { kind: "Lance", name: "lance10", x: 4, depth: 2 },
+                Post { kind: "Lance", name: "lance11", x: 6, depth: 2 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+            ]
+            flag: .Some("keep1")
+        },
+        // Runners: fourteen Runners and a Keep.
+        //
+        // Attack 2, health 4, energy 10, compute 5, twenty-one points, a fare of one: the cheapest
+        // unit in the catalogue that both walks and strikes, and health 4 is the best value on the
+        // board (R4.3 - the fare is a step, and four health rides for the price of one). Ten energy
+        // is eight squares with a strike kept in hand.
+        //
+        // One Runner's two kills nothing but a Scout or a Lance. Three arriving on one square land
+        // six, which is a Line; five land ten, which is a Keep or a Heavy. The doctrine is numbers
+        // on one square at once, which the one-strike rule made the only way to kill something big
+        // in a turn (R5.11). Fourteen Runners and the Keep are 318 of the 320.
+        "runners" => Opponent {
+            name: "Runners"
+            says: "14 x Runner (a2 h4 e10 c5) + Keep with the flag; every Runner hunts"
+            rebuild: true
+            types: [
+                Sort { name: "Runner", symbol: "r", stats: [2, 4, 10, 5], program: "hunter3" },
+                Sort { name: "Keep", symbol: "K", stats: [1, 10, 5, 8], program: "warden" },
+            ]
+            units: [
+                Post { kind: "Runner", name: "runner1", x: 0, depth: 3 },
+                Post { kind: "Runner", name: "runner2", x: 1, depth: 3 },
+                Post { kind: "Runner", name: "runner3", x: 2, depth: 3 },
+                Post { kind: "Runner", name: "runner4", x: 3, depth: 3 },
+                Post { kind: "Runner", name: "runner5", x: 4, depth: 3 },
+                Post { kind: "Runner", name: "runner6", x: 5, depth: 3 },
+                Post { kind: "Runner", name: "runner7", x: 6, depth: 3 },
+                Post { kind: "Runner", name: "runner8", x: 7, depth: 3 },
+                Post { kind: "Runner", name: "runner9", x: 0, depth: 2 },
+                Post { kind: "Runner", name: "runner10", x: 1, depth: 2 },
+                Post { kind: "Runner", name: "runner11", x: 2, depth: 2 },
+                Post { kind: "Runner", name: "runner12", x: 5, depth: 2 },
+                Post { kind: "Runner", name: "runner13", x: 6, depth: 2 },
+                Post { kind: "Runner", name: "runner14", x: 7, depth: 2 },
+                Post { kind: "Keep", name: "keep1", x: 3, depth: 0 },
+            ]
+            flag: .Some("keep1")
+        },
+        // Screen: the stock army, with the Scouts put in the way.
+        //
+        // A Scout is attack 0, health 2, energy 12, compute 6, for twenty points: it strikes
+        // nothing, but it holds a square like anything else and has twelve squares of walking in
+        // it. This doctrine walks the two Scouts to the frontier row in the two middle columns -
+        // the straight line from the enemy's half to the Keeps - round their own units, and leaves
+        // them there. Anything coming for the flag has to spend a strike on a body that cost twenty
+        // points, and fall back to do it (R5.8), before it can take the square. Everything else
+        // plays as Advance does.
+        "screen" => Opponent {
+            name: "Screen"
+            says: "the stock army; the Scouts stand on the frontier row in front of the Keeps, the rest play as Advance"
+            types: []
+            units: []
+            programs: [("Heavy", "advance8"), ("Keep", "hold"), ("Line", "hold"), ("Pawn", "advance2"), ("Runner", "hold"), ("Scout", "screen")]
+        },
+        _ => return .None,
+    })
+}

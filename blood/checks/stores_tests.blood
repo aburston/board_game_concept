@@ -1,13 +1,5 @@
 namespace checks
 
-/// A directory to keep games in, which is gone afterwards.
-pub fn at_home<T>(body: |str| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, E } {
-    let home = "/tmp/blood-game-${std.sys.Clock.wall().ns}"
-    std.sys.Fs.make_dir_all(home)?
-    defer { std.sys.Fs.remove_tree(home) catch { _ => () } }
-    body(home)?
-}
-
 /// What a game's file holds, as `tables_of` in `record.py` has it.
 priv fn tables_of(path: str, wanted: std.json.Value) -> Vec<(str, str)> needs { std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<(str, str)> = []

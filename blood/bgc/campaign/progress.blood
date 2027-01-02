@@ -1,0 +1,315 @@
+/// A save being played: how far it has got, and so what is open to it.
+namespace bgc.campaign
+
+pub struct Campaign {
+    pub book: Book
+    pub doc: Document
+    /// Shown no more of an opponent than where its flag is.
+    pub hardcore: bool = false
+    /// Which of the three saves it is, and the number it is kept under.
+    pub number: i64 = 1
+    pub save: i64 = 1
+}
+
+priv fn no(move message: str) -> bgc.play.No { bgc.play.no(message) }
+
+priv fn missing(move message: str) -> bgc.play.No { bgc.play.No { message, kind: .Missing } }
+
+priv fn Campaign.wins(c: Campaign, key: str) -> i64 { if c.doc.steps.get_view(key) is .Some(tally) { tally.won } else { 0 } }
+
+/// Whether Workshop is reached, which is where an army is begun.
+pub fn Campaign.in_workshop(c: Campaign) -> bool { c.wins(c.book.levels[c.book.last(.Basics)].key()) > 0 }
+
+/// The furthest step of Workshop that is open, or 0.
+pub fn Campaign.furthest(c: Campaign) -> i64 {
+    if !c.in_workshop() { return 0 }
+    let furthest: i64 = 1
+    for step in 1..bgc.cards.LAST_STEP { if c.doc.won.contains(step) { furthest = step + 1 } }
+    furthest
+}
+
+/// Whether Workshop is won.
+pub fn Campaign.finished(c: Campaign) -> bool { c.in_workshop() && c.doc.won.contains(bgc.cards.LAST_STEP) }
+
+pub fn Campaign.is_open(c: Campaign, at: u64) -> bool {
+    let l = c.book.levels[at]
+    if l.chapter == .Workshop { return l.number <= c.furthest() }
+    let .Some(before) = c.book.opened_by(at) else { return true }
+    let opener = c.book.levels[before]
+    if l.chapter == .Basics || l.chapter == .Hacker { return c.wins(opener.key()) > 0 }
+    c.finished() && (opener.chapter == .Workshop || c.wins(opener.key()) > 0)
+}
+
+pub fn Campaign.is_won(c: Campaign, at: u64) -> bool {
+    let l = c.book.levels[at]
+    if l.chapter == .Workshop { c.is_open(at) && c.doc.won.contains(l.number) } else { c.wins(l.key()) > 0 }
+}
+
+/// What has to be won first, for a level that is not open.
+priv fn Campaign.opener(c: Campaign, at: u64) -> u64 {
+    if c.book.levels[at].chapter == .Workshop && !c.in_workshop() { return c.book.last(.Basics) }
+    c.book.opened_by(at) ?? at
+}
+
+/// The level to arrive at, or nothing once Command is won.
+pub fn Campaign.arrive(c: Campaign) -> Option<u64> {
+    if c.is_won(c.book.last(.Command)) { return .None }
+    let furthest: u64 = 0
+    for at in 0..c.book.levels.len() { if c.book.levels[at].in_order() && c.is_open(at) { furthest = at } }
+    .Some(furthest)
+}
+
+/// The ids of the cards and orders that may be used.
+pub fn Campaign.unlocked(c: Campaign) -> Set<str> {
+    let step = c.furthest()
+    for at in 0..c.book.levels.len() {
+        let l = c.book.levels[at]
+        if l.chapter == .Command && c.is_open(at) { step = bgc.cards.LAST_STEP + l.number }
+    }
+    bgc.cards.unlocked_by(step)
+}
+
+/// How many types the army may hold, if that is limited.
+pub fn Campaign.room(c: Campaign) -> Option<i64> {
+    if c.finished() { return .None }
+    let furthest = c.furthest()
+    if furthest == 0 { return .Some(0) }
+    if c.book.find("$furthest") is .Some(at) { c.book.levels[at].types } else { .None }
+}
+
+/// How many it holds, the versions of a type being one.
+pub fn Campaign.holds(c: Campaign) -> i64 {
+    let all: Vec<str> = []
+    for held in c.doc.types { if !held.removed { all.push(held.squad()) } }
+    all.sort()
+    all.dedup()
+    all.len().to_i64()
+}
+
+/// The step that makes room for another type, if the army is full.
+pub fn Campaign.next_room(c: Campaign) -> Option<i64> {
+    let .Some(room) = c.room() else { return .None }
+    if c.holds() < room { .None } else { .Some(c.furthest() + 1) }
+}
+
+// ------------------------------------------------------------ levels by key
+
+pub fn Campaign.level(c: Campaign, key: str) -> u64 fails { bgc.play.No } { c.book.find(key) ?? fail missing("there is no step $key") }
+
+pub fn Campaign.open_level(c: Campaign, key: str) -> u64 fails { bgc.play.No } {
+    let at = c.level(key)?
+    if c.is_open(at) { return at }
+    let l = c.book.levels[at]
+    if l.stock { fail no("${l.name} is offered once step ${bgc.cards.LAST_STEP} is won") }
+    fail no("${l.title()} is not open: ${c.book.levels[c.opener(at)].title()} must be won first")
+}
+
+/// A level that is fought with the army.
+pub fn Campaign.army_level(c: Campaign, key: str) -> u64 fails { bgc.play.No } {
+    let at = c.open_level(key)?
+    let l = c.book.levels[at]
+    if l.given is .Some(_) { fail no("the types of ${l.title()} are given, and cannot be changed") }
+    if l.in_code() { fail no("${l.title()} is not fought with the army, but with types of its own") }
+    at
+}
+
+// ------------------------------------------------------------ as the page reads it
+
+/// Writes whether a level is open or won, and if it is not open what opens it.
+pub fn Campaign.write_state(c: Campaign, at: u64, mut j: bgc.rules.Json) {
+    if c.is_open(at) {
+        j.key_str("state", if c.is_won(at) { "won" } else { "open" })
+        return
+    }
+    j.key_str("state", "not yet open")
+    j.key("opened_by")
+    c.write_opener(at, mut j)
+}
+
+priv fn Campaign.write_opener(c: Campaign, at: u64, mut j: bgc.rules.Json) {
+    if c.is_open(at) {
+        j.null()
+        return
+    }
+    let opener = c.book.levels[c.opener(at)]
+    j.open("{")
+    j.key_str("key", opener.key())
+    j.key_str("chapter", opener.chapter.name())
+    j.key_num("level", opener.number)
+    j.close("}")
+}
+
+/// The stars a score earns on a level.
+pub fn Level.stars(l: Level, best: Best) -> Vec<str> {
+    let all: Vec<str> = []
+    let .Some(t) = l.targets else { return all }
+    if t.points is .Some(most) && best.points is .Some(n) && n <= most { all.push("points") }
+    if best.turns is .Some(n) && n <= t.turns { all.push("turns") }
+    if best.ticks is .Some(n) && n <= t.ticks { all.push("ticks") }
+    all
+}
+
+priv fn Campaign.best(c: Campaign, key: str) -> Best { if c.doc.steps.get_view(key) is .Some(tally) { tally.best } else { Best {} } }
+
+priv fn write_words(words: [str], mut j: bgc.rules.Json) {
+    j.open("[")
+    for word in words { j.str(word) }
+    j.close("]")
+}
+
+/// Writes what has come of a level: fights, wins, the best of each measure, stars, and what is kept.
+pub fn Campaign.write_tally(c: Campaign, at: u64, mut j: bgc.rules.Json) {
+    let key = c.book.levels[at].key()
+    let kept: Vec<str> = []
+    let (fought, won): (i64, i64) = (0, 0)
+    if c.doc.steps.get_view(key) is .Some(tally) {
+        fought = tally.fought
+        won = tally.won
+        if tally.first_win is .Some(_) { kept.push("first_win") }
+        if tally.latest is .Some(_) { kept.push("latest") }
+    }
+    j.key_num("fought", fought)
+    j.key_num("wins", won)
+    j.key("best")
+    c.best(key).write(mut j)
+    j.key("stars")
+    write_words(c.book.levels[at].stars(c.best(key)), mut j)
+    j.key("kept")
+    write_words(kept, mut j)
+}
+
+priv fn write_key(at: Option<u64>, book: Book, mut j: bgc.rules.Json) { if at is .Some(i) { j.str(book.levels[i].key()) } else { j.null() } }
+
+priv fn Campaign.write_level(c: Campaign, at: u64, mut j: bgc.rules.Json) {
+    let l = c.book.levels[at]
+    j.open("{")
+    j.key_str("key", l.key())
+    j.key_num("level", l.number)
+    j.key_str("name", l.name)
+    j.key_str("lesson", l.lesson)
+    j.key("measures")
+    write_words(l.measures(), mut j)
+    c.write_state(at, mut j)
+    if l.chapter == .Workshop { j.key_num("step", l.number) }
+    if c.is_open(at) {
+        if !c.hardcore {
+            let first = l.opponent.setup().types[0].clone()
+            j.key_str("sprite", bgc.rules.sprite_for(first.name, first.attack, first.energy))
+        }
+        j.key_num("budget", l.budget)
+        j.key("types")
+        write_number_or_null(l.types, mut j)
+        j.key("unlocks")
+        write_words(l.unlocks, mut j)
+        c.write_tally(at, mut j)
+    }
+    j.close("}")
+}
+
+/// Writes the levels of a chapter, or only the stock doctrines among them.
+priv fn Campaign.write_chapter(c: Campaign, chapter: Chapter, stock: bool, mut j: bgc.rules.Json) {
+    j.open("[")
+    for at in 0..c.book.levels.len() {
+        let l = c.book.levels[at]
+        if l.chapter == chapter && (!stock || l.stock) { c.write_level(at, mut j) }
+    }
+    j.close("]")
+}
+
+/// Writes the whole campaign: every level and how it stands.
+pub fn Campaign.write_overview(c: Campaign, mut j: bgc.rules.Json) {
+    j.open("{")
+    j.key("save")
+    j.open("{")
+    j.key_num("number", c.number)
+    j.key_num("id", c.save)
+    j.close("}")
+    j.key_bool("hardcore", c.hardcore)
+    j.key("chapters")
+    j.open("[")
+    for chapter in CHAPTERS {
+        let first: u64 = 0
+        while c.book.levels[first].chapter != chapter { first += 1 }
+        j.open("{")
+        j.key_str("key", chapter.key())
+        j.key_str("name", chapter.name())
+        j.key_bool("open", c.is_open(first))
+        j.key("opened_by")
+        c.write_opener(first, mut j)
+        j.key("levels")
+        c.write_chapter(chapter, false, mut j)
+        j.close("}")
+    }
+    j.close("]")
+    j.key("arrive")
+    write_key(c.arrive(), c.book, mut j)
+    j.key("basics")
+    c.write_chapter(.Basics, false, mut j)
+    j.key("steps")
+    c.write_chapter(.Workshop, false, mut j)
+    j.key("doctrines")
+    if c.finished() {
+        c.write_chapter(.Freeplay, true, mut j)
+    } else {
+        write_words([], mut j)
+    }
+    j.key_num("furthest", c.furthest())
+    j.key_bool("finished", c.finished())
+    let unlocked = c.unlocked()
+    j.key("unlocked")
+    j.open("[")
+    for card in bgc.cards.CARDS { if unlocked.contains(card.id) { j.str(card.id) } }
+    j.close("]")
+    j.key_num("types", c.holds())
+    j.key("room")
+    write_number_or_null(c.room(), mut j)
+    j.key("next_room")
+    write_number_or_null(c.next_room(), mut j)
+    j.close("}")
+}
+
+/// Writes how far a save has got, for the list of them: the level it has reached, and what it has
+/// won in each chapter.
+pub fn Campaign.write_progress(c: Campaign, mut j: bgc.rules.Json) {
+    j.key("reached")
+    j.open("{")
+    if c.arrive() is .Some(at) {
+        let l = c.book.levels[at]
+        j.key_str("chapter", l.chapter.name())
+        j.key_num("level", l.number)
+        j.key_str("key", l.key())
+    } else {
+        j.key_str("chapter", Chapter.Freeplay.name())
+        j.key("level")
+        j.null()
+        j.key("key")
+        j.null()
+    }
+    j.close("}")
+    let all: [i64; 4] = [0, 0, 0, 0]
+    j.key("chapters")
+    j.open("[")
+    for chapter in CHAPTERS {
+        let some: [i64; 4] = [0, 0, 0, 0]
+        for at in 0..c.book.levels.len() {
+            let l = c.book.levels[at]
+            if l.chapter != chapter { continue }
+            if c.is_won(at) { some[0] += 1 }
+            some[1] += 1
+            some[2] += l.stars(c.best(l.key())).len().to_i64()
+            some[3] += l.measures().len().to_i64()
+        }
+        j.open("{")
+        j.key_str("key", chapter.key())
+        j.key_str("name", chapter.name())
+        for i in 0u64..4 {
+            j.key_num(COUNTED[i], some[i])
+            all[i] += some[i]
+        }
+        j.close("}")
+    }
+    j.close("]")
+    for i in 0u64..4 { j.key_num(COUNTED[i], all[i]) }
+}
+
+const COUNTED: [str; 4] = ["won", "levels", "stars", "of"]

@@ -415,6 +415,196 @@ def listings():
             for offered in rule_program.doctrines(unlocked)]}))
 
 
+class Asking:
+    """A client of the Python server that keeps what it asked and was told."""
+
+    def __init__(self, home, test, **house):
+        from board_game_concept.http.app import create_app
+        self.client = create_app(base_path=home, **house).test_client()
+        self.house = [house.get('multiplayer', True), house.get('one_player', False)]
+        self.test, self.token, self.rows = test, '', []
+
+    def ask(self, method, path, body=None):
+        answer = self.client.open(
+            path, method=method, **({} if body is None else {'json': body}),
+            headers={'Authorization': f'Bearer {self.token}'})
+        told = answer.get_json(silent=True)
+        path, _, query = path.partition('?')
+        self.rows.append({'house': self.house, 'method': method, 'path': path,
+                          'query': query, 'body': '' if body is None else json.dumps(body),
+                          'token': self.token, 'status': answer.status_code, 'answer': told})
+        return told
+
+    def sign_in(self, name):
+        who = {'username': name, 'password': 'a long password'}
+        self.ask('POST', '/accounts', who)
+        self.token = self.ask('POST', '/sessions', who)['token']
+
+    def written(self):
+        return written({'test': self.test, 'rows': self.rows})
+
+
+def win(a, level):
+    """Fights a level with its reference army."""
+    setup, at = campaign.reference_setup(level), f'/campaign/steps/{level.key}'
+    if not level.reference:
+        pass        # fought with the army there is, as it is proposed
+    elif level.in_code:
+        for held in (a.ask('GET', f'{at}/types').get('army') or {}).get('types', []):
+            a.ask('DELETE', f"{at}/types/{held['name']}")
+        for each in setup['types']:
+            a.ask('POST', f'{at}/types', each)
+    elif level.given is None:
+        held = {each['name'] for each in a.ask('GET', '/campaign/army')['army']['types']}
+        wanted = {each['name'] for each in setup['types']}
+        for name in sorted(held - wanted):
+            a.ask('DELETE', f'/campaign/army/{name}')
+        for each in setup['types']:
+            if each['name'] in held:
+                a.ask('PUT', f"/campaign/army/{each['name']}", each)
+            else:
+                a.ask('POST', '/campaign/army', each)
+    if level.reference:
+        a.ask('PUT', f'{at}/formation', {'units': setup['units'], 'flag': setup['flag']})
+    fought = a.ask('POST', f'{at}/fight').get('fight') or {'result': a.rows[-6:]}
+    return fought
+
+
+def walk(first, last):
+    """The campaign won from its first level, each level looked at from all sides; what is asked
+    before level `first` is asked too, but only what winning it takes."""
+    home = tempfile.mkdtemp()
+    a = Asking(home, f'levels {first} to {last}')
+    a.sign_in('ada')
+    for place, level in enumerate((list(campaign.played_in_order()) + [
+            level for level in campaign.levels() if level not in campaign.played_in_order()])[:last], 1):
+        looks, at = place >= first, f'/campaign/steps/{level.key}'
+        setup = campaign.reference_setup(level)
+        if looks:
+            for path in (at, f'{at}/formation', f'/campaign/army?step={level.key}', '/campaign/army'):
+                a.ask('GET', path)
+            a.ask('POST', f'{at}/fight')
+        fought = win(a, level)
+        if not level.reference:
+            continue
+        assert fought['result'] == 'won', (level.key, fought['result'])
+        if looks:
+            a.ask('GET', f'{at}/fights/latest')
+            turns = a.ask('GET', f'{at}/fights/first_win/turns')['turns']
+            for turn_ in turns[::max(1, len(turns) // 5)]:
+                a.ask('GET', f'{at}/fights/latest/turns/{turn_}' + ('?known=1' if turn_ % 2 else ''))
+            for each in setup['types'][:2]:
+                a.ask('GET', f"{at}/fights/latest/programs/{each['name']}")
+                a.ask('GET', f"/campaign/army/{each['name']}/c?step={level.key}")
+            a.ask('GET', at)
+            a.ask('GET', '/campaign')
+    a.ask('GET', '/campaign/saves')
+    print(a.written())
+    shutil.rmtree(home)
+
+
+NAMES = ['Pawn', 'Lance', 'Keep', 'Scout', 'Érable', 'Runner', 'a b', '', 'None', 'Wall', 'x' * 40]
+
+
+def muddle(seed):
+    """Somebody trying everything on the campaign's pages, right and wrong."""
+    draw = random.Random(f'muddle {seed}')
+    home = tempfile.mkdtemp()
+    a = Asking(home, f'muddle {seed}', one_player=draw.random() < .2, multiplayer=draw.random() < .8)
+    a.sign_in('ada')
+    order = campaign.played_in_order()
+    won = draw.choice((0, 3, 8, 8, 12, 17, 24))
+    stock = programs()
+    if draw.random() < .3:
+        a.ask('POST', f'/campaign/saves/{draw.randint(0, 4)}/play', {'hardcore': draw.random() < .6})
+    for level in order[:won]:
+        win(a, level)
+    levels = [each.key for each in order[:won + 2]] + ['doctrine-advance', '99', 'hacker-1', 'hacker-2', 'basics-3', '1', '2']
+
+    def rules():
+        made = []
+        for _ in range(draw.randint(0, 4)):
+            whens, dos = ([each.id for each in rule_program.VOCABULARY if each.kind == kind]
+                          for kind in (rule_program.CONDITION, rule_program.ACTION))
+            made.append({'when': some(draw.choice(whens)), 'do': some(draw.choice(dos))})
+        return made
+
+    def some(card):
+        card = card if isinstance(card, str) else card.id
+        return {'id': card, **({'value': draw.choice((1, 2, 3, 0, 99, 'step_and_strike', 'north', 'Pawn', None))}
+                               if draw.random() < .6 else {})}
+
+    def made_up():
+        body = {'name': draw.choice(NAMES), 'symbol': draw.choice('plk!#éxyz') if draw.random() < .9 else draw.choice(('', 'ab', ' ', '.')),
+                'attack': draw.choice((1, 2, 5, 9, 0, 40, -1, 'x', 200)), 'health': draw.choice((1, 3, 6, 20, 0)),
+                'energy': draw.choice((0, 10, 14, 30, 1000)), 'compute': draw.choice((0, 1, 2, 4, 11))}
+        if draw.random() < .8:
+            body['rules'] = rules() if draw.random() < .7 else 'none'
+        for key in list(body):
+            if draw.random() < .05:
+                del body[key]
+        if draw.random() < .3:
+            body['sprite'] = draw.choice(('wall', 'pawn', 'nothing', 3))
+        if draw.random() < .3:
+            body['step'] = draw.choice(levels)
+        if draw.random() < .3:
+            body['exact'] = draw.random() < .7
+        return body
+
+    def coded():
+        body = dict(made_up(), program=draw.choice(stock + ['int main(void) { hold(); }', 'int main(', '', 7]))
+        body.pop('rules', None)
+        return body
+
+    for _ in range(70):
+        level, name = draw.choice(levels), draw.choice(NAMES[:6])
+        at = f'/campaign/steps/{level}'
+        about = draw.choice(('', '', f'?step={level}'))
+        formation = (a.ask('GET', f'{at}/formation') or {}).get('formation') or {}
+        units = formation.get('units') or []
+        held = [each['name'] for each in units] + ['pawn1', 'nobody']
+        x, y = draw.choice((0, 3, 7, 8, 15, 16, 'a', None)), draw.choice((8, 9, 12, 14, 15, 3, -1))
+        kinds = [each['name'] for each in (a.ask('GET', f'/campaign/army?step={level}').get('army') or {}).get('types', [])] + NAMES[:2]
+        what = draw.choice((
+            lambda: a.ask('GET', '/campaign'), lambda: a.ask('GET', at),
+            lambda: a.ask('GET', '/campaign/vocabulary'),
+            lambda: a.ask('POST', '/campaign/army', made_up()),
+            lambda: a.ask('POST', '/campaign/army', made_up()),
+            lambda: a.ask('PUT', f'/campaign/army/{draw.choice(kinds)}', made_up()),
+            lambda: a.ask('PUT', f'/campaign/army/{draw.choice(kinds)}', made_up()),
+            lambda: a.ask('DELETE', f'/campaign/army/{draw.choice(kinds)}{about}'),
+            lambda: a.ask('POST', f'/campaign/army/{draw.choice(kinds)}/everywhere'),
+            lambda: a.ask('GET', f'/campaign/army/{draw.choice(kinds)}/c{about}'),
+            lambda: a.ask('GET', f'/campaign/army/{draw.choice(kinds)}/machine{about}'),
+            lambda: a.ask('POST', '/campaign/rules/check', {'design': made_up(), 'rules': rules(), **({'step': level} if about else {})}),
+            lambda: a.ask('POST', f'{at}/ready'),
+            lambda: a.ask('POST', f'{at}/formation/units', {'type': draw.choice(kinds), 'x': x, 'y': y}),
+            lambda: a.ask('POST', f'{at}/formation/units', {'type': draw.choice(kinds), 'x': draw.randint(0, 15), 'y': draw.randint(8, 15)}),
+            lambda: a.ask('PUT', f'{at}/formation/units/{draw.choice(held)}', {'x': x, 'y': y}),
+            lambda: a.ask('DELETE', f'{at}/formation/units/{draw.choice(held)}'),
+            lambda: a.ask('PUT', f'{at}/formation/flag', {'unit': draw.choice(held)}),
+            lambda: a.ask('DELETE', f'{at}/formation'),
+            lambda: a.ask('PUT', f'{at}/formation', {'units': [{'type': draw.choice(kinds), 'x': draw.randint(0, 15), 'y': draw.randint(7, 15), 'name': f'u{i}'} for i in range(draw.randint(0, 5))], 'flag': draw.choice(('u0', 'u1', None))}),
+            lambda: a.ask('POST', f'{at}/fight'), lambda: a.ask('POST', f'{at}/fight'),
+            lambda: a.ask('GET', f"{at}/fights/{draw.choice(('latest', 'first_win', 'other'))}"),
+            lambda: a.ask('GET', f"{at}/fights/latest/turns/{draw.choice((0, 1, 5, 900))}"),
+            lambda: a.ask('GET', f'{at}/fights/latest/programs/{draw.choice(kinds)}'),
+            lambda: a.ask('GET', f'{at}/types'), lambda: a.ask('POST', f'{at}/types', coded()),
+            lambda: a.ask('PUT', f'{at}/types/{name}', coded()),
+            lambda: a.ask('DELETE', f'{at}/types/{name}'),
+            lambda: a.ask('POST', f'{at}/types/from/{name}'),
+            lambda: a.ask('GET', '/campaign/saves'),
+            lambda: a.ask('GET', f"/campaign?save={draw.choice((1, 2, 'x', -1))}"),
+            lambda: a.ask('POST', f'/campaign/saves/{draw.randint(0, 4)}/play', draw.choice((None, {'hardcore': True}, {}, {'hardcore': 3}, [])))
+            if draw.random() < .2 else None,
+            lambda: a.ask('DELETE', f'/campaign/saves/{draw.randint(0, 4)}' + draw.choice(('', '?save=2')))
+            if draw.random() < .2 else None,
+        ))
+        what()
+    print(a.written())
+    shutil.rmtree(home)
+
+
 def main():
     kind, *rest = sys.argv[1:]
     if kind == 'fights':
@@ -438,6 +628,11 @@ def main():
         prices()
     elif kind == 'listings':
         listings()
+    elif kind == 'walk':
+        walk(*map(int, rest))
+    elif kind == 'muddles':
+        for seed in range(*map(int, rest)):
+            muddle(seed)
 
 
 if __name__ == '__main__':

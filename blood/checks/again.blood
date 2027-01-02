@@ -1,0 +1,19 @@
+/// Runs recorded requests again, outside of a test: as many at once as there are processes.
+///
+///     blood build checks.main -o again && ./again testdata/requests.jsonl 0 3
+namespace checks
+
+pub fn main() needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio } {
+    let args = std.os.args()
+    let (first, step) = (std.text.parse_i64(args[1]) catch { _ => 0 }, std.text.parse_i64(args[2]) catch { _ => 1 })
+    let wrong: u64 = 0
+    try {
+        let text = std.sys.Fs.read_regular_bounded(args[0], 1 << 30)?.into_str_lossy()
+        let at: i64 = 0
+        for line in text.lines() {
+            if at % step == first { wrong += ask_again(line)? }
+            at += 1
+        }
+    } catch { _ => std.sys.Stdio.eprintln("stopped") }
+    std.sys.Stdio.eprintln("$wrong differ")
+}

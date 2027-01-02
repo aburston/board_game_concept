@@ -42,10 +42,16 @@ test "programs are priced alike" {
                 "check" => bgc.play.write_check(source, compute, mut j),
                 _ => {
                     let given: Option<str> = if source.is_empty() { .None } else { .Some(source.clone()) }
+                    let refused = ""
                     bgc.play.write_program("T", compute, given, .None, mut j) catch { e => {
-                        j = bgc.rules.Json.new()
-                        j.str(e.message)
+                        refused = e.message
                     } }
+                    if refused.is_empty() {
+                        j.close("}")
+                    } else {
+                        j = bgc.rules.Json.new()
+                        j.str(refused)
+                    }
                 },
             }
             same("$kind of $source", sorted(j.text())?, sorted(row.get("answer")?.encode())?)

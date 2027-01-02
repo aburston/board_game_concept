@@ -1,0 +1,130 @@
+/// The orders units were given in a fight, read back off what was said in it.
+namespace bgc.campaign
+
+/// What a unit heard: the turn it was given on, by whom, and the order if it was one.
+priv struct Heard { given: i64, by: str, squad: str, id: str, order: str }
+
+/// Cards that read a unit's inbox as orders.
+const READERS: [str; 6] = ["obey", "report", "formed_up", "fewer_left", "silence", "no_orders"]
+
+priv fn uses_any(held: Held, ids: [str]) -> bool {
+    for rule in held.rules { for id in ids { if rule.when.id == id || rule.act.id == id { return true } } }
+    false
+}
+
+/// Whether anybody among these types uses a card of Command.
+pub fn commands(types: [Fielded]) -> bool {
+    let cards: Vec<str> = []
+    for card in bgc.cards.CARDS { if card.step > bgc.cards.LAST_STEP { cards.push(card.id.clone()) } }
+    for t in types { if uses_any(t.held, cards) { return true } }
+    false
+}
+
+/// The squads of these types, in the order they are numbered in.
+pub fn squads_of(types: [Fielded]) -> Vec<str> {
+    let all: Vec<str> = []
+    for t in types { all.push(t.held.squad()) }
+    all.sort()
+    all.dedup()
+    all
+}
+
+/// The numbers and words of something that was said: to whom, and three numbers.
+priv fn said_words(v: std.json.Value) -> [i64; 3] {
+    let words: [i64; 3] = [0, 0, 0]
+    for i in 0u64..3 { if v.at_view(i + 1) is .Some(n) { words[i] = n.as_i64() ?? 0 } }
+    words
+}
+
+/// The orders each of the player's units was under, turn by turn. A message is heard on the turn
+/// after it is said, by a unit that is awake.
+pub fn followed(records: [std.json.Value], types: [Fielded], units: [Placed]) -> Vec<(str, Vec<Told>)> {
+    let squads = squads_of(types)
+    // each unit that reads orders, with its squad and how many messages it reads in a turn
+    let readers: Vec<(str, str, u64)> = []
+    for u in units {
+        for t in types {
+            if t.held.name != u.kind || !uses_any(t.held, READERS) { continue }
+            readers.push((u.name.clone(), t.held.squad(), if bgc.cards.asks_of_squads(t.held.rules) { bgc.cards.ASKER_HEARS } else { bgc.cards.HEARS }))
+        }
+    }
+    let waiting: Vec<Vec<Heard>> = []
+    let told: Vec<Vec<Told>> = []
+    for _ in readers {
+        waiting.push([])
+        told.push([])
+    }
+    for record in records {
+        let turn = bgc.play.number(record, "turn") ?? 0
+        let said: Vec<(str, str, [i64; 3])> = []
+        for trace in bgc.play.items(bgc.play.part(record, "traces")) {
+            let name = bgc.play.words(trace, "unit") ?? ""
+            if bgc.play.number(trace, "player") != .Some(PLAYER) || bgc.play.truth(trace, "slept") { continue }
+            if readers.find_index({ r => r.0 == name }) is .Some(at) {
+                for i in 0..std.num.min(waiting[at].len(), readers[at].2) {
+                    let heard = waiting[at][i].clone()
+                    if heard.squad == readers[at].1 { hear(mut told[at], turn, heard) }
+                }
+                waiting[at] = []
+            }
+            for each in bgc.play.items(bgc.play.part(trace, "said")) {
+                let to = if each.at_view(0) is .Some(who) { who.as_str() ?? "" } else { "" }
+                said.push((name.clone(), to, said_words(each)))
+            }
+        }
+        // in the order of who said it, and then in the order they said it
+        said.sort_by_key({ s => s.0.clone() })
+        for (by, to, words) in said {
+            let heard = Heard { given: turn, by: by.clone(), squad: "", id: "", order: "" }
+            if bgc.cards.message(words, squads) is .Some(meant) && meant is .Order { squad, order, place } {
+                heard.squad = squad
+                heard.order = bgc.cards.order_said(order, place)
+                heard.id = order
+            }
+            for at in 0..readers.len() { if if to == "all" { readers[at].0 != by } else { readers[at].0 == to } { waiting[at].push(heard.clone()) } }
+        }
+    }
+    let all: Vec<(str, Vec<Told>)> = []
+    for at in 0..readers.len() { if !told[at].is_empty() { all.push((readers[at].0.clone(), told[at].clone())) } }
+    all
+}
+
+/// Adds an order to those a unit was under, unless it is the one it is under. Of several in one
+/// turn the last stands.
+priv fn hear(mut changes: Vec<Told>, turn: i64, heard: Heard) {
+    if changes.last_order() == .Some(heard.order.clone()) { return }
+    if !changes.is_empty() && changes[changes.len() - 1].turn == turn {
+        let _ = changes.try_pop()
+        if changes.last_order() == .Some(heard.order.clone()) { return }
+    }
+    changes.push(Told { turn, id: heard.id.clone(), order: heard.order.clone(), given: heard.given, by: heard.by.clone() })
+}
+
+priv fn std.Vec.last_order(v: Vec<Told>) -> Option<str> { if v.is_empty() { .None } else { .Some(v[v.len() - 1].order.clone()) } }
+
+/// What a unit was under on a turn.
+pub fn standing_order(changes: [Told], turn: i64) -> Option<Told> {
+    let found: Option<Told> = .None
+    for each in changes { if each.turn <= turn { found = .Some(each.clone()) } }
+    found
+}
+
+/// What a unit said on a turn, with its orders and reports in words and the rest as it was.
+pub fn write_said(said: std.json.Value, squads: [str], mut j: bgc.rules.Json) {
+    let (words, rest): (Vec<str>, Vec<str>) = ([], [])
+    for each in bgc.play.items(said) {
+        let line = match bgc.cards.message(said_words(each), squads) {
+            .None => {
+                rest.push(each.encode())
+                continue
+            },
+            .Some(.Order { squad, order, place }) => "ordered the $squad squad to ${bgc.cards.order_said(order, place)}",
+            .Some(.Report { placed, .. }) => "reported ${if placed { "in place" } else { "not yet in place" }}",
+        }
+        if !words.contains(line) { words.push(line) }
+    }
+    j.key("sent")
+    write_words(words, mut j)
+    j.key("said")
+    j.raw("[${std.text.join(rest, ",")}]")
+}

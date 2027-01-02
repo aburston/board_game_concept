@@ -4,6 +4,7 @@ Package {
     caps: [.Clock, .Fs, .Random, .Stdio, .Env, .Process, .Net, .Scheduler]
     deps: [
         Dep { name: "bgc" }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "bsqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
     ]
 }

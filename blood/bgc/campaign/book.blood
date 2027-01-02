@@ -1,0 +1,275 @@
+/// The levels of the campaign, each of which is a fight against an army that is written down.
+///
+/// The player is always in seat 2, at the bottom of a board sixteen squares each way. Columns are
+/// counted from the left of the eight an army stands in, and depths from its own edge.
+namespace bgc.campaign
+
+pub const OPPONENT: i64 = 1
+pub const PLAYER: i64 = 2
+pub const SIDE: i64 = bgc.play.DEFAULT_SIDE
+
+@derive(Copy, Eq)
+pub enum Chapter { Basics, Workshop, Command, Freeplay, Hacker }
+
+pub const CHAPTERS: [Chapter; 5] = [.Basics, .Workshop, .Command, .Freeplay, .Hacker]
+
+pub fn Chapter.key(c: Chapter) -> str {
+    match c { .Basics => "basics", .Workshop => "workshop", .Command => "command", .Freeplay => "freeplay", .Hacker => "hacker" }
+}
+
+pub fn Chapter.name(c: Chapter) -> str {
+    match c { .Basics => "Basics", .Workshop => "Workshop", .Command => "Command", .Freeplay => "Freeplay", .Hacker => "Hacker" }
+}
+
+/// A type as it is written for a level. `program` names a C program, and `rules` are cards in JSON.
+pub struct Sort { pub name: str, pub symbol: str, pub stats: [i64; 4], pub program: str = "", pub rules: str = "" }
+
+/// A unit as it is written for a level.
+pub struct Post { pub kind: str, pub name: str, pub x: i64, pub depth: i64 }
+
+/// An army as it is written for a level.
+pub struct Written { pub types: Vec<Sort>, pub units: Vec<Post>, pub flag: str }
+
+/// What an opponent brings: the stock army with other types and programs, or one of its own if it
+/// says `rebuild`.
+pub struct Opponent {
+    pub name: str
+    pub says: str
+    pub rebuild: bool = false
+    pub types: Vec<Sort>
+    pub units: Vec<Post>
+    pub flag: Option<str> = .None
+    pub programs: Vec<(str, str)> = []
+}
+
+priv fn known_opponent(name: str) -> Opponent {
+    doctrine(name) ?? Opponent { name: "", says: "", types: [], units: [] }
+}
+
+/// What earns a star: no more points, turns or ticks than these.
+@derive(Copy, Eq)
+pub struct Targets { pub points: Option<i64> = .None, pub turns: i64, pub ticks: i64 }
+
+pub struct Level {
+    pub chapter: Chapter
+    pub number: i64
+    pub name: str
+    pub asks: str
+    pub lesson: str
+    /// The points it allows. A level of Basics that says none is fought with exactly its units.
+    pub budget: i64 = 0
+    /// How many types may be fought with, if that is limited.
+    pub types: Option<i64> = .None
+    pub targets: Option<Targets> = .None
+    /// The stock type a level of Basics adds to those given, and its stock rules.
+    pub gives: str = ""
+    pub thinks: str = ""
+    /// Whether it explains the turn of the first attack.
+    pub explains: bool = false
+    /// The step of Workshop a level of Hacker fights again.
+    pub fights_step: i64 = 0
+    pub opponent: Opponent
+    pub opens_with: Option<Written> = .None
+    /// An army that is offered to one that gives no orders yet.
+    pub ready: Option<Written> = .None
+    /// What a level of Hacker begins with, if not with what the one before it ended with.
+    pub begins: Vec<Sort> = []
+    /// Worked out when the book is made: the cards it unlocks, the types it gives, whether it is
+    /// fought with exactly its units, and whether it is one of Freeplay's stock doctrines.
+    pub unlocks: Vec<str> = []
+    pub given: Option<Vec<Held>> = .None
+    pub exact: bool = false
+    pub stock: bool = false
+}
+
+pub fn Level.key(l: Level) -> str {
+    if l.chapter == .Workshop { return "${l.number}" }
+    if l.stock { return "doctrine-${std.text.lower(l.name)}" }
+    "${l.chapter.key()}-${l.number}"
+}
+
+/// What it is called in a refusal.
+pub fn Level.title(l: Level) -> str {
+    match l.chapter {
+        .Workshop => "step ${l.number}",
+        .Freeplay => l.name.clone(),
+        _ => "level ${l.number} of ${l.chapter.name()}",
+    }
+}
+
+/// Fought with types written in C, which are the level's own.
+pub fn Level.in_code(l: Level) -> bool { l.chapter == .Hacker }
+
+/// The measures a level has a target for, in the order they are shown.
+pub fn Level.measures(l: Level) -> Vec<str> {
+    let all: Vec<str> = []
+    if l.targets is .Some(t) {
+        if t.points is .Some(_) { all.push("points") }
+        all.push("turns")
+        all.push("ticks")
+    }
+    all
+}
+
+/// All the levels, in their order.
+pub struct Book { pub levels: Vec<Level> }
+
+pub fn Book.new() -> Book {
+    let all: Vec<Level> = []
+    for l in move basics_levels() {
+        let before: Vec<Held> = if all.try_last_given() is .Some(held) { held } else { [] }
+        let given = stock_type(l.gives, l.thinks)
+        before.push(given)
+        l.types = .Some(before.len().to_i64())
+        if l.budget == 0 && l.opens_with is .Some(opens) {
+            l.exact = true
+            for post in opens.units { for held in before { if held.name == post.kind { l.budget += held.cost() } } }
+        }
+        l.given = .Some(before)
+        all.push(l)
+    }
+    let steps = all.len()
+    for l in move workshop_levels() {
+        l.unlocks = unlocked_first(l.number)
+        all.push(l)
+    }
+    for l in move command_levels() {
+        l.unlocks = unlocked_first(bgc.cards.LAST_STEP + l.number)
+        l.unlocks.sort()
+        all.push(l)
+    }
+    for i in 0..OFFERED.len {
+        let opponent = known_opponent(OFFERED[i])
+        all.push(Level {
+            chapter: .Freeplay, number: i.to_i64() + 1, name: opponent.name.clone(), lesson: opponent.says.clone(),
+            asks: "Beat the ${opponent.name} doctrine.", budget: bgc.play.DEFAULT_BUDGET, opponent, stock: true,
+        })
+    }
+    for l in move freeplay_levels() { all.push(l) }
+    for l in move hacker_levels() {
+        let step = all[steps + l.fights_step.to_u64() - 1].clone()
+        l.budget = step.budget
+        l.types = step.types
+        l.opponent = step.opponent
+        if l.targets is .Some(t) && step.targets is .Some(other) { l.targets = .Some(Targets { points: other.points, turns: other.turns, ticks: t.ticks }) }
+        all.push(l)
+    }
+    Book { levels: all }
+}
+
+/// The types the last of some levels gives.
+priv fn std.Vec.try_last_given(all: Vec<Level>) -> Option<Vec<Held>> {
+    if all.is_empty() { return .None }
+    all[all.len() - 1].given.clone()
+}
+
+/// The cards and orders a step is the first to unlock, in the order of the cards.
+priv fn unlocked_first(step: i64) -> Vec<str> {
+    let (now, before) = (bgc.cards.unlocked_by(step), bgc.cards.unlocked_by(step - 1))
+    let all: Vec<str> = []
+    for c in bgc.cards.CARDS { if now.contains(c.id) && !before.contains(c.id) { all.push(c.id.clone()) } }
+    for o in bgc.cards.ORDERS {
+        let id = bgc.cards.order_id(o.id)
+        if now.contains(id) && !before.contains(id) { all.push(id) }
+    }
+    all
+}
+
+/// A type of the stock army, with a stock rule list for its program.
+priv fn stock_type(name: str, rules: str) -> Held {
+    let made = Held { name: name.clone(), symbol: "", stats: [0, 0, 0, 0], sprite: "", rules: bgc.cards.doctrine(rules) ?? [] }
+    for w in bgc.play.stock() {
+        if w.name != name { continue }
+        made.symbol = w.symbol.clone()
+        made.stats = [w.attack, w.health, w.energy, w.compute]
+        made.sprite = bgc.rules.sprite_for(w.name, w.attack, w.energy)
+    }
+    made
+}
+
+pub fn Book.find(b: Book, key: str) -> Option<u64> {
+    for i in 0..b.levels.len() { if b.levels[i].key() == key { return .Some(i) } }
+    .None
+}
+
+/// The level with a number in a chapter, or its last if there is none so high.
+pub fn Book.last(b: Book, chapter: Chapter) -> u64 {
+    let found: u64 = 0
+    for i in 0..b.levels.len() { if b.levels[i].chapter == chapter { found = i } }
+    found
+}
+
+/// Whether a level is one of those played one after another: Basics, Workshop and Command.
+pub fn Level.in_order(l: Level) -> bool { l.chapter != .Freeplay && l.chapter != .Hacker }
+
+/// The level whose winning opens this one, if it does not begin open.
+pub fn Book.opened_by(b: Book, at: u64) -> Option<u64> {
+    let l = b.levels[at]
+    if l.chapter == .Freeplay { return .Some(b.last(if l.stock { .Workshop } else { .Command })) }
+    if at == 0 || l.in_code() && l.number == 1 { .None } else { .Some(at - 1) }
+}
+
+/// The level after this one, for those that are played in order.
+pub fn Book.next(b: Book, at: u64) -> Option<u64> {
+    if b.levels[at].chapter == .Freeplay || at + 1 >= b.levels.len() { return .None }
+    if b.levels[at].in_order() != b.levels[at + 1].in_order() { .None } else { .Some(at + 1) }
+}
+
+// ------------------------------------------------------------ armies as they are fielded
+
+/// A unit of a formation, and the square of the board it stands on.
+@derive(Eq)
+pub struct Placed { pub kind: str, pub name: str, pub at: bgc.rules.At }
+
+/// Who stands where, and who carries the flag.
+@derive(Eq)
+pub struct Formation { pub units: Vec<Placed>, pub flag: Option<str> = .None }
+
+/// An army to be fought with.
+pub struct Setup { pub types: Vec<bgc.rules.Wanted>, pub units: Vec<Placed>, pub flag: Option<str> }
+
+/// The row of the board that is so deep in a seat's half.
+priv fn row_at(seat: i64, depth: i64) -> i64 { if seat == OPPONENT { depth } else { SIDE - 1 - depth } }
+
+priv fn placed(posts: [Post], seat: i64) -> Vec<Placed> {
+    let all: Vec<Placed> = []
+    for p in posts {
+        all.push(Placed { kind: p.kind.clone(), name: p.name.clone(), at: bgc.rules.At { x: bgc.play.first_column(SIDE) + p.x, y: row_at(seat, p.depth) } })
+    }
+    all
+}
+
+/// The formation an army that is written for the player opens with.
+pub fn Written.formation(w: Written) -> Formation { Formation { units: placed(w.units, PLAYER), flag: .Some(w.flag.clone()) } }
+
+/// An opponent's army, ready to be fielded.
+pub fn Opponent.setup(o: Opponent) -> Setup {
+    let s = Setup { types: [], units: [], flag: .None }
+    let size = bgc.rules.At { x: SIDE, y: SIDE }
+    if !o.rebuild {
+        s.types = bgc.play.stock()
+        for (kind, name, at) in move bgc.play.placements(OPPONENT, [OPPONENT, PLAYER], size) { s.units.push(Placed { kind, name, at }) }
+        s.flag = .Some(bgc.play.FLAG_UNIT.clone())
+    }
+    for t in o.types {
+        let wanted = bgc.rules.Wanted { name: t.name.clone(), symbol: t.symbol.clone(), attack: t.stats[0], health: t.stats[1], energy: t.stats[2], compute: t.stats[3] }
+        if !t.program.is_empty() { wanted.source = .Some(program(t.program)) }
+        let held = s.types.find_index({ w => w.name == wanted.name })
+        if held is .Some(at) { s.types[at] = wanted } else { s.types.push(wanted) }
+    }
+    for p in move placed(o.units, OPPONENT) { s.units.push(p) }
+    if o.flag is .Some(named) { s.flag = .Some(named.clone()) }
+    for (kind, named) in o.programs { for w in mut s.types { if w.name == kind { w.source = .Some(program(named)) } } }
+    s
+}
+
+/// What a seat does to field an army.
+pub fn Setup.changes(s: Setup) -> Vec<bgc.play.Change> {
+    let all: Vec<bgc.play.Change> = []
+    for w in s.types {
+        all.push(.AddType { name: w.name.clone(), symbol: w.symbol.clone(), stats: [w.attack, w.health, w.energy, w.compute], program: w.source.clone(), sprite: w.sprite.clone() })
+    }
+    for u in s.units { all.push(.AddUnit { kind: u.kind.clone(), name: u.name.clone(), at: u.at }) }
+    if s.flag is .Some(named) { all.push(.SetFlag { unit: named.clone() }) }
+    all
+}
