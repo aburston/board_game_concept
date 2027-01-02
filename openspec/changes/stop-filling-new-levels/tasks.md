@@ -10,9 +10,9 @@
 ## 2. Clear
 
 - [ ] 2.1 Verify in `test_campaign_service.py` and `test_campaign_http.py` that an empty formation is kept and read back empty, that it is refused on a level of an exact set, that no other level's is changed, and that putting it back gives what the level began with
-- [ ] 2.2 Add **Clear** to a level's tools, asking in the bar with the number of units, and not there with no units or on an exact set; verify in `campaign_formation.cjs`, by mouse, by finger and from the keyboard alone, both answers, `Esc`, and that the keyboard is first on **Keep**
+- [ ] 2.2 Add **Clear** to a level's tools, taking every unit back at one press, and not there with no units or on an exact set; verify in `campaign_formation.cjs`, by mouse, by finger and from the keyboard alone, that the board is then empty and nothing is asked
 - [ ] 2.3 Say "Put back the formation this level began with" for Reset; verify in `campaign_formation.cjs` that it brings back a cleared level's units
-- [ ] 2.4 Verify that the tools and the question fit at 360 by 640 and 1280 by 720 with every other tool there, and on a level of Hacker, by the walks that measure the screen
+- [ ] 2.4 Verify that the tools fit at 360 by 640 and 1280 by 720 with every other tool there, and on a level of Hacker, by the walks that measure the screen
 - [ ] 2.5 Say in `README.md` what **Clear** and **Reset** each do, and add the new requirement and its tests to `SPEC_COVERAGE.md`; verify against the screen
 
 ## 3. Together

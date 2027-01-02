@@ -13,8 +13,8 @@ not ask for. And there is no way to clear a board but to take units back one at 
 - A type just added to the army puts no unit on a level's board until the player places one.
   The one exception stays as it is: the first level of Workshop and of Hacker begins with a
   single unit, carrying the flag.
-- A level has a **Clear** button, which takes every unit back. It asks first, saying how
-  many units would go, and nothing is taken back unless the player confirms.
+- A level has a **Clear** button, which takes every unit back at one press. Like **Reset**, it
+  does not ask first.
 - **Clear** is not there where there is nothing to take back, nor on the first four levels
   of Basics, whose units cannot be taken back.
 - **Reset** stays, and puts a level back to what it began with, which is now the formation of
@@ -34,7 +34,7 @@ None.
 
 - `campaign-army`: a new level begins with the formation before it and is not filled up; a
   formation may be cleared.
-- `web-interface`: a level's units are not added to, and can be cleared on one confirmation.
+- `web-interface`: a level's units are not added to, and can be cleared at one press.
 
 ## Impact
 

@@ -12,11 +12,10 @@ level has none. `PUT …/formation` already replaces a formation whole, and acce
 
 ## Goals / Non-Goals
 
-**Goals:** no unit added that the player did not place on some level; one way to an empty
-board that cannot be pressed by accident.
+**Goals:** no unit added that the player did not place on some level; one press to an empty
+board.
 
-**Non-Goals:** opening levels empty; any change to Basics, to budgets or to targets; asking
-before Reset, which does not ask today.
+**Non-Goals:** opening levels empty; any change to Basics, to budgets or to targets; an undo.
 
 ## Decisions
 
@@ -29,10 +28,9 @@ it is one unit whatever it costs, and with it a new type can be fought at once.
 empty when the player comes back to it, and Reset still brings back what it began with. Clear
 sends an empty formation by the route there is, so it is one change and not one for each unit.
 
-**It asks in the bar, not in a browser dialog.** Removing a type already asks on the page,
-with the keyboard put on the answer that keeps it. Clear does the same where the level's line
-is: "Take all 12 units back?", then **Clear** and **Keep**. `Esc`, or anything else pressed,
-keeps the units.
+**It does not ask first.** Reset throws an arrangement away at one press and does not ask, and
+two buttons side by side that do much the same should behave alike. The armoury's "Clear
+board" goes on asking, as its own requirement says.
 
 **Clear stands beside Reset.** They differ, so each says what it does to a reader: "Take every
 unit back" and "Put back the formation this level began with".
@@ -42,6 +40,8 @@ unit back" and "Put back the formation this level began with".
 - [One more button beneath the board at 360 by 640, beside Hint, Study, Reset and the zoom] →
   It is measured with all of them there, and the small map, before it is settled; the tools
   are drawn closer together if they do not fit.
+- [Clear pressed by accident loses an arrangement] → Accepted, as it is for Reset. Reset then
+  brings back what the level began with, though not what was changed since.
 - [A level begins with points unspent, and is easily fought short of strength] → The budget
   is drawn beside the board, and the types to spend it on are beneath or beside it.
 - [Clearing a level already won means the next, if never opened, begins with nothing] → It
