@@ -197,13 +197,18 @@ walk(async (page, { base, username, password, part, squares, how }) => {
 
   if (part === 'ends') {
     const gone = () => bubble.waitFor({ state: 'detached' });
-    // closed, by its button and by Escape, the fight goes on
-    await reach();
+    const goesOn = () => page.locator('.turn-now', { hasText: 'Turn 10' })
+      .waitFor();
+    // closed, by its button and by Escape, the fight goes on. From here it is
+    // explained on turn 9 of 18: where it is the last, the result may come as
+    // soon as the bubble is gone
+    await reach([5, 14]);
     await press('explain/next');
     await at(2);
     await press('explain/away');
     await gone();
     check(await page.locator('.result').count() === 0, 'closing it skipped');
+    await goesOn();
     await page.locator('.result').waitFor();
     // fought again it is explained again
     await press('again');
@@ -211,6 +216,7 @@ walk(async (page, { base, username, password, part, squares, how }) => {
     await page.keyboard.press('Escape');
     await gone();
     check(await focused(page) === 'skip', 'the keyboard is not on skip');
+    await goesOn();
     await page.locator('.result').waitFor();
     // skipped
     await press('again');

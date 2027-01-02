@@ -38,6 +38,43 @@ async function settingsShut(page) {
   await page.waitForFunction(() => !window.history.state);
 }
 
+/** Keep the last of what the page heard and when it was drawn, to be told if
+    the walk fails: a walk that fails now and then on a busy machine fails
+    where nobody can look. */
+function remember() {
+  const kept = [];
+  window.remembered = kept;
+  const note = (words) => {
+    kept.push(`${Math.round(performance.now())} ${words}`);
+    if (kept.length > 80) kept.shift();
+  };
+  const name = (node) => (!node || !node.closest ? 'the window'
+    : (node.closest('[data-focus]') || { dataset: {} }).dataset.focus
+      || node.getAttribute('class') || node.tagName)
+    + (node && node.isConnected === false ? ' (gone)' : '');
+  for (const type of ['pointerdown', 'pointermove', 'pointerup',
+                      'pointercancel', 'click', 'keydown']) {
+    window.addEventListener(type, (event) => note(
+      type === 'keydown' ? `keydown on ${name(event.target)}`
+        : `${type} ${event.pointerId}${event.isTrusted ? '' : ' (made)'} at ${
+          Math.round(event.clientX)},${Math.round(event.clientY)} on ${
+          name(event.target)}`), { capture: true, passive: true });
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const main = document.querySelector('main');
+    if (main) {
+      new MutationObserver(() => note('drawn')).observe(main,
+                                                        { childList: true });
+    }
+  });
+}
+
+const remembered = (page) => Promise.race([
+  page.evaluate(() => `${Math.round(performance.now())} now\n${
+    (window.remembered || []).join('\n')}`),
+  new Promise((go) => { setTimeout(go, 2000, 'the page does not answer'); }),
+]).catch((error) => `nothing: ${error.message}`);
+
 /** Run a walk: `steps(page, args)`, with the arguments the test passed. */
 function walk(steps) {
   (async () => {
@@ -50,15 +87,22 @@ function walk(steps) {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
+    await page.addInitScript(remember);
     try {
       await steps(page, args);
       check(!errors.length, `the page threw: ${errors.join('; ')}`);
+    } catch (error) {
+      error.remembered = await remembered(page);
+      throw error;
     } finally {
       await browser.close();
     }
   })().then(() => process.exit(0), (error) => {
     console.error(error instanceof WalkFailed ? `FAILED: ${error.message}`
-                                              : error);
+                                              : error.stack);
+    if (error.remembered) {
+      console.error(`What the page last heard:\n${error.remembered}`);
+    }
     process.exit(1);
   });
 }
