@@ -303,21 +303,24 @@ def test_the_number_fields_refuse_what_the_domain_would():
 # they are chosen rather than when the type is defined.
 
 
-def test_compute_is_chosen_beside_the_other_three_statistics():
+def test_compute_is_chosen_beside_the_other_statistics():
     armoury = _module('armoury.js')
     designer = _function(armoury, 'renderDesigner')
     assert "bind('Compute (0–20)', 'number', 'compute'" in designer
-    # the cost moves with all four
+    assert "bind('Sight (1–6)', 'number', 'sight'" in designer
+    # the cost moves with all of them
     assert "Number(compute.input.value || 0)" in designer
     assert 'attack + health + energy + compute' in designer
-    # and the four are sent
+    # and they are sent
     assert re.search(r'api\.addType\(\s*name\.input\.value\.trim\(\),'
                      r'[\s\S]*?Number\(compute\.input\.value \|\| 0\),'
-                     r'\s*state\.design\.sprite\)', designer)
+                     r'\s*state\.design\.sprite, '
+                     r'Number\(sight\.input\.value \|\| 1\)\)', designer)
     assert re.search(r'function costOf\(type\) \{\s*\n\s*return '
                      r'Number\(type\.attack\) \+ Number\(type\.health\) '
                      r'\+ Number\(type\.energy\)\s*\n\s*\+ '
-                     r'Number\(type\.compute \|\| 0\);', armoury)
+                     r'Number\(type\.compute \|\| 0\) '
+                     r'\+ sightCost\(type\.sight\);', armoury)
 
 
 def test_a_sprite_is_picked_with_radio_buttons_kept_in_the_state():

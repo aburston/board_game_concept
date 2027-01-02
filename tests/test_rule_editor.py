@@ -51,6 +51,7 @@ def every_rule():
         rule('enemy_within', 'to_enemy', 1),
         rule('flag_within', 'from_enemy', 18),
         rule('health_below', 'to_my_flag', 2),
+        rule('supply_below', 'hold', 9),
     ]
     used = {part['id'] for made in rules for part in made.values()}
     for entry in rule_program.VOCABULARY:

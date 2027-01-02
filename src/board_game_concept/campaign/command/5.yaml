@@ -56,7 +56,6 @@ reference:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
         - {when: {id: flag_not_found}, do: {id: forward}}
-        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
     - name: Spear
       symbol: '|'
@@ -70,7 +69,6 @@ reference:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
         - {when: {id: flag_not_found}, do: {id: forward}}
-        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]

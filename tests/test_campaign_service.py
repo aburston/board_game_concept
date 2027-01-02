@@ -347,7 +347,7 @@ def test_a_new_type_fills_in_the_next_steps_formation(campaign):
     campaign.add_type(RUNNER, FORWARD)
     campaign.add_type(LANCE, RESTING)
     formation = campaign.formation('2')
-    assert squares(formation) == {'runner1': (7, 15), 'lance1': (7, 14)}
+    assert squares(formation) == {'runner1': (7, 15), 'lance1': (7, 13)}
     assert formation['flag'] == 'runner1'
     assert formation['cost'] == 42 <= formation['budget'] == 45
     assert formation['refusal'] is None
@@ -360,16 +360,14 @@ def test_the_fill_goes_from_the_middle_of_the_front_rank_outward(campaign):
     formation = campaign.formation('2')
     pegs = [(unit['x'], unit['y']) for unit in formation['units']
             if unit['type'] == 'Peg']
-    assert pegs[:8] == [(7, 14), (8, 14), (6, 14), (9, 14),
-                        (5, 14), (10, 14), (4, 14), (11, 14)]
+    outward = [7, 8, 6, 9, 5, 10, 4, 11]
+    assert pegs[:8] == [(x, 13) for x in outward]
+    assert pegs[8:16] == [(x, 14) for x in outward]
     # the back rank next, with the flag carrier's square left alone
-    assert pegs[8:15] == [(8, 15), (6, 15), (9, 15), (5, 15), (10, 15),
-                          (4, 15), (11, 15)]
+    assert pegs[16:23] == [(x, 15) for x in outward[1:]]
     # then outside the middle eight columns, from the front rank again
-    assert pegs[15:] == [(3, 14), (12, 14), (2, 14), (13, 14), (1, 14),
-                         (14, 14), (0, 14), (15, 14), (3, 15), (12, 15),
-                         (2, 15), (13, 15), (1, 15), (14, 15), (0, 15),
-                         (15, 15)][:len(pegs) - 15]
+    assert pegs[23:] == [(x, y) for y in (13, 14, 15) for x in (
+        3, 12, 2, 13, 1, 14, 0, 15)][:len(pegs) - 23]
     assert formation['cost'] == 17 + len(pegs)
 
 
@@ -381,6 +379,8 @@ def a_ladder(monkeypatch, budgets):
         service.Challenge(str(number), number, f'Step {number}', '', budget,
                           number, (), post.opponent, post.base)
         for number, budget in enumerate(budgets, start=1))
+    # read once and kept, and some of them from the ladder that is shipped
+    service.levels()
     monkeypatch.setattr(service, 'ladder', lambda: made)
     return made
 
@@ -713,17 +713,19 @@ def _fight_records(campaign, step, which=service.LATEST):
 def test_a_fight_goes_as_a_multiplayer_game_of_the_same_setups_does(
         tmp_path, backend):
     """The two setups of a fight, committed by two players to a multiplayer
-    game on the default board, give the same turns and the same outcome."""
+    game on the default board, give the same turns and the same outcome. It
+    is a step that hides the flags, as every multiplayer game does."""
     campaign = a_campaign(tmp_path / 'campaign', backend)
-    win(campaign, '1')
-    service.with_reference(campaign, '2')
-    campaign.fight('2')
-    turns, progress = _fight_records(campaign, '2')
+    having_won(campaign, *range(1, 6))
+    service.with_reference(campaign, '6')
+    campaign.fight('6')
+    turns, progress = _fight_records(campaign, '6')
 
     document = campaign.read()
-    step = campaign.challenge('2')
+    step = campaign.challenge('6')
+    assert step.hides_flags
     mine, _fought = campaign._player_setup(document, step,
-                                           document['formations']['2'])
+                                           document['formations']['6'])
     theirs = service.doctrine_setup(step.opponent, step.base, 1)
     harness = GameHarness(tmp_path / 'multiplayer', backend=backend)
     harness.create(16, 16, [(1, step.budget), (2, step.budget)],
@@ -1060,13 +1062,13 @@ def test_a_step_allows_one_more_type_and_no_smaller_a_budget(number):
 
 
 def test_the_ladder_ends_at_the_stock_army_on_the_default_budget():
-    """Eight steps, the last at the default budget against the sixteen units
+    """Eight steps, the last at the default budget against the 22 units
     of the default deployment with the programs the catalogue gives them,
     and every entry of the vocabulary unlocked by one of them."""
     steps = service.ladder()
     assert len(steps) == 8
     last = steps[-1]
-    assert last.budget == Player.DEFAULT_BUDGET == 320
+    assert last.budget == Player.DEFAULT_BUDGET == 480
     assert last.unlocks == ()
     setup = service.doctrine_setup(last.opponent, last.base, 1)
     assert sorted((unit['name'], unit['type'], unit['x'], unit['y'])
@@ -1074,12 +1076,13 @@ def test_the_ladder_ends_at_the_stock_army_on_the_default_budget():
         (name, kind, 4 + x, depth) for depth, x, kind, name in army.ARRAY)
     assert setup['flag'] == 'keep1'
     stock = {design['name']: design for design in setup['types']}
-    for name, symbol, attack, health, energy, compute, program in (
-            army.CATALOGUE):
+    for (name, symbol, attack, health, energy, compute, sight,
+         program) in army.CATALOGUE:
         assert (stock[name]['symbol'], stock[name]['attack'],
                 stock[name]['health'], stock[name]['energy'],
-                stock[name]['compute'], stock[name]['program']) == (
-            symbol, attack, health, energy, compute, program)
+                stock[name]['compute'], stock[name]['sight'],
+                stock[name]['program']) == (
+            symbol, attack, health, energy, compute, sight, program)
     assert {entry.id for entry in rule_program.VOCABULARY} == {
         entry for step in steps for entry in step.unlocks}
 
@@ -1156,11 +1159,12 @@ def test_a_doctrine_is_fought_once_the_last_step_is_won(tmp_path, backend):
     offered = campaign.overview()['doctrines']
     assert [doctrine['key'] for doctrine in offered] == [
         f'{service.DOCTRINE}{name}' for name in service.OPEN_FIGHTS]
-    assert {doctrine['budget'] for doctrine in offered} == {320}
+    assert {doctrine['budget'] for doctrine in offered} == {
+        Player.DEFAULT_BUDGET}
     assert {doctrine['types'] for doctrine in offered} == {None}
     assert campaign.overview()['room'] is None
     formation = campaign.formation(key)
-    assert formation['budget'] == 320
+    assert formation['budget'] == Player.DEFAULT_BUDGET
     result = campaign.fight(key)
     assert result['outcome']['decided'] in (True, False)
     tally = next(doctrine for doctrine in campaign.overview()['doctrines']
@@ -1430,8 +1434,8 @@ def test_a_renamed_type_keeps_its_units_and_their_numbers(campaign):
     campaign.add_type(LANCE, FORWARD)
     campaign.add_type(RUNNER, FORWARD)
     for column in range(8):
-        campaign.place('8', 'Lance', column, 13)
-        campaign.place('7', 'Lance', column, 13)
+        campaign.place('8', 'Lance', column, 11)
+        campaign.place('7', 'Lance', column, 11)
     taken = {(unit['x'], unit['y']) for unit in campaign.formation('8')['units']}
     free = [(x, y) for y in (12, 14, 15) for x in range(8)
             if (x, y) not in taken]
@@ -1477,7 +1481,7 @@ def test_a_kept_fight_carries_the_army_it_was_fought_with(campaign):
     campaign.change_type('Runner', {'attack': 3}, RESTING[:1])
     kept = campaign.kept_fight('1', 'latest')
     assert kept['types'] == [{
-        **RUNNER, 'family': 'Runner', 'sprite': 'crab', 'rules': FORWARD,
+        **RUNNER, 'sight': 1, 'family': 'Runner', 'sprite': 'crab', 'rules': FORWARD,
         'sentences': ['always, step forward, not onto my own']}]
     assert 'Post' not in str(kept)
 

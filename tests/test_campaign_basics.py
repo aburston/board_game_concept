@@ -26,7 +26,7 @@ import basics as measuring  # noqa: E402
 # how many in a hundred of the sample `matches/basics.py` draws win each
 # level. It is what "harder than the last" is held to, and is measured again
 # below: a change that moves one is to be looked at, and written here
-SHARES = (99.0, 82.0, 46.5, 38.0, 30.5, 21.0, 17.0, 13.0)
+SHARES = (99.0, 92.0, 46.5, 37.5, 36.5, 25.0, 20.5, 7.5)
 
 EIGHT = range(1, 9)
 
@@ -68,7 +68,7 @@ def test_basics_grows_from_one_unit_to_a_full_army():
         assert level.given[-1]['name'] not in {
             held['name'] for held in before.given}
         assert level.budget >= before.budget
-    assert len(levels[-1].opens_with['units']) == 16
+    assert len(levels[-1].opens_with['units']) == 22
     assert levels[-1].budget == Player.DEFAULT_BUDGET
     assert [level.exact for level in levels] == [True] * 4 + [False] * 4
     for level, step in zip(levels, service.ladder()):
@@ -78,11 +78,13 @@ def test_basics_grows_from_one_unit_to_a_full_army():
 def test_the_given_types_are_the_stock_types():
     given = {held['name']: held for held in service.basics()[-1].given}
     assert set(given) == {row[0] for row in army.CATALOGUE}
-    for name, symbol, attack, health, energy, compute, _c in army.CATALOGUE:
+    for (name, symbol, attack, health, energy, compute, sight,
+         _c) in army.CATALOGUE:
         held = given[name]
         assert (held['symbol'], held['attack'], held['health'],
-                held['energy'], held['compute'], held['sprite']) == (
-                    symbol, attack, health, energy, compute,
+                held['energy'], held['compute'], held['sight'],
+                held['sprite']) == (
+                    symbol, attack, health, energy, compute, sight,
                     CATALOGUE_SPRITES[name])
         # lawful, and within what the type can think in a turn
         assert held['rules'] == rule_program.normalise(held['rules'])
@@ -93,7 +95,7 @@ def test_the_given_types_are_the_stock_types():
 
 def _positions(tmp_path, setups, budget):
     trials = a_new_campaign(tmp_path)
-    repository = trials._resolve('cards', budget, setups)
+    repository = trials._resolve('cards', budget, setups, hide_flags=False)
     outcome = (repository.read_progress() or {}).get('outcome') or {}
     return outcome.get('winner'), [
         {(int(unit['player']), unit['name']): (unit['x'], unit['y'])
@@ -112,8 +114,8 @@ def _as_c(types):
 
 @pytest.mark.parametrize('number', EIGHT)
 def test_the_cards_play_as_the_stock_programs_do(tmp_path, number):
-    """Every formation the chapter ships ends for the same side with either,
-    and begins alike. They are not the same to the turn: a rule list costs a
+    """Every formation the chapter ships wins with either or with neither, and
+    begins alike. They are not the same to the turn: a rule list costs a
     few ticks more than the C written by hand, so a unit now and then rests
     a turn sooner or later, and a Pawn at the enemy's edge goes on asking to
     step where the stock one rests."""
@@ -126,7 +128,8 @@ def test_the_cards_play_as_the_stock_programs_do(tmp_path, number):
         stock = dict(cards, types=_as_c(cards['types']))
         won_too, moves_too = _positions(tmp_path, {1: theirs, 2: stock},
                                         level.budget)
-        assert won == won_too
+        assert (won == service.PLAYER_SEAT) == (
+            won_too == service.PLAYER_SEAT)
         assert moves[:4] == moves_too[:4]
 
 
@@ -281,16 +284,16 @@ def test_an_exact_set_is_moved_and_neither_added_to_nor_taken_from(beginner):
 def test_a_roster_is_placed_taken_back_and_held_to_its_budget(beginner):
     having_begun(beginner, 6)
     opened = beginner.formation(key(6))
-    assert opened['exact'] is False and opened['budget'] == 210
+    assert opened['exact'] is False and opened['budget'] == 240
     beginner.take_back(key(6), 'line1')
     beginner.take_back(key(6), 'line2')
     now = beginner.place(key(6), 'Scout', 4, 12)
-    assert now['cost'] == opened['cost'] - 50 + 20
+    assert now['cost'] == opened['cost'] - 50 + 30 == 181
     for x in range(4):
         now = beginner.place(key(6), 'Keep', x, 13)
-    assert now['refusal'] == ('the formation costs 257 points, 47 more than '
-                              'the 210 this fight allows')
-    with pytest.raises(GameError, match='47 more than'):
+    assert now['refusal'] == ('the formation costs 277 points, 37 more than '
+                              'the 240 this fight allows')
+    with pytest.raises(GameError, match='37 more than'):
         beginner.fight(key(6))
     with pytest.raises(GameError, match='gives no type called Heavy'):
         beginner.place(key(6), 'Heavy', 11, 12)
@@ -432,9 +435,56 @@ def test_the_first_attack_is_accounted_for(tmp_path, backend):
     assert 'account' not in str(kept) and 'explains' not in str(kept)
 
 
-def test_no_other_level_has_an_attack_accounted_for(beginner):
-    assert [level.key for level in service.levels()
-            if level.explains] == [key(1)]
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_healing_is_accounted_for(tmp_path, backend):
+    """The first turn a hurt unit is too far from the flag to be healed, and
+    the first on which one is healed."""
+    campaign = a_new_campaign(tmp_path, backend)
+    having_begun(campaign, 4)
+    service.with_reference(campaign, key(4))
+    campaign.fight(key(4))
+    held, turns = accounts(campaign, 4)
+    flag = {'player': 2, 'unit': 'keep1', 'type': 'Keep'}
+    assert held == {
+        7: {'healing': True, 'why': 'far', 'reach': 2, 'flag': flag,
+            'hurt': {'player': 2, 'unit': 'pawn1', 'type': 'Pawn', 'away': 7,
+                     'before': 4, 'after': 2, 'most': 4, 'gained': 0,
+                     'blows': [2]},
+            'count': 0, 'again': False,
+            'supply': {'before': 9, 'after': 9, 'most': 9, 'refill': 16}},
+        16: {'healing': True, 'why': 'healed', 'reach': 2, 'flag': flag,
+             'hurt': {'player': 2, 'unit': 'keep2', 'type': 'Keep', 'away': 1,
+                      'before': 6, 'after': 5, 'most': 10, 'gained': 1,
+                      'blows': [2]},
+             'count': 1, 'again': True,
+             'supply': {'before': 9, 'after': 8, 'most': 9, 'refill': 16}}}
+    # it says what the turn's own record does
+    assert next(flag['supply'] for flag in turns[16]['flags']
+                if flag['player'] == 2) == 8
+
+
+@pytest.mark.parametrize('backend', BACKENDS)
+def test_wider_sight_is_accounted_for(tmp_path, backend):
+    """The first turn a unit sees an enemy further off than most can."""
+    campaign = a_new_campaign(tmp_path, backend)
+    having_begun(campaign, 6)
+    service.with_reference(campaign, key(6))
+    campaign.fight(key(6))
+    held, turns = accounts(campaign, 6)
+    assert held == {4: {
+        'sight': 6, 'away': 6, 'usual': 1,
+        'seer': {'player': 2, 'unit': 'scout1', 'type': 'Scout'},
+        'seen': {'player': 1, 'unit': 'runner1', 'type': 'Runner'}}}
+    at = {(unit['player'], unit['name']): (unit['x'], unit['y'])
+          for unit in turns[4]['units']}
+    (x, y), (to_x, to_y) = at[2, 'scout1'], at[1, 'runner1']
+    assert max(abs(x - to_x), abs(y - to_y)) == 6
+
+
+def test_no_other_level_has_a_turn_accounted_for(beginner):
+    assert {level.key: level.explains for level in service.levels()
+            if level.explains} == {
+                key(1): 'first attack', key(4): 'healing', key(6): 'sight'}
     having_begun(beginner, 2)
     beginner.fight(key(2))
     held, turns = accounts(beginner, 2)

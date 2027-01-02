@@ -65,9 +65,9 @@ def test_every_shipped_army_stands_in_the_middle_at_its_own_depth(level):
 def test_the_middle_is_filled_first_and_the_flanks_are_open(tmp_path):
     campaign = a_campaign(tmp_path)
     squares = campaign._fill_squares()
-    assert len(squares) == len(set(squares)) == 32
-    assert {(x, y) for x, y in squares[:16]} == {
-        (x, y) for x in range(4, 12) for y in (14, 15)}
+    assert len(squares) == len(set(squares)) == 48
+    assert {(x, y) for x, y in squares[:24]} == {
+        (x, y) for x in range(4, 12) for y in (13, 14, 15)}
     campaign.add_type(RUNNER, [FORWARD])
     for column in (0, 15):
         campaign.place('1', 'Runner', column, 8)
@@ -82,8 +82,8 @@ def test_the_array_is_drawn_in_the_rules_as_it_is_deployed():
     assert 'columns 4 to 11 of the default' in text
     drawn = {(int(depth), x): symbol
              for depth, row in re.findall(
-                 r'^    depth (\d)   ((?:\w  ){7}\w)', text, re.MULTILINE)
-             for x, symbol in enumerate(row.split())}
+                 r'^    depth (\d)   ((?:\S  ){7}\S)', text, re.MULTILINE)
+             for x, symbol in enumerate(row.split()) if symbol != '.'}
     symbols = {name: record['symbol']
                for name, record in army.types().items()}
     assert drawn == {(depth, x): symbols[type_name]

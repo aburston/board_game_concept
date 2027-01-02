@@ -115,7 +115,7 @@ def test_a_seat_opened_holds_the_array(tmp_path):
 
     session = harness.session(1)
 
-    assert len(units_of(session)) == 16
+    assert len(units_of(session)) == 22
     assert sorted(units_of(session)) == sorted(
         name for _depth, _x, _type, name in army.ARRAY)
 
@@ -137,8 +137,8 @@ def test_the_array_stands_in_the_players_own_half(tmp_path):
     one = {(unit.x, unit.y) for unit in harness.session(1).getBoard().units}
     two = {(unit.x, unit.y) for unit in harness.session(2).getBoard().units}
 
-    assert all(y in (0, 1) for _x, y in one)
-    assert all(y in (14, 15) for _x, y in two)
+    assert all(y in (0, 1, 2) for _x, y in one)
+    assert all(y in (13, 14, 15) for _x, y in two)
     assert {x for x, _y in one} == {x for x, _y in two} == set(range(4, 12))
     assert not (one & two), 'the two armies do not overlap'
 
@@ -155,8 +155,8 @@ def test_the_seeded_setup_commits_as_it_stands(tmp_path):
     assert server.getTurnNumber() == 1
     # counted from the board rather than from the harness's name-keyed view
     standing = server.getBoard().units
-    assert len(standing) == 32, 'both armies reached the board'
-    assert len([unit for unit in standing if unit.player.number == 1]) == 16
+    assert len(standing) == 44, 'both armies reached the board'
+    assert len([unit for unit in standing if unit.player.number == 1]) == 22
 
 
 def test_the_array_is_charged_like_any_deployment(tmp_path):
@@ -187,21 +187,21 @@ def test_opening_the_seat_again_does_not_deploy_it_twice(tmp_path):
 
     reopened = harness.session(1)
 
-    assert len(units_of(reopened)) == 16
+    assert len(units_of(reopened)) == 22
 
 
 def test_an_edited_array_is_left_alone(tmp_path):
     harness = a_default_game(tmp_path)
     session = harness.session(1)
     games.perform(session, RemoveUnit(name='heavy1'))
-    games.perform(session, AddUnit(type_name='Line', name='line3', x=3, y=1))
+    games.perform(session, AddUnit(type_name='Line', name='line9', x=3, y=1))
 
     reopened = harness.session(1)
 
     names = units_of(reopened)
-    assert 'line3' in names
+    assert 'line9' in names
     assert 'heavy1' not in names, 'nothing was restored'
-    assert len(names) == 16
+    assert len(names) == 22
 
 
 def test_taking_the_whole_array_back_leaves_a_player_with_nothing(tmp_path):

@@ -371,10 +371,10 @@ CATALOGUE = (
 # the twenty-two units, as (depth, column, type name, unit name). Depth 2 is
 # the row nearest the enemy and takes six that go looking for the flag: two
 # Runners outside two Lances outside two Lines, with the corners left open.
-# Depth 1 is the row in front of the player's own edge and takes the units whose programs
-# leave it - the Pawns, the Lines and the Heavies - so that nothing in the
-# row behind stands behind a unit that never moves; depth 0 is the edge
-# itself and takes the Runners and Scouts, which follow the front rank out,
+# Depth 1 is the row in front of the player's own edge and takes the units
+# whose programs leave it - the Pawns, the Lines and the Heavies - so that
+# nothing in the row behind stands behind a unit that never moves; depth 0 is
+# the edge itself and takes the Runners and Scouts, which follow the front rank out,
 # the Keeps, one of which carries the flag, and the Walls beside them, where
 # what a wall cannot do - move - is what a flag's flanks want. The first
 # array had the Walls in front and the Lines behind, and the programmed

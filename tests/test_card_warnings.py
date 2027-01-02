@@ -22,7 +22,10 @@ from test_command_cards import think, told
 
 REPORT = rule('always', 'report')
 CARRIES = {'id': 'carry_flag'}
-SOLDIER = [REPORT, OBEY, HOLD]
+# nobody walks at a flag that has not been found, so below what they are told
+# they go and look for it
+LOOK = rule('flag_not_found', 'explore')
+SOLDIER = [REPORT, OBEY, LOOK, HOLD]
 
 
 def warned(listed, **squads):
@@ -207,8 +210,8 @@ def won(campaign):
 
 @pytest.mark.parametrize('name, listed, found', [
     ('Post', [ASKS[1], ASKS[0], HOLD], {'Post': [(2, NEVER)], 'Lance': []}),
-    ('Lance', [OBEY, HOLD], {'Post': [(1, UNHEARD)], 'Lance': []}),
-    ('Lance', [OBEY, REPORT, HOLD],
+    ('Lance', [OBEY, LOOK, HOLD], {'Post': [(1, UNHEARD)], 'Lance': []}),
+    ('Lance', [OBEY, REPORT, LOOK, HOLD],
      {'Post': [(1, UNHEARD)], 'Lance': [(2, LATE)]}),
     ('Lance', [REPORT, HOLD],
      {'Post': [(1, IGNORED), (2, IGNORED)], 'Lance': []}),

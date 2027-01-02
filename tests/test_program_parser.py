@@ -29,6 +29,7 @@ here @ here ! seen patience
 if else then begin until begin again begin while repeat
 twice walk exit
 pos health energy flag? me turn extent dist my-flag enemy-flag contact
+flag-supply flags-left
 map enemy-at nearest-friend nearest-enemy nearest-unknown
 say all 7 3 5 say keep1 recv flush
 move hold sleep halt

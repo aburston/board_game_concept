@@ -298,8 +298,8 @@ export async function loadSeat(gameno, number) {
     // what this seat has met, which outlives contact with it. The types
     // view is what is in contact now; this is what is known
     api.readView(gameno, number, 'designs').catch(absent),
-    // every flag in the game, whoever it belongs to: the one thing shown
-    // without contact, so it does not travel inside this seat's own view
+    // every flag in the game, whoever it belongs to, with a square only
+    // where this seat may be told one
     api.readView(gameno, number, 'flags').catch(absent),
     // where this seat may deploy during setup. Read from the contract rather
     // than worked out here: the rule is the server's, and a board that greyed

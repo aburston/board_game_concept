@@ -97,7 +97,7 @@ def test_the_last_level_opens_the_harder_half_all_at_once(tmp_path):
     result = win(campaign, 'command-8')
     assert result['next'] is None
     assert open_(campaign, 'freeplay-') == [
-        f'freeplay-{number}' for number in range(9, 17)]
+        level.key for level in service.harder_levels()]
     assert campaign.overview()['arrive'] is None
 
 

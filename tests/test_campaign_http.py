@@ -418,7 +418,7 @@ def test_a_briefing_says_what_a_step_asks_and_shows_the_opponent(ada):
         ('sleep', 'action', 'sleep')]
     opponent = brief['opponent']
     assert opponent['types'] == [{'name': 'Post', 'symbol': 'P', 'attack': 0,
-                                  'health': 6, 'energy': 1,
+                                  'health': 6, 'energy': 1, 'sight': 1,
                                   'sprite': 'scout'}]
     assert opponent['units'] == [{'type': 'Post', 'name': 'post1', 'x': 7,
                                   'y': 0, 'flag': True}]
@@ -432,7 +432,8 @@ def test_a_briefing_says_nothing_of_the_opponents_compute_or_programs(ada):
     brief = answer.get_json()['briefing']
     keep = brief['opponent']['types'][0]
     assert keep == {'name': 'Keep', 'symbol': 'K', 'attack': 10,
-                    'health': 10, 'energy': 10, 'sprite': 'keep'}
+                    'health': 10, 'energy': 10, 'sight': 1,
+                    'sprite': 'keep'}
 
     said = answer.get_data(as_text=True)
     step = content.read_step(2)

@@ -95,7 +95,7 @@ def fight(level, setup):
         game = campaign._resolve('check', level.budget, {
             service.OPPONENT_SEAT: service.doctrine_setup(
                 level.opponent, level.base, service.OPPONENT_SEAT),
-            service.PLAYER_SEAT: mine})
+            service.PLAYER_SEAT: mine}, hide_flags=level.hides_flags)
         return game, game.read_progress()['outcome']
 
 

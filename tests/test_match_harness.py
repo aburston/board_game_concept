@@ -48,8 +48,8 @@ BUDGET = Player.DEFAULT_BUDGET
 SIZE = 16
 HALF = 8
 DESIGNS = {name: (symbol, attack, health, energy, compute)
-           for name, symbol, attack, health, energy, compute, _program
-           in CATALOGUE}
+           for (name, symbol, attack, health, energy, compute, _sight,
+                _program) in CATALOGUE}
 
 
 def load(name, path):
@@ -110,9 +110,11 @@ def stock_view(player, turn=0):
         'types': [{'player': player, 'name': name, 'symbol': symbol,
                    'attack': attack, 'health': health, 'energy': energy,
                    'compute': compute, 'program': program is not None,
-                   'cost': attack + health + energy + compute}
-                  for name, symbol, attack, health, energy, compute, program
-                  in CATALOGUE],
+                   'sight': sight,
+                   'cost': attack + health + energy + compute
+                   + 2 * (sight - 1)}
+                  for (name, symbol, attack, health, energy, compute, sight,
+                       program) in CATALOGUE],
         'players': [{'player': 1, 'status': 'active',
                      'budget': BUDGET if player == 1 else None,
                      'spent': spent if player == 1 else None,
@@ -554,12 +556,12 @@ class TestThroughTheRealRoles:
         assert 'its state repeated' in outcome
         assert match.turns == 2
         assert log.count('  -- turn ') == 2
-        assert 'board 16x16, p1: 320 points, rows 0-7, p2: 320 points, ' \
+        assert 'board 16x16, p1: 480 points, rows 0-7, p2: 480 points, ' \
                'rows 8-15' in log
-        assert log.count('is handed 16 units') == 2
+        assert log.count('is handed 22 units') == 2
         assert log.count('set program Keep hold.c') == 2
         assert re.search(r'^  -- turn 1\n    p1: places its army', log, re.M)
-        assert 'in play 14 v 14  (walls: 2 v 2)' in log
+        assert 'in play 20 v 20  (walls: 2 v 2)' in log
         assert match.status == {1: 'active', 2: 'active'}
         final = match.history[-1]['units']
         carriers = sorted((u['player'], u['name']) for u in final

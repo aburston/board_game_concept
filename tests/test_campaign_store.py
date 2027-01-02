@@ -12,6 +12,7 @@ import threading
 import pytest
 
 from board_game_concept.cli.session import make_repository
+from board_game_concept.domain import Player
 from board_game_concept.service import games
 from board_game_concept.service.commands import AddPlayer
 from board_game_concept.service.game import Game
@@ -143,7 +144,8 @@ def test_the_base_class_says_what_a_store_must_do(tmp_path):
 
 # ------------------------------------------- the mark a fight's game carries
 
-def _registered(backend, base, gameno, campaign, budget=320):
+def _registered(backend, base, gameno, campaign,
+                budget=Player.DEFAULT_BUDGET):
     repository = make_repository(gameno, backend=backend, base_path=base)
     repository.ensure()
     repository.write_board(8, 8)
@@ -188,4 +190,4 @@ def test_an_unmarked_games_seat_holds_the_eight_and_the_array(backend,
     assert seat.campaign is False
     assert len(seat.getPlayers()[2]['types']) == 8
     assert len([unit for unit in seat.getBoard().units
-                if unit.player.number == 2]) == 16
+                if unit.player.number == 2]) == 22

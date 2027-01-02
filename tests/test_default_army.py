@@ -22,7 +22,7 @@ from game_harness import GameHarness
 # name: attack, health, energy, compute, cost, move fare
 EXPECTED = {
     'Wall':   (0, 10,  0, 0, 10, 3),
-    'Scout':  (0,  2, 12, 6, 20, 1),
+    'Scout':  (0,  2, 12, 6, 30, 1),
     'Pawn':   (1,  4,  2, 3, 10, 1),
     'Runner': (2,  4, 10, 5, 21, 1),
     'Line':   (3,  6, 12, 4, 25, 2),
@@ -52,7 +52,8 @@ def test_the_catalogue_statistics_are_the_ones_published():
 
 
 def test_each_type_costs_the_sum_of_its_statistics():
-    """All four of them: compute is bought like attack, health and energy."""
+    """Compute is bought like attack, health and energy, and sight at two
+    points for each square past the first."""
     for name, (_a, _h, _e, _c, cost, _fare) in EXPECTED.items():
         assert army.types()[name]['obj'].cost == cost, name
 
@@ -96,12 +97,12 @@ def test_a_type_with_energy_can_afford_to_move():
 # --- the array
 
 
-def test_the_array_holds_sixteen_units():
-    assert len(army.ARRAY) == 16
+def test_the_array_holds_twenty_two_units():
+    assert len(army.ARRAY) == 22
 
 
 def test_the_array_costs_what_is_published():
-    assert army.cost() == 308
+    assert army.cost() == 468
 
 
 def test_the_array_uses_only_catalogue_types():
@@ -140,34 +141,35 @@ def test_the_array_is_symmetric_about_the_middle_of_the_board():
         assert mirrored == type_name, (depth, x, type_name, mirrored)
 
 
-def test_the_array_fills_every_column_of_both_its_rows():
+def test_the_array_fills_every_column_of_its_two_back_rows():
     """An army that leaves a column bare is not symmetric on the board."""
     for depth in (0, 1):
         columns = sorted(x for d, x, _t, _n in army.ARRAY if d == depth)
         assert columns == list(range(8)), depth
 
 
-def test_the_array_shows_all_but_one_of_the_types_a_player_is_given():
-    """Eight pairs of eight types cost 268, which no budget was covering.
+def test_the_third_row_goes_looking_and_leaves_its_corners_open():
+    front = {x: type_name for depth, x, type_name, _name in army.ARRAY
+             if depth == 2}
+    assert [front.get(x) for x in range(8)] == [
+        None, 'Runner', 'Lance', 'Line', 'Line', 'Lance', 'Runner', None]
 
-    The Lance is the one left out: it is in the catalogue and a player may
-    deploy as many as they like, but the opening array cannot hold one
-    without giving up something and staying symmetric.
-    """
+
+def test_the_array_shows_every_type_a_player_is_given():
     deployed = {type_name for _depth, _x, type_name, _name in army.ARRAY}
 
-    assert deployed == set(army.types()) - {'Lance'}
+    assert deployed == set(army.types())
 
 
 # --- where it stands
 
 
 def test_the_lower_numbered_player_starts_at_row_zero():
-    assert army.rows_for(1, [1, 2], 8) == [0, 1]
+    assert army.rows_for(1, [1, 2], 8) == [0, 1, 2]
 
 
 def test_the_other_player_starts_at_the_last_row():
-    assert army.rows_for(2, [1, 2], 8) == [7, 6]
+    assert army.rows_for(2, [1, 2], 8) == [7, 6, 5]
 
 
 def test_the_two_arrays_are_reflections_of_each_other():
@@ -192,7 +194,8 @@ def test_the_array_stands_inside_the_placement_area():
 def test_the_array_stands_in_the_middle_of_the_board(wide, first):
     """As many columns free on one side as on the other, and an odd one
     left over on the right."""
-    for number, rows in ((1, {0, 1}), (2, {wide - 1, wide - 2})):
+    for number, rows in ((1, {0, 1, 2}),
+                         (2, {wide - 1, wide - 2, wide - 3})):
         stands = army.placements(number, [1, 2], wide, wide)
         assert {x for _type, _name, x, _y in stands} == set(
             range(first, first + 8))
@@ -360,10 +363,6 @@ def test_the_mirror_comes_out_a_mirror(tmp_path):
     assert_mirrored(a_stock_game(tmp_path), lambda unit: None)
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    'the stock Pawn thinks a tick longer walking south than walking north, '
-    'which on a board this long is a point of energy, and so a blow, a turn '
-    'sooner for one seat: a matter for the programs when they are retuned'))
 def test_the_mirror_is_one_in_health_and_energy_too(tmp_path):
     assert_mirrored(a_stock_game(tmp_path),
                     lambda unit: (unit['health'], unit['energy']))
@@ -554,7 +553,9 @@ class TestTheVanguard:
         assert result.order is None and result.sleep == 1
 
     def test_at_the_enemy_edge_it_waits(self):
-        result, _ = think('Pawn', (1, 7))
+        # which way that is was settled where it started, in its own half
+        _, memory = think('Pawn', (1, 1))
+        result, _ = think('Pawn', (1, 7), memory=memory)
         assert result.order is None and result.sleep == 1
 
     def test_an_enemy_in_front_is_walked_into(self):

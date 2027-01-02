@@ -10,10 +10,10 @@ lesson: >-
   One unit can command the others. Give your headquarters a card that orders
   the Lances to take their flag, and give the Lances the card: do as I was
   told. An order stands until another comes. Nobody can walk at a flag that
-  has not been found, so below it go the cards that look: when no enemy flag
-  has been found, step forward, and explore.
+  has not been found, so below it goes a card that looks: when no enemy flag
+  has been found, step forward.
 budget: 150
-targets: {points: 120, turns: 20, ticks: 10100}
+targets: {points: 120, turns: 19, ticks: 10100}
 types: 2
 opponent:
   name: The Gate
@@ -48,7 +48,6 @@ ready:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
         - {when: {id: flag_not_found}, do: {id: forward}}
-        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   # on three rows, so that no two reach the Wall together and strike each other.
   # It wins, with a star left to earn
@@ -80,7 +79,6 @@ reference:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
         - {when: {id: flag_not_found}, do: {id: forward}}
-        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]

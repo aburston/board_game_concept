@@ -103,12 +103,14 @@ PUBLISHED = {
     ('action', 'step towards my flag, even onto my own'): 4,
     ('condition', 'one of my own is ahead of me'): 5,
     ('condition', 'I am number of my type'): 5,
+    ('condition', "my flag's supply is below"): 4,
     ('condition', 'my health is below'): 5,
     ('action', 'step back, not onto my own'): 5,
     ('action', 'step back, even onto my own'): 5,
     ('action', 'explore, not onto my own'): 6,
     ('action', 'explore, even onto my own'): 6,
     ('condition', 'nothing unknown is left'): 6,
+    ('condition', 'no enemy flag has been found'): 6,
     ('condition', 'an enemy is known within squares'): 6,
     ('condition', 'the enemy flag is within squares'): 6,
     ('action', 'step towards the nearest known enemy, not onto my own'): 6,
@@ -987,6 +989,26 @@ def test_the_most_a_turn_can_cost_is_the_dearest_way_through():
                                       rule('always', 'to_enemy_flag')])
     assert settled['most'] == rules_of.price(
         RUNNER, [rule('always', 'hold')])['most']
+
+
+def test_a_turn_pays_for_a_flag_that_is_known_or_for_looking_and_not_both():
+    """The army either knows where an enemy flag is or it does not, all turn
+    long, so the walk to one and the search for it are never both paid for."""
+    def most(*actions):
+        return rules_of.price(RUNNER, [*actions, rule('always', 'hold')])[
+            'most']
+    walk = rule('always', 'to_enemy_flag')
+    look = rule('flag_not_found', 'explore')
+    assert max(most(walk), most(look)) <= most(walk, look)
+    assert most(walk, look) < most(walk, rule('always', 'explore'))
+    # and the stock hunter, which does both, fits the compute of every type
+    # that carries it
+    hunter = rules_of.doctrine('hunter')
+    for name, record in army.types().items():
+        if hunter == stock_rules(name) and record['compute']:
+            design = dict(RUNNER, **{each: record[each] for each in (
+                'attack', 'health', 'energy', 'compute')})
+            assert rules_of.price(design, hunter)['fits'], name
 
 
 def test_a_program_too_dear_for_its_compute_says_what_would_carry_it():

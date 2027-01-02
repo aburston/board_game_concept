@@ -2603,8 +2603,8 @@ class Campaign:
 
     def _resolve(self, fight, budget, setups, hide_flags=False):
         """Make a two-seat game on the default board, in which flags may have
-        to be found, field a setup in each seat, commit them and resolve the game to its end. Every step is a
-        call a person's commands make."""
+        to be found, field a setup in each seat, commit them and resolve the
+        game to its end. Every step is a call a person's commands make."""
         self._played.remove_fight(self.account_id, fight)
         repository = self._repository(fight)
         repository.ensure()

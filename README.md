@@ -278,14 +278,14 @@ Each of the 48 levels has a theme of its own, by a great composer:
 
 | level | Freeplay | level | Freeplay |
 | --- | --- | --- | --- |
-| 1 | Bach, *Violin Concerto in A minor* | 9 | Schumann, *The Happy Farmer* |
-| 2 | Vivaldi, *Winter, from The Four Seasons, the Largo* | 10 | Mussorgsky, *Pictures at an Exhibition, The Great Gate of Kiev* |
-| 3 | Rameau, *Les Sauvages* | 11 | Fauré, *Pavane* |
-| 4 | Beethoven, *Pathétique Sonata, the rondo* | 12 | Dvořák, *American Quartet* |
-| 5 | Mozart, *Symphony No. 40* | 13 | Chopin, *Revolutionary Étude* |
-| 6 | Grieg, *March of the Trolls* | 14 | Rimsky-Korsakov, *Flight of the Bumblebee* |
-| 7 | Handel, *Music for the Royal Fireworks, La Réjouissance* | 15 | Johann Strauss II, *Thunder and Lightning Polka* |
-| 8 | Purcell, *King Arthur, the Cold Song* | 16 | Rachmaninoff, *Prelude in C sharp minor* |
+| 1 | Beethoven, *Pathétique Sonata, the rondo* | 9 | Schumann, *The Happy Farmer* |
+| 2 | Bach, *Violin Concerto in A minor* | 10 | Fauré, *Pavane* |
+| 3 | Mozart, *Symphony No. 40* | 11 | Rachmaninoff, *Prelude in C sharp minor* |
+| 4 | Handel, *Music for the Royal Fireworks, La Réjouissance* | 12 | Mussorgsky, *Pictures at an Exhibition, The Great Gate of Kiev* |
+| 5 | Purcell, *King Arthur, the Cold Song* | 13 | Rimsky-Korsakov, *Flight of the Bumblebee* |
+| 6 | Grieg, *March of the Trolls* | 14 | Dvořák, *American Quartet* |
+| 7 | Rameau, *Les Sauvages* | 15 | Johann Strauss II, *Thunder and Lightning Polka* |
+| 8 | Vivaldi, *Winter, from The Four Seasons, the Largo* | 16 | Chopin, *Revolutionary Étude* |
 
 Sixteen more are heard only where the themes are shuffled:
 

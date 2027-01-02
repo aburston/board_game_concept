@@ -280,7 +280,8 @@ def test_nothing_not_met_is_in_any_answer(app, tmp_path, level):
                  if unit['name'] == setup['flag']]
     assert briefing['opponent'] == {
         'name': level.opponent.get('name'),
-        'flag': {'x': carrier['x'], 'y': carrier['y']}}
+        **({} if level.hides_flags
+           else {'flag': {'x': carrier['x'], 'y': carrier['y']}})}
     assert briefing['hardcore'] is True
     # neither here nor in any other answer read before the fight
     for path in ('', f'/steps/{level.key}/formation', '/vocabulary',
@@ -337,7 +338,7 @@ def learned_on(met, view, record):
     assert {unit['name'] for unit, seen in kept if seen['fell']} == fell
     for unit, _ in kept:
         assert set(unit) == {'player', 'name', 'type', 'sprite', 'attack',
-                             'health', 'energy', 'seen'}
+                             'health', 'energy', 'sight', 'seen'}
 
 
 def held_to(view, record, named):
@@ -356,8 +357,15 @@ def held_to(view, record, named):
     # every square is one of those there are reasons for
     rows = view['board']['rows']
     at = {(unit['x'], unit['y']): unit['symbol'] for unit in view['units']}
-    flags = {(flag['x'], flag['y']) for flag in record['flags']
-             if flag['standing']}
+    known = record['flags']
+    if record['flags_hidden']:
+        # an enemy's is where it was last seen, and nowhere until it has been
+        known = record['known_flags'].get(str(OURS)) or []
+        assert view['flags'] == known
+        for flag in known:
+            assert flag['player'] == OURS or flag['supply'] is None
+            assert flag['found'] or flag['x'] is flag['y'] is None
+    flags = {(flag['x'], flag['y']) for flag in known if flag['standing']}
     army_map = record['maps'].get(str(OURS)) or {'visited': [], 'enemies': []}
     walked = {(x, y) for x, y, _ in army_map['visited']}
     marked = {(x, y) for x, y, *_ in army_map['enemies']}

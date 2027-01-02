@@ -644,7 +644,10 @@ def test_a_flag_says_nothing_about_the_unit_carrying_it(app):
     flags = ada.read_view(GAME, 1, 'flags').get_json()['flags']
 
     for flag in flags:
-        assert set(flag) == {'player', 'x', 'y', 'standing'}
+        mine = flag['player'] == 1
+        # how much health it can still give is told of a player's own alone
+        assert set(flag) == {'player', 'x', 'y', 'standing',
+                             'found'} | ({'supply'} if mine else {'seen'})
 
 
 def test_a_fallen_flag_is_on_no_square(app):
@@ -1255,9 +1258,9 @@ def test_a_seat_registered_without_a_budget_gets_the_default(app):
     mine = [entry for entry
             in ada.read_view(GAME, 1, 'players').get_json()['players']
             if entry['player'] == 1][0]
-    assert mine['budget'] == Player.DEFAULT_BUDGET == 320
+    assert mine['budget'] == Player.DEFAULT_BUDGET == 480
     assert mine['spent'] == army.cost(), 'and it paid for the default army'
-    assert len(ada.read_view(GAME, 1, 'units').get_json()['units']) == 16
+    assert len(ada.read_view(GAME, 1, 'units').get_json()['units']) == 22
 
 
 def test_a_default_game_is_played_from_the_browser_without_setting_it_up(app):
@@ -1282,10 +1285,10 @@ def test_a_default_game_is_played_from_the_browser_without_setting_it_up(app):
     types = ada.read_view(GAME, 1, 'types').get_json()['types']
     assert {entry['name'] for entry in types} == set(army.types())
 
-    # and the board reads this: fifteen units, in this player's own half
+    # and the board reads this: twenty-two units, in this player's own half
     units = ada.read_view(GAME, 1, 'units').get_json()['units']
-    assert len(units) == 16
-    assert {unit['y'] for unit in units} == {0, 1}
+    assert len(units) == 22
+    assert {unit['y'] for unit in units} == {0, 1, 2}
     assert [unit['flag'] for unit in units].count(True) == 1
 
     # the page greys out what the placement view says is not theirs
@@ -1297,7 +1300,7 @@ def test_a_default_game_is_played_from_the_browser_without_setting_it_up(app):
     # what the tray shows: the budget, and what the army left of it
     players = ada.read_view(GAME, 1, 'players').get_json()['players']
     mine = [entry for entry in players if entry['player'] == 1][0]
-    assert (mine['spent'], mine['left']) == (army.cost(), 320 - army.cost())
+    assert (mine['spent'], mine['left']) == (army.cost(), 480 - army.cost())
 
     # every default type with compute carries a program the editor can read
     for entry in types:
@@ -1324,14 +1327,14 @@ def test_a_default_game_is_played_from_the_browser_without_setting_it_up(app):
     assert moved, 'the stock army walks on the first turn of play'
     # this seat's traces are its own controllers' and nobody else's
     assert {trace['player'] for trace in second['traces']} == {1}
-    assert len(second['traces']) == 14, 'two walls think nothing'
+    assert len(second['traces']) == 20, 'two walls think nothing'
 
     # the feed of the setup turn is this seat's own. Both armies are the
     # same array, named alike, so this is only true because an event says
     # whose units it names
     first = ada.read_turn(GAME, 1, 1).get_json()['turn']
-    assert len(first['events']) == 16, (
-        'their own placements, and not the other sixteen')
+    assert len(first['events']) == 22, (
+        'their own placements, and not the other twenty-two')
     assert all(entry['detail'].get('players') == '1'
                for entry in first['events'])
 

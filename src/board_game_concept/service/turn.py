@@ -481,6 +481,11 @@ def resolve(game):
     # span, and a commit arriving mid-flight must not land inside it
     with repository.held():
         repository.ensure()
+        if repository.read_board() is None:
+            # a game nobody has set up before now, made at the administrator's
+            # prompt rather than in the lobby: it is a new game, so its flags
+            # have to be found
+            repository.hide_flags()
         repository.write_board(game.board.size_x, game.board.size_y)
         # a board resized or loaded since the game was opened is a new one
         game.board.flags_hidden = repository.hides_flags()

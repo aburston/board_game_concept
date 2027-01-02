@@ -535,8 +535,7 @@ export function renderBoard(board, units, options) {
   }
 
   // every flag this seat cannot see the carrier of, on the square it stands
-  // on: a flag's square is the one thing shown without contact, and what
-  // stands there is not part of it - so this draws a flag, large and with no
+  // on or was last found on: what stands there is not part of it - so this draws a flag, large and with no
   // frame, and never a unit. One whose carrier is drawn goes with the carrier
   for (const flag of flags) {
     if (unitAt(units, flag.x, flag.y)) continue;

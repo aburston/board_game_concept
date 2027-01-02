@@ -21,7 +21,8 @@ USAGE_LINES = [
     'add player <number> [<budget>]',
     'remove player <number>',
     'remove unit <unit>',
-    'add type <name> <symbol> <attack> <health> <energy> [<compute>]',
+    'add type <name> <symbol> <attack> <health> <energy> [<compute>] '
+    '[<sight>]',
     'add unit <type> <name> <x> <y>',
     'load board <file>',
     'load player <file>',

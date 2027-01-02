@@ -245,9 +245,12 @@ ACTIONS = {entry.id: entry for entry in EVERY if entry.kind == ACTION}
 
 # who stands in a formation, for the cards that name them: `squads` is the
 # number each squad goes by in a message, from 1, by the name of its type;
-# `mine` the squad of the type whose program this is; and `askers` the names
-# of the units whose cards ask how a squad is, which are who a report is for
-Field = namedtuple('Field', 'squads mine askers')
+# `mine` the squad of the type whose program this is; `askers` the names of
+# the units whose cards ask how a squad is, which are who a report is for; and
+# `orders` the numbers of the orders somebody here may give that squad, or None
+# where any may come. The last changes nothing the program does, only what it
+# is said to cost
+Field = namedtuple('Field', 'squads mine askers orders', defaults=(None,))
 NOBODY = Field({}, None, ())
 
 
@@ -265,7 +268,11 @@ def field_of(squad_of, units, rules_of, name):
     askers = tuple(sorted(
         unit['name'] for unit in units
         if asks_of_squads(rules_of[unit['type']])))
-    return Field(numbers, squad_of[name], askers)
+    given = {ORDERS[rule['do']['value']].number for unit in units
+             for rule in rules_of[unit['type']]
+             if rule['do']['id'] == 'order'
+             and rule['do']['squad'] in (squad_of[name], EVERYONE)}
+    return Field(numbers, squad_of[name], askers, tuple(sorted(given)))
 
 
 def about_squads(rules, renamed):
@@ -1205,10 +1212,24 @@ class _Paths:
 
     Every branch of such a program goes forward and no function calls
     itself, so one backward sweep of each function settles it.
+
+    Two cards go against each other: a step towards the enemy flag is taken
+    only where the army knows of one, and `no enemy flag has been found`
+    holds only where it knows of none. Which it is does not change within a
+    turn, so no run pays for both. `known` is which it is taken to be. Nor
+    does the order a unit carries out change within a turn, and `order` is the
+    number of the one that stands. `dearest` asks for each there may be; left
+    out, anything is possible.
     """
 
-    def __init__(self, program):
+    def __init__(self, program, known=None, order=None):
         self.code = program.code
+        self.known = known
+        self.order = order
+        # where the two begin, if the program has them
+        self._asks, self._steps = (
+            program.words.get(name, (None, None))[1]
+            for name in ('flag_not_found', 'to_enemy_flag'))
         self.end = len(self.code)
         self.start = program.start
         self._functions = {}      # entry address -> (ends, returns)
@@ -1217,12 +1238,50 @@ class _Paths:
         # more than the word before it
         self._landed = {item.arg for item in self.code
                         if item.op in ('branch', '0branch')}
+        # the cells a `switch` on the order that stands is read from
+        standing = program.words.get('standing')
+        self._told = {
+            self.code[at + 2].arg for at in range(len(self.code) - 3)
+            if standing is not None
+            and [item.op for item in self.code[at:at + 4]]
+            == ['lit', '@', 'lit', '!']
+            and self.code[at].arg == standing[1]}
+
+    def _case(self, at):
+        """The order the conditional branch at this address goes past unless it
+        is the one that stands, or None: a case of a `switch` on it."""
+        before = self.code[max(0, at - 4):at]
+        if ([item.op for item in before] == ['lit', '@', 'lit', '=']
+                and before[0].arg in self._told):
+            return before[2].arg
+        return None
+
+    def _always_taken(self, at):
+        """Whether what is taken to be known of the enemy flag settles that
+        the conditional branch at this address is taken: the one straight
+        after asking whether none has been found, with one known, and the
+        first of the step towards it, with none. So does the order that
+        stands, of a case that is another's."""
+        if self.order is not None and self._case(at) not in (None, self.order):
+            return True
+        if self.known is None or at == 0:
+            return False
+        if self.known:
+            before = self.code[at - 1]
+            return (self._asks is not None and before.op == 'call'
+                    and before.arg == self._asks)
+        return self._steps is not None and at == next(
+            index for index in range(self._steps, self.end)
+            if self.code[index].op == '0branch')
 
     def _never_taken(self, at):
         """Whether the conditional branch at this address can never be
         taken: it tests a number the word before it has just pushed, and
         that number is not 0. `always` is written `if (true)`, and the side
-        of it that skips the action is not a way through the program."""
+        of it that skips the action is not a way through the program. Nor is
+        the side that skips the case of the order that stands."""
+        if self.order is not None and self._case(at) == self.order:
+            return True
         if at == 0 or at in self._landed:
             return False
         before = self.code[at - 1]
@@ -1270,13 +1329,14 @@ class _Paths:
             elif item.op == 'exit':
                 # at the top there is nobody to return to: the run is over
                 table[at] = (cost, None) if top else (None, cost)
-            elif item.op == 'branch':
-                there = table[item.arg]
-                table[at] = (self._plus(cost, there[0]),
-                             self._plus(cost, there[1]))
             elif item.op == '0branch' and self._never_taken(at):
                 table[at] = (self._plus(cost, after[0]),
                              self._plus(cost, after[1]))
+            elif item.op == 'branch' or (item.op == '0branch'
+                                         and self._always_taken(at)):
+                there = table[item.arg]
+                table[at] = (self._plus(cost, there[0]),
+                             self._plus(cost, there[1]))
             elif item.op == '0branch':
                 there = table[item.arg]
                 table[at] = (
@@ -1332,6 +1392,20 @@ class _Paths:
         return total
 
 
+def dearest(program, orders=None):
+    """The most one run of a compiled rule program can cost, whether the
+    army knows where an enemy flag is or not and whichever of `orders` stands,
+    or none of them. Left out, any order may."""
+    if 'standing' not in program.words:
+        stands = (None,)
+    elif orders is None:
+        stands = (0, *(order.number for order in ORDERS.values()))
+    else:
+        stands = (0, *orders)
+    return max(_Paths(program, known, order).most()
+               for known in (True, False) for order in stands)
+
+
 def compute_for(ticks):
     """The least compute whose cap carries this many ticks, or None where
     no compute a type may have carries them."""
@@ -1355,7 +1429,7 @@ def price(design, rules, field=NOBODY):
     generated = generate(design, rules, field)
     compiled = compiler.compile(generated.source)
     paths = _Paths(compiled.program)
-    most = paths.most()
+    most = dearest(compiled.program, field.orders)
     limit = cap(int(design.get('compute') or 0))
     return {
         'rules': [{'sentence': sentence(rule),
@@ -1474,7 +1548,7 @@ def _unanswered(rule, squads):
 
 def most_a_turn_can_cost(source):
     """The dearest run of a compiled C program that holds no loop."""
-    return _Paths(compiler.compile(source).program).most()
+    return dearest(compiler.compile(source).program)
 
 
 # ------------------------------------------------------ the stock doctrines

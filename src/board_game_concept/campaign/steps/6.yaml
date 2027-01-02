@@ -22,8 +22,9 @@ lesson: >-
 budget: 240
 targets: {points: 233, turns: 22, ticks: 13100}
 types: 6
-unlocks: [explore, force_explore, nothing_unknown, enemy_within, flag_within,
-          to_enemy, force_to_enemy, from_enemy, force_from_enemy, flag_not_found]
+unlocks: [flag_not_found, explore, force_explore, nothing_unknown,
+          enemy_within, flag_within, to_enemy, force_to_enemy, from_enemy,
+          force_from_enemy]
 opponent:
   name: Out of Sight
   doctrine: a Keep that walks its own edge with the flag, away from the enemy, two Heavies that strike whatever comes within two squares, and three Lines that hunt the enemy flag

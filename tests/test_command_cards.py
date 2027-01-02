@@ -94,9 +94,9 @@ def test_no_step_of_workshop_unlocks_a_command_card():
 # --- the C: what was made before is as it was, and what is new compiles
 
 
-# the C of every doctrine and of every card of Workshop alone, as it was before
-# there were command cards
-BEFORE = '51a76a34d523c22bc4bd174f28bbcbe9c442bd89ea19400fc066accae5479f24'
+# the C of every doctrine and of every card of Workshop alone, which the
+# command cards are to leave as it is
+BEFORE = '95fabfc4c4866be4264c175e3de30599e587236777fba0b5dafb0cb5b918044b'
 
 
 def workshops_programs():
@@ -538,3 +538,55 @@ def test_no_run_costs_more_than_its_program_was_said_to(listed, field):
             worst = max(worst, result.ticks)
     assert worst <= min(most, program.cap(20))
     assert worst > most / 3, (worst, most)     # and the price is not idle
+
+
+SEEK = [{'when': {'id': 'flag_not_found'}, 'do': {'id': look}}
+        for look in ('forward', 'explore')]
+
+
+@pytest.mark.parametrize('sent', [('flag',), ('line', 'flag'), ('goto',),
+                                  ('guard', 'back', 'meet'), ('hold',)])
+def test_a_soldier_is_priced_for_the_orders_it_may_be_given(sent):
+    """By somebody in its formation: an order nobody gives costs nothing.
+    And no run of it costs more, with the enemy flag known of or not."""
+    soldier = [REPORT, OBEY, *SEEK, HOLD]
+    places = {'line': 8, 'goto': [8, 8]}
+    field = rules_of.field_of(
+        {'Lance': 'Lance', 'Post': 'Post'},
+        [{'name': 'post1', 'type': 'Post'}, {'name': 'l1', 'type': 'Lance'}],
+        {'Lance': soldier, 'Post': [
+            order('Lance', each, places.get(each)) for each in sent]},
+        'Lance')
+    numbers = tuple(sorted(rules_of.ORDERS[each].number for each in sent))
+    assert field.orders == numbers
+    design = dict(DESIGN, compute=20)
+    most = rules_of.price(design, soldier, field)['most']
+    any_order = rules_of.price(design, soldier,
+                               field._replace(orders=None))['most']
+    # the dearest to carry out is to go to a square
+    assert most == any_order if 'goto' in sent else most < any_order
+    code = compile(rules_of.generate(design, soldier, field).source).program
+    chosen, worst = random.Random(11), 0
+    mine = field.squads['Lance']
+    for _run in range(250):
+        memory, found = {}, chosen.random() < 0.5
+        for turn in range(1, 5):
+            inbox = [(0, 16 * mine + chosen.choice(numbers),
+                      8 * 32 + 8 if sent == ('goto',) else 8)
+                     for _message in range(chosen.randint(0, 12))]
+            squares = [(x, y) for x in range(16) for y in range(16)]
+            chosen.shuffle(squares)
+            known = ArmyMap()
+            known.enemies[squares.pop()] = (1, 3, 6)
+            at = squares.pop()
+            friends = {f'f{n}': squares.pop() for n in range(60)}
+            result = program.run(code, program.Snapshot(
+                turn, 16, 16, 2, dict(friends, me=at),
+                {1: (3, 0), 2: (0, 15)}, known, edge=15,
+                known_flags={1: (3, 0)} if found else {}), {
+                    'x': at[0], 'y': at[1], 'health': 8, 'energy': 30,
+                    'flag': False, 'number': turn}, None, memory, inbox, 20,
+                30, 0)
+            assert result.halted is None
+            worst = max(worst, result.ticks)
+    assert most / 3 < worst <= most

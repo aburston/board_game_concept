@@ -116,7 +116,8 @@ def fought(tmp_path, level, setup):
     theirs = service.doctrine_setup(level.opponent, level.base,
                                     service.OPPONENT_SEAT)
     repository = trials._resolve('own', level.budget, {
-        service.OPPONENT_SEAT: theirs, service.PLAYER_SEAT: mine})
+        service.OPPONENT_SEAT: theirs, service.PLAYER_SEAT: mine},
+        hide_flags=level.hides_flags)
     return ([repository.read_turn(turn) for turn in repository.turn_numbers()],
             repository.read_progress()['outcome'], theirs['flag'])
 
