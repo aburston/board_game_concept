@@ -44,7 +44,7 @@ pub fn Input.secret(mut input: Input, prompt: str) -> Option<str> needs { std.sy
         if line is .None { put("\n") }
         return line
     }
-    let line = typed("", false, [], { _ => [] })
+    let line = typed(mut input.held, "", false, [], { _ => [] })
     put("\n")
     line
 }
@@ -53,7 +53,8 @@ pub fn Input.secret(mut input: Input, prompt: str) -> Option<str> needs { std.sy
 pub fn Input.command(mut input: Input, prompt: str, complete: |str| -> Vec<str>) -> Option<str> needs { std.sys.Fs, std.sys.Stdio, std.sys.Tty } {
     put(prompt)
     if !at_a_terminal() { return input.plain() }
-    let line = typed(prompt, true, input.history, complete)
+    let history = input.history.clone()
+    let line = typed(mut input.held, prompt, true, history, complete)
     put("\n")
     if line is .Some(text) && !text.trim().is_empty() { input.history.push(text.clone()) }
     line
@@ -103,8 +104,9 @@ priv fn Line.show(l: Line, prompt: str, cols: u64) needs { std.sys.Stdio } {
     put("\r$prompt${std.text.join(l.letters[from..to].to_vec(), "")}\x1b[K${if back > 0 { "\x1b[${back}D" } else { "" }}")
 }
 
-/// Reads keys until the line is ended. Without `shown` nothing typed is shown.
-priv fn typed(prompt: str, shown: bool, history: [str], complete: |str| -> Vec<str>) -> Option<str> needs { std.sys.Fs, std.sys.Stdio, std.sys.Tty } {
+/// Reads keys until the line is ended. Without `shown` nothing typed is shown. What was typed or
+/// pasted after the end of the line is kept in `held` for the next.
+priv fn typed(mut held: std.bytes.Bytes, prompt: str, shown: bool, history: [str], complete: |str| -> Vec<str>) -> Option<str> needs { std.sys.Fs, std.sys.Stdio, std.sys.Tty } {
     let opened = (try std.sys.Fs.open("/dev/tty", .Read)).ok()
     let .Some(tty) = opened else { return .None }
     defer std.sys.Fs.close(move tty) catch { _ => () }
@@ -116,7 +118,9 @@ priv fn typed(prompt: str, shown: bool, history: [str], complete: |str| -> Vec<s
     let ended: Option<Option<str>> = .None
     while ended is .None {
         keys.clear()
-        let got = std.sys.Fs.read_some(tty, mut keys) catch { _ => 0 }
+        keys.push_bytes(held.view_of())
+        held.clear()
+        let got = if keys.is_empty() { std.sys.Fs.read_some(tty, mut keys) catch { _ => 0 } } else { keys.len() }
         if got == 0 { ended = .Some(.None); break }
         let text = std.bytes.to_str(keys.view_of()) catch { _ => "" }
         let at: u64 = 0
@@ -165,6 +169,7 @@ priv fn typed(prompt: str, shown: bool, history: [str], complete: |str| -> Vec<s
                 },
             }
         }
+        if at < text.len() { held.push_str(text[at..text.len()]) }
         if shown { l.show(prompt, cols) }
     }
     std.sys.Tty.restore(tty, mode) catch { _ => () }

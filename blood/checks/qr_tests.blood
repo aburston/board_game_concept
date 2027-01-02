@@ -1,0 +1,26 @@
+/// A code that is full is one of the eight another maker of codes can draw, which `testdata/codes.txt` holds:
+/// the text, and then each code with its rows in `#` and `.`.
+namespace checks
+
+test "a QR code is one another program draws" {
+    provide { std.sys.Host } {
+        let kept = std.sys.Fs.read_text("testdata/codes.txt")?
+        let seen: u64 = 0
+        for part in kept.split("\n\n") {
+            let lines: Vec<str> = []
+            for line in part.trim().split("\n") { lines.push(line.clone()) }
+            if game.qr.code_of(lines[0]) is .Some(code) && code.side > 0 && lines.len() == 9 {
+                let rows: Vec<str> = []
+                for y in 0..code.side {
+                    let row = ""
+                    for x in 0..code.side { row = "$row${if code.at(x, y) { "#" } else { "." }}" }
+                    rows.push(row)
+                }
+                assert lines.contains(std.text.join(rows, "/"))
+                seen += 1
+            }
+        }
+        assert seen == 5
+        assert game.qr.code_of("$kept") is .None
+    }
+}

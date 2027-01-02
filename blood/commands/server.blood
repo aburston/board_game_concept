@@ -38,6 +38,10 @@ priv fn announce(home: str, host: std.sys.Ipv4Addr, port: u16, fresh: bool) need
         warn("  change it here in a browser, or with `login` at the prompt of any of bgcserver, bgcclient and bgcobserver")
     }
     warn("")
+    if all.is_empty() || all[0].bits() >> 24 == 127 { return }
+    let url = "http://${all[0].text()}:$port/"
+    if all.len() > 1 { warn("  scan to open $url") }
+    if game.qr.code_of(url) is .Some(code) { warn("\n${code.drawn()}\n") }
 }
 
 priv fn misused(program: str, usage: str, e: Misuse) -> u8 needs { std.sys.Stdio } {

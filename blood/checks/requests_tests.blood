@@ -1,9 +1,18 @@
 namespace checks
 
-test "requests are answered as the Python game answered them" {
-    provide { std.sys.Host } {
-        let wrong: u64 = 0
-        for line in lines_of("requests.jsonl")? { wrong += ask_again(line)? }
-        assert wrong == 0
+/// Asks a fifth of what was recorded again, so that the fifths can be asked at the same time.
+priv fn ask_fifth(which: u64) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { std.json.Bad, std.sys.IoError } {
+    let wrong: u64 = 0
+    let at: u64 = 0
+    for line in lines_of("requests.jsonl")? {
+        if at % 5 == which { wrong += ask_again(line)? }
+        at += 1
     }
+    assert wrong == 0
 }
+
+test "requests are answered as the Python game answered them" { provide { std.sys.Host } { ask_fifth(0)? } }
+test "requests are answered as the Python game answered them, 2" { provide { std.sys.Host } { ask_fifth(1)? } }
+test "requests are answered as the Python game answered them, 3" { provide { std.sys.Host } { ask_fifth(2)? } }
+test "requests are answered as the Python game answered them, 4" { provide { std.sys.Host } { ask_fifth(3)? } }
+test "requests are answered as the Python game answered them, 5" { provide { std.sys.Host } { ask_fifth(4)? } }
