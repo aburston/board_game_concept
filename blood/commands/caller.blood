@@ -1,0 +1,71 @@
+/// Asking the game: in its own files, or at a server. Both are asked in the same words, and answer
+/// in the same.
+namespace commands
+
+/// Who is asking, and where.
+pub struct Caller {
+    pub home: str = "."
+    /// The address of the server, or nothing to open the files.
+    pub server: str = ""
+    pub token: str = ""
+    /// The game and the seat asked for.
+    pub gameno: str = ""
+    pub number: i64 = 0
+}
+
+/// What is not done, in words for whoever asked.
+pub struct Refused { pub status: u16, pub message: str }
+
+pub fn Caller.is_remote(c: Caller) -> bool { !c.server.is_empty() }
+
+/// A word as it is written in an address.
+pub fn in_address(word: str) -> str {
+    let out = ""
+    for i in 0..word.len() {
+        let b = word.byte(i)
+        let plain = b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '-' || b == '_' || b == '.'
+        out = if plain { "$out${word[i..i + 1]}" } else { "$out%${HEX[(b / 16).to_u64()]}${HEX[(b % 16).to_u64()]}" }
+    }
+    out
+}
+
+const HEX: [str; 16] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"]
+
+/// Asks, and answers with what came back, or fails with the words it was refused in.
+pub fn Caller.ask(c: Caller, method: str, path: str, body: str = "") -> std.json.Value needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    let (status, text): (u16, str) = (0, "")
+    if c.is_remote() {
+        let way: http.Method = match method { "POST" => .Post, "DELETE" => .Delete, _ => .Get }
+        let request = http.ClientRequest.new(way, "${c.server}$path")
+        if !body.is_empty() { request = request.with_json_body(body) }
+        if !c.token.is_empty() { request = request.with_bearer(c.token) catch { _ => fail Refused { status: 401, message: "that is not a token" } } }
+        let response = http.Client.execute(request) catch { _ => fail Refused { status: 0, message: "the server at ${c.server} could not be reached" } }
+        status = response.status
+        text = response.text() catch { _ => "" }
+    } else {
+        let at = std.text.find(path, "?") ?? path.len()
+        let query = if at < path.len() { game.web.query_of(path[at + 1..path.len()]) } else { [] }
+        let asked = game.web.Asked {
+            method: method.clone(), path: game.web.parts_of(path[0..at]), query, token: c.token.clone(), trusted: true, sent: !body.is_empty(),
+            body: std.json.Value.parse(body) catch { _ => .Null },
+        }
+        let answer = game.web.answer(game.web.House { home: c.home.clone() }, asked)
+        status = answer.status
+        text = answer.body
+    }
+    let v = std.json.Value.parse(text) catch { _ => .Null }
+    if status / 100 != 2 { fail Refused { status, message: bgc.play.words(v, "error") ?? if text.is_empty() { "the server refused" } else { text } } }
+    v
+}
+
+/// Asks for something of the seat's.
+pub fn Caller.seat(c: Caller, path: str) -> std.json.Value needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    c.ask("GET", "${c.place()}/$path")?
+}
+
+pub fn Caller.place(c: Caller) -> str { "/games/${in_address(c.gameno)}/players/${c.number}" }
+
+/// Changes the game.
+pub fn Caller.perform(c: Caller, command: str) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    let _ = c.ask("POST", "${c.place()}/commands", command)?
+}

@@ -46,7 +46,7 @@ priv fn about_games(h: House, a: Asked) -> Option<Answer> needs { std.sys.Clock,
     }
     let .Some(number) = whole_part(a.path[3]) else { return .None }
     if a.path.len() == 4 { return .None }
-    game.store.require_may_act(h.home, signed_in(h, a)?, gameno, number)?
+    if !a.trusted { game.store.require_may_act(h.home, signed_in(h, a)?, gameno, number)? }
     about_seat(h, a, gameno, number)?
 }
 
@@ -196,7 +196,9 @@ priv fn about_seat(h: House, a: Asked, gameno: str, number: i64) -> Option<Answe
         },
         "POST commands 5" => {
             if !a.body.is_object() { fail bgc.play.no("a command is a JSON object") }
-            game.store.change_game(h.home, gameno, number, bgc.play.Change.read(a.body)?)?
+            let change = bgc.play.Change.read(a.body)?
+            if !a.trusted && change is .Load { .. } { fail bgc.play.no("load: not yet supported over HTTP") }
+            game.store.change_game(h.home, gameno, number, change)?
             return .Some(Answer { status: 204, body: "" })
         },
         "POST commit 5" => {
@@ -207,6 +209,11 @@ priv fn about_seat(h: House, a: Asked, gameno: str, number: i64) -> Option<Answe
             write_progress(o, mut j)
             j.close("}")
             return .Some(told(if resolved { 200 } else { 202 }, j))
+        },
+        "POST resolve 5" => {
+            if number != bgc.play.ADMINISTRATOR { return .None }
+            game.store.resolve_game(h.home, gameno)?
+            write_state(game.store.open_game(h.home, gameno, number)?, mut j)
         },
         "GET wait 6" => return wait(h, a, gameno, number, last)?,
         _ => return .None,

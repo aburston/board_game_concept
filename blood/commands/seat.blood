@@ -1,0 +1,400 @@
+/// A game at a prompt: `bgcserver` sets it up, `bgcclient` plays a seat of it, and `bgcobserver`
+/// watches.
+namespace commands
+
+const NOT_RESOLVED: str = "the game has not been resolved"
+
+const SETUP: [str; 6] = ["commit", "add_type", "add_unit", "remove_unit", "set_flag", "set_program_file"]
+
+/// How long a game somebody is changing is waited for, and how often it is looked at.
+const TRIES: u64 = 2400
+
+/// A session: who asks, what they type, and which turn of the record is shown.
+pub struct Session { role: Role, c: Caller, input: Input, shown: Option<i64> }
+
+priv fn Session.state(s: Session) -> std.json.Value needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    for _ in 0..TRIES {
+        let fault: Option<Refused> = .None
+        let v = s.c.seat("state") catch { e => {
+            if e.status != 409 { fault = .Some(e) }
+            std.json.Value.Null
+        } }
+        if fault is .Some(e) { fail e }
+        if !v.is_null() { return v }
+        std.sys.Clock.sleep(std.time.millis(250))
+    }
+    fail Refused { status: 409, message: "the game is being resolved and could not be read" }
+}
+
+/// Waits for a turn to be resolved, or for everybody to commit.
+priv fn Session.wait(s: Session, what: str) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { Refused } {
+    if what == "commit" { say("wait for player commit") }
+    loop {
+        let v = s.c.seat("wait/$what") catch { e => {
+            if e.status != 409 { fail e }
+            std.json.Value.Null
+        } }
+        if bgc.play.truth(v, "resolved") || bgc.play.truth(v, "met") { return }
+    }
+}
+
+// ------------------------------------------------------------ what is shown
+
+priv fn say_json(subject: str, v: std.json.Value) needs { std.sys.Stdio } {
+    let one = bgc.rules.Json.new()
+    one.open("{")
+    one.key(subject)
+    one.raw(v.encode())
+    one.close("}")
+    let text = (move one).text()
+    say(std.json.format_pretty(text) catch { _ => text.clone() })
+}
+
+priv fn Session.turns(s: Session) -> Vec<i64> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    let all: Vec<i64> = []
+    for turn in bgc.play.items(bgc.play.part(s.c.seat("turns")?, "turns")) { all.push(turn.as_i64() ?? 0) }
+    all
+}
+
+/// Shows a turn of the record, or says why there is none.
+priv fn Session.show_turn(mut s: Session, turn: i64, known: bool, json: bool) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { Refused } {
+    let state = s.state()?
+    if bgc.play.part(state, "outcome").is_null() {
+        let waiting = bgc.play.part(state, "waiting_on")
+        say(if bgc.play.items(waiting).is_empty() { "$NOT_RESOLVED yet" } else { "$NOT_RESOLVED: ${waiting_text(waiting)}" })
+        return
+    }
+    let gone = false
+    let v = if turn < 0 { std.json.Value.Null } else { s.c.seat("turns/$turn${if known { "?known=1" } else { "" }}") catch { e => {
+        if e.status != 404 { fail e }
+        std.json.Value.Null
+    } } }
+    if v.is_null() { gone = true }
+    if gone {
+        let turns = s.turns()?
+        say("the record has no turn $turn; it holds ${if turns.is_empty() { "no turns" } else { "turns ${turns[0]} to ${turns[turns.len() - 1]}" }}")
+        return
+    }
+    s.shown = .Some(turn)
+    let view = bgc.play.part(v, "turn")
+    if json { say_json("turn", view) } else { say(view_text("turn", view)) }
+}
+
+priv fn Session.step(mut s: Session, by: i64) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { Refused } {
+    let .Some(shown) = s.shown else {
+        if bgc.play.part(s.state()?, "outcome").is_null() {
+            s.show_turn(0, false, false)?
+        } else {
+            say("no turn is being shown; `show turn <n>` first")
+        }
+        return
+    }
+    s.show_turn(shown + by, false, false)?
+}
+
+priv fn Session.show_last(mut s: Session) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { Refused } {
+    let turns = s.turns()?
+    if !turns.is_empty() { s.show_turn(turns[turns.len() - 1], false, false)? }
+}
+
+priv fn Session.show(mut s: Session, said: Said) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } fails { Refused } {
+    if said.subject == "turn" { return s.show_turn(said.turn, said.known, said.json)? }
+    let program = said.subject == "program" || said.subject == "machine"
+    let path = if program { "programs/${in_address(said.name)}" } else { "views/${said.subject}" }
+    let nothing = false
+    let v = s.c.seat(path) catch { e => {
+        if program || e.status != 404 || e.message != "no board yet" { fail e }
+        nothing = true
+        std.json.Value.Null
+    } }
+    if nothing && said.subject != "pending" {
+        say("must create board - set size and commit")
+        return
+    }
+    let view = bgc.play.part(v, if program { "program" } else { said.subject })
+    if said.json && said.subject == "machine" {
+        let only = bgc.rules.Json.new()
+        only.open("{")
+        only.key("type")
+        only.raw(bgc.play.part(view, "type").encode())
+        only.key("machine")
+        only.raw(bgc.play.part(view, "machine").encode())
+        only.close("}")
+        view = std.json.Value.parse((move only).text()) catch { _ => .Null }
+    }
+    if said.json { say_json(said.subject, view) } else { say(view_text(said.subject, view)) }
+}
+
+/// Says which commands of an earlier session could not be done again.
+priv fn say_dropped(state: std.json.Value) needs { std.sys.Stdio } {
+    let dropped = bgc.play.items(bgc.play.part(state, "dropped"))
+    if dropped.is_empty() { return }
+    say("${dropped.len()} uncommitted command(s) could not be restored:")
+    for each in dropped {
+        let command = bgc.play.part(each, "command")
+        say("  - ${if command.is_null() { "draft" } else { command_text(command) }}: ${bgc.play.words(each, "message") ?? ""}")
+    }
+}
+
+// ------------------------------------------------------------ what is typed
+
+/// What a line can go on with, with the names of the game filled in.
+priv fn ways(role: Role, c: Caller, line: str) -> Vec<str> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } {
+    let typed = ""
+    for part in line.split(" ") { typed = part.clone() }
+    let all: Vec<str> = []
+    for word in next_words(line, role) {
+        match word {
+            "<unit>" | "<type>" => {
+                let subject = if word == "<unit>" { "units" } else { "types" }
+                let v = c.seat("views/$subject") catch { _ => .Null }
+                for each in bgc.play.items(bgc.play.part(v, subject)) {
+                    if bgc.play.number(each, "player") != .Some(c.number) || bgc.play.words(each, "state") == .Some("destroyed") { continue }
+                    all.push(bgc.play.words(each, "name") ?? "")
+                }
+            },
+            "<file>" => for path in files_from(typed) { all.push(path.clone()) },
+            _ => if !word.starts_with("<") { all.push(word.clone()) },
+        }
+    }
+    let fit: Vec<str> = []
+    for word in all { if word.starts_with(typed) && !fit.contains(word) { fit.push(word.clone()) } }
+    fit.sort_by { x, y => x.cmp(y) }
+    fit
+}
+
+/// The files and directories whose paths begin so. A directory ends in `/`.
+priv fn files_from(typed: str) -> Vec<str> needs { std.sys.Fs } {
+    let end: u64 = 0
+    for i in 0..typed.len() { if typed.byte(i) == '/' { end = i + 1 } }
+    let within = typed[0..end].clone()
+    let all: Vec<str> = []
+    for each in std.sys.Fs.list(if within.is_empty() { "." } else { within }) catch { _ => return all } {
+        if each.name.starts_with(".") { continue }
+        all.push("$within${each.name}${if each.kind == .Dir { "/" } else { "" }}")
+    }
+    all
+}
+
+/// Asks for a command until it is one this role can give, and does those that are the same for all.
+/// What is left is for the role; `exit` is one of them.
+priv fn Session.next(mut s: Session) -> Said needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } {
+    loop {
+        let (role, c) = (s.role, s.c.clone())
+        let .Some(line) = s.input.command("${role.program()}> ") { line => ways(role, c, line) } else {
+            if !at_a_terminal() { say("") }
+            return Said { kind: "exit" }
+        }
+        let read: Option<Said> = read_said(line) catch { e => {
+            say(e.message)
+            Option.None
+        } }
+        let .Some(said) = read else { continue }
+        if !s.role.may(said.kind) {
+            say("invalid command")
+            continue
+        }
+        if about_account(mut s.c, mut s.input, said) { continue }
+        let done: std.Result<(), Refused> = try {
+            match said.kind {
+                "help" => say("\n${help_text(s.role)}\n"),
+                "show" => s.show(said)?,
+                "next" => s.step(1)?,
+                "prev" => s.step(-1)?,
+                _ => return said,
+            }
+        }
+        if done is .Err(e) { say(e.message) }
+    }
+}
+
+/// Changes the game as was said, and says what was wrong if it was refused.
+priv fn Session.change(mut s: Session, said: Said) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } {
+    let done: std.Result<(), Refused> = try {
+        if said.kind != "set_program_file" { s.c.perform(said.command)? } else {
+            let text = std.sys.Fs.read_text(said.subject) catch { _ => fail Refused { status: 0, message: "cannot read the program file ${said.subject}" } }
+            let j = bgc.rules.Json.new()
+            j.open("{")
+            j.key_str("kind", "set_program")
+            j.key_str("type_name", said.name)
+            j.key_str("program", text)
+            j.close("}")
+            s.c.perform((move j).text())?
+            s.show(Said { kind: "show", subject: "program", name: said.name.clone() })?
+        }
+    }
+    if done is .Err(e) { say(e.message) }
+}
+
+/// Commits what was done. Answers whether it was taken.
+priv fn Session.commit(s: Session) -> bool needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio } {
+    let _ = s.c.ask("POST", "${s.c.place()}/commit") catch { e => {
+        say(e.message)
+        return false
+    } }
+    say("commit complete")
+    true
+}
+
+// ------------------------------------------------------------ the roles
+
+/// Plays a seat.
+priv fn Session.play(mut s: Session) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } fails { Refused } {
+    loop {
+        let state = s.state()?
+        s.shown = .None
+        let outcome = bgc.play.part(state, "outcome")
+        if outcome.is_null() && bgc.play.truth(state, "unprocessed_moves") {
+            say("setup committed; ${waiting_text(bgc.play.part(state, "waiting_on"))}")
+            s.wait("turn")?
+            continue
+        }
+        if !outcome.is_null() {
+            say(outcome_text(outcome))
+            s.show_last()?
+        }
+        say_dropped(state)
+        loop {
+            let said = s.next()
+            if said.kind == "exit" { return }
+            if !outcome.is_null() && SETUP.to_vec().contains(said.kind) {
+                say("the game is over: your setup is committed and every turn has been played")
+                continue
+            }
+            if said.kind != "commit" { s.change(said) } else if s.commit() { break }
+        }
+    }
+}
+
+priv fn Session.watch(mut s: Session) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } fails { Refused } {
+    loop {
+        let state = s.state()?
+        s.shown = .None
+        let outcome = bgc.play.part(state, "outcome")
+        if outcome.is_null() {
+            say("turn: ${bgc.play.number(state, "turn_number") ?? 0}")
+            say("the game is being set up; ${waiting_text(bgc.play.part(state, "waiting_on"))}")
+        } else {
+            say(outcome_text(outcome))
+            s.show_last()?
+        }
+        if s.next().kind == "exit" { return }
+        say("reloading")
+    }
+}
+
+/// Sets a game up, and waits for it to be played. With `read`, one that has been is read instead.
+priv fn Session.set_up(mut s: Session, read: bool) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } fails { Refused } {
+    let waited = false
+    loop {
+        let state = s.state()?
+        say_dropped(state)
+        let outcome = bgc.play.part(state, "outcome")
+        if !outcome.is_null() {
+            if waited {
+                say("game resolved")
+                say(grid(bgc.play.part(s.c.seat("views/board")?, "board")))
+                say(view_text("units", bgc.play.part(s.c.seat("views/units")?, "units")))
+            }
+            say(outcome_text(outcome))
+            if !read || waited { return }
+            s.show_last()?
+            loop {
+                if s.next().kind == "exit" { return }
+                say("the game is over")
+            }
+        }
+        if bgc.play.truth(state, "new_game") {
+            loop {
+                let said = s.next()
+                if said.kind == "exit" { return }
+                if said.kind != "commit" { s.change(said) } else if s.commit() { break }
+            }
+            // a server sees to the rest itself
+            if s.c.is_remote() { return }
+            state = s.state()?
+        }
+        let waiting = bgc.play.part(state, "waiting_on")
+        waited = true
+        if bgc.play.items(waiting).is_empty() {
+            let _ = s.c.ask("POST", "${s.c.place()}/resolve")?
+            continue
+        }
+        say("setup complete; ${waiting_text(waiting)}")
+        s.wait("commit")?
+    }
+}
+
+// ------------------------------------------------------------ how they are called
+
+const AT_A_SERVER: str = "http://127.0.0.1:45678"
+
+/// Whether a server answers at an address.
+priv fn answers(url: str) -> bool needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } {
+    let v = Caller { server: url.clone() }.ask("GET", "/_/health") catch { _ => return false }
+    bgc.play.truth(v, "ok")
+}
+
+priv fn usage_of(r: Role) -> str {
+    match r {
+        .Server => "[--server URL] [--token TOKEN] [-r] -g GAME_NUMBER",
+        .Client => "<gameno> <player_number> [--server URL] [--token TOKEN]",
+        .Observer => "[--server URL] [--token TOKEN] gameno",
+    }
+}
+
+pub fn run_role(r: Role, args: [str]) -> u8 needs { http.Client, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } {
+    let (program, usage) = (r.program(), usage_of(r))
+    let given: Vec<str> = []
+    for arg in args { given.push(match arg { "-g" => "--game-number", "-r" => "--replay", "-h" => "--help", _ => arg.clone() }) }
+    let o = Options.read(given, ["--server", "--token", "--game-number"], ["--replay", "--help"]) catch { e => return misused(program, usage, e) }
+    if o.has("--help") {
+        say("usage: $program $usage\n\n${help_text(r)}")
+        return 0
+    }
+    let c = Caller { home: default_home(), token: o.value("--token") ?? std.sys.Env.var("BOARD_GAME_TOKEN") ?? "" }
+    c.server = o.value("--server") ?? std.sys.Env.var("BOARD_GAME_SERVER") ?? ""
+    match r {
+        .Server => {
+            let .Some(gameno) = o.value("--game-number") else { return misused(program, usage, Misuse { message: "the following arguments are required: -g/--game-number" }) }
+            c.gameno = gameno
+        },
+        .Client => {
+            if o.words.len() != 2 { return misused(program, usage, Misuse { message: "a game and a player number are needed" }) }
+            c.gameno = o.words[0].clone()
+            c.number = std.text.parse_i64(o.words[1]) catch { _ => return misused(program, usage, Misuse { message: "the player number must be a number" }) }
+            if !bgc.play.is_player(c.number) { return misused(program, usage, Misuse { message: bgc.play.out_of_range(c.number) }) }
+        },
+        .Observer => {
+            if o.words.len() != 1 { return misused(program, usage, Misuse { message: "the following arguments are required: gameno" }) }
+            c.gameno = o.words[0].clone()
+            c.number = bgc.play.OBSERVER
+        },
+    }
+    if c.server.is_empty() && (std.sys.Env.var("BOARD_GAME_NO_REDIRECT") ?? "").is_empty() {
+        let near = std.sys.Env.var("BOARD_GAME_LOCAL_API") ?? AT_A_SERVER
+        if answers(near) {
+            warn("warning: `bgcapiserver` is running at $near; using HTTP instead of local storage. Set $$BOARD_GAME_NO_REDIRECT=1 to override.")
+            c.server = near
+        }
+    }
+    while c.server.ends_with("/") { c.server = c.server[0..c.server.len() - 1].clone() }
+    let s = Session { role: r, c, input: Input.new(), shown: .None }
+    let done: std.Result<(), Refused> = try {
+        if s.c.is_remote() && s.c.token.is_empty() {
+            if !at_a_terminal() { fail Refused { status: 401, message: "a token is needed to talk to the server at ${s.c.server}: name one with --token or $$BOARD_GAME_TOKEN" } }
+            say("signing in to ${s.c.server}")
+            sign_in(mut s.c, mut s.input, "", true)?
+        }
+        match r {
+            .Server => s.set_up(o.has("--replay"))?,
+            .Client => s.play()?,
+            .Observer => s.watch()?,
+        }
+    }
+    if done is .Err(e) {
+        warn(e.message)
+        return 1
+    }
+    0
+}

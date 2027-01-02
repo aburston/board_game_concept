@@ -273,7 +273,7 @@ pub fn release_seat(home: str, account: Account, gameno: str, number: i64) needs
 }
 
 /// A game's players, and whether its first turn has been played.
-pub fn players_of(home: str, gameno: str) -> (Vec<i64>, bool) needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn players_of(home: str, gameno: str) -> (Vec<i64>, bool) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<i64> = []
     if !is_there(game_path(home, gameno)) { return (all, false) }
     let started = reading(game_path(home, gameno)) { db =>

@@ -45,7 +45,7 @@ priv fn turn_of(mut b: bgc.rules.Board, turn: i64) -> str {
     (move j).text()
 }
 
-priv fn replay(file: str) needs { std.sys.Fs } fails { std.sys.IoError, std.json.Bad, bgc.Refusal } {
+priv fn replay(file: str) needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, std.json.Bad, bgc.Refusal } {
     let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
     let board = bgc.rules.Board.new(2, 2)?
     let fight: u64 = 0

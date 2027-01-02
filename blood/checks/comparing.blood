@@ -9,7 +9,7 @@ pub fn at_home<T>(body: |str| -> T fails E) -> T needs { std.sys.Clock, std.sys.
     body(home)?
 }
 
-pub fn lines_of(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn lines_of(file: str) -> Vec<str> needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
     let text = std.sys.Fs.read_regular_bounded("testdata/$file", 1 << 30)?.into_str_lossy()
     let all: Vec<str> = []
     for line in text.lines() { all.push(line.clone()) }

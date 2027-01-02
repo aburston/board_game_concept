@@ -36,7 +36,7 @@ priv fn asked(req: http.Request) -> game.web.Asked {
 
 priv fn words(b: [u8]) -> str { std.bytes.to_str(b) catch { _ => "" } }
 
-priv fn page(s: Serving, name: str, req: http.Request) -> http.Response needs { std.sys.Fs } {
+priv fn page(s: Serving, name: str, req: http.Request) -> http.Response needs { std.sys.Clock, std.sys.Fs } {
     http.serve_file(std.path.OsPath.from_str(s.pages), name, req, http.FileOptions { cache_control: .Some("no-cache") })
 }
 

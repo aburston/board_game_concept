@@ -14,6 +14,9 @@ pub struct Asked {
     pub sent: bool = false
     /// What it is signed in with.
     pub token: str = ""
+    /// Whether whoever asks holds the files, and may ask for any seat and name files to be read.
+    /// Nothing that comes over the network does.
+    pub trusted: bool = false
 }
 
 pub struct Answer {

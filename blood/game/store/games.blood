@@ -35,7 +35,7 @@ pub fn Opened.awaited(o: Opened) -> Vec<i64> {
 }
 
 /// Opens a game for a seat. One that is not there is there to be set up, for those who may.
-pub fn open_game(home: str, gameno: str, viewer: i64) -> Opened needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn open_game(home: str, gameno: str, viewer: i64) -> Opened needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let path = game_path(home, gameno)
     if !is_there(path) {
         check_for_yaml(home, gameno)?
@@ -52,12 +52,12 @@ pub fn open_game(home: str, gameno: str, viewer: i64) -> Opened needs { std.sys.
 }
 
 /// A game kept in YAML by the Python game is not one this can read, and is left alone.
-priv fn check_for_yaml(home: str, gameno: str) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn check_for_yaml(home: str, gameno: str) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let old = "${game_dir(home, gameno)}/data/board.yaml"
     if is_there(old) { fail bgc.play.unreadable("game $gameno is kept in YAML, which this game cannot read: $old") }
 }
 
-priv fn read_game(mut db: bsqlite.Database, viewer: i64) -> Opened needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_game(mut db: bsqlite.Database, viewer: i64) -> Opened needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all = bgc.play.sees_everything(viewer)
     let m = bgc.play.Match.new(viewer)
     let size = ask(mut db, "SELECT size_x, size_y, turn_no, outcome FROM games WHERE id=1", [])?
@@ -100,13 +100,13 @@ priv fn read_game(mut db: bsqlite.Database, viewer: i64) -> Opened needs { std.s
     opened
 }
 
-pub fn is_campaign(mut db: bsqlite.Database) -> bool needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn is_campaign(mut db: bsqlite.Database) -> bool needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if ask(mut db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='marks'", [])?.is_empty() { return false }
     !ask(mut db, "SELECT 1 FROM marks WHERE name='campaign'", [])?.is_empty()
 }
 
 /// The seats, with the types and orders of those this seat may see.
-priv fn read_seats(mut db: bsqlite.Database, mut o: Opened) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_seats(mut db: bsqlite.Database, mut o: Opened) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let viewer = o.game.viewer
     let all = bgc.play.sees_everything(viewer)
     let members = ask(mut db, "SELECT player_number, budget FROM memberships ORDER BY player_number", [])?
@@ -130,7 +130,7 @@ priv fn read_seats(mut db: bsqlite.Database, mut o: Opened) needs { std.sys.Fs }
 }
 
 /// A player's types, in the order of their names.
-pub fn read_types(mut db: bsqlite.Database, number: i64) -> Vec<bgc.rules.Design> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn read_types(mut db: bsqlite.Database, number: i64) -> Vec<bgc.rules.Design> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<bgc.rules.Design> = []
     let rows = ask(mut db, "SELECT name, symbol, attack, health, energy, compute, program, machine, sprite FROM unit_types WHERE player_number=? ORDER BY name", [int(number)])?
     for i in 0..rows.len() {
@@ -150,7 +150,7 @@ pub fn read_types(mut db: bsqlite.Database, number: i64) -> Vec<bgc.rules.Design
     all
 }
 
-priv fn read_orders(mut db: bsqlite.Database, number: i64) -> Option<Vec<bgc.play.Deployment>> needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_orders(mut db: bsqlite.Database, number: i64) -> Option<Vec<bgc.play.Deployment>> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let rows = ask(mut db, "SELECT name, type_name, x, y, flag FROM orders WHERE player_number=? ORDER BY id", [int(number)])?
     if rows.is_empty() { return .None }
     let all: Vec<bgc.play.Deployment> = []
@@ -167,7 +167,7 @@ const UNIT_COLUMNS: str = "owner, name, type_name, symbol, attack, health, energ
 
 /// The units this seat may see, each of its type as the seat knows it. An enemy's type is made from
 /// what is kept of the unit.
-priv fn read_units(mut db: bsqlite.Database, mut m: bgc.play.Match) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_units(mut db: bsqlite.Database, mut m: bgc.play.Match) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all = bgc.play.sees_everything(m.viewer)
     let rows = if all {
         ask(mut db, "SELECT $UNIT_COLUMNS FROM units ORDER BY id", [])?
@@ -218,7 +218,7 @@ priv fn numbers_in(v: std.json.Value) -> Vec<i64> {
 }
 
 /// What each army knew when the last turn ended, which is in its record.
-priv fn read_maps(mut db: bsqlite.Database, mut m: bgc.play.Match) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_maps(mut db: bsqlite.Database, mut m: bgc.play.Match) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let .Some(record) = read_turn(mut db, m.turn)? else { return }
     let .Some(board) = m.board.take() else { return }
     board.turn = m.turn
@@ -240,7 +240,7 @@ priv fn read_maps(mut db: bsqlite.Database, mut m: bgc.play.Match) needs { std.s
 }
 
 /// Does a seat's draft again. Answers whether it had one for this turn.
-priv fn read_draft(mut db: bsqlite.Database, mut o: Opened) -> bool needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_draft(mut db: bsqlite.Database, mut o: Opened) -> bool needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let rows = ask(mut db, "SELECT commands, sprites FROM drafts WHERE player_number=? AND turn_no=?", [int(o.game.viewer), int(o.game.turn)])?
     if rows.is_empty() { return false }
     let changes = bgc.play.read_draft(json_at(rows, 0, 0)?, json_at(rows, 0, 1)?) catch { e => {
@@ -251,20 +251,20 @@ priv fn read_draft(mut db: bsqlite.Database, mut o: Opened) -> bool needs { std.
     let any = !changes.is_empty()
     for change in move changes {
         let why = ""
-        o.game.change(change) catch { e => { why = e.message } }
+        try { o.game.change(read_named(change)?)? } catch { e => { why = e.message } }
         if why.is_empty() { o.draft.push(change) } else { o.dropped.push((.Some(change), why)) }
     }
     if !o.dropped.is_empty() { o.stale = true }
     any
 }
 
-priv fn write_draft(mut db: bsqlite.Database, o: Opened) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_draft(mut db: bsqlite.Database, o: Opened) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let (commands, sprites) = bgc.play.write_draft(o.draft)
     run(mut db, "INSERT INTO drafts (player_number, turn_no, commands, sprites) VALUES (?, ?, ?, ?) ON CONFLICT(player_number) DO UPDATE SET turn_no=excluded.turn_no, commands=excluded.commands, sprites=excluded.sprites",
         [int(o.game.viewer), int(o.game.turn), text(commands), text_or_null(sprites)])?
 }
 
-priv fn read_rejections(mut db: bsqlite.Database, number: i64) -> Vec<bgc.play.Rejection> needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_rejections(mut db: bsqlite.Database, number: i64) -> Vec<bgc.play.Rejection> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<bgc.play.Rejection> = []
     let rows = ask(mut db, "SELECT unit, type_name, x, y, reason FROM rejections WHERE player_number=? ORDER BY rowid", [int(number)])?
     for i in 0..rows.len() {
@@ -279,20 +279,20 @@ priv fn read_rejections(mut db: bsqlite.Database, number: i64) -> Vec<bgc.play.R
 // ------------------------------------------------------------ what is read on its own
 
 /// A turn's record, if it was kept.
-pub fn read_turn(mut db: bsqlite.Database, turn: i64) -> Option<std.json.Value> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn read_turn(mut db: bsqlite.Database, turn: i64) -> Option<std.json.Value> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let rows = ask(mut db, "SELECT record FROM turns WHERE turn_no=?", [int(turn)])?
     if rows.is_empty() { return .None }
     .Some(json_at(rows, 0, 0)?)
 }
 
-pub fn read_turn_numbers(mut db: bsqlite.Database) -> Vec<i64> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn read_turn_numbers(mut db: bsqlite.Database) -> Vec<i64> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<i64> = []
     let rows = ask(mut db, "SELECT turn_no FROM turns ORDER BY turn_no", [])?
     for i in 0..rows.len() { all.push(int_at(rows, i, 0) ?? 0) }
     all
 }
 
-pub fn read_flags(mut db: bsqlite.Database) -> Vec<bgc.play.Flag> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn read_flags(mut db: bsqlite.Database) -> Vec<bgc.play.Flag> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<bgc.play.Flag> = []
     let rows = ask(mut db, "SELECT player_number, x, y, standing FROM flags ORDER BY player_number", [])?
     for i in 0..rows.len() {
@@ -303,7 +303,7 @@ pub fn read_flags(mut db: bsqlite.Database) -> Vec<bgc.play.Flag> needs { std.sy
     all
 }
 
-pub fn read_known(mut db: bsqlite.Database, number: i64) -> Vec<bgc.play.Known> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn read_known(mut db: bsqlite.Database, number: i64) -> Vec<bgc.play.Known> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<bgc.play.Known> = []
     let rows = ask(mut db, "SELECT owner, name, symbol, attack, health, energy, sprite, first_seen, last_seen FROM known_types WHERE player_number=? ORDER BY first_seen, owner, name", [int(number)])?
     for i in 0..rows.len() {
@@ -318,7 +318,7 @@ pub fn read_known(mut db: bsqlite.Database, number: i64) -> Vec<bgc.play.Known> 
 
 /// What a seat was told of every turn, or all that happened for those who see everything, each
 /// with its turn. They are kept without their words, which are worked out from the record.
-pub fn read_events(mut db: bsqlite.Database, viewer: i64) -> Vec<(i64, bgc.rules.Entry)> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn read_events(mut db: bsqlite.Database, viewer: i64) -> Vec<(i64, bgc.rules.Entry)> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<(i64, bgc.rules.Entry)> = []
     for turn in read_turn_numbers(mut db)? {
         let .Some(record) = read_turn(mut db, turn)? else { continue }
@@ -335,19 +335,19 @@ pub fn read_events(mut db: bsqlite.Database, viewer: i64) -> Vec<(i64, bgc.rules
 // ------------------------------------------------------------ what is done to a game
 
 /// Does something to a game and adds it to the seat's draft.
-pub fn change_game(home: str, gameno: str, viewer: i64, change: bgc.play.Change) needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn change_game(home: str, gameno: str, viewer: i64, change: bgc.play.Change) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if viewer == bgc.play.OBSERVER { fail bgc.play.no("the observer may not change a game") }
     check_for_yaml(home, gameno)?
     writing(game_path(home, gameno), GAME_TABLES) { db =>
         let o = read_game(mut db, viewer)?
-        o.game.change(change)?
+        o.game.change(read_named(change)?)?
         o.draft.push(change.clone())
         write_draft(mut db, o)?
     }?
 }
 
 /// Makes a game with a board, to be set up.
-pub fn create_game(home: str, gameno: str, size: bgc.rules.At, campaign: bool) needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn create_game(home: str, gameno: str, size: bgc.rules.At, campaign: bool) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     writing(game_path(home, gameno), GAME_TABLES) { db =>
         run(mut db, "UPDATE games SET size_x=?, size_y=? WHERE id=1", [int(size.x), int(size.y)])?
         if campaign {
@@ -360,7 +360,7 @@ pub fn create_game(home: str, gameno: str, size: bgc.rules.At, campaign: bool) n
 
 /// Commits what a seat has done: a player's setup, or the administrator's, which resolves a turn.
 /// Once everybody awaited has committed, the game is played to its end. Answers whether it was.
-pub fn commit_game(home: str, gameno: str, viewer: i64) -> bool needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn commit_game(home: str, gameno: str, viewer: i64) -> bool needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if viewer == bgc.play.OBSERVER { fail bgc.play.no("the observer may not resolve a turn: a turn is resolved by the administrator") }
     writing(game_path(home, gameno), GAME_TABLES) { db =>
         let o = read_game(mut db, viewer)?
@@ -383,8 +383,16 @@ pub fn commit_game(home: str, gameno: str, viewer: i64) -> bool needs { std.sys.
     }?
 }
 
+/// Plays a game to its end, if nobody is awaited and it has not been.
+pub fn resolve_game(home: str, gameno: str) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    writing(game_path(home, gameno), GAME_TABLES) { db =>
+        let server = read_game(mut db, bgc.play.ADMINISTRATOR)?
+        if server.game.outcome is .None && !server.game.setting_up && server.awaited().is_empty() { play_out(mut db, mut server)? }
+    }?
+}
+
 /// Commits a player's setup for the next turn to take.
-priv fn publish(mut db: bsqlite.Database, o: Opened) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn publish(mut db: bsqlite.Database, o: Opened) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let viewer = o.game.viewer
     if o.game.setup_refusal() is .Some(why) { fail bgc.play.no(why) }
     let taken: Vec<bgc.rules.At> = []
@@ -402,16 +410,16 @@ priv fn publish(mut db: bsqlite.Database, o: Opened) needs { std.sys.Fs } fails 
     clear_draft(mut db, viewer)?
 }
 
-priv fn mark_committed(mut db: bsqlite.Database, number: i64, turn: i64) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn mark_committed(mut db: bsqlite.Database, number: i64, turn: i64) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     run(mut db, "INSERT INTO commits (player_number, turn_no) VALUES (?, ?) ON CONFLICT(player_number) DO UPDATE SET turn_no=excluded.turn_no", [int(number), int(turn)])?
 }
 
-priv fn clear_draft(mut db: bsqlite.Database, number: i64) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn clear_draft(mut db: bsqlite.Database, number: i64) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     run(mut db, "DELETE FROM drafts WHERE player_number=?", [int(number)])?
 }
 
 /// Plays a game to its end, and writes down every turn of it and how it stands then.
-priv fn play_out(mut db: bsqlite.Database, mut o: Opened) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn play_out(mut db: bsqlite.Database, mut o: Opened) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let known = read_all_known(mut db, o.game)?
     let rejected: Vec<bgc.play.Rejection> = []
     o.game.finish(o.any_committed) { m, made =>
@@ -421,14 +429,14 @@ priv fn play_out(mut db: bsqlite.Database, mut o: Opened) needs { std.sys.Fs } f
     write_state(mut db, o.game, rejected, known, o.any_committed)?
 }
 
-priv fn read_all_known(mut db: bsqlite.Database, m: bgc.play.Match) -> Vec<Vec<bgc.play.Known>> needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn read_all_known(mut db: bsqlite.Database, m: bgc.play.Match) -> Vec<Vec<bgc.play.Known>> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<Vec<bgc.play.Known>> = []
     for seat in m.seats { all.push(read_known(mut db, seat.number)?) }
     all
 }
 
 /// Writes down what happened on a turn, and adds to what each player knows of the enemy's types.
-priv fn write_turn(mut db: bsqlite.Database, m: bgc.play.Match, made: bgc.play.Resolved, mut known: Vec<Vec<bgc.play.Known>>) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_turn(mut db: bsqlite.Database, m: bgc.play.Match, made: bgc.play.Resolved, mut known: Vec<Vec<bgc.play.Known>>) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     run(mut db, "INSERT INTO turns (turn_no, record) VALUES (?, ?) ON CONFLICT(turn_no) DO UPDATE SET record=excluded.record", [int(made.turn), text(made.record)])?
     run(mut db, "DELETE FROM turn_events WHERE turn_no=?", [int(made.turn)])?
     for i in 0..made.feed.len() {
@@ -448,7 +456,7 @@ priv fn write_turn(mut db: bsqlite.Database, m: bgc.play.Match, made: bgc.play.R
 }
 
 /// Writes a game down as it stands after its last turn.
-priv fn write_state(mut db: bsqlite.Database, m: bgc.play.Match, rejected: [bgc.play.Rejection], known: [Vec<bgc.play.Known>], committed: bool) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_state(mut db: bsqlite.Database, m: bgc.play.Match, rejected: [bgc.play.Rejection], known: [Vec<bgc.play.Known>], committed: bool) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let .Some(board) = m.board else { return }
     let outcome: Option<str> = .None
     if m.outcome is .Some(how) {
@@ -501,7 +509,7 @@ priv fn by_seat(m: bgc.play.Match, rejected: [bgc.play.Rejection]) -> Vec<(i64, 
 }
 
 /// Writes down a player's budget and types.
-priv fn write_seat(mut db: bsqlite.Database, board: bgc.rules.Board, seat: bgc.play.Seat) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_seat(mut db: bsqlite.Database, board: bgc.rules.Board, seat: bgc.play.Seat) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     run(mut db, "INSERT INTO memberships (player_number, budget) VALUES (?, ?) ON CONFLICT(player_number) DO UPDATE SET budget=excluded.budget", [int(seat.number), int(seat.budget ?? bgc.play.DEFAULT_BUDGET)])?
     run(mut db, "DELETE FROM unit_types WHERE player_number=?", [int(seat.number)])?
     for at in seat.types {
@@ -524,7 +532,7 @@ priv fn write_seat(mut db: bsqlite.Database, board: bgc.rules.Board, seat: bgc.p
 }
 
 /// Writes down a unit, as one on the board or as a player's order.
-priv fn write_unit(mut db: bsqlite.Database, board: bgc.rules.Board, id: u64, order_of: Option<i64>) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_unit(mut db: bsqlite.Database, board: bgc.rules.Board, id: u64, order_of: Option<i64>) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let (u, d) = (board.units[id].clone(), board.design(id).clone())
     let j = bgc.rules.Json.new()
     j.open("{")
@@ -561,7 +569,7 @@ priv fn write_unit(mut db: bsqlite.Database, board: bgc.rules.Board, id: u64, or
 }
 
 /// Writes down the units a player was given with a file, as the orders they have committed.
-priv fn write_given(mut db: bsqlite.Database, m: bgc.play.Match, seat: u64) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_given(mut db: bsqlite.Database, m: bgc.play.Match, seat: u64) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let .Some(board) = m.board else { return }
     for i in 0..m.seats[seat].given.len() {
         let each = m.seats[seat].given[i].clone()
@@ -579,7 +587,7 @@ priv fn write_given(mut db: bsqlite.Database, m: bgc.play.Match, seat: u64) need
 // ------------------------------------------------------------ all the games
 
 /// The games there are, in the order of their names.
-pub fn game_numbers(home: str) -> Vec<str> needs { std.sys.Fs } {
+pub fn game_numbers(home: str) -> Vec<str> needs { std.sys.Clock, std.sys.Fs } {
     let all: Vec<str> = []
     let found = std.sys.Fs.list("$home/games") catch { _ => return all }
     for each in found { if each.name.starts_with("_") { all.push(each.name[1..each.name.len()].clone()) } }
@@ -599,7 +607,7 @@ pub struct Standing {
     pub begun: bool
 }
 
-pub fn standing_of(home: str, gameno: str) -> Standing needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn standing_of(home: str, gameno: str) -> Standing needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     check_for_yaml(home, gameno)?
     let s = Standing { size: bgc.rules.At { x: 0, y: 0 }, turn: 0, outcome: .None, players: [], eliminated: [], committed: [], begun: false }
     if !is_there(game_path(home, gameno)) { return s }
@@ -616,7 +624,7 @@ pub fn standing_of(home: str, gameno: str) -> Standing needs { std.sys.Fs } fail
     s
 }
 
-priv fn column_of(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) -> Vec<i64> needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn column_of(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) -> Vec<i64> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let rows = ask(mut db, sql, given)?
     let all: Vec<i64> = []
     for i in 0..rows.len() { all.push(int_at(rows, i, 0) ?? 0) }
@@ -625,27 +633,27 @@ priv fn column_of(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal])
 
 // each of these answers nothing for a game that is not there yet
 
-pub fn turns_of(home: str, gameno: str) -> Vec<i64> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn turns_of(home: str, gameno: str) -> Vec<i64> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if !is_there(game_path(home, gameno)) { return [] }
     reading(game_path(home, gameno)) { db => read_turn_numbers(mut db)? }?
 }
 
-pub fn turn_of(home: str, gameno: str, turn: i64) -> Option<std.json.Value> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn turn_of(home: str, gameno: str, turn: i64) -> Option<std.json.Value> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if !is_there(game_path(home, gameno)) { return .None }
     reading(game_path(home, gameno)) { db => read_turn(mut db, turn)? }?
 }
 
-pub fn flags_of(home: str, gameno: str) -> Vec<bgc.play.Flag> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn flags_of(home: str, gameno: str) -> Vec<bgc.play.Flag> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if !is_there(game_path(home, gameno)) { return [] }
     reading(game_path(home, gameno)) { db => read_flags(mut db)? }?
 }
 
-pub fn known_to(home: str, gameno: str, number: i64) -> Vec<bgc.play.Known> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn known_to(home: str, gameno: str, number: i64) -> Vec<bgc.play.Known> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if !is_there(game_path(home, gameno)) { return [] }
     reading(game_path(home, gameno)) { db => read_known(mut db, number)? }?
 }
 
-pub fn events_of(home: str, gameno: str, viewer: i64) -> Vec<(i64, bgc.rules.Entry)> needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn events_of(home: str, gameno: str, viewer: i64) -> Vec<(i64, bgc.rules.Entry)> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     if !is_there(game_path(home, gameno)) { return [] }
     reading(game_path(home, gameno)) { db => read_events(mut db, viewer)? }?
 }

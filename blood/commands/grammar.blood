@@ -1,0 +1,228 @@
+/// The commands at a prompt: what each is called, what it takes, and who may give it.
+namespace commands
+
+/// A way to give a command. In `words` a `<slot>` is filled in and what is in brackets may be left
+/// out.
+pub struct Usage { pub kind: str, pub words: str, pub about: str, pub subject: str = "" }
+
+@derive(Copy, Eq)
+pub enum Role { Server, Client, Observer }
+
+pub fn Role.program(r: Role) -> str {
+    match r { .Server => "bgcserver", .Client => "bgcclient", .Observer => "bgcobserver" }
+}
+
+const SHOWN: [(str, str); 9] = [
+    ("board", "show the board as you see it, as a table or as JSON"),
+    ("types", "show the unit types you know of, as a table or as JSON"),
+    ("units", "show the units you know of, as a table or as JSON"),
+    ("players", "show the registered players, as a table or as JSON"),
+    ("pending", "show the orders queued for the next turn, as a table or as JSON"),
+    ("events", "show what the turns did, as you were told it"),
+    ("designs", "show the enemy designs you have met, which outlive contact"),
+    ("flags", "show where every flag is, whoever it belongs to"),
+    ("placement", "show where you may deploy units during setup"),
+]
+
+pub fn usages() -> Vec<Usage> {
+    let all: Vec<Usage> = [
+        Usage { kind: "add_player", words: "add player <number> [<budget>]", about: "add a player to the game, before it starts, with an optional point budget" },
+        Usage { kind: "remove_player", words: "remove player <number>", about: "take a player out of the game, before setup is committed" },
+        Usage { kind: "remove_unit", words: "remove unit <unit>", about: "take back one of your units, before your setup is committed" },
+        Usage { kind: "add_type", words: "add type <name> <symbol> <attack> <health> <energy> [<compute>]", about: "define a unit type; compute (0-20) is what its controller has, and is 0 when left out" },
+        Usage { kind: "add_unit", words: "add unit <type> <name> <x> <y>", about: "deploy a unit of a type you have defined" },
+        Usage { kind: "load_board", words: "load board <file>", about: "load the board size from a file" },
+        Usage { kind: "load_player", words: "load player <file>", about: "load a player, their types and their units, from a file" },
+        Usage { kind: "set_board", words: "set board <size_x> <size_y>", about: "set the size of the board, before the game starts" },
+        Usage { kind: "set_flag", words: "set flag <unit>", about: "designate which of your units carries your flag, during setup" },
+        Usage { kind: "set_program_file", words: "set program <type> <file>", about: "give one of your types the program its units run, read from a C file, during setup" },
+    ]
+    for (subject, about) in SHOWN { all.push(Usage { kind: "show", words: "show $subject [json]", about: about.clone(), subject: subject.clone() }) }
+    for usage in [
+        Usage { kind: "show", words: "show program <type> [json]", about: "list a type's program with the ticks each line costs", subject: "program" },
+        Usage { kind: "show", words: "show machine <type> [json]", about: "print the machine code a type's program compiled to, as its units run it", subject: "machine" },
+        Usage { kind: "show", words: "show turn <n> [known] [json]", about: "show a turn of the record: the board after it, what it did, and the traces; `known` draws the board as your army knew it", subject: "turn" },
+        Usage { kind: "next", words: "next", about: "show the turn after the one being shown" },
+        Usage { kind: "prev", words: "prev", about: "show the turn before the one being shown" },
+        Usage { kind: "commit", words: "commit", about: "commit the actions you have taken; this cannot be undone" },
+        Usage { kind: "reload", words: "reload", about: "read the game again from disk" },
+        Usage { kind: "login", words: "login [<username>]", about: "sign in, so that what you ask for is asked in your name" },
+        Usage { kind: "logout", words: "logout", about: "end the session you signed in for" },
+        Usage { kind: "whoami", words: "whoami", about: "say which account this session is signed in as" },
+        Usage { kind: "passwd", words: "passwd", about: "change the password of the account you are signed in as" },
+        Usage { kind: "help", words: "help", about: "display this information" },
+        Usage { kind: "exit", words: "exit", about: "leave the session" },
+    ] { all.push(usage.clone()) }
+    all
+}
+
+/// Whether a role may give commands of a kind.
+pub fn Role.may(r: Role, kind: str) -> bool {
+    match kind {
+        "help" | "exit" | "show" | "next" | "prev" | "login" | "logout" | "whoami" | "passwd" => true,
+        "commit" => r != .Observer,
+        "reload" => r == .Observer,
+        "set_board" | "add_player" | "remove_player" | "load_board" | "load_player" => r == .Server,
+        _ => r == .Client,
+    }
+}
+
+pub fn help_text(r: Role) -> str {
+    let lines: Vec<str> = []
+    for usage in usages() { if r.may(usage.kind) { lines.push("${usage.words} - ${usage.about}") } }
+    std.text.join(lines, "\n")
+}
+
+/// A command as it was typed.
+pub struct Said {
+    pub kind: str
+    /// For one that changes the game, how it is asked for.
+    pub command: str = ""
+    /// What `show` is to show, and of what.
+    pub subject: str = ""
+    pub name: str = ""
+    pub turn: i64 = 0
+    pub known: bool = false
+    pub json: bool = false
+}
+
+priv fn wrong(message: str) -> Misuse { Misuse { message: message.clone() } }
+
+priv fn number_in(word: str, message: str) -> i64 fails { Misuse } {
+    std.text.parse_i64(if word.starts_with("+") { word[1..word.len()].clone() } else { word.clone() }) catch { _ => fail wrong(message) }
+}
+
+/// Reads a line. Nothing is an empty one.
+pub fn read_said(line: str) -> Option<Said> fails { Misuse } {
+    let words: Vec<str> = []
+    for word in std.text.split_whitespace(line) { words.push(word.clone()) }
+    if words.is_empty() { return .None }
+    let verb = words[0].clone()
+    let subject = if words.len() > 1 { words[1].clone() } else { "" }
+    let given: Vec<str> = if words.len() > 2 { words[2..words.len()].to_vec() } else { [] }
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    let kind = "${verb}_$subject"
+    match verb {
+        "help" | "exit" | "reload" | "commit" | "next" | "prev" | "logout" | "whoami" => return .Some(Said { kind: verb }),
+        "passwd" => {
+            if words.len() > 1 { fail wrong("passwd takes no arguments; the passwords are asked for at a prompt") }
+            return .Some(Said { kind: verb })
+        },
+        "login" => {
+            if words.len() > 2 { fail wrong("login takes a username and no password; the password is asked for at a prompt") }
+            return .Some(Said { kind: verb, name: subject })
+        },
+        "show" => return .Some(read_show(subject, given)?),
+        "set" | "add" | "remove" | "load" => j.key_str("kind", kind),
+        _ => fail wrong("invalid command"),
+    }
+    match kind {
+        "set_board" => {
+            if given.len() != 2 { fail wrong("must provide x and y for size") }
+            j.key_num("size_x", number_in(given[0], "x and y must be a numbers")?)
+            j.key_num("size_y", number_in(given[1], "x and y must be a numbers")?)
+        },
+        "set_flag" => {
+            if given.len() != 1 { fail wrong("must provide the name of one of your units") }
+            j.key_str("unit", given[0])
+        },
+        "set_program" => {
+            if given.len() != 2 { fail wrong("must provide a type and the file holding its program") }
+            return .Some(Said { kind: "set_program_file", name: given[0].clone(), subject: given[1].clone() })
+        },
+        "add_player" => {
+            if given.len() != 1 && given.len() != 2 { fail wrong("must provide a player number and an optional budget") }
+            j.key_num("number", number_in(given[0], "player number must be a number")?)
+            if given.len() == 2 { j.key_num("budget", number_in(given[1], "budget must be a number")?) }
+        },
+        "add_type" => {
+            if given.len() != 5 && given.len() != 6 { fail wrong("must provide 5 args for type, and optionally its compute") }
+            j.key_str("name", given[0])
+            j.key_str("symbol", given[1])
+            let stats = ["attack", "health", "energy", "compute"]
+            for i in 2..given.len() { j.key_num(stats[i - 2], number_in(given[i], "attack, health, energy and compute must be numbers")?) }
+        },
+        "add_unit" => {
+            if given.len() != 4 { fail wrong("must provide 4 args for unit") }
+            j.key_str("type_name", given[0])
+            j.key_str("name", given[1])
+            j.key_num("x", number_in(given[2], "x and y must be numbers")?)
+            j.key_num("y", number_in(given[3], "x and y must be numbers")?)
+        },
+        "remove_player" => {
+            if given.len() != 1 { fail wrong("must provide a player number") }
+            j.key_num("number", number_in(given[0], "player number must be a number")?)
+        },
+        "remove_unit" => {
+            if given.len() != 1 { fail wrong("must provide a unit name") }
+            j.key_str("name", given[0])
+        },
+        "load_board" | "load_player" => {
+            if given.len() != 1 { fail wrong("must provide 1 args for load $subject") }
+            j.key_str("path", given[0])
+        },
+        _ => fail wrong("invalid $verb command"),
+    }
+    j.close("}")
+    .Some(Said { kind, command: (move j).text() })
+}
+
+priv fn read_show(subject: str, given: [str]) -> Said fails { Misuse } {
+    let said = Said { kind: "show", subject: subject.clone() }
+    let rest: Vec<str> = given.to_vec()
+    match subject {
+        "program" | "machine" => {
+            if given.len != 1 && given.len != 2 { fail wrong("must provide the name of a type") }
+            said.name = given[0].clone()
+            rest = given[1..given.len].to_vec()
+        },
+        "turn" => {
+            if given.len < 1 || given.len > 3 { fail wrong("must provide a turn number, and optionally `known`") }
+            said.turn = number_in(given[0], "the turn must be a number")?
+            said.known = given.len > 1 && given[1] == "known"
+            rest = given[if said.known { 2 } else { 1 }..given.len].to_vec()
+        },
+        _ => {
+            let any = false
+            for each in SHOWN { if each.0 == subject { any = true } }
+            if !any { fail wrong("invalid show command") }
+        },
+    }
+    if rest.len() > 1 || rest.len() == 1 && rest[0] != "json" { fail wrong("invalid show command") }
+    said.json = rest.len() == 1
+    said
+}
+
+// ------------------------------------------------------------ what a line may go on with
+
+/// What can come next in a line, for a role. `<unit>`, `<type>` and `<file>` are left for whoever
+/// knows their names.
+pub fn next_words(line: str, r: Role) -> Vec<str> {
+    let typed: Vec<str> = []
+    for word in std.text.split_whitespace(line) { typed.push(word.clone()) }
+    if !line.is_empty() && !line.ends_with(" ") { let _ = typed.pop() catch { _ => "" } }
+    let all: Vec<str> = []
+    for usage in usages() {
+        if !r.may(usage.kind) { continue }
+        if after(usage.words, typed) is .Some(word) && !all.contains(word) { all.push(word) }
+    }
+    all
+}
+
+priv fn after(usage: str, typed: [str]) -> Option<str> {
+    let words: Vec<str> = []
+    for word in usage.split(" ") { words.push(word.clone()) }
+    let at: u64 = 0
+    for word in typed {
+        let found = false
+        while !found && at < words.len() {
+            let held = words[at].clone()
+            at += 1
+            if held.starts_with("<") || held.starts_with("[<") || held == word || held == "[$word]" { found = true } else if !held.starts_with("[") { return .None }
+        }
+        if !found { return .None }
+    }
+    if at >= words.len() { return .None }
+    .Some(std.text.replace(std.text.replace(words[at], "[", ""), "]", ""))
+}

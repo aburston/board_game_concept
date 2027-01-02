@@ -10,8 +10,16 @@ pub fn trouble(path: str, e: bsqlite.Error) -> bgc.play.No {
     bgc.play.unreadable("could not read $path: ${bsqlite.error_text(e)}")
 }
 
+/// Has a file to itself. Those who read take turns too, because a file somebody is just closing can
+/// be refused to one who is just opening it. Nobody has it for longer than one request needs.
+priv fn hold(path: str) -> std.sys.Fs.Lock needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
+    std.sys.Fs.lock_path_within("$path.lock", PATIENCE) catch { _ => fail bgc.play.No { message: "$path is in use: try again", kind: .Busy } }
+}
+
 /// Reads a file as it is at one moment.
-pub fn reading<T>(path: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Fs } fails { bgc.play.No, E } {
+pub fn reading<T>(path: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
+    let lock = hold(path)?
+    defer std.sys.Fs.Lock.release(move lock)
     let db = bsqlite.Database.open(path) catch { e => fail trouble(path, e) }
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(PATIENCE)
@@ -19,7 +27,7 @@ pub fn reading<T>(path: str, body: |mut bsqlite.Database| -> T fails E) -> T nee
 }
 
 /// Does something in a transaction. If it fails the file is closed, which undoes it.
-priv fn within<T>(mut db: bsqlite.Database, path: str, begin: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Fs } fails { bgc.play.No, E } {
+priv fn within<T>(mut db: bsqlite.Database, path: str, begin: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
     let _ = db.exec(begin) catch { e => fail trouble(path, e) }
     let made = body(mut db)?
     let _ = db.exec("COMMIT") catch { e => fail trouble(path, e) }
@@ -27,9 +35,11 @@ priv fn within<T>(mut db: bsqlite.Database, path: str, begin: str, body: |mut bs
 }
 
 /// Changes a file, all of it or nothing. The file is made with these tables if it is not there.
-pub fn writing<T>(path: str, tables: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Fs } fails { bgc.play.No, E } {
+pub fn writing<T>(path: str, tables: str, body: |mut bsqlite.Database| -> T fails E) -> T needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, E } {
+    if !is_there(path) { make_room_for(path)? }
+    let lock = hold(path)?
+    defer std.sys.Fs.Lock.release(move lock)
     let made = !is_there(path)
-    if made { make_room_for(path)? }
     let db = bsqlite.Database.open_rw_trusted(path) catch { e => fail trouble(path, e) }
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(PATIENCE)
@@ -48,11 +58,11 @@ pub fn make_room_for(path: str) needs { std.sys.Fs } fails { bgc.play.No } {
     std.sys.Fs.make_dir_all(parent) catch { _ => fail bgc.play.unreadable("could not make $parent") }
 }
 
-pub fn run(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn run(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let _ = db.exec_params(sql, given) catch { e => fail trouble("the file", e) }
 }
 
-pub fn ask(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) -> bsqlite.RowSet needs { std.sys.Fs } fails { bgc.play.No } {
+pub fn ask(mut db: bsqlite.Database, sql: str, given: [bsqlite.OwnedVal]) -> bsqlite.RowSet needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     db.query_params(sql, given) catch { e => fail trouble("the file", e) }
 }
 

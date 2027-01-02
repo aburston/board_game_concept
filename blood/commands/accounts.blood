@@ -1,0 +1,103 @@
+/// Signing in at a prompt, and what follows from it.
+namespace commands
+
+const LOCAL: str = "signing in locally reads and changes an account; playing a local game needs no account"
+
+/// Who somebody is, as the game tells it.
+priv struct Person { name: str, kind: str, must_change: bool }
+
+priv fn person(v: std.json.Value) -> Person {
+    Person { name: bgc.play.words(v, "username") ?? "", kind: bgc.play.words(v, "kind") ?? "", must_change: bgc.play.truth(v, "must_change_password") }
+}
+
+/// Who is signed in here, or nobody.
+priv fn who(c: Caller) -> Option<Person> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    if c.token.is_empty() { return .None }
+    .Some(person(c.ask("GET", "/accounts/current")?))
+}
+
+/// Signs somebody in. With `strict`, one who must change a password and does not is not.
+pub fn sign_in(mut c: Caller, mut input: Input, name: str, strict: bool) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } fails { Refused } {
+    let username = if name.is_empty() { input.word("username: ") ?? "" } else { name.clone() }
+    if username.is_empty() { fail Refused { status: 0, message: "a username is needed to sign in" } }
+    let .Some(password) = input.secret("password: ") else { fail Refused { status: 0, message: "a password is needed to sign in" } }
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_str("username", username)
+    j.key_str("password", password)
+    j.close("}")
+    let v = c.ask("POST", "/sessions", (move j).text())?
+    c.token = bgc.play.words(v, "token") ?? ""
+    let p = person(v)
+    say("signed in as ${p.name} (${p.kind})")
+    if !c.is_remote() { say(LOCAL) }
+    if p.must_change && !take_password(c, mut input, p.name, password) && strict {
+        fail Refused { status: 403, message: "${p.name} must change its password before doing anything else" }
+    }
+}
+
+priv fn new_password(mut input: Input) -> Option<str> needs { std.sys.Fs, std.sys.Stdio, std.sys.Tty } {
+    let .Some(first) = input.secret("new password: ") else { return .None }
+    let .Some(again) = input.secret("new password again: ") else { return .None }
+    if first == again { return .Some(first) }
+    say("the two passwords do not match")
+    .None
+}
+
+priv fn change(c: Caller, current: str, new: str) needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random } fails { Refused } {
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key_str("current", current)
+    j.key_str("new", new)
+    j.close("}")
+    let _ = c.ask("POST", "/accounts/current/password", (move j).text())?
+}
+
+/// Has somebody who must change their password do so. Answers whether they did.
+priv fn take_password(c: Caller, mut input: Input, name: str, current: str) -> bool needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } {
+    say("$name must change its password before doing anything else")
+    let .Some(new) = new_password(mut input) else {
+        say("password unchanged; this session may do nothing else until it is")
+        return false
+    }
+    change(c, current, new) catch { e => {
+        say(e.message)
+        return false
+    } }
+    say("password changed")
+    true
+}
+
+/// Does a command about accounts. Answers whether it was one.
+pub fn about_account(mut c: Caller, mut input: Input, said: Said) -> bool needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.sys.Tty } {
+    let nobody = Refused { status: 401, message: "not signed in" }
+    let done: std.Result<(), Refused> = try {
+        match said.kind {
+            "login" => sign_in(mut c, mut input, said.name, false)?,
+            "logout" => {
+                let .Some(p) = who(c)? else { fail nobody }
+                let _ = c.ask("DELETE", "/sessions/current")?
+                c.token = ""
+                say("signed out of ${p.name}")
+            },
+            "whoami" => if who(c)? is .Some(p) {
+                say("signed in as ${p.name} (${p.kind})")
+                if p.must_change { say("${p.name} must change its password before doing anything else") }
+            } else { say("not signed in") },
+            "passwd" => {
+                let .Some(p) = who(c)? else { fail nobody }
+                if input.secret("current password: ") is .Some(current) {
+                    if p.must_change {
+                        let _ = take_password(c, mut input, p.name, current)
+                    } else if new_password(mut input) is .Some(new) {
+                        change(c, current, new)?
+                        say("password changed")
+                    }
+                }
+            },
+            _ => return false,
+        }
+    }
+    if done is .Err(e) { say(e.message) }
+    true
+}

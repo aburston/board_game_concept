@@ -43,6 +43,8 @@ pub struct Seat {
     pub orders: Option<Vec<Deployment>> = .None
     /// The units it was given with its file, to start its setup from.
     pub given: Vec<Deployment>
+    /// Whether the types everybody starts with are still to be given, there being no board yet.
+    pub bare: bool = false
 }
 
 /// A unit a player commits. It is a deployment if the board has no such unit yet.
@@ -173,24 +175,37 @@ priv fn Match.set_board(mut m: Match, x: i64, y: i64) fails { No } {
         }
     }
     m.board = .Some(board)
+    m.hand_out()?
 }
 
 priv fn Match.add_player(mut m: Match, number: i64, budget: i64) fails { No } {
     if !m.setting_up { fail no("can't add players to an existing game") }
     check_player(number, budget)?
-    let .Some(board) = m.board.take() else { fail no("board must be loaded in order to add players") }
-    let types: Vec<u64> = []
-    if !m.campaign {
-        for wanted in move stock() {
-            types.push(board.designs.len())
-            board.designs.push(bgc.rules.Design.new(wanted) catch { e => {
-                m.board = .Some(board)
-                fail said("", e)
-            } })
+    m.sit(Seat { number, budget: .Some(budget), types: [], given: [], bare: true })
+    m.hand_out()?
+}
+
+/// Gives the types everybody starts with to those who have none yet, once there is a board, which
+/// is what holds them.
+priv fn Match.hand_out(mut m: Match) fails { No } {
+    if m.campaign { return }
+    let .Some(board) = m.board.take() else { return }
+    let designs: Vec<bgc.rules.Design> = []
+    for wanted in move stock() {
+        designs.push(bgc.rules.Design.new(wanted) catch { e => {
+            m.board = .Some(board)
+            fail said("", e)
+        } })
+    }
+    for seat in mut m.seats {
+        if !seat.bare { continue }
+        seat.bare = false
+        for design in designs {
+            seat.types.push(board.designs.len())
+            board.designs.push(design.clone())
         }
     }
     m.board = .Some(board)
-    m.sit(Seat { number, budget: .Some(budget), types, given: [] })
 }
 
 /// Puts a seat where it was, or last if it is new.
@@ -351,9 +366,7 @@ priv fn Match.load(mut m: Match, what: str, path: str, text: str) fails { No } {
     let read = std.json.Value.parse(text) catch { e => fail no("Error loading $what file $path ${e.format()}") }
     if what == "board" {
         let .Some(size) = read.get_view("board") else { fail no("Error loading board file $path: it has no board") }
-        let board = bgc.rules.Board.new(number(size, "size_x") ?? 0, number(size, "size_y") ?? 0) catch { e => fail said("", e) }
-        m.board = .Some(board)
-        return
+        return m.set_board(number(size, "size_x") ?? 0, number(size, "size_y") ?? 0)?
     }
     if !m.setting_up { fail no("can't add players to an existing game") }
     let seat = number(read, "number") ?? 0

@@ -1,7 +1,7 @@
 namespace checks
 
 /// What a game's file holds, as `tables_of` in `record.py` has it.
-priv fn tables_of(path: str, wanted: std.json.Value) -> Vec<(str, str)> needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn tables_of(path: str, wanted: std.json.Value) -> Vec<(str, str)> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<(str, str)> = []
     let .Object { keys, values } = wanted else { return all }
     game.store.reading(path) { db =>
@@ -44,7 +44,7 @@ priv fn tables_of(path: str, wanted: std.json.Value) -> Vec<(str, str)> needs { 
 }
 
 /// Plays a recorded game through its file, and answers where it is.
-priv fn play_stored(home: str, header: std.json.Value) needs { std.sys.Fs } fails { bgc.play.No, NotFound } {
+priv fn play_stored(home: str, header: std.json.Value) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No, NotFound } {
     game.store.create_game(home, "1", bgc.rules.At { x: 16, y: 16 }, header.get("campaign")?.as_bool() ?? false)?
     let done = header.get("done")?
     let set_up = false

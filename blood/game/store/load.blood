@@ -1,0 +1,49 @@
+/// A board or a player that is written in a file by hand, in YAML.
+namespace game.store
+
+/// The change with the text of the file it names, if it names one.
+priv fn read_named(change: bgc.play.Change) -> bgc.play.Change needs { std.sys.Fs } fails { bgc.play.No } {
+    let .Load { what, path, .. } = change else { return change.clone() }
+    let file = std.sys.Fs.read_text(path) catch { _ => fail bgc.play.no("Error loading $what file $path: it cannot be read") }
+    let doc = yaml.Doc.parse(std.bytes.of_str(file)) catch { _ => fail bgc.play.no("Error loading $what file $path: it is not YAML") }
+    let j = bgc.rules.Json.new()
+    if doc.root_id() is .Some(root) { write_node(doc, root, "", mut j) } else { j.null() }
+    .Load { what: what.clone(), path: path.clone(), text: (move j).text() }
+}
+
+/// What is counted, which may be written in quotes.
+const COUNTED: [str; 10] = ["attack", "health", "energy", "compute", "x", "y", "number", "budget", "size_x", "size_y"]
+
+/// Writes what a file says under a key as JSON.
+priv fn write_node(doc: yaml.Doc, at: yaml.NodeId, key: str, mut j: bgc.rules.Json) {
+    match doc.kind(at) {
+        .Map => {
+            j.open("{")
+            let next: Option<yaml.NodeId> = doc.first_child(at)
+            while next is .Some(k) {
+                let value = doc.next_child(at, k)
+                let .Some(v) = value else { break }
+                let name = doc.as_str(k) ?? ""
+                j.key(name)
+                write_node(doc, v, name, mut j)
+                next = doc.next_child(at, v)
+            }
+            j.close("}")
+        },
+        .Seq => {
+            j.open("[")
+            let item: Option<yaml.NodeId> = doc.first_child(at)
+            while item is .Some(i) {
+                write_node(doc, i, key, mut j)
+                item = doc.next_child(at, i)
+            }
+            j.close("]")
+        },
+        _ => {
+            if doc.is_null(at) { j.null(); return }
+            if doc.as_bool(at) is .Some(b) { j.bool(b); return }
+            let text = doc.as_str(at) ?? ""
+            if COUNTED.to_vec().contains(key) && (try std.text.parse_i64(text)).ok() is .Some(n) { j.num(n) } else { j.str(text) }
+        },
+    }
+}

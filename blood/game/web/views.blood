@@ -3,7 +3,7 @@ namespace game.web
 
 const VIEWS: [str; 9] = ["board", "units", "types", "players", "pending", "placement", "designs", "flags", "events"]
 
-priv fn write_view(h: House, o: game.store.Opened, gameno: str, number: i64, what: str, mut j: bgc.rules.Json) needs { std.sys.Fs } fails { bgc.play.No } {
+priv fn write_view(h: House, o: game.store.Opened, gameno: str, number: i64, what: str, mut j: bgc.rules.Json) needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all = bgc.play.sees_everything(number)
     match what {
         "board" => write_board(o, game.store.flags_of(h.home, gameno)?, mut j),
