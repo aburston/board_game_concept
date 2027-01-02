@@ -136,6 +136,16 @@ walk(async (page, { base, username, password }) => {
         'the unit was picked up by its own drag');
   check(await page.evaluate(() => window.scrollY) === 0, 'the page scrolled');
 
+  // --- every unit taken back at one tap, and put back at another
+  await press('clear');
+  await until(async () => !(await unit()), 'the board cleared');
+  check(await page.locator('.board .unit.mine').count() === 0,
+        'a unit is still drawn');
+  await whole('cleared');
+  await press('reset');
+  await mine(7, 15).waitFor();
+  await until(async () => (await unit())?.x === 7, 'the unit put back');
+
   // --- fought and studied, on the same board
   await press('fight');
   await page.locator('.board').waitFor();

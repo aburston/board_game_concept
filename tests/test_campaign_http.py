@@ -523,6 +523,12 @@ def test_a_formation_is_read_and_changed(ada):
     assert [(unit['x'], unit['y'], unit['flag'])
             for unit in whole['units']] == [(9, 14, True)]
 
+    # cleared, and still so when it is read again
+    ada.put('/campaign/steps/1/formation', {'units': [], 'flag': None})
+    cleared = ada.get('/campaign/steps/1/formation').get_json()['formation']
+    assert cleared['arranged'] and cleared['units'] == []
+    assert cleared['flag'] is None and cleared['cost'] == 0
+
     again = ada.delete('/campaign/steps/1/formation').get_json()['formation']
     assert again['arranged'] is False
     assert (again['units'][0]['x'], again['units'][0]['y']) == \

@@ -810,6 +810,17 @@ export function giveFlag(name) {
   }, 'board');
 }
 
+/** Take every unit back. Nothing is asked first, as nothing is by Reset. */
+function clearBoard() {
+  const { formation } = state.campaign;
+  changeFormation((key) => api.clearFormation(key), () => {
+    Object.assign(formation, { units: [], flag: null, cost: 0, types_used: [],
+                               arranged: true });
+    here().picked = null;
+  }, 'board');
+  tell('Every unit is taken back');
+}
+
 export function takeBack(name) {
   const { formation } = state.campaign;
   if (formation.exact) {
@@ -1417,14 +1428,19 @@ function renderBuilding(brief) {
       { class: 'small', 'data-focus': 'study',
         'aria-label': 'study the latest fight' }));
   }
+  if (formation.units.length && !formation.exact) {
+    tools.push(button('clear', 'Clear', clearBoard, {
+      class: 'small', 'data-focus': 'clear', title: 'Take every unit back',
+      'aria-label': 'take every unit back' }));
+  }
   if (formation.arranged) {
     tools.push(button('reset', 'Reset', () => changeFormation(
       (key) => api.proposeFormation(key), () => { level.picked = null; }),
     { class: 'small', 'data-focus': 'reset',
       ...(brief.given ? { title: 'Put the units back as the level began',
                           'aria-label': 'put the units back as the level began' }
-        : { title: 'Fill the formation in again from your army',
-            'aria-label': 'fill the formation in again from your army' }) }));
+        : { title: 'Put back the formation this level began with',
+            'aria-label': 'put back the formation this level began with' }) }));
   }
   return { line, tools, go: button('fight', 'FIGHT', fight, {
     class: 'primary fight', 'data-focus': 'fight',

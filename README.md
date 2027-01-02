@@ -545,6 +545,11 @@ A level is one screen:
   its attack, health and energy. How it thinks is never shown.
   On the first four levels of Basics every unit is fought with: they are moved
   and given the flag, and none is added or taken back.
+  A level you have not opened before begins with your units as they stood on the
+  one before, and none added: what is left of the larger budget is yours to spend.
+  **Clear** takes every unit back at one press, and the board stays empty until you
+  put units on it. **Reset** puts back the units the level began with. Neither asks
+  first.
 * **the workshop**, beside the board, holds one type at a time, with a tab for
   each. In Basics it shows the types you are given; after that, a type begins as a sprite you choose. Its attack, health, energy and
   compute are blocks you press or raise and lower, and beneath them are the
@@ -662,7 +667,7 @@ answer is 409 with `save_changed`, and nothing is done.
 | `DELETE /campaign/steps/<key>/types/<name>` | remove such a type, and its units with it |
 | `GET /campaign/steps/<key>/formation` | the step's formation, proposed until it is arranged, with its cost against the budget and why it cannot be fought, if it cannot |
 | `PUT /campaign/steps/<key>/formation` | replace the formation whole: `units` (each `type`, `x`, `y`) and `flag` |
-| `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes |
+| `DELETE /campaign/steps/<key>/formation` | put the formation back to what the campaign proposes: the units of the step before, with none added |
 | `POST /campaign/steps/<key>/formation/units` | place a unit: `type`, `x`, `y` |
 | `PUT /campaign/steps/<key>/formation/units/<unit>` | move a unit: `x`, `y` |
 | `DELETE /campaign/steps/<key>/formation/units/<unit>` | take a unit back |

@@ -112,15 +112,18 @@ walk(async (page, { base, username, password }) => {
   await press('unit/back');
   await until(async () => await mine.count() === 2, 'it taken back');
   await press('reset');
-  await until(async () => await mine.count() > 2, 'the formation filled in');
-  // it used all the points there are: two make way for one of the first type
-  const filled = await mine.count();
-  for (let gone = 1; gone < 3; gone += 1) {
-    await mine.first().click();
-    await press('unit/back');
-    await until(async () => await mine.count() === filled - gone,
-                'one taken back');
-  }
+  // as the level before was left, which has no units, with nothing added to it
+  await until(async () => await mine.count() === 0, 'the formation put back');
+  await isUp('board', 'resetting,');
+  await press('place/Type2');
+  await square(5, 14);
+  await square(6, 14);
+  await until(async () => await mine.count() === 2, 'two units placed');
+  // taken back at one press, without leaving the board
+  await press('clear');
+  await until(async () => await mine.count() === 0, 'the board cleared');
+  await isUp('board', 'clearing,');
+  check(await control('clear').count() === 0, 'an empty board can be cleared');
   await press('place/Type0');
   await square(4, 13);
   await until(() => page.locator('.unit.mine[data-x="4"][data-y="13"]').count(),
