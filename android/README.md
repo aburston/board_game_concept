@@ -1,26 +1,29 @@
 # The Android app
 
 A browser on the game's own page, with the server that page talks to in the
-same app. The Python is this repository's `src/` as it stands; what is here is
-the little that is about Android.
+same app. The server is the program `build.sh` makes, `bgc app`, and what is here
+is the little that is about Android.
 
+    ANDROID_NDK_HOME=... ./build.sh android-arm64
     cd android
     ./gradlew assembleRelease
 
 makes `app/build/outputs/apk/release/app-release.apk`. It needs JDK 17, the
-Android SDK (`ANDROID_HOME`), and Python 3.13 on the path, which compiles what
-goes in. For an emulator on a PC, add `-Pabis=x86_64`.
+Android SDK (`ANDROID_HOME`) and its NDK. The app is for 64-bit ARM phones with
+Android 9 or later: that is all Blood builds for.
 
- * `app/requirements.txt` - every Python package in the app, by name. They are
-   installed without their dependencies, so nothing comes in uninvited.
- * `app/notices.gradle`, `notices/` - `THIRD_PARTY_NOTICES.txt`, made from what
-   the build puts in the app. It stops the build for a package with no licence
-   text and for a native library `notices/native-libraries.txt` does not
-   account for. After changing the Chaquopy or Python version, check the
-   versions in `notices/` still tell the truth.
- * `drive.cjs`, `reference.py` - the installed app driven on a device through
-   adb, and the desktop it is compared with. CI does this on an emulator on
-   every push.
+It is named and numbered apart from the Python game's app, and listens on a port
+of its own, 45680, so the two can be on one phone. They share no saves.
+
+ * `app/src/main/java/` - `MainActivity` is the browser. `Game` starts the
+   program, which is carried as `libbgc.so` because Android runs a program only
+   from where an app's libraries are, and reads from it where it is listening and
+   the key every request has to bring.
+ * `THIRD_PARTY_NOTICES.txt` - the licences of what the program is built from,
+   shown on the app's licences screen. Look it over when the version of Blood in
+   `build.sh` changes.
+ * `drive.cjs` - the installed app driven on a device through adb, and compared
+   with the program on a desktop.
 
 ## The signing key
 
@@ -30,6 +33,5 @@ are signed with the same key, and removing the old one deletes the campaign, so
 every build has to have it: CI's, yours and a fork's.
 
 It is not a secret and proves nothing about who made a build. Anybody can sign
-with it, so install the app from this repository's own release, and do not take
-an update to it from anywhere else. A release on the Play Store would need a
-real key.
+with it, so install only what this repository's own builds made. A release on the
+Play Store would need a real key.

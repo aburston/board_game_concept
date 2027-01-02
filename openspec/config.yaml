@@ -4,25 +4,21 @@ context: |
   Board Game Concept: a turn-based, simultaneous-commit strategy game where
   players design their own unit types, deploy them, and order them each turn.
 
-  Tech stack: Python 3.10+, PyYAML, pytest. Optional `board` library for square
-  storage, with a built-in fallback grid when it is absent.
+  Tech stack: Blood 0.0.30 (anomalyco/blood, pre-alpha; pinned in build.sh and
+  blood/workspace.blood), JavaScript for the page, Java for the Android app's one
+  screen, and Node for the tests that work from outside. There is no Python. This
+  is a branch kept apart from `master`, where the game is in Python.
 
-  Layout: the importable package is `src/board_game_concept/`, in four layers,
-  each depending only on the ones below it: `domain/` holds the rules (Empty,
-  Player, UnitType, Board, Event); `service/` holds what a caller may ask of a
-  game and when; `storage/` holds where a game is kept; `cli/` holds the three
-  interactive roles - `bgcserver.py` (player 0, the admin and commit
-  authority), `bgcclient.py` (a player), and `bgcobserver.py` (read-only), each
-  file named for the command it installs as. Installing the package
-  with `pip install -e .` puts one console script on the path per role -
-  bgcserver, bgcclient, bgcobserver - and nothing else; the standalone test
-  harness is run as `python -m board_game_concept.test_suite`. Each role names
-  itself from a PROGRAM constant, so its prompt and usage are the same however
-  it was launched. See MODULE_DESCRIPTION.md.
+  Layout: `blood/` holds four packages, each depending only on the ones before it:
+  `bgc`, the rules, which may use no clock, file, network or random number;
+  `game`, where games, accounts and campaigns are kept in SQLite and served;
+  `commands`, the one program, `bgc`, that is the server and the three roles -
+  bgcserver (player 0, the admin), bgcclient (a player) and bgcobserver
+  (read-only); and `checks`, the tests against recorded answers. `pages/` is the
+  page and `android/` the app. See MODULE_DESCRIPTION.md.
 
-  Storage is YAML files under `games/_<gameno>/`. The filesystem is also the
-  transport between server and clients: players publish orders by writing files
-  and the server publishes results the same way.
+  Each game is one SQLite file, `games/_<gameno>/game.sqlite3`, whose tables are
+  the Python game's.
 
   INVARIANT - no randomness in the resolution of the rules. A turn is a pure
   function of the board and the orders given: the same orders on the same board
@@ -30,7 +26,8 @@ context: |
   number generator, a clock, or an object identity. Where two things could
   happen, the rules decide which - never the order a list happens to hold its
   members in, which is unpredictable to a player in the same way a die roll
-  would be and harder to see. tests/test_determinism.py holds the game to this;
+  would be and harder to see. `caps: []` in blood/bgc/package.blood and a test in
+  blood/checks/fight_tests.blood hold the game to this;
   any proposed rule must be decidable from the board and the orders alone.
 
   Domain notes: turns are simultaneous and gated on every player still in the

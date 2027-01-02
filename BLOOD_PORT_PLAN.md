@@ -1,85 +1,58 @@
-# Porting the whole game to Blood
+# The game in Blood
 
-The plan for a game with no Python in it, on a branch of its own. `master` stays
-the Python game. The work itself is tracked in
-`openspec/changes/port-game-to-blood`.
+This branch is the whole game in [Blood](https://github.com/anomalyco/blood), with
+no Python in it. `master` is the Python game and stays so: Blood is pre-alpha, and
+this is here to judge it by and to come back to when it is ready for real use.
 
-## In short
+## What is different from the Python game
 
-- **Everything that runs is rewritten in Blood**, except the web page, which
-  stays in JavaScript, and the phone's one screen, which stays in Java.
-- **It never goes onto `master`.** The branch is there to judge Blood by, and to
-  come back to when Blood is ready for real use.
-- **Python goes at the end.** Until then it answers what each piece of Blood is
-  checked against. Its answers are kept as test data.
-- **The rules come first, then storage, the campaign and the server, then the
-  commands and the app.**
+- **One program.** `bgc` is the server and all three commands, about 4 MB, and
+  needs nothing installed beside it but the page's files.
+- **Linux, macOS and 64-bit ARM Android.** Only Linux has been tried. Blood builds
+  for Android 9 and later, and not for 32-bit phones.
+- **Games are kept in SQLite only.** A game the Python game kept in YAML is refused
+  by name and left alone. Saves in SQLite are the same in both.
+- **A game begun before units had sprites is not opened.** Open it once with the
+  Python game, which adds what is missing.
+- **The commands reach a server over `http://` only**, not `https://`.
+- **There is no match harness.** The results it gave are in `matches/`.
+- **The app is another app**, with its own name, ID, port and saves.
 
-## What there is to port
+Otherwise it is meant to answer as the Python game does, word for word, its
+mistakes among them. One is known: a macro that joins two names with `##` straight
+after a name (`x a##b`) is read wrongly by both.
 
-| Part | Lines | Where it goes |
-|---|---:|---|
-| Compiler and preprocessor | 4,150 | **Done** |
-| The fight: board, units, machine, map, events | 3,440 | Done |
-| The rule language | 1,600 | Stage 2 |
-| Service: campaign, games, turns, replay | 6,400 | Stages 3 and 5 |
-| Storage: SQLite and YAML | 3,210 | Stage 4; YAML is not ported |
-| HTTP server | 2,100 | Stage 6 |
-| Command line | 3,460 | Stage 7 |
-| Android host, in Java | 240 | Stays Java |
-| The web page, in JavaScript | 14,830 | Stays JavaScript |
-| Tests, in Python | 41,700 | Replaced as each stage is checked |
+## What was learnt of Blood
 
-The compiler came to about as many lines in Blood as in Python, so these are
-fair guesses at what has to be written. What is left, without the page and the
-YAML storage, is about four times the size of the compiler.
+- Compiling a program is about 5 to 7 times quicker than it was in Python.
+- `blood test` runs again only the tests an edit can reach, and a whole run takes
+  about a minute and a half.
+- The compiler enforces that the rules use no clock, file, network or random
+  number. In Python, tests could only look for it.
+- It has no development server for an assistant to work through; the command line
+  was used.
+- At a prompt, what is typed while a command is still running is lost.
+- A port is let go of a moment after the program using it has ended, so the app
+  tries again for two seconds.
 
-## What has been tried
+## Refreshing it
 
-Each of these would have changed the plan if it had gone the other way.
+For a newer Blood:
 
-| Question | Answer |
-|---|---|
-| Can Blood match the Python exactly? | Yes. About 25,000 made-up programs, and the game's own, compile alike |
-| Is it quicker? | The compiler is, by about 5 to 7 times on the game's own programs |
-| Can it read the saves people have? | Yes. All 20 tables of a real account, campaign and fight read the same |
-| Can Python read what it writes? | Yes, for one small change to a real fight. SQLite's own integrity check passed |
-| Can it check the passwords people have? | Yes. A password the game stored is accepted, and a wrong one refused |
-| Does a server in Blood work? | A one-page server answers on Linux. It also builds for `android-arm64`, at 0.5 MB; that build has not been run |
+1. Change the version in `build.sh` and in `blood/workspace.blood`.
+2. `./build.sh`, and mend what it refuses. Most of what changed between versions
+   is reported with what to write instead.
+3. `./build.sh test`, then the tests from outside, as the README has them.
+4. Build the app, and look over `android/THIRD_PARTY_NOTICES.txt`.
 
-Not tried yet: a Blood server running on a phone, Blood and Python using one
-save at the same moment, and anything on Windows.
+For what has changed in the Python game since:
 
-## The stages
-
-| Stage | What | Checked by |
-|---|---|---|
-| 1 | The fight | The same fights give the same record, byte for byte |
-| 2 | The rule language | The same C, prices and refusals |
-| 3 | Playing a game: turns, endings, what each seat sees | The same records for whole games |
-| 4 | Storage, in SQLite | A save written by either opens in both |
-| 5 | The campaign | The same answers to a campaign played in both |
-| 6 | The server | Recorded requests, and the walks that drive the page in a browser |
-| 7 | The commands | Recorded sessions |
-| 8 | The Android app | A level won on an emulator and on a phone |
-| 9 | Python removed | A fresh clone builds and passes with Blood and Node alone |
-
-Tests are in Blood, beside the code. `blood test` runs again only what a change
-can reach, so a check takes about a second where the Python suite takes half an
-hour.
-
-## Risks
-
-- **Blood changes quickly.** It is pre-alpha and promises no compatibility. Since
-  0.0.30 its HTTP server has already moved to another package.
-  Pin the version, and upgrade once the port is finished, as the
-  first act of a refresh.
-- **Its cryptography is unaudited**, by its own account. The game needs password
-  hashing and random tokens, not TLS. Use its AWS-LC package for these if it
-  builds for Android; otherwise keep the server on the machine it
-  runs on.
-- **Fewer systems.** No Android 7 or 8, no 32-bit phones, no building on Intel
-  Macs, and Windows is experimental.
-- **The two games drift apart.** Once this one is finished, a change on `master`
-  does not reach it. Refreshing it means porting what changed since.
-- **Few people know Blood.** Anyone who wants to change the game has to learn it.
+1. Look at what changed on `master` since `git merge-base master HEAD`.
+2. Bring over what the page and the specs gained as they are: `pages/` was
+   `src/board_game_concept/http/static/`.
+3. Port the rest, file by file. `MODULE_DESCRIPTION.md` says where each is.
+4. Record the answers again. The recorders are in this branch's history, in
+   `blood/record.py` at `bf6f3ec`; they run beside the Python game and write
+   `blood/testdata/`. `programs.jsonl` and `runs.jsonl` were recorded as the
+   Python tests of the compiler and the machine ran, by wrapping `compile`,
+   `preprocess` and `run`.

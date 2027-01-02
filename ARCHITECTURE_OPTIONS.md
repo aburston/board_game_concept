@@ -1,5 +1,8 @@
 # Three-Tier Architecture: Options
 
+**On this branch the game is in Blood, and nothing here describes it.** This is
+about the Python game on `master`; `MODULE_DESCRIPTION.md` is about this one.
+
 **This document predates the layer split and describes a codebase that no
 longer exists.** It was written against `server.py`, `client.py` and
 `GameData.py`, before the `split-into-layers` change. It is kept as the

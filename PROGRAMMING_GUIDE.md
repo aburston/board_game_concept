@@ -7,12 +7,12 @@ worked examples, common patterns and a way to test a program before you
 commit it.
 
 Everything here was checked against the compiler in
-`src/board_game_concept/domain/compiler.py`, the preprocessor beside it, the
-machine in `program.py` and the think phase in `board.py`. The rules behind it
+`blood/bgc/compiler.blood`, the preprocessor beside it, the machine in
+`rules/machine.blood` and the think phase in `rules/board.blood`. The rules behind it
 are `GAME_RULES.md` **R10** and the `program-language`, `program-preprocessor`
 and `unit-program` specifications under `openspec/`. If this guide disagrees
 with the code, the code is right; please fix the guide. Every program in a `c`
-block below is compiled by `tests/test_programming_guide.py`, with the game's
+block below is compiled by `tests/pages/programming-guide.test.mjs`, with the game's
 compiler and with the system's C compiler when there is one, so an example you
 copy is one the game accepts; the cost table in [section 8](#8-what-everything-costs)
 is held to the compiler's own, row for row.
@@ -160,14 +160,6 @@ program cannot be set until it is fixed. Beneath the listing, folded, are the
 table of what each operation and function costs and the machine code the
 program compiled to.
 
-**Match doctrines (`src/board_game_concept/campaign/doctrines/*.yaml`, or a file of your own):** a type's `program:` key names a
-file, relative to the YAML file:
-
-```yaml
-types:
-  - {name: Lance, symbol: '!', attack: 8, health: 2, energy: 10, compute: 4, program: programs/hunter9.c}
-```
-
 **Checking happens when you set the program.** The compiler refuses, naming
 the line and saying what is wrong in the language's own terms:
 
@@ -199,7 +191,7 @@ would *do*: `while (true) {}` is accepted, and the cap stops it when it
 runs; an array indexed by a variable is accepted, and the fault stops it if
 the index is ever out of range.
 
-**Default programs.** Every type in the stock catalogue (`domain/army.py`)
+**Default programs.** Every type in the stock catalogue (`blood/bgc/play/army.blood`)
 ships with a program. These are good starting points to read and adapt:
 
 | Program | Used by | What it does |
@@ -900,7 +892,7 @@ explains every number in a listing:
   costs nothing. `halt()` costs nothing.
 
 The two tables below are the compiler's own: `GET /_/program` serves them,
-the armoury folds them open beneath the editor, and `tests/test_programming_guide.py`
+the armoury folds them open beneath the editor, and `tests/pages/programming-guide.test.mjs`
 holds the copy here to them row for row. *Ticks* is what the operation
 itself costs; *the line costs* is what the whole example line costs in a
 listing, so you can see the operation's price in its context.
@@ -1394,7 +1386,7 @@ message read.
 
 ### 11.3 Reading the default hunter
 
-The hunter every stock type that hunts runs, as `domain/army.py` ships it for
+The hunter every stock type that hunts runs, as `blood/bgc/play/army.blood` ships it for
 the Runner (`NEED` 3: a fare of 1 plus an attack of 2):
 
 ```c
@@ -1473,7 +1465,7 @@ square it would step onto is not one of its own. `step()` is `move(); halt();`,
 so the first step that is allowed ends the run; if both are blocked, the
 hunter rests. The straight run costs 269 ticks against a Runner's cap of 500,
 and every default program is held within its cap on every turn of a
-stock-army game by `tests/test_default_army.py`.
+stock-army game by the recorded games.
 
 ---
 
@@ -1538,7 +1530,7 @@ machine code, and shown nowhere unasked.
   function.
 - A system C compiler agrees with the game's about every program the game
   accepts, so `cc -std=c11 -fsyntax-only -Wall -Wextra -I<dir> guard.c`,
-  with `unit.h` copied from `src/board_game_concept/domain/unit.h` into
+  with `unit.h`, which [section 5](#5-unith-the-reference) has whole, saved into
   `<dir>`, is a second opinion that also catches what the game does not
   check: `if (x = 3)`, an unused variable, a local read before it is set.
 - Compare the straight-run total and your longest path against the cap
@@ -1548,53 +1540,20 @@ machine code, and shown nowhere unasked.
   inbox or a `for` over the board can cost more than the rest of the program
   together.
 
-### Run a program directly in Python
-
-The compiler and the machine are pure functions, so you can test a program
-without playing a game. From the repository root:
-
-```python
-# PYTHONPATH=src python3 try_program.py
-from board_game_concept.domain.compiler import compile
-from board_game_concept.domain.program import Snapshot, run
-from board_game_concept.domain.army_map import ArmyMap
-
-compiled = compile(open('guard.c').read())      # raises ProgramError on a bad program
-print(compiled.ticks)                           # the straight run
-for number, text, ticks, function in compiled.lines:
-    print(number, ticks, function, text)        # the listing
-
-# turn 5, an 8 x 8 board, I am player 1; friends by name -> square;
-# flags by player number -> square; the army's map; my own edge row
-snapshot = Snapshot(5, 8, 8, 1, {'guard1': (3, 3)}, {2: (4, 7)}, ArmyMap(), edge=0)
-
-me = {'x': 3, 'y': 3, 'health': 4, 'energy': 10, 'flag': False, 'number': 0}
-memory, inbox = {}, [(1, 6, 1)]                 # persisted between calls by you
-
-result = run(compiled.program, snapshot, me, None, memory, inbox,
-             compute=2, energy=me['energy'], meter=0)
-print(result.order, result.said, result.sleep, result.ticks, result.charged,
-      result.halted, memory)
-```
-
-`result.order` is `None`, `'hold'`, or a direction 1-4. `contact`, the fifth
-argument, is `(x, y, attack, health)` or `None`. To put things on the map,
-build an `ArmyMap` and fill in `visited[(x, y)] = turn` or
-`enemies[(x, y)] = (turn, attack, health)`. Call `run` repeatedly, carrying
-`memory`, `inbox` and `result.meter` forward, to simulate several turns.
-`compiled.machine` is the machine code, and `compiled.program` is what the
-units run.
-
-`tests/test_c_compiler.py` has several hundred programs driven this way, one
-for every rule of the language, and `tests/test_program_executor.py` drives
-the machine beneath it.
-
 ### Play it
 
-- **One game:** `python matches/arena.py --game 900 --p1 my_doctrine.yaml --p2 flag_hunt` - a shipped doctrine by name, or a path to a doctrine file.
-  The log in `matches/logs/game_900.log` has the board after every turn and
-  every controller trace.
-- **Single-handed:** take both seats as the administrator (see the README's
+- **At a prompt, with no server and no account:** make an empty directory for
+  the games, set one up, and play both of its seats. The stock army is there
+  to begin with, so only the program you are trying has to be set.
+
+  ```
+  $ export BOARD_GAME_HOME=$(mktemp -d) BOARD_GAME_NO_REDIRECT=1
+  $ printf 'set board 16 16\nadd player 1\nadd player 2\ncommit\n' | bgcserver -g 1 &
+  $ printf 'set program Runner guard.c\ncommit\n' | bgcclient 1 1
+  $ printf 'commit\nshow turn 1\nnext\n' | bgcclient 1 2
+  ```
+
+- **In a browser:** take both seats as the administrator (see the README's
   "Playing a game single-handed"), set your program on one side, and commit
   both.
 

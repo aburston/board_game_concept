@@ -16,22 +16,22 @@
 
 ## 4. Storage
 
-- [ ] 4.1 Port the game, account and campaign stores on SQLite. Verified by: a save written by either is read by both.
+- [x] 4.1 Port the game, account and campaign stores on SQLite. Verified by: a save written by either is read by both.
 
 ## 5. The campaign
 
-- [ ] 5.1 Build the levels and doctrines into the program. Verified by: each level reads the same as the Python has it.
-- [ ] 5.2 Port saves, armies, formations, fights, stars, unlocking and hardcore. Verified by: the same answers to a campaign played through in both.
+- [x] 5.1 Build the levels and doctrines into the program. Verified by: each level reads the same as the Python has it.
+- [x] 5.2 Port saves, armies, formations, fights, stars, unlocking and hardcore. Verified by: the same answers to a campaign played through in both.
 
 ## 6. The server
 
-- [ ] 6.1 Port accounts, sessions, tokens and guards. Verified by: an account made by the Python game signs in, and each refusal is the same.
-- [ ] 6.2 Serve the page and every route. Verified by: requests recorded from the Python server get the same answers.
+- [x] 6.1 Port accounts, sessions, tokens and guards. Verified by: an account made by the Python game signs in, and each refusal is the same.
+- [x] 6.2 Serve the page and every route. Verified by: requests recorded from the Python server get the same answers.
 - [ ] 6.3 Run the browser walks against the Blood server. Verified by: each walk passes.
 
 ## 7. The commands
 
-- [ ] 7.1 Port `bgcapiserver`, `bgcserver`, `bgcclient` and `bgcobserver`, with completion. Verified by: recorded sessions read the same.
+- [x] 7.1 Port `bgcapiserver`, `bgcserver`, `bgcclient` and `bgcobserver`, with completion. Verified by: recorded sessions read the same.
 
 ## 8. The app
 
@@ -40,6 +40,6 @@
 
 ## 9. Retiring Python
 
-- [ ] 9.1 Keep the recorded answers as test data and port the tests they do not cover. Verified by: a list of the Python tests, each with what replaced it.
-- [ ] 9.2 Remove the Python, its tests, packaging and workflow. Verified by: no Python file is left, and a fresh clone builds and passes its tests with Blood and Node alone.
-- [ ] 9.3 Rewrite the README, MODULE_DESCRIPTION and openspec/config.yaml, with how to refresh the branch for a newer Blood. Verified by: following the README on a clean machine plays a game.
+- [x] 9.1 Keep the recorded answers as test data and port the tests they do not cover. Verified by: a list of the Python tests, each with what replaced it.
+- [x] 9.2 Remove the Python, its tests, packaging and workflow. Verified by: no Python file is left, and a fresh clone builds and passes its tests with Blood and Node alone.
+- [x] 9.3 Rewrite the README, MODULE_DESCRIPTION and openspec/config.yaml, with how to refresh the branch for a newer Blood. Verified by: following the README on a clean machine plays a game.

@@ -7,7 +7,7 @@
 // colours, with runs of pixels joined, because a rectangle a pixel would be
 // thousands of elements and would show hairlines between them when scaled.
 //
-// The names are the domain's (`domain/sprites.py`), and a test holds the two
+// The names are the domain's (`blood/bgc/rules/sprites.blood`), and a test holds the two
 // lists to one another. All of it was drawn for this game.
 
 const NS = 'http://www.w3.org/2000/svg';

@@ -18,7 +18,7 @@ priv fn write_known(known: [bgc.play.Known], mut j: bgc.rules.Json) {
     j.close("]")
 }
 
-/// A turn as `record.py` has it.
+/// A turn as it was recorded.
 priv fn turn_row(m: bgc.play.Match, made: bgc.play.Resolved, known: [Vec<bgc.play.Known>]) -> str {
     let j = bgc.rules.Json.new()
     j.open("{")

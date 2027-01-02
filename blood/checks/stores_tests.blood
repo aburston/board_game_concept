@@ -1,6 +1,6 @@
 namespace checks
 
-/// What a game's file holds, as `tables_of` in `record.py` has it.
+/// What a game's file holds, as it was recorded.
 priv fn tables_of(path: str, wanted: std.json.Value) -> Vec<(str, str)> needs { std.sys.Clock, std.sys.Fs } fails { bgc.play.No } {
     let all: Vec<(str, str)> = []
     let .Object { keys, values } = wanted else { return all }

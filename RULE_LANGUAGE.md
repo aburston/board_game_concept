@@ -16,8 +16,8 @@ a player in the ordinary game would write, compiles it with the same compiler
 and charges it the same ticks; the C is folded beneath the cards for anyone
 who wants to read it, and `PROGRAMMING_GUIDE.md` is the guide to that language.
 This document is the guide to the rules. It was checked against
-`src/board_game_concept/domain/rule_program.py`, and
-`tests/test_rule_language_guide.py` holds every entry and every price in the
+`blood/bgc/cards/`, and
+`tests/pages/rule-language.test.mjs` holds every entry and every price in the
 tables below to that module, so that what you read here is what the game does.
 The requirements behind it are the `rule-programs` specification under
 `openspec/`.

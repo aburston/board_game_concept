@@ -320,7 +320,7 @@ export const readFightTurn = (key, which, turn, known) =>
 export const readFightProgram = (key, which, typeName) =>
   get(`${fightPath(key, which)}/programs/${encodeURIComponent(typeName)}`);
 
-// --- the commands, as the records `service/commands.py` reads back
+// --- the commands, as the server reads them back
 //
 // Built here rather than at each call site, so the wire shape of a command is
 // stated once and matches `as_record` exactly.

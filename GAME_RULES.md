@@ -4,7 +4,7 @@ Every rule the game actually plays by, stated in one place, in the order you
 meet them. Then the questions that are still open — the ones that are design
 choices rather than defects.
 
-Sources: `openspec/specs/` is the stated intent and `src/board_game_concept/` is
+Sources: `openspec/specs/` is the stated intent and `blood/bgc/` is
 what runs; the two agree. `SPEC_COVERAGE.md` records where they did not, and
 what was done about each.
 
@@ -34,8 +34,8 @@ exactly the way a die roll would be, and harder to see. Where two things could
 happen, the rules decide which.
 
 This constrains every rule in this document and every rule added to it. It is
-enforced, not remembered: `tests/test_determinism.py` resolves hundreds of
-random boards against every ordering of their units and requires one answer
+enforced, not remembered: a test in `blood/checks/fight_tests.blood` plays
+recorded armies with their units put down in different orders and requires one answer
 each.
 
 **R1.3** There are three kinds of session against one game: the **server**
@@ -893,8 +893,8 @@ role can be driven from a script or a pipe as well as from a keyboard.
 Nothing new is stated here. This is the rules above, gathered into one table,
 because what a thing costs is the question most often asked of them and the
 answer is currently spread across four sections. **Where this table and a rule
-disagree, the rule is right** — and `tests/test_cost_table.py` holds the
-numbers in it to the ones the game actually charges.
+disagree, the rule is right** — and the recorded fights and
+prices hold the game to the numbers in it.
 
 There are three currencies. **Points** are spent once, at deployment, out of
 a budget fixed for the game (**R2.3.1**). **Energy** belongs to the unit and
@@ -1139,8 +1139,8 @@ nothing of it reaches another player (**R6.2**).
 
 **R10.9 Every default program fits its cap, and reads as words.** The
 programs the catalogue ships with (**R2.13**) are written to run within their
-type's cap on every turn of a stock-army game, and `tests/test_default_army.py`
-plays one to hold them to it. Each is written in the language's own terms -
+type's cap on every turn of a stock-army game, and the recorded
+games hold them to it. Each is written in the language's own terms -
 a named function for every decision, a named global for everything it
 remembers, the names `unit.h` gives directions and map answers, and no
 number where a name will do - so that the defaults are the language's first
@@ -1153,7 +1153,8 @@ lesson rather than a page of arithmetic.
 
 The seventeen questions this file first raised have all been answered. Fifteen
 were defects and are fixed; their reproductions and what was done about each are
-in `SPEC_COVERAGE.md`, along with two more found afterwards. The board position
+in the Python game's `SPEC_COVERAGE.md`, on `master`, along with two more found
+afterwards. The board position
 the specs called a *cell* and the source called a *square* is a **square**
 everywhere now.
 
@@ -1220,23 +1221,22 @@ accept that a fight then depends on it rather than on the two units alone.
 
 # Where each rule comes from
 
-| Rules | Specified in | Verified against |
+| Rules | Specified in | Written in, under `blood/bgc/` |
 |---|---|---|
-| R2.1–R2.2 | `board-model` | `domain/board.py` |
-| R2.3, R2.3.1 | `game-server`, `point-budget` | `service/games.py`, `domain/player.py` |
-| R2.4–R2.5 | `unit-types` | `domain/unit.py` |
-| R2.6–R2.8 | `board-model`, `turn-commit`, `player-client` | `service/games.py`, `domain/board.py` |
-| R2.9 | `point-budget` | `domain/budget.py`, `service/games.py`, `service/turn.py` |
-| R2.10 | `unit-types` | `domain/unit.py` (`UnitType.__init__`, `exchangeAttacks`) |
-| R2.13 | `default-army` | `domain/army.py`, `tests/test_default_army.py` |
-| R3.1–R3.10 | `turn-commit`, `game-persistence`, `game-outcome` | `service/turn.py` (`resolve_game`, `turn_record`), `domain/board.py` (`commit`, `_think`, `_rest`) |
-| R4.1–R4.10 | `unit-movement` | `domain/unit.py` (`planMove`), `domain/board.py` (`_move`) |
-| R5.1–R5.11 | `combat-resolution` | `domain/unit.py` (`exchangeAttacks`, `resolveContest`, `resolveCollision`) |
-| R6.1–R6.10 | `visibility`, `unit-program` | `storage/serialise.py`, `service/game.py`, `domain/army_map.py`, `service/replay.py` |
-| R7.1–R7.6 | `game-outcome` | `service/turn.py`, `cli/*.py` |
-| R8 | `game-server`, `player-client`, `game-observer` | `cli/roles.py`, `cli/grammar.py`, `cli/show.py` |
-| R9 | nothing of its own — it restates the rules above | `tests/test_cost_table.py` |
-| R10 | `unit-program`, `program-language`, `program-preprocessor` | `domain/compiler.py`, `domain/preprocessor.py`, `domain/program.py`, `domain/unit.py` (`think`), `domain/board.py` (`_think`), `tests/test_c_compiler.py`, `tests/test_preprocessor.py`, `tests/test_program_*.py`, `tests/test_sleep.py`, `tests/test_think_phase.py` |
+| R2.1–R2.2 | `board-model` | `rules/board.blood` |
+| R2.3, R2.3.1 | `game-server`, `point-budget` | `play/match.blood` |
+| R2.4–R2.5, R2.10 | `unit-types` | `rules/unit.blood` |
+| R2.6–R2.8 | `board-model`, `turn-commit`, `player-client` | `play/match.blood`, `rules/placement.blood` |
+| R2.9 | `point-budget` | `play/match.blood` |
+| R2.13 | `default-army` | `play/army.blood` |
+| R3.1–R3.10 | `turn-commit`, `game-persistence`, `game-outcome` | `play/resolve.blood`, `rules/board.blood` |
+| R4.1–R4.10 | `unit-movement` | `rules/board.blood` |
+| R5.1–R5.11 | `combat-resolution` | `rules/board.blood` |
+| R6.1–R6.10 | `visibility`, `unit-program` | `rules/army_map.blood`, `play/replay.blood`, and `../game/web/views.blood` |
+| R7.1–R7.6 | `game-outcome` | `play/resolve.blood` |
+| R8 | `game-server`, `player-client`, `game-observer` | `../commands/` |
+| R9 | nothing of its own — it restates the rules above | the same |
+| R10 | `unit-program`, `program-language`, `program-preprocessor` | `compiler.blood`, `preprocessor.blood` and what they use, `rules/machine.blood` |
 
 ---
 
@@ -1245,7 +1245,8 @@ accept that a fight then depends on it rather than on the two units alone.
 Nothing here is needed to play. A program is written in C (**R10.1**) and
 priced by the table in **R10.2**; this appendix says what the compiler turns
 it into, for whoever asks to see that code with `show machine`, the armoury's
-folded panel or the API, and for whoever reads `domain/program.py`.
+folded panel or the API, and for whoever reads
+`blood/bgc/rules/machine.blood`.
 
 The machine is a small Forth. It has a **data stack** of 32 cells and a
 **return stack** of 16 entries, both empty at the start of every run; a
@@ -1287,7 +1288,7 @@ seventeenth entry on the return stack, `r>` with nothing of the program's
 there, `exit` finding a cell where its return address should be, or `@` or
 `!` with an address outside the 1024 cells. The compiler refuses any program
 that could do any of these but the last, which is how a C program's one
-possible fault is an index out of range. `TICKS` in `domain/program.py` is
+possible fault is an index out of range. `act_of` in `blood/bgc/rules/machine.blood` is
 the one place these prices are stated; the compiler's table in **R10.2** is
-derived from it by compiling each example line, and `tests/test_c_compiler.py`
-holds the two together.
+derived from it by compiling each example line, and a recorded copy
+of that table holds the two together.

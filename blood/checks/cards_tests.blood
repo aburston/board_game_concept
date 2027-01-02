@@ -12,7 +12,7 @@ priv fn number_at(v: std.json.Value, key: str) -> i64 {
     found.as_i64() ?? 0
 }
 
-/// What is said of a rule list, as `record.py` writes it. `ran` and `halted` are made up by what
+/// What is said of a rule list, as it was recorded. `ran` and `halted` are made up by what
 /// was recorded, which is read back from it.
 priv fn answer(asked: std.json.Value, wanted: std.json.Value) -> str fails { bgc.Refusal, bgc.cards.Fault, NotFound } {
     let j = bgc.rules.Json.new()

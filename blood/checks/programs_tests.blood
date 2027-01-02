@@ -1,0 +1,195 @@
+namespace checks
+
+/// How a refusal was recorded, or nothing where there was none.
+priv fn refusal_in(row: std.json.Value) -> Option<str> {
+    if row.get_view("message") is .None { return .None }
+    .Some("${bgc.play.number(row, "line") ?? 0}: ${said_in(row, "message")}")
+}
+
+/// What is wrong with what is made of a program now.
+priv fn compile_again(row: std.json.Value, source: str) -> str {
+    try {
+        let made = bgc.compile(source)?
+        let j = bgc.rules.Json.new()
+        j.open("{")
+        j.key_str("program", source)
+        j.key_str("machine", made.machine)
+        j.key("lines")
+        j.open("[")
+        for line in made.line_map { if line == 0 { j.null() } else { j.num(line.to_i64()) } }
+        j.close("]")
+        j.key_num("cells", made.cells.to_i64())
+        j.close("}")
+        (move j).text()
+    } catch { bgc.Refusal { line, message } => "$line: $message" }
+}
+
+test "programs compile to what they did, or are refused as they were" {
+    provide { std.sys.Host } {
+        let count: u64 = 0
+        for line in lines_of("programs.jsonl")? {
+            let row = std.json.Value.parse(line)?
+            let source = said_in(row, "program")
+            if row.get_view("text") is .Some(_) { continue }
+            count += 1
+            same("the program $source", compile_again(row, source), refusal_in(row) ?? line)
+        }
+        assert count > 500
+    }
+}
+
+test "programs are preprocessed as they were" {
+    provide { std.sys.Host } {
+        let count: u64 = 0
+        for line in lines_of("programs.jsonl")? {
+            let row = std.json.Value.parse(line)?
+            if row.get_view("text") is .None { continue }
+            count += 1
+            let text = said_in(row, "text")
+            let made = try {
+                let read = bgc.preprocess(text)?
+                std.text.join([read.names.text(t.text).to_owned() for t in read.tokens if t.kind != .End], " ")
+            } catch { bgc.Refusal { line, message } => "$line: $message" }
+            same("the text $text", made, refusal_in(row) ?? said_in(row, "tokens"))
+        }
+        assert count > 100
+    }
+}
+
+test "every example in the programming guide is a program the game accepts" {
+    provide { std.sys.Host } {
+        let guide = std.sys.Fs.read_regular_bounded("../PROGRAMMING_GUIDE.md", 1 << 22)?.into_str_lossy()
+        let count: u64 = 0
+        let block = ""
+        let inside = false
+        for line in guide.lines() {
+            if line == "```c" {
+                inside = true
+                block = ""
+            } else if line == "```" && inside {
+                inside = false
+                // the header itself is shown too, and is no program
+                if block.contains("#ifndef UNIT_H") { continue }
+                count += 1
+                let said = try {
+                    let _ = bgc.compile(block)?
+                    ""
+                } catch { bgc.Refusal { line, message } => "$line: $message" }
+                same("the example $block", said, "")
+            } else if inside {
+                block.push("$line\n")
+            }
+        }
+        assert count >= 15
+    }
+}
+
+/// The numbers of a list, a null as -1.
+priv fn numbers_in(list: std.json.Value) -> Vec<i64> {
+    let all: Vec<i64> = []
+    for each in bgc.play.items(list) { all.push(each.as_i64() ?? -1) }
+    all
+}
+
+priv fn numbers_of(row: std.json.Value, key: str) -> Vec<i64> {
+    let .Some(list) = row.get_view(key) else { return [] }
+    numbers_in(list)
+}
+
+priv fn rows_of(row: std.json.Value, key: str) -> Vec<Vec<i64>> {
+    let all: Vec<Vec<i64>> = []
+    if row.get_view(key) is .Some(list) { for each in bgc.play.items(list) { all.push(numbers_in(each)) } }
+    all
+}
+
+priv fn number_in(row: std.json.Value, key: str) -> i64 { bgc.play.number(row, key) ?? 0 }
+
+priv fn square(at: [i64]) -> bgc.rules.At { bgc.rules.At { x: at[0], y: at[1] } }
+
+/// One run of a unit's program, as it was recorded.
+priv fn run_again(row: std.json.Value) -> str fails { bgc.Refusal } {
+    let lines: Vec<u64> = []
+    for line in numbers_of(row, "map") { lines.push(if line < 0 { 0 } else { line.to_u64() }) }
+    let program = bgc.rules.Program.read(said_in(row, "text"), lines)?
+    let size = numbers_of(row, "size")
+    let known = bgc.rules.ArmyMap.new()
+    for each in rows_of(row, "seen") { known.restore(square(each), each[2]) }
+    for each in rows_of(row, "met") { known.meet(square(each), bgc.rules.Met { turn: each[2], attack: each[3], health: each[4] }) }
+    let mine = numbers_of(row, "mine")
+    let sight = bgc.rules.Sight {
+        turn: number_in(row, "turn"), size: square(size), known, edge: number_in(row, "edge"),
+        friends: [square(each) for each in rows_of(row, "friends")],
+        my_flag: if mine.is_empty() { .None } else { .Some(square(mine)) },
+        enemy_flags: [square(each) for each in rows_of(row, "flags")],
+    }
+    let me = numbers_of(row, "me")
+    let met = numbers_of(row, "contact")
+    let body = bgc.rules.Body {
+        at: square(me), health: me[2], energy: number_in(row, "energy"), flag: me[4] != 0, number: me[5], compute: number_in(row, "compute"),
+        met: if met.is_empty() { .None } else { .Some((square(met), met[2], met[3])) },
+    }
+    let mind = bgc.rules.Mind.new()
+    mind.meter = number_in(row, "meter")
+    for each in rows_of(row, "memory") { mind.memory.insert(each[0], each[1]) }
+    for each in rows_of(row, "inbox") { mind.inbox.push([each[0], each[1], each[2]]) }
+    let did = bgc.rules.run(program, sight, body, mut mind)
+
+    let j = bgc.rules.Json.new()
+    j.open("{")
+    j.key("order")
+    match did.order { .Nothing => j.null(), .Hold => j.str("hold"), .Go { way } => j.num(way) }
+    j.key("said")
+    j.open("[")
+    for each in did.said {
+        j.open("[")
+        j.str(program.words.text(each.to))
+        for word in each.words { j.num(word) }
+        j.close("]")
+    }
+    j.close("]")
+    j.key("sleep")
+    if did.sleep is .Some(turns) { j.num(turns) } else { j.null() }
+    j.key_num("ticks", did.ticks)
+    let stopped = did.halted
+    j.key("halted")
+    if stopped is .Some((line, _)) { j.num(line.to_i64()) } else { j.null() }
+    j.key("word")
+    if stopped is .Some((_, word)) { j.str(program.words.text(word)) } else { j.null() }
+    j.key_num("charged", did.charged)
+    j.key_num("meter", mind.meter)
+    j.key("memory")
+    j.open("[")
+    for (at, value) in mind.memory.entries_cloned() {
+        j.open("[")
+        j.num(at)
+        j.num(value)
+        j.close("]")
+    }
+    j.close("]")
+    j.key("inbox")
+    j.open("[")
+    for each in mind.inbox {
+        j.open("[")
+        for word in each { j.num(word) }
+        j.close("]")
+    }
+    j.close("]")
+    j.key("ran")
+    j.open("[")
+    for each in did.lines { j.num(each.to_i64()) }
+    j.close("]")
+    j.close("}")
+    (move j).text()
+}
+
+test "a unit's program runs as it did" {
+    provide { std.sys.Host } {
+        let count: u64 = 0
+        for line in lines_of("runs.jsonl")? {
+            let row = std.json.Value.parse(line)?
+            count += 1
+            same("the run $count of ${said_in(row, "text")}", run_again(row)?, row.get("did")?.encode())
+        }
+        assert count > 300
+    }
+}

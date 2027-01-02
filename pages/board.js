@@ -53,7 +53,7 @@ const UNIT = {
 const DRAG_THRESHOLD = { touch: 8, other: 4 };
 
 // what a square of an army's map is drawn with when the map is all the army
-// knows of it, as `service/replay.py` writes them
+// knows of it, as `blood/game/web/views.blood` writes them
 const UNKNOWN_SYMBOL = '?';
 const ENEMY_SYMBOL = 'E';
 
