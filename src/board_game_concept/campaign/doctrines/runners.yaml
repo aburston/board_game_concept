@@ -1,4 +1,4 @@
-# Runners: fourteen Runners and a Keep.
+# Runners: twenty-one Runners and a Keep.
 #
 # Attack 2, health 4, energy 10, compute 5, twenty-one points, a fare of
 # one: the cheapest unit in the catalogue that both walks and strikes, and
@@ -10,9 +10,10 @@
 # one square land six, which is a Line; five land ten, which is a Keep or a
 # Heavy. The doctrine is numbers on one square at once, which the
 # one-strike rule made the only way to kill something big in a turn
-# (R5.11). Fourteen Runners and the Keep are 318 of the 320.
+# (R5.11). Twenty-one Runners and the Keep are 465 of the
+# 480.
 name: Runners
-doctrine: 14 x Runner (a2 h4 e10 c5) + Keep with the flag; every Runner hunts
+doctrine: 21 x Runner (a2 h4 e10 c5) + Keep; every Runner hunts
 rebuild: true
 types:
   - {name: Runner, symbol: r, attack: 2, health: 4, energy: 10, compute: 5, program: programs/hunter3.c}
@@ -33,4 +34,11 @@ units:
   - [Runner, runner13, 6, 2]
   - [Runner, runner14, 7, 2]
   - [Keep, keep1, 3, 0]
+  - [Runner, runner15, 3, 2]
+  - [Runner, runner16, 4, 2]
+  - [Runner, runner17, 1, 1]
+  - [Runner, runner18, 2, 1]
+  - [Runner, runner19, 4, 1]
+  - [Runner, runner20, 5, 1]
+  - [Runner, runner21, 6, 1]
 flag: keep1

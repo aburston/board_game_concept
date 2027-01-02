@@ -6,7 +6,7 @@ name: The Sortie
 asks: Hold the raid at home, then answer it.
 opponent:
   name: The Sortie
-  doctrine: three Hunters and two Runners that go for the enemy flag at once, and three Walls before a Keep that carries their own
+  doctrine: three Hunters and two Runners that go for your flag at once, and eight Walls before a Keep
   rebuild: true
   types:
     - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
@@ -15,14 +15,19 @@ opponent:
     - {name: Hunter, symbol: h, attack: 5, health: 8, energy: 14, compute: 4, program: programs/hunter8.c}
   units:
     - [Keep, keep1, 3, 0]
-    - [Wall, wall1, 3, 1]
-    - [Wall, wall2, 2, 1]
-    - [Wall, wall3, 4, 1]
-    - [Runner, runner1, 0, 2]
-    - [Runner, runner2, 7, 2]
     - [Hunter, hunter1, 1, 1]
     - [Hunter, hunter2, 2, 2]
     - [Hunter, hunter3, 7, 1]
+    - [Runner, runner1, 0, 2]
+    - [Runner, runner2, 7, 2]
+    - [Wall, wall1, 3, 1]
+    - [Wall, wall2, 2, 1]
+    - [Wall, wall3, 4, 1]
+    - [Wall, wall4, 3, 2]
+    - [Wall, wall5, 2, 3]
+    - [Wall, wall6, 4, 2]
+    - [Wall, wall7, 5, 2]
+    - [Wall, wall8, 3, 3]
   flag: keep1
 reference:
   types:
@@ -31,11 +36,11 @@ reference:
       attack: 1
       health: 10
       energy: 5
-      compute: 3
+      compute: 13
       rules:
         - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
-        - {when: {id: turn, value: 18}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 3}}
+        - {when: {id: turn, value: 8}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 8}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'
@@ -47,15 +52,21 @@ reference:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 0, 2]
-    - [Lance, lance2, 1, 2]
-    - [Lance, lance3, 2, 2]
-    - [Lance, lance4, 3, 1]
-    - [Lance, lance5, 4, 2]
-    - [Lance, lance6, 5, 2]
-    - [Lance, lance7, 6, 1]
-    - [Lance, lance8, 7, 1]
+    - [Lance, lance1, 4, 1]
+    - [Lance, lance2, 4, 2]
+    - [Lance, lance3, 0, 2]
+    - [Lance, lance4, 2, 3]
+    - [Lance, lance5, 5, 2]
+    - [Lance, lance6, 5, 1]
+    - [Lance, lance7, 7, 3]
+    - [Lance, lance8, 3, 1]
+    - [Lance, lance9, 6, 1]
+    - [Lance, lance10, 1, 3]
+    - [Lance, lance11, 6, 2]
+    - [Lance, lance12, 1, 1]
   flag: post1

@@ -12,7 +12,7 @@ lesson: >-
   each squad to a square at the far edge, one on the left and one on the
   right, and send it on to the flag when it has formed up there.
 budget: 230
-targets: {points: 196, turns: 23, ticks: 39200}
+targets: {points: 206, turns: 21, ticks: 41100}
 types: 4
 opponent:
   name: The Wedge
@@ -23,12 +23,10 @@ opponent:
     - {name: Wall, symbol: W, attack: 8, health: 10, energy: 16, compute: 1, program: programs/hold.c}
   units:
     - [Keep, keep1, 3, 0]
-    - [Wall, wall1, 3, 2]
-    - [Wall, wall2, 2, 2]
-    - [Wall, wall3, 4, 2]
-    - [Wall, wall4, 2, 1]
-    - [Wall, wall5, 3, 1]
-    - [Wall, wall6, 4, 1]
+    - [Wall, wall1, 2, 1]
+    - [Wall, wall2, 3, 1]
+    - [Wall, wall3, 4, 1]
+    - [Wall, wall4, 6, 0]
   flag: keep1
 reference:
   types:
@@ -50,10 +48,13 @@ reference:
       health: 8
       energy: 14
       compute: 8
+      sight: 2
       rules:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
     - name: Spear
       symbol: '|'
@@ -61,16 +62,19 @@ reference:
       health: 8
       energy: 14
       compute: 8
+      sight: 2
       rules:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
     - [Lance, lance1, 0, 3]
-    - [Lance, lance2, 1, 3]
-    - [Spear, spear1, 2, 3]
-    - [Spear, spear2, 4, 3]
-    - [Spear, spear3, 7, 1]
+    - [Lance, lance2, 1, 1]
+    - [Spear, spear1, 3, 2]
+    - [Spear, spear2, 4, 2]
+    - [Spear, spear3, 6, 1]
   flag: post1

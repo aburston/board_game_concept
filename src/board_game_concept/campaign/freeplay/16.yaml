@@ -1,12 +1,12 @@
 # Level 16 of Freeplay, open to an army that has won Command.
 #
-# A commanded army with a hunter ahead of it, and little time before both come.
+# A commanded army with two hunters ahead of it, and little time before both come.
 level: 16
 name: The Headhunters
 asks: Outlast an army that is after your orders.
 opponent:
   name: The Headhunters
-  doctrine: a Stalker that looks for whoever gives the orders, three Troopers that a Captain sends for the enemy flag on turn 12, and four Walls before a Keep that carries their own
+  doctrine: two Stalkers that look for whoever gives the orders, six Troopers that a Captain sends for your flag on turn 12, and four Walls before a Keep
   rebuild: true
   types:
     - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
@@ -25,20 +25,23 @@ opponent:
     - [Trooper, trooper2, 1, 1]
     - [Trooper, trooper3, 2, 2]
     - [Stalker, stalker1, 5, 2]
+    - [Stalker, stalker2, 0, 2]
+    - [Trooper, trooper4, 6, 1]
+    - [Trooper, trooper5, 2, 0]
+    - [Trooper, trooper6, 5, 1]
   flag: keep1
 reference:
   types:
     - name: Post
       symbol: P
       attack: 1
-      health: 5
+      health: 10
       energy: 5
-      compute: 10
+      compute: 13
       rules:
-        - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: goto, place: [1, 16]}}
-        - {when: {id: formed_up, squad: Spear}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Spear, value: goto, place: [15, 16]}}
+        - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
+        - {when: {id: turn, value: 8}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 5}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'
@@ -46,30 +49,26 @@ reference:
       health: 8
       energy: 14
       compute: 8
+      sight: 2
       rules:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
-        - {when: {id: always}, do: {id: hold}}
-    - name: Spear
-      symbol: '|'
-      attack: 5
-      health: 8
-      energy: 14
-      compute: 8
-      rules:
-        - {when: {id: always}, do: {id: report}}
-        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
-        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 1, 3]
+    - [Lance, lance1, 1, 2]
     - [Lance, lance2, 6, 1]
-    - [Lance, lance3, 7, 1]
-    - [Lance, lance4, 0, 3]
-    - [Spear, spear1, 3, 1]
-    - [Spear, spear2, 5, 3]
-    - [Spear, spear3, 1, 1]
-    - [Spear, spear4, 4, 1]
+    - [Lance, lance3, 0, 3]
+    - [Lance, lance4, 2, 3]
+    - [Lance, lance5, 1, 1]
+    - [Lance, lance6, 5, 1]
+    - [Lance, lance7, 4, 3]
+    - [Lance, lance8, 7, 2]
+    - [Lance, lance9, 4, 1]
+    - [Lance, lance10, 5, 2]
+    - [Lance, lance11, 6, 2]
+    - [Lance, lance12, 0, 2]
   flag: post1

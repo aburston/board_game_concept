@@ -6,7 +6,7 @@ name: The Reserve
 asks: Break the wall before the reserve comes.
 opponent:
   name: The Reserve
-  doctrine: five Walls, a Heavy that guards, and two Troopers that a Captain holds back until turn 12 and then sends for the enemy flag, before a Keep that carries their own
+  doctrine: five Walls, two Heavies that guard, and five Troopers that a Captain holds back until turn 12 and then sends for your flag, before a Keep
   rebuild: true
   types:
     - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
@@ -25,20 +25,22 @@ opponent:
     - [Trooper, trooper1, 2, 0]
     - [Trooper, trooper2, 2, 2]
     - [Heavy, heavy1, 6, 1]
+    - [Trooper, trooper3, 5, 0]
+    - [Trooper, trooper4, 4, 2]
+    - [Trooper, trooper5, 0, 2]
+    - [Heavy, heavy2, 0, 1]
   flag: keep1
 reference:
   types:
     - name: Post
       symbol: P
       attack: 1
-      health: 5
+      health: 10
       energy: 5
-      compute: 11
+      compute: 13
       rules:
-        - {when: {id: formed_up, squad: Lance}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 6}}
-        - {when: {id: fewer_left, squad: Lance, value: 2}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: always}, do: {id: order, squad: Spear, value: line, place: 3}}
+        - {when: {id: turn, value: 8}, do: {id: order, squad: Lance, value: flag}}
+        - {when: {id: always}, do: {id: order, squad: Lance, value: line, place: 2}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'
@@ -46,30 +48,26 @@ reference:
       health: 8
       energy: 14
       compute: 8
+      sight: 2
       rules:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
-        - {when: {id: always}, do: {id: hold}}
-    - name: Spear
-      symbol: '|'
-      attack: 5
-      health: 8
-      energy: 14
-      compute: 8
-      rules:
-        - {when: {id: always}, do: {id: report}}
-        - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
-        - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 0, 3]
-    - [Spear, spear1, 3, 1]
-    - [Lance, lance2, 2, 2]
-    - [Spear, spear2, 6, 3]
-    - [Lance, lance3, 3, 2]
-    - [Spear, spear3, 7, 3]
-    - [Lance, lance4, 6, 2]
-    - [Spear, spear4, 5, 2]
+    - [Lance, lance1, 0, 2]
+    - [Lance, lance2, 0, 3]
+    - [Lance, lance3, 7, 2]
+    - [Lance, lance4, 3, 3]
+    - [Lance, lance5, 1, 3]
+    - [Lance, lance6, 3, 1]
+    - [Lance, lance7, 2, 3]
+    - [Lance, lance8, 2, 1]
+    - [Lance, lance9, 7, 3]
+    - [Lance, lance10, 6, 1]
+    - [Lance, lance11, 3, 2]
+    - [Lance, lance12, 7, 1]
   flag: post1

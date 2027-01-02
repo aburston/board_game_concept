@@ -1,12 +1,12 @@
 # Level 12 of Freeplay, open to an army that has won Command.
 #
-# Four Troopers at home. Whoever comes alone meets all of them.
+# Eight Troopers at home. Whoever comes alone meets all of them.
 level: 12
 name: The Marshal
 asks: Come from two sides at a guarded flag.
 opponent:
   name: The Marshal
-  doctrine: four Troopers that a Marshal keeps at home and turns on whoever comes near, and four Walls before a Keep that carries the flag
+  doctrine: eight Troopers that a Marshal keeps at home and turns on whoever comes near, and four Walls before a Keep
   rebuild: true
   types:
     - {name: Keep, symbol: K, attack: 1, health: 9, energy: 5, compute: 2, program: programs/hold.c}
@@ -24,22 +24,25 @@ opponent:
     - [Trooper, trooper2, 0, 0]
     - [Trooper, trooper3, 6, 2]
     - [Trooper, trooper4, 1, 2]
+    - [Trooper, trooper5, 2, 2]
+    - [Trooper, trooper6, 5, 1]
+    - [Trooper, trooper7, 2, 0]
+    - [Trooper, trooper8, 5, 0]
   flag: keep1
 reference:
   types:
     - name: Post
       symbol: P
       attack: 1
-      health: 5
+      health: 10
       energy: 5
-      compute: 6
+      compute: 13
       rules:
-        - {when: {id: flag_threatened, value: 2}, do: {id: order, squad: everyone, value: meet}}
         - {when: {id: turn, value: 26}, do: {id: order, squad: Lance, value: flag}}
-        - {when: {id: turn, value: 16}, do: {id: order, squad: Lance, value: goto, place: [1, 16]}}
+        - {when: {id: turn, value: 16}, do: {id: order, squad: Lance, value: goto, place: [2, 15]}}
         - {when: {id: turn, value: 26}, do: {id: order, squad: Spear, value: flag}}
-        - {when: {id: turn, value: 16}, do: {id: order, squad: Spear, value: goto, place: [15, 16]}}
-        - {when: {id: always}, do: {id: order, squad: everyone, value: line, place: 5}}
+        - {when: {id: turn, value: 16}, do: {id: order, squad: Spear, value: goto, place: [14, 15]}}
+        - {when: {id: always}, do: {id: order, squad: everyone, value: line, place: 4}}
         - {when: {id: always}, do: {id: hold}}
     - name: Lance
       symbol: '!'
@@ -51,6 +54,8 @@ reference:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
     - name: Spear
       symbol: '|'
@@ -62,15 +67,21 @@ reference:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 5, 2]
-    - [Lance, lance2, 5, 3]
-    - [Lance, lance3, 5, 1]
-    - [Lance, lance4, 2, 3]
-    - [Spear, spear1, 4, 2]
-    - [Spear, spear2, 7, 2]
-    - [Spear, spear3, 0, 3]
-    - [Spear, spear4, 2, 1]
+    - [Lance, lance1, 0, 2]
+    - [Lance, lance2, 0, 3]
+    - [Lance, lance3, 7, 2]
+    - [Lance, lance4, 3, 3]
+    - [Lance, lance5, 1, 3]
+    - [Lance, lance6, 3, 1]
+    - [Spear, spear1, 2, 3]
+    - [Spear, spear2, 2, 1]
+    - [Spear, spear3, 7, 3]
+    - [Spear, spear4, 6, 1]
+    - [Spear, spear5, 3, 2]
+    - [Spear, spear6, 7, 1]
   flag: post1

@@ -15,7 +15,7 @@ lesson: >-
   is heard on the next turn, and telling costs nothing but the turn's
   thought: the carrier that is struck can call the others home.
 budget: 265
-targets: {points: 249, turns: 22, ticks: 16400}
+targets: {points: 245, turns: 20, ticks: 15300}
 types: 7
 unlocks: [tell, heard]
 opponent:
@@ -59,17 +59,27 @@ reference:
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: heard, value: alarm}, do: {id: to_my_flag}}
         - {when: {id: enemy_within, value: 2}, do: {id: to_enemy}}
-        - {when: {id: number_of_type, value: 4}, do: {id: forward}}
-        - {when: {id: number_of_type, value: 5}, do: {id: forward}}
         - {when: {id: always}, do: {id: to_enemy_flag}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: sleep, value: 1}}
+    - name: Scout
+      symbol: o
+      attack: 0
+      health: 2
+      energy: 10
+      compute: 6
+      sight: 6
+      rules:
+        - {when: {id: energy_below, value: step}, do: {id: sleep, value: 1}}
+        - {when: {id: always}, do: {id: explore}}
   units:
     - [Bastion, bastion1, 3, 0]
-    - [Lance, lance1, 3, 1]
-    - [Lance, lance2, 4, 1]
-    - [Lance, lance3, 2, 1]
-    - [Lance, lance4, 5, 1]
+    - [Lance, lance1, 5, 3]
+    - [Lance, lance2, 3, 1]
+    - [Lance, lance3, 6, 3]
+    - [Lance, lance4, 4, 3]
     - [Lance, lance5, 1, 1]
-    - [Lance, lance6, 6, 1]
-    - [Lance, lance7, 0, 1]
+    - [Lance, lance6, 1, 2]
+    - [Scout, scout1, 7, 1]
   flag: bastion1

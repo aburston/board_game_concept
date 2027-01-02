@@ -1,13 +1,11 @@
 # Flag Hunt: the stock army, with the programs the game gives it.
 #
 # A seat that commits what it was handed plays the catalogue's own
-# controllers: the Runners, Lines and Heavies walk at the enemy flag square,
-# which every player is shown (R6.5), by the shortest route round their own
-# units; the Pawns advance on the enemy's edge whenever they can afford a
+# controllers: the Runners, Lines, Lances and Heavies walk at the enemy flag by
+# the shortest route round their own units, and look for it where it is hidden
+# (R6.5); the Pawns advance on the enemy's edge whenever they can afford a
 # step and a strike; the Scouts walk at the nearest square their army does
 # not know; the Keeps hold until struck. This is what a player who changes
-# nothing fields, and it is the measure every other doctrine is read
-# against. Games 221-240 were played with the earlier array and a Pawn that
-# was a sentry; games 241 on with this one.
+# nothing fields, and it is the measure every other doctrine is read against.
 name: Flag Hunt
-doctrine: the stock army with the programs the catalogue gives it; the Runners, Lines and Heavies hunt the enemy flag, the Pawns advance, the Scouts explore
+doctrine: the stock army with the programs the catalogue gives it; the Runners, Lines, Lances and Heavies hunt the enemy flag, the Pawns advance, the Scouts explore

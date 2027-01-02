@@ -14,5 +14,6 @@ programs:
   Pawn: programs/hold.c
   Runner: programs/hold.c
   Line: programs/hold.c
+  Lance: programs/hold.c
   Keep: programs/hold.c
   Heavy: programs/hold.c

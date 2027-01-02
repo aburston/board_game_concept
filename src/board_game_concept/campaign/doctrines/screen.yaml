@@ -14,6 +14,7 @@ programs:
   Scout: programs/screen.c
   Pawn: programs/advance2.c
   Heavy: programs/advance8.c
-  Runner: programs/hold.c
-  Line: programs/hold.c
+  Runner: programs/advance3.c
+  Line: programs/advance5.c
+  Lance: programs/advance9.c
   Keep: programs/hold.c

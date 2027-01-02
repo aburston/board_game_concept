@@ -12,7 +12,7 @@ lesson: >-
   is through. Make two squads. Send the first from its line, keep the second
   behind it, and send that when the first has fewer than 2 left.
 budget: 330
-targets: {points: 302, turns: 45, ticks: 77600}
+targets: {points: 318, turns: 46, ticks: 81900}
 types: 4
 opponent:
   name: The Long Wall
@@ -50,10 +50,13 @@ reference:
       health: 8
       energy: 14
       compute: 8
+      sight: 2
       rules:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
     - name: Spear
       symbol: '|'
@@ -61,19 +64,22 @@ reference:
       health: 8
       energy: 14
       compute: 8
+      sight: 2
       rules:
         - {when: {id: always}, do: {id: report}}
         - {when: {id: energy_below, value: step_and_strike}, do: {id: sleep, value: 1}}
         - {when: {id: always}, do: {id: obey}}
+        - {when: {id: flag_not_found}, do: {id: forward}}
+        - {when: {id: flag_not_found}, do: {id: explore}}
         - {when: {id: always}, do: {id: hold}}
   units:
     - [Post, post1, 3, 0]
-    - [Lance, lance1, 0, 3]
-    - [Spear, spear1, 1, 1]
+    - [Lance, lance1, 0, 1]
     - [Lance, lance2, 2, 3]
-    - [Spear, spear2, 3, 3]
-    - [Lance, lance3, 4, 3]
-    - [Spear, spear3, 5, 3]
-    - [Lance, lance4, 6, 3]
-    - [Spear, spear4, 7, 2]
+    - [Lance, lance3, 4, 2]
+    - [Lance, lance4, 6, 1]
+    - [Spear, spear1, 1, 1]
+    - [Spear, spear2, 3, 1]
+    - [Spear, spear3, 5, 2]
+    - [Spear, spear4, 7, 3]
   flag: post1

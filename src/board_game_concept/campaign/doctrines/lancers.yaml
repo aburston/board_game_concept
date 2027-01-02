@@ -1,19 +1,19 @@
-# Lancers: eleven Lances and a Keep to carry the flag.
+# Lancers: eighteen Lances and a Keep to carry the flag.
 #
-# The Lance is in the catalogue and not in the stock array (R2.13): attack
+# The Lance is the hardest hitter in the catalogue: attack
 # 8, health 2, energy 10, compute 4, twenty-four points, a fare of one.
 # Under one strike a turn a kill is a strike that reaches the health on its
 # own (R5.11), and eight reaches everything in the stock army but a Keep or
 # a Heavy - and two Lances arriving together reach those. Every Lance dies
 # to any strike of two.
 #
-# Eleven of them are 264 points; the Keep that carries the flag is 24. A
+# Eighteen of them are 432 points; the Keep that carries the flag is 24. A
 # Lance holds ten energy against a strike costing eight, so it walks two
 # squares and then rests a turn for every further one, and once it has
 # struck it is eight quiet turns from striking again. The doctrine is one
 # blow each. Every Lance runs the catalogue's hunter.
 name: Lancers
-doctrine: 11 x Lance (a8 h2 e10 c4) + Keep with the flag; every Lance hunts
+doctrine: 18 x Lance (a8 h2 e10 c4) + Keep; every Lance hunts
 rebuild: true
 types:
   - {name: Lance, symbol: '!', attack: 8, health: 2, energy: 10, compute: 4, program: programs/hunter9.c}
@@ -31,4 +31,11 @@ units:   # type, name, column, depth from my own edge
   - [Lance, lance10, 4, 2]
   - [Lance, lance11, 6, 2]
   - [Keep, keep1, 3, 0]
+  - [Lance, lance12, 0, 2]
+  - [Lance, lance13, 2, 2]
+  - [Lance, lance14, 3, 2]
+  - [Lance, lance15, 5, 2]
+  - [Lance, lance16, 7, 2]
+  - [Lance, lance17, 1, 1]
+  - [Lance, lance18, 6, 1]
 flag: keep1
