@@ -777,6 +777,11 @@ body.playing .card.offline { margin: 0.4rem 0.6rem; flex: none; }
 /* beside an editor, which leaves the least for a study's line */
 .level.in-code .level-bar .scrubber { min-width: 1.75rem; }
 .level.in-code .level-bar .refusal, .level.in-code .level-bar .picked { font-size: 0.9rem; line-height: 1.2; }
+/* and while a formation is being changed, which has the most tools beside it */
+.level.in-code .level-bar.building .line { font-size: 0.85rem; line-height: 1.15; gap: 0.3rem; }
+.level.in-code .level-bar.building .line button { padding: 0.2rem 0.35rem; font-size: 0.8rem; }
+.level.in-code .level-bar.building .board-tools { gap: 0.25rem; }
+.level.in-code .level-bar.building .board-tools button { padding-inline: 0.2rem; }
 .level.in-code:has(.small-map) .level-bar .line .muted { display: none; }
 .level.in-code .small-map { width: 2rem; height: 2rem; }
 .level.in-code .level-bar.studying .zoom { padding-inline: 0.2rem; }
